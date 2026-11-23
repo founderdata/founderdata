@@ -6,6 +6,9 @@ only the scopes it needs. The older keys below keep working as they did.
 
 Routes marked (Pro) answer 404 in core. FounderData Pro adds them ([PRO.md](PRO.md)).
 
+An agent can start with `/llms.txt` on your deployment instead of this file. It is 21 KB and lists each route with
+the scope it needs and a link to its section here.
+
 | Key | Looks like | Where it comes from | What it can do |
 | --- | --- | --- | --- |
 | Scoped API key | `fdk_...` | Settings, Agents, or [`POST /api/v1/keys`](#api-keys) | What its [scopes](#scopes) allow, on its sites |
@@ -28,7 +31,14 @@ you can give each tool its own key. A read key can also be made without revenue.
 
 Money is always an integer in the minor unit of the currency the response names: `2999` with `"currency": "USD"` is
 $29.99, and `500` with `"currency": "JPY"` is ¥500. `currency_decimals` says how many digits that is (2 for USD, 0
-for JPY). Times are ISO 8601 in UTC.
+for JPY). Times are ISO 8601 in UTC and field names are snake_case, apart from these older answers. They stay as they
+are so scripts that read them keep working:
+
+- Epoch milliseconds instead of ISO times: `ts` in `GET /api/v1/customers`, `first_at`, `last_seen` and `last_paid`
+  in `GET /api/v1/people`, and `range.from`, `range.to` and `lastEventAt` in `GET /api/v1/subscriptions`.
+- camelCase names and `decimals` instead of `currency_decimals`: `GET /api/v1/subscriptions`, `asa`, `meta`,
+  `appstore` and `app/<report>`, such as `trialDays`, `hasData`, `importedAt`, `appSessions` and `completionRate`.
+- Days as `YYYY-MM-DD` instead of times: `GET /api/v1/paid`.
 
 ## API keys
 
@@ -69,8 +79,9 @@ alert rules can't watch revenue.
 
 #### Who paid
 
-Whether someone paid is revenue data, so a key without `read:revenue` never learns it. In FounderData Pro, its
-answers are built as if payments did not exist:
+Whether someone paid is revenue data, so a key without `read:revenue` never learns it. Ad spend is not revenue, so a key
+without `read:revenue` gets the spend in `GET /api/v1/paid`, `meta` and the portfolio. Apple Search Ads answers `403` instead, because almost every number in it is revenue over
+spend. In FounderData Pro, a key without `read:revenue` gets answers built as if payments did not exist:
 
 - Experiments leave out each arm's `customers`, `paid_rate`, `mrr`, `mrr_per_visitor` and paying `people`, and the
   experiment's `run_payments`.
@@ -83,6 +94,8 @@ answers are built as if payments did not exist:
 - People: `known_by` is never `payment`, and `show=known` lists nobody for a payment alone. A person answer leaves out
   the `cancel_reason` trait, which a Stripe or Polar cancellation sets.
 - Paths with `seq` leave out `paid` and `paid_rate`, on the answer and on each `next` page.
+- The [weekly report](#weekly-report) leaves out the new error issue's `customers`, and its line names people only:
+  "4 people", not "4 people, 2 paying customers".
 - These filters and orders answer `403` naming `read:revenue`: `outcome=paid` and `customer=1` on
   `/api/v1/recordings`, `customer=1` on `/api/v1/recordings/patterns`, `show=customers` on `/api/v1/people`,
   `customers=1` on `/api/v1/web/retention` and `/api/v1/web/lifecycle`, and `sort=customers` on `/api/v1/errors`.
@@ -190,6 +203,15 @@ curl -X POST https://founderdata.example.com/api/v1/payments \
 
 Answer: `{ "ok": true, "attributed": true, "visitor_id": "..." }`. `attributed` is false when no visit could be
 linked. A wrong key gets `401`.
+
+These answer `400` with the field named, and store nothing:
+
+- A negative `amount` without `"refunded": true`. Send a refund as the positive amount refunded.
+- A `currency` that is not an ISO 4217 code, such as `ZZZ`. Leave it out for the site's currency.
+- A `timestamp` that is not an ISO 8601 time, such as `yesterday` or a number.
+
+Earlier versions stored them: a negative payment counted as a new customer and took money off revenue, and an unknown
+currency counted as a customer with no revenue.
 
 **Sending a `transaction_id` again.** The same amount again changes nothing. Another amount:
 
@@ -336,7 +358,8 @@ entered on that page ([the verdict](#the-verdict)).
 ### `POST /api/v1/notes/<id>/review`
 
 Records what happened to a change once you have read its verdict. The note then leaves the due list
-(`GET /api/v1/notes?due=true`). It takes the site API key, like `POST /api/v1/notes`; a read key gets `401`.
+(`GET /api/v1/notes?due=true`). It takes a scoped key with `notes:write` or the site API key, like
+`POST /api/v1/notes`. A scoped key without `notes:write` gets `403`, and a read key (`rtr_...`) gets `401`.
 
 ```bash
 curl -X POST https://founderdata.example.com/api/v1/notes/534k3k2z4q/review \
@@ -439,8 +462,31 @@ Each read route takes the range the dashboard uses:
 | Parameter | |
 | --- | --- |
 | `period` | `today`, `yesterday`, `24h`, `48h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. Days start at midnight in the site's timezone. Any other value answers `400` with this list, on every `/api/v1` route. |
-| `from`, `to` | `YYYY-MM-DD` in the site's timezone, both days included. Either one replaces `period`. |
+| `from`, `to` | `YYYY-MM-DD` in the site's timezone, both days included. Either one replaces `period`. A `to` after today ends the range now. |
 | `filters` | JSON, the dashboard's filters: `{"country":"DE","utm_campaign":"launch"}`. Keys: `channel`, `source`, `referrer_domain`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `ref`, `country`, `region`, `city`, `browser`, `os`, `device`, `entry_page`, `exit_page`, `hostname`, `app_version`, `language` (`de`), `click_network` (`google_ads`, see below), `platform` (`Web` or `iOS`), `page`, `goal`, `prop:<name>`. An empty string matches "none". |
+
+Every `/api/v1` route answers `400` with a message that names the parameter when:
+
+- `from` or `to` is not a `YYYY-MM-DD` day in the calendar (`2026-13-45`, `2026-02-30`).
+- `from` comes after `to`, or `from` is in the future.
+- `filters` is not a JSON object, has a key outside the list above, or has a value that is not text. The message lists
+  the keys.
+- `granularity` is not `hour`, `day`, `week` or `month`.
+- `limit` or `offset` is not a whole number, or `limit` is `0`. Only [`GET /api/v1/ai-answers`](#get-apiv1ai-answers)
+  takes `limit=0`. A `limit` above a route's maximum is cut to that maximum.
+- `tz` is not an IANA timezone such as `Europe/Berlin`.
+
+Earlier versions read these leniently. A day that does not exist became the default range, `from` after `to` became a
+one-day range, and an unknown filter was dropped, so the answer was the unfiltered number.
+
+A route called with a method it does not take answers `405` with an `Allow` header, for example `POST
+/api/v1/stats/overview`.
+
+**The period before.** Answers that compare take the same number of days right before the range, from their first
+midnight, for the same length. At 15:00, `30d` compares with the 30 days before, up to 15:00 of the last one, so two
+calls on one day compare with the same days. `today`, `24h` and `48h` compare with the hours right before them,
+because they roll by the hour. A quarter compares with the quarter before. Answers name the period with
+`previous_from` and, where they have it, `previous_to`.
 
 Every answer has these fields first, after `dashboard_url` when the answer has one ([Dashboard links](#dashboard-links)):
 
@@ -515,7 +561,7 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
   "revenue": 432900, "payments": 31, "customers": 27, "conversion_rate": 0.0224, "revenue_per_visitor": 360,
   "online": 3,
   "previous": { "visitors": 980, "...": "the same fields" },
-  "previous_from": "2026-09-03T00:00:00.000Z", "previous_reason": null,
+  "previous_from": "2026-09-03T00:00:00.000Z", "previous_to": "2026-10-03T10:15:00.000Z", "previous_reason": null,
   "data_since": { "visitors": "2025-06-14T09:12:40.000Z", "revenue": "2025-07-02T15:01:12.000Z" }
 }
 ```
@@ -535,7 +581,7 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
   `both`. The numbers have a gap there, so a drop between the two periods may be the gap. Empty when there is none.
 - A read key made without revenue leaves out `revenue`, `payments`, `customers`, `conversion_rate` and
   `revenue_per_visitor`.
-- `previous` covers `previous_from` up to `from`. Zeros from before tracking started mean "not tracked yet", not
+- `previous` covers `previous_from` up to `previous_to` ([the period before](#read)). Zeros from before tracking started mean "not tracked yet", not
   "nothing happened", so they come back as `null`. When the site's first visit (or first imported day) came after
   `previous_from`, `visitors`, `sessions`, `pageviews`, `bounce_rate` and `avg_duration_seconds` are `null`. When its
   first payment or App Store day came after it, `revenue`, `payments` and `customers` are. `conversion_rate` and
@@ -831,8 +877,9 @@ reads it that way.
 reviewed them, and they are from the last 90 days. Oldest first, `limit` at most (1 to 20, default 10). Each note has
 its impact inline under `impact`, the answer of the impact route below without `note`, `site_id` and `timezone`. The
 range parameters don't apply. `actor` and `kind` filter as above. Each note waits for its own window; `window` (1 to
-28) sets one for every note instead. Outage notes never show. A group shows once, as its first note, with the ids of
-the others under `group_notes`.
+28) sets one for every note instead. Outage notes never show. Notes an experiment writes when it starts or stops
+(`actor` `experiments`) show only with `actor=experiments`: their verdict is `null`, and the experiment's results judge
+them. A group shows once, as its first note, with the ids of the others under `group_notes`.
 
 ```bash
 curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/notes?due=true&actor=pricing-agent"
@@ -4123,8 +4170,52 @@ instances within 60 seconds. Cached answers are stored per revenue setting, so n
 
 ## The tracker
 
-`/js/script.js` posts each event to `POST /api/event` as `text/plain` JSON, so the browser sends no preflight. The fields
-below are the ones the People and recordings work added. The rest is in `src/worker/collect.ts`.
+`/js/script.js` posts each event to `POST /api/event` as `text/plain` JSON, so the browser sends no preflight. You can
+send the same events yourself, from a browser extension, a server or curl. [Events](#events) has the format, and the
+sections after it cover the fields the People and recordings work added.
+
+### Events
+
+`POST /api/event` takes one event as a JSON object, at most 8,192 bytes. It needs no key: the site id is public, and
+`u` must be a page on the site's domain. Send it as `text/plain` from a browser to skip the CORS preflight.
+`application/json` works too.
+
+```bash
+curl -X POST https://founderdata.example.com/api/event -H "Content-Type: text/plain" \
+  -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/129 Safari/537.36" \
+  -d '{"w":"SITE_ID","t":"pageview","u":"https://acme.example/pricing?utm_source=newsletter","r":"https://news.example/"}'
+```
+
+| Field | Type | |
+| --- | --- | --- |
+| `w` | string, required | The site id. |
+| `t` | string, required | `pageview`, `goal`, `outbound`, `ping`, `identify` or `survey`. |
+| `u` | string, required | The full page URL. Its host is the site's domain or a subdomain of it; `www.` does not matter. UTM tags and click ids in it set the source. |
+| `vid`, `sid` | string | Visitor and session id, 8 to 64 letters, digits, `-` or `_`. Send both or neither. Without them the server makes cookieless ids (a daily hash of IP address and user agent) and answers them. |
+| `r` | string | The referrer URL, on a pageview. |
+| `sw` | number | Screen width in pixels. It tells phone, tablet and desktop apart. |
+| `n` | string | `goal`: the goal name, 1 to 64 characters, required. `outbound`: the URL the visitor left for, required. `survey`: the survey's key. |
+| `p` | object | `goal`: properties, up to 20 keys with text, number or true/false values. `identify`: `user_id`, `email`, `name` and up to 20 traits ([`identify()` and traits](#identify-and-traits)). `survey`: the answer ([Survey answers](#survey-answers)). |
+| `d` | number | `ping`: milliseconds the page was visible since the last ping, up to 600,000. It adds to the visit's duration. |
+
+Other fields belong to features with their own sections: `m` and `fbp` (marketing consent), `v` (Core Web Vitals),
+`a` ([Page activity](#page-activity)), `h` ([Click maps and scroll](#click-maps-and-scroll)) and `xp`
+([Experiments in the tracker](#experiments-in-the-tracker)).
+
+A `pageview`, `goal` or `outbound` with a new `sid` starts a visit, and later events with the same `sid` belong to it.
+A `ping` only adds to a visit the server already has.
+
+| Status | Body | When |
+| --- | --- | --- |
+| `202` | empty, or `{ "cfg": {...} }` | Stored. A pageview gets `cfg` when the site records visits or remembers visitors ([Tracker config](#tracker-config)). Also the answer for a bot's user agent and for a site past its daily write cap, which store nothing. |
+| `202` | `{ "vid": "...", "sid": "..." }` | Stored, without `vid` and `sid` in the event: the ids the server made, for the next events. |
+| `400` | `{ "error": "..." }` | The body is not JSON, or a field is missing or wrong. The error names the field, such as `n is the goal name: a goal needs one, up to 64 characters`. |
+| `403` | `{ "error": "..." }` | `u` is not on the site's domain. |
+| `404` | `{ "error": "..." }` | No site has the id in `w`. |
+| `413` | `{ "error": "..." }` | The body is larger than 8,192 bytes. |
+
+The tracker reads the body of a `202` only, so the error bodies are for events you send yourself. Earlier versions
+answered a refusal with an empty body, and a goal without a name with `202`, storing nothing.
 
 ### `identify()` and traits
 
@@ -4579,7 +4670,9 @@ With experiments, click maps and surveys, round 7 ended at 15,554 bytes minified
 
 Logged-in routes, so they need the dashboard cookie. The viewer login gets `403` for the three raw files unless
 `VIEWER_PII` is on, and a phone token always does, because they hold buyer emails and names. The dashboard's Export
-CSV buttons call them with the period and filters on screen. They take `period`, `from`, `to` and `filters` like the read API.
+CSV buttons call them with the period and filters on screen. They take `period`, `from`, `to` and `filters` like the
+read API, and refuse a bad value with `400` the same way ([Read](#read)): `period=bad` names the periods instead of
+exporting the last 30 days.
 
 | Route | One row per |
 | --- | --- |
@@ -4620,6 +4713,7 @@ curl -H "Authorization: Bearer fdk_..." -o payments.csv \
   "https://founderdata.example.com/api/v1/export/payments?from=2026-10-01&to=2026-10-31&site=SITE_ID"
 ```
 
+- Amounts are in major units, as in every CSV file: `amount` is `299` where `GET /api/v1/customers` says `29900` for the same payment.
 - The columns are the ones above. A key gets some of them empty:
   - `payments`: `email`, `name` and `customer_id`.
   - `subscriptions`: `email` and `customer_id`.

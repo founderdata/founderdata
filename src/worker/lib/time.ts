@@ -158,8 +158,23 @@ export function previousRange(range: Range, period: string | undefined, tz: stri
     const from = midnight(quarterOf(dayInTz(range.from, tz), -1).from, tz);
     return { from, to: period === 'lastquarter' ? range.from : Math.min(from + (range.to - range.from), range.from) };
   }
+  // A range of whole days that ends now (7d, 30d, 90d, 12m, all, from and to through today) compares with as many days
+  // before it, from their first midnight and the same length: 30d at 15:00 compares with the 30 days before, up to
+  // 15:00 of the last one. Taking the length right before instead started the comparison at 15:00 too, so it moved with
+  // the clock and two calls a minute apart compared with different visitors. today and the hour periods (24h, 48h)
+  // compare with the hours right before them: they roll on purpose.
+  if (period !== 'today' && period !== '24h' && period !== '48h' && startOfDay(range.from, tz) === range.from) {
+    const days = Math.round((startOfDay(range.to - 1, tz) - range.from) / DAY) + 1;
+    const from = midnight(shiftDay(dayInTz(range.from, tz), -days), tz);
+    // Whole days end where the range starts, whatever a daylight saving change did to their length.
+    if (startOfDay(range.to, tz) === range.to) return { from, to: range.from };
+    return { from, to: Math.min(from + (range.to - range.from), range.from) };
+  }
   return { from: range.from - (range.to - range.from), to: range.from };
 }
+
+/** YYYY-MM-DD moved by `n` calendar days. */
+const shiftDay = (day: string, n: number) => isoDay(Date.parse(`${day}T00:00:00Z`) + n * DAY);
 
 /**
  * A timezone's offset from UTC over a range: one number, or `[[from, before], [switchAt, after]]` when daylight saving

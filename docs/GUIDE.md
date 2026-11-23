@@ -5,6 +5,9 @@ connects, and how revenue is counted. For a quick start, see the [README](../REA
 
 Sections marked (Pro) need FounderData Pro ([PRO.md](PRO.md)).
 
+An agent can start with `/llms.txt` on your deployment instead of this guide. It is 21 KB and lists each API route
+with the scope it needs, with links to [API.md](API.md) for the details.
+
 ## What it tracks
 
 - **A home page across every site**: totals for the period against the period before (web and app visitors as separate tiles, revenue in each site's currency with other currencies converted, new customers, conversion for the web with the app's rate under it, bounce rate and session time for websites only, online now), visitors and revenue charts for all sites, a list of every site and app ranked by revenue change against the period before, each with an 8-week sparkline, its MRR change in money (Pro) and a status (growing, flat, declining, quiet, no payments connected), a card per site with a visitors sparkline and revenue bars, its numbers and top source (a site with an app bundle id and no web visits in 90 days shows as an app, with its bundle id instead of the placeholder domain), the sources that brought customers across all sites, the 12 latest payments, in Pro a Growth row (ad spend with MER and blended CAC, Google Search clicks, and the share of AI answers that mention the site, each added up across sites with every site's number linked to its Paid overview, SEO or AI visibility section), and a "Worth a look" list (a website with no visits yet, one line for all apps that have not sent an app session yet, a site or app quiet for 24 hours, traffic doubled or halved on a base of at least 20 visitors, weekly revenue or visitors down 3 weeks in a row, first customers). Changes on fewer than 20 visitors show as counts, not percentages. The home counts days in the reporting timezone (see "One number everywhere" below); `GET /api/home?period=&tz=` returns the JSON
@@ -128,6 +131,11 @@ Run `npm run setup` again (or `npm run deploy`). It applies the new migrations a
 Upgrading from a version without the viewer login signs every browser out once, because the login cookie changed.
 Sign in again with the same password. Phones stay signed in. A phone's token moves to the new format on its next
 request, and the phone keeps getting payment pushes until then.
+
+A deployment with its own `wrangler.local.jsonc` keeps its own `assets.run_worker_first` list. Copy the list from
+`wrangler.jsonc` when you upgrade. Without `"/robots.txt"`, `"/.well-known/*"`, `"/*.txt"` and `"/*.xml"` in it, a
+request for a file the dashboard does not have, such as `/robots.txt`, gets the dashboard page with status 200 instead
+of a 404.
 
 ### Run the Worker next to its database
 
@@ -286,7 +294,7 @@ The viewer cookie is bound to `VIEWER_PASSWORD`: changing it signs out every vie
 Removing the secret turns the viewer login off. Use a different password from `ADMIN_PASSWORD`; when both match, the
 login signs in as the owner. Phones sign in with the admin password only. A phone sees names, emails and user ids,
 because the owner's app locks itself with Face ID; set `PHONE_PII=0` to hide them on phones too. That also turns mail
-off on phones (Pro, [MOBILE-API.md](MOBILE-API.md#10-mail)). A phone never gets a raw CSV export, so a lost phone does
+off on phones (Pro, [MOBILE-API.md](MOBILE-API.md#11-mail)). A phone never gets a raw CSV export, so a lost phone does
 not hold your customer list as a file.
 
 ### Team (Pro)
@@ -1351,7 +1359,8 @@ Both types count goal events sent to `POST /api/event`, the route the website sc
 ### Browser extension
 
 Put this in the extension's background script. It needs Manifest V3 and the `storage` and `alarms` permissions.
-Settings, Product type shows it with your site id and host filled in.
+Settings, Product type shows it with your site id and host filled in. `send` posts a goal event, and `u` must be a page
+on the site's domain. [API.md, Events](API.md#events) has every field and what each answer means.
 
 ```js
 const HOST = 'https://founderdata.example.com';

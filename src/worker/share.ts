@@ -467,6 +467,8 @@ async function apiOverview(c: Context<AppEnv>) {
       // null when no number of the period before is comparable; a field is null when its data started inside it.
       previous: cmp.previous(apiKpis(o.previous, !!tok.show_revenue)),
       previous_from: new Date(cmp.before.from).toISOString(),
+      // Where the period before stops: at from, or earlier for a range that ends now (lib/time.ts previousRange).
+      previous_to: new Date(cmp.before.to).toISOString(),
       previous_reason: cmp.reason,
       data_since: cmp.since,
       // Imported days (history from another tool) inside visitors, sessions, pageviews, bounce_rate and

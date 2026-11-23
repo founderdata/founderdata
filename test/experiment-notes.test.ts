@@ -41,6 +41,16 @@ describe('experiment notes carry no verdict', () => {
 
   const v1 = async (path: string, key: string) => (await w.fetch(path, { headers: { authorization: `Bearer ${key}`, cookie: '' } })).json<any>();
 
+  it('leaves experiment notes out of the due list unless actor experiments asks for them (K F17)', async () => {
+    const due = await v1(`/api/v1/notes?due=true`, readKey);
+    const dueIds = (Array.isArray(due) ? due : due.rows).map((n: any) => n.id);
+    expect(dueIds).toContain(ids.plain);
+    expect(dueIds).not.toContain(ids.exp);
+    expect(dueIds).not.toContain(ids.nokey);
+    const mine = await v1(`/api/v1/notes?due=true&actor=${EXPERIMENT_ACTOR}`, readKey);
+    expect((Array.isArray(mine) ? mine : mine.rows).map((n: any) => n.id).sort()).toEqual([ids.exp, ids.nokey].sort());
+  });
+
   it('tells an experiment note by its actor, and reads the key from its target', () => {
     expect(experimentOfNote({ actor: 'experiments', target: 'experiment:pricing_headline' })).toEqual({ key: 'pricing_headline' });
     expect(experimentOfNote({ actor: 'experiments', target: '/pricing' })).toEqual({ key: null });

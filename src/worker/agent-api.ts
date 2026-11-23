@@ -25,7 +25,8 @@ import {
 } from './notes';
 import { currencyDecimals } from './payments';
 import { ALL_SITES, allSitesOf, cacheKey, cached, rangeOut, readKeyAnySite, readKeyOf, requireReadKey, SHARE_TTL, tokenOf, type Computed } from './share';
-import { CUSTOMER_KINDS, funnel, nativeBreakdown, customers, type CustomerKind, makeCtx, pageOf, type BreakdownRow, type Ctx, type FunnelStep } from './stats';
+import { CUSTOMER_KINDS, FILTER_KEYS, funnel, nativeBreakdown, customers, type CustomerKind, makeCtx, pageOf, PROP_FILTER, type BreakdownRow, type Ctx, type FunnelStep } from './stats';
+import { isDay } from './mcp-kit';
 import { dataLocation } from './location';
 import { canRead, LEGACY_SCOPES, SCOPE_TEXT, type Scope } from './keys';
 import { compactSources, siteTrust, trustForKey, type SiteTrust } from './sources';
@@ -57,11 +58,71 @@ export class Refused extends Error {
  * (index.ts registers it). `custom` comes with from and to.
  */
 export async function checkPeriod(c: Context<AppEnv>, next: Next) {
-  const p = c.req.query('period');
-  if (p !== undefined && !(PERIODS as readonly string[]).includes(p)) {
-    return c.json({ error: `period is one of ${PERIODS.filter((x) => x !== 'custom').join(', ')}, or send from and to as YYYY-MM-DD` }, 400);
-  }
+  const error = queryError(new URL(c.req.url));
+  if (error) return c.json({ error }, 400);
   await next();
+}
+
+/** The filter keys in words, for the answer to a key the server does not know. */
+const FILTER_LIST = `${FILTER_KEYS.join(', ')} and prop:<name>`;
+
+/** The newest calendar day anywhere on Earth (UTC+14): a `from` after it is in the future in every site timezone. */
+const latestDay = (now = Date.now()) => new Date(now + 14 * 3_600_000).toISOString().slice(0, 10);
+
+/**
+ * What is wrong with a read route's range and paging parameters, or null. The routes read them leniently (a bad day
+ * became the default range, an unknown filter was dropped), so an answer looked right for a question nobody asked:
+ * period outside the list, a day that is not in the calendar, from after to, from in the future, filters that are not
+ * a JSON object of known keys with text values, granularity, limit or offset that is not a whole number, and tz that is
+ * not a timezone. Exported for the CSV export, which takes the same parameters.
+ */
+export function queryError(url: URL, now = Date.now()): string | null {
+  const q = url.searchParams;
+  const p = q.get('period');
+  if (p !== null && !(PERIODS as readonly string[]).includes(p)) {
+    return `period is one of ${PERIODS.filter((x) => x !== 'custom').join(', ')}, or send from and to as YYYY-MM-DD`;
+  }
+  for (const k of ['from', 'to']) {
+    const v = q.get(k);
+    if (!v) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return `${k} is a day as YYYY-MM-DD, such as 2026-11-01`;
+    if (!isDay(v)) return `${k} ${v} is not a day in the calendar`;
+  }
+  const from = q.get('from');
+  const to = q.get('to');
+  if (from && to && from > to) return `from ${from} is after to ${to}. Send the earlier day as from`;
+  if (from && from > latestDay(now)) return `from ${from} is in the future. The newest day with data is today in the site's timezone`;
+  const filters = q.get('filters');
+  if (filters) {
+    let obj: unknown;
+    try {
+      obj = JSON.parse(filters);
+    } catch {
+      obj = undefined;
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return `filters is a JSON object such as {"country":"DE"}. Keys: ${FILTER_LIST}`;
+    const unknown = Object.keys(obj).filter((k) => !FILTER_KEYS.includes(k) && !PROP_FILTER.test(k));
+    if (unknown.length) return `filters has ${unknown.length === 1 ? 'an unknown key' : 'unknown keys'} ${unknown.join(', ')}. Keys: ${FILTER_LIST}`;
+    const notText = Object.entries(obj).filter(([, v]) => typeof v !== 'string').map(([k]) => k);
+    if (notText.length) return `Each filter value is text, such as {"country":"DE"}. Not text: ${notText.join(', ')}`;
+  }
+  const g = q.get('granularity');
+  if (g !== null && !['hour', 'day', 'week', 'month'].includes(g)) return 'granularity is one of hour, day, week, month';
+  const limit = q.get('limit');
+  // GET /api/v1/ai-answers takes limit=0 for the summary only (docs/API.md); elsewhere 0 meant the default.
+  const zero = url.pathname.endsWith('/ai-answers');
+  if (limit !== null && (!/^\d+$/.test(limit) || (!zero && Number(limit) === 0))) return `limit is a whole number of at least ${zero ? 0 : 1}`;
+  const offset = q.get('offset');
+  if (offset !== null && !/^\d+$/.test(offset)) return 'offset is a whole number of at least 0';
+  const tz = q.get('tz');
+  if (tz) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    } catch {
+      return `tz is a timezone such as Europe/Berlin, not ${tz.slice(0, 60)}`;
+    }
+  }
+  return null;
 }
 
 export async function customRange(c: Context<AppEnv>, next: Next) {

@@ -170,6 +170,10 @@ describe('scripts/setup-sites.mjs', () => {
     });
     expect(res[0]).toMatchObject({ action: 'failed', error: expect.stringContaining('whsec_') });
     expect(res[1].action).toBe('created');
+    // The bad entry failed before anything was created, and a dry run says the same (K F16).
+    expect((await w.admin('/api/sites')).body.some((x: any) => x.domain === 'broken.example.com')).toBe(false);
+    const dry = await setupSites({ base: 'https://stats.example', password: 'test-password', sites: [{ name: 'Broken', domain: 'broken.example.com', stripe_webhook_secret: 'nope' }], dryRun: true, fetch: fetchVia });
+    expect(dry[0]).toMatchObject({ action: 'failed', error: expect.stringContaining('whsec_') });
   });
 
   it('turns on errors, click maps and surveys, and a second run changes nothing (shared-7)', async () => {

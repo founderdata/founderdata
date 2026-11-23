@@ -33,6 +33,8 @@ Older keys still work. A read key (`rtr_...`) has `read`, plus `read:revenue` wh
 
 - Range: `period` (`today`, `yesterday`, `24h`, `48h`, `7d`, `30d` by default, `90d`, `12m`, `thisquarter`, `lastquarter`, `all`), or `from` and `to` as `YYYY-MM-DD` in the site's timezone, both days included.
 - Filters: `filters` is JSON, for example `{"country":"DE","utm_campaign":"launch"}`.
+- A bad value answers 400 and names the parameter: a day not in the calendar, `from` after `to` or in the future, a filter key outside the list, a `limit` or `offset` that is not a whole number. A route called with the wrong method answers 405.
+- The period before is as many days right before the range, from their first midnight: two calls on one day compare with the same days.
 - Money is an integer in minor units of the site's currency: 2999 with USD is $29.99.
 - Answers are cached for 60 seconds. One key gets 120 new answers a minute, then 429 with Retry-After.
 - Read `/api/v1/whoami` first, then `/api/v1/definitions`, which says how each number is computed.

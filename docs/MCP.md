@@ -84,11 +84,18 @@ can use the `mcp-remote` bridge:
 }
 ```
 
-To check the key from a terminal:
+To check the key from a terminal, call `whoami`. It works for every key, also one for several sites:
 
 ```bash
 curl -s https://founderdata.example.com/mcp -H "Authorization: Bearer fdk_..." -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_overview","arguments":{"period":"7d"}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
+```
+
+Then read a number. A key for more than one site adds `"site": "SITE_ID"` to the arguments, with an id `whoami` listed:
+
+```bash
+curl -s https://founderdata.example.com/mcp -H "Authorization: Bearer fdk_..." -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_overview","arguments":{"period":"7d","site":"SITE_ID"}}}'
 ```
 
 A deployment set up before the MCP server has its own `wrangler.local.jsonc`, and that file may lack `"/mcp"` in
@@ -383,6 +390,12 @@ every site the key covers, each row with its `site_id`. Ranged tools
 take `period`, one of `today`, `yesterday`, `24h`, `48h`, `7d`, `30d`, `90d`, `12m`, `thisquarter`, `lastquarter` and
 `all`. Or they take `from` and `to` as `YYYY-MM-DD` in the site's timezone, both days included. `filters` is an
 object such as `{"country": "DE"}`; `get_definitions` lists its keys under `definitions.filters`.
+
+`tools/list` lists the tools the key's scopes can run. A key with `read` only gets the read tools, without `mail`,
+`add_note` or the plan's writes, and a key without `read:revenue` also goes without `get_customers`,
+`get_subscriptions`, `get_apple_search_ads` and `get_app_store_sales`. A key with every scope gets all 39. A tool
+left out still answers a call, with an error that names the scope it needs. A legacy read key (`rtr_...`) gets every
+tool, because it can write notes with the site API key ([Older setup](#older-setup-two-keys)).
 
 | Tool | Edition | Route | Answers |
 | --- | --- | --- | --- |
@@ -797,6 +810,12 @@ Round 6 folded six tools into views. The old names answer one more release with 
 
 ### Errors
 
+Every tool checks each argument against its input schema before it calls a route, with the schema's own rules: a
+required argument, the type, an enum, a minimum and maximum, a length and a `YYYY-MM-DD` day that exists. `limit: 0`
+on `get_breakdown`, `limit: "ten"` on `get_customers` and `offset: -1` are refused, as are `from` after `to`, a day
+in the future and `filters` that is text or has an unknown key. The REST routes refuse the same values with `400`
+([API.md](API.md#read)). A number sent as text, such as `"50"`, counts as the number.
+
 Every tool refuses an argument it does not have. That includes the write tools `add_note`, `alert_rules`, `dashboards`
 and `mail`, in every action. The error names the argument and lists the ones the tool takes, as in "Unknown argument
 key. get_overview takes period, from, to, site." The plan's four write tools, `update_plan`, `update_tasks`,
@@ -828,7 +847,10 @@ and on a site with no data.
 
 Each tool answer is JSON, both as text and as `structuredContent`. An answer over 60,000 characters loses rows from
 its longest lists until it fits. A `trimmed` field then says what was cut and how to get the rest, usually a smaller
-`limit`, a shorter range or the next `offset`.
+`limit`, a shorter range or the next `offset`. A paged answer that was cut points its `next_offset` at the first row
+it left out: `get_customers` with `limit: 162` that keeps 81 rows answers `next_offset: 81`, so following
+`next_offset` reads every row. `mail`, which pages by cursor, asks again for as many rows as fit, so its
+`next_cursor` follows the last row it answers.
 
 An answer that a dashboard screen shows has `dashboard_url`: the screen with the same site, period and filters, on the
 tab that holds the rows. `get_breakdown` with `dim: "source"` links to the Overview's Referrer tab, `get_customers` to

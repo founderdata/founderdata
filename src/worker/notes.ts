@@ -166,7 +166,7 @@ function readNote(
   const ts = raw === undefined || raw === null || raw === '' ? now : parseTs(raw);
   if (ts === null) return { error: 'timestamp must be an ISO 8601 time or milliseconds' };
   // Ten years back to one day ahead: anything outside is a typo.
-  if (ts < now - 3650 * DAY || ts > now + DAY) return { error: 'timestamp is out of range' };
+  if (ts < now - 3650 * DAY || ts > now + DAY) return { error: 'timestamp is out of range: from 10 years ago to one day ahead of now' };
   const kind = b?.kind;
   if (kind !== undefined && kind !== null && kind !== '' && !CHANGE_KINDS.includes(kind as ChangeKind)) {
     return { error: `kind is one of ${CHANGE_KINDS.join(', ')}` };
@@ -196,7 +196,7 @@ function readNote(
     const end = given('ends_at') ? parseTs(b!.ends_at) : null;
     if (end === null) return { error: 'ends_at is required for kind outage: when the gap ended, as ISO 8601 or milliseconds' };
     if (end <= ts) return { error: 'ends_at must be after the timestamp' };
-    if (end > now + DAY) return { error: 'ends_at is out of range' };
+    if (end > now + DAY) return { error: 'ends_at is out of range: at most one day ahead of now' };
     if (end - ts > OUTAGE_MAX_DAYS * DAY) return { error: `An outage covers ${OUTAGE_MAX_DAYS} days at most` };
     annotation.ends_at = end;
     return { text, ts, annotation };
@@ -1098,7 +1098,9 @@ export const GROUP_SPAN_MS = 30 * DAY;
 /**
  * Notes whose impact window has closed and that nobody reviewed, oldest first, from the last DUE_LOOKBACK_DAYS days.
  * The window is `days` when given, else each note's own (window_days, 7 for a note from before migration 0066), plus
- * the days its data comes late (verdicts.ts WAIT_DAYS). Outage notes need no review. A group (several notes with one
+ * the days its data comes late (verdicts.ts WAIT_DAYS). Outage notes need no review, and neither do the notes the
+ * experiments write (actor experiments): their verdict is null and the experiment's own results judge them. actor
+ * experiments still lists them. A group (several notes with one
  * `group` key, such as locale copies) shows once, as its first note, and leaves once any of its notes is reviewed.
  * One query on the notes_site_time index; the rest is checked on those rows. `f.since` keeps only the notes created at or
  * after that time, plus the ones `f.ids` names (FounderData Pro's plan: the notes its tasks link, and the newer ones);
@@ -1118,6 +1120,7 @@ export async function dueNotes(
          AND (n.change_kind IS NULL OR n.change_kind != 'outage')
          AND n.ts + (COALESCE(?7, n.window_days, ?8) + ${WAIT_SQL}) * ${DAY} <= ?9
          AND (?4 IS NULL OR n.actor = ?4) AND (?5 IS NULL OR n.change_kind = ?5)
+         AND (?4 IS NOT NULL OR n.actor IS NULL OR n.actor != '${EXPERIMENT_ACTOR}')
          AND (?11 IS NULL OR (CASE WHEN n.created_at >= ?11 OR n.id IN (SELECT value FROM json_each(?12)) THEN 1 ELSE 0 END) != ?13)
          AND (n.group_key IS NULL OR NOT EXISTS (
            SELECT 1 FROM notes g WHERE g.site_id = n.site_id AND g.ts >= n.ts - ?10 AND g.ts <= n.ts + ?10 AND g.group_key = n.group_key AND g.id != n.id
@@ -1145,6 +1148,7 @@ export async function dueNotesOf(
          AND (n.change_kind IS NULL OR n.change_kind != 'outage')
          AND n.ts + (COALESCE(?7, n.window_days, ?8) + ${WAIT_SQL}) * ${DAY} <= ?9
          AND (?4 IS NULL OR n.actor = ?4) AND (?5 IS NULL OR n.change_kind = ?5)
+         AND (?4 IS NOT NULL OR n.actor IS NULL OR n.actor != '${EXPERIMENT_ACTOR}')
          AND (n.group_key IS NULL OR NOT EXISTS (
            SELECT 1 FROM notes g WHERE g.site_id = n.site_id AND g.ts >= n.ts - ?10 AND g.ts <= n.ts + ?10 AND g.group_key = n.group_key AND g.id != n.id
              AND (g.reviewed_at IS NOT NULL OR g.ts < n.ts OR (g.ts = n.ts AND g.id < n.id))))
