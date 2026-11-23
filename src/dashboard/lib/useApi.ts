@@ -55,3 +55,15 @@ export function useApi<T>(url: string | null, reloadKey = 0) {
     setData,
   };
 }
+
+/**
+ * useApi for a component that switches between views (a breakdown tab, a credit model): the previous answer stays on
+ * screen while a new period or filter loads for the same `view`, but never under another view's name. After a switch
+ * to a view with no answer yet, `data` is null, so the component shows its loading state instead of the old rows.
+ */
+export function useViewApi<T>(url: string | null, view: string, reloadKey = 0) {
+  const res = useApi<T>(url, reloadKey);
+  const owner = useRef<string | null>(null);
+  if (res.data !== null && !res.isStale) owner.current = view;
+  return owner.current === view ? res : { ...res, data: null, isStale: false };
+}

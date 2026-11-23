@@ -11,9 +11,10 @@ import { useChartNotes, useNoteImpacts } from '../components/ChartNotes';
 import { VisitorModal } from '../components/VisitorModal';
 import { isViewer, qs, type Overview, type Query, type Site } from '../lib/api';
 import { DashContext, useDash, type Dash } from '../lib/context';
-import { currencyDecimals, fmtDateTime, fmtMoney } from '../lib/format';
+import { currencyDecimals, fmtDateTime, fmtMoney, propLabel } from '../lib/format';
 import { Views } from '../lib/pages';
 import { useApi } from '../lib/useApi';
+import { usePathname } from '../lib/paths';
 import { useQueryState } from '../lib/useQueryState';
 import { isAppOnly } from '../lib/siteKind';
 import { SiteTimezoneNote } from '../components/ReportingTimezone';
@@ -25,16 +26,6 @@ import { closeVisitor as closeVisitorUrl, openVisitor as openVisitorUrl, useSear
 import { EmptyIcons, EmptyState } from '../components/ui/EmptyState';
 import { Segmented } from '../components/ui/Segmented';
 import { BREAKDOWN_CARDS, PLATFORM_CARD, type BreakdownTab } from '../../shared/dashboard-tabs';
-
-/**
- * A session property key as people read it: exp_paywall_copy becomes "Experiment paywall_copy". A copy of
- * propLabel in components/AppSection.tsx: importing that one would pull the whole App section into this chunk.
- */
-function propLabel(filterKey: string): string | null {
-  const key = /^prop:(.+)$/.exec(filterKey)?.[1];
-  if (!key) return null;
-  return key.startsWith('exp_') ? `Experiment ${key.slice(4)}` : `Property ${key}`;
-}
 
 const FILTER_LABELS: Record<string, { label: string; dim: string }> = {
   channel: { label: 'Channel', dim: 'channel' },
@@ -140,7 +131,10 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
       openVisitor,
     };
   }, [site, q, reloadKey, overview?.decimals, addFilter, openVisitor]);
-  useTitle(site && (view ? SECTION_LABELS[view] : 'Page not found'), site?.name);
+  // A view inside a section names itself in the tab: "People retention, ShipKit".
+  const pathname = usePathname();
+  const viewTitle = view === 'people' && /\/people\/retention\/?$/.test(pathname) ? 'People retention' : view ? SECTION_LABELS[view] : 'Page not found';
+  useTitle(site && viewTitle, site?.name);
 
   // A list from before a write (a site was just added) may not hold this site yet: wait for the fresh one.
   if (sites && !site && !sitesOutdated) {

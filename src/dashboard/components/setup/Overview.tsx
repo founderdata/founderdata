@@ -88,7 +88,7 @@ function nextStep(site: Site, d: SetupData, tiles: Tile[]): { title: string; tex
   const broken = tiles.find((x) => x.status?.tone === 'error');
   if (broken) return { title: `Fix ${broken.title}`, text: broken.status!.detail ?? broken.status!.label, href: `#${broken.id}`, cta: 'Open' };
   const install = tiles.find((x) => (x.id === 'tracker' || x.id === 'ios-sdk') && x.status?.tone !== 'ok');
-  if (install?.status?.label === 'Quiet') return { title: 'Check the tracker', text: `${install.status.detail}. Check that the script or SDK still runs.`, href: '#install', cta: 'Check' };
+  if (install?.status?.label === 'Quiet') return { title: 'Check the tracker', text: `${install.status.detail}. Check that the ${install.id === 'ios-sdk' ? 'SDK' : 'script'} still runs.`, href: '#install', cta: 'Check' };
   if (install) return { title: 'Install the tracker', text: 'Paste one tag, or let a coding agent add it.', href: '#install', cta: 'Install' };
   const pay = tiles.find((x) => x.title === 'Payments');
   if (pay && pay.status?.tone !== 'ok') return { title: 'Connect payments', text: 'Each sale then links to the visitor and source behind it.', href: '#payments', cta: 'Connect' };
@@ -137,7 +137,7 @@ export function OverviewGroup({ site }: { site: Site }) {
             </span>
             <div className="min-w-0 flex-1 basis-60">
               <div className="text-sm font-semibold text-ink">{next.title}</div>
-              <div className="truncate text-[13px] text-stone-500" title={next.text}>
+              <div className="text-[13px] text-stone-500">
                 {next.text}
               </div>
             </div>
@@ -161,7 +161,7 @@ export function OverviewGroup({ site }: { site: Site }) {
                   {x.status ? <StatusChip tone={x.status.tone}>{x.status.label}</StatusChip> : <Skeleton className="h-[22px] w-20 rounded-full" />}
                 </span>
                 <span className="mt-3 truncate text-sm font-semibold text-ink">{x.title}</span>
-                <span className="mt-0.5 line-clamp-2 min-h-5 text-[13px] text-stone-500" title={x.status?.detail}>
+                <span className="mt-0.5 min-h-5 text-[13px] text-stone-500">
                   {x.status ? (x.status.detail ?? ' ') : <Skeleton className="mt-1 h-3.5 w-28" />}
                 </span>
               </a>

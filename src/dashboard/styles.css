@@ -312,9 +312,14 @@
   .stat-strip > * { min-width: 0; border-right: 1px solid rgb(var(--stone-200) / 0.6); border-bottom: 1px solid rgb(var(--stone-200) / 0.6); }
   .stat-strip > :last-child:nth-child(odd) { grid-column: span 2; }
   @media (min-width: 1024px) {
-    .stat-strip { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
-    /* A short last row: its last tile takes the empty cells (StatStrip sets --last-span), so the grid never ends ragged. */
-    .stat-strip > :last-child:nth-child(odd), .stat-strip > :last-child { grid-column: span var(--last-span, 1); }
+    /* StatStrip sets --grid and --span (stripGrid). A short last row (data-tail tiles) shares the width evenly. */
+    .stat-strip { grid-template-columns: repeat(var(--grid, 4), minmax(0, 1fr)); }
+    .stat-strip > *, .stat-strip > :last-child:nth-child(odd) { grid-column: span var(--span, 1); }
+    .stat-strip[data-tail='1'] > :nth-last-child(-n + 1),
+    .stat-strip[data-tail='2'] > :nth-last-child(-n + 2),
+    .stat-strip[data-tail='3'] > :nth-last-child(-n + 3),
+    .stat-strip[data-tail='4'] > :nth-last-child(-n + 4),
+    .stat-strip[data-tail='5'] > :nth-last-child(-n + 5) { grid-column: span var(--tail-span, 1); }
   }
 
   .btn {
@@ -380,7 +385,8 @@
 
   .kbd { @apply inline-flex h-5 min-w-[20px] items-center justify-center rounded-[5px] border border-stone-200 bg-stone-50 px-1 font-sans text-[11px] font-medium text-stone-400; box-shadow: inset 0 -1px 0 rgb(var(--stone-200)); }
   .dark .kbd { border-color: rgb(255 255 255 / 0.09); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.35); }
-  .code { @apply block overflow-x-auto whitespace-pre rounded-xl bg-[#141518] p-4 font-mono text-[13px] leading-relaxed text-[#f2f2f0]; }
+  /* No ligatures: a font that joins "--" into one long dash makes "--mail" read as "— mail". */
+  .code { @apply block overflow-x-auto whitespace-pre rounded-xl bg-[#141518] p-4 font-mono text-[13px] leading-relaxed text-[#f2f2f0]; font-variant-ligatures: none; }
   /* Code stays a dark block in both themes; in dark it sinks below the card with a hairline edge. */
   .dark .code { @apply bg-[#07080a] ring-1 ring-inset ring-[#ffffff12]; }
 

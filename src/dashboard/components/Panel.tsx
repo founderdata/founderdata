@@ -7,7 +7,7 @@ import { useDash } from '../lib/context';
 import { countryName, fmtNumber, fmtPct, languageName } from '../lib/format';
 import { navigate } from '../lib/nav';
 import { rowActions, type RowAction } from '../lib/rowActions';
-import { useApi } from '../lib/useApi';
+import { useViewApi } from '../lib/useApi';
 import { useUrlTab } from '../lib/urlState';
 import { BrowserIcon, ChannelIcon, DeviceIcon, Favicon, Flag, Glyph, OSIcon, PlatformIcon, SourceIcon } from './Icons';
 import { AsaName } from './AsaNameSlot';
@@ -205,11 +205,15 @@ function AnswersLine({ rows }: { rows: BreakdownRow[] }) {
 
 type Sort = 'visitors' | 'customers' | 'conversion' | 'revenue' | 'perVisitor';
 
-/** The number columns of a panel: their header and each row use the same widths, so the numbers line up. */
-const COL = { visitors: 'w-[64px]', customers: 'w-[76px]', conversion: 'w-[80px]', revenue: 'w-[76px]', perVisitor: 'w-[84px]' } as const;
+/**
+ * The number columns of a panel: their header and each row use the same widths, so the numbers line up. Each width
+ * holds its label with the sort arrow's slot and leaves at least 7 px before the label to its left.
+ */
+const COL = { visitors: 'w-[68px]', customers: 'w-[82px]', conversion: 'w-[86px]', revenue: 'w-[82px]', perVisitor: 'w-[78px]' } as const;
 /**
  * Tabs that answer "which source brings paying customers": they add Customers, Conversion and Per visitor columns.
- * Those three show from 1280 px wide, where the card has room; narrower, only the one the rows are sorted by stays.
+ * Customers and Conversion show from 1280 px wide and Per visitor from 1536, so a label such as "Organic Search" keeps
+ * its width; narrower, only the column the rows are sorted by stays. The hover card and "Show all" list every column.
  */
 const PAYING_DIMS = new Set(['channel', 'source', 'campaign', 'utm_source', 'utm_medium', 'keyword']);
 const EXTRA_COLS: ReadonlySet<Sort> = new Set(['customers', 'conversion']);
@@ -220,8 +224,9 @@ export function panelColumns(dim: string, noPay: boolean): Sort[] {
   if (PAYING_DIMS.has(dim)) return ['visitors', 'customers', 'conversion', 'revenue', 'perVisitor'];
   return ['visitors', 'revenue'];
 }
-/** A column that only fits on a wide card: hidden under 1280 px unless the rows are sorted by it. */
-const narrowHide = (c: Sort, cols: Sort[], sort: Sort) => (cols.length > 3 && c !== sort && (EXTRA_COLS.has(c) || c === 'perVisitor') ? 'max-xl:hidden' : '');
+/** A column that only fits on a wide card: hidden under 1280 px (Per visitor under 1536) unless the rows are sorted by it. */
+const narrowHide = (c: Sort, cols: Sort[], sort: Sort) =>
+  cols.length <= 3 || c === sort ? '' : EXTRA_COLS.has(c) ? 'max-xl:hidden' : c === 'perVisitor' ? 'max-2xl:hidden' : '';
 /** The Heard about tab counts people who answered, under a wider header. Rows keep COL: both align on the right. */
 const colW = (c: Sort, dim: string) => (c === 'visitors' && dim === 'heard_about' ? 'w-[136px]' : COL[c]);
 /** Under this many answers a row's share moves a lot with one more answer (the dot beside its count). */
@@ -265,7 +270,12 @@ function Columns({ cols, sort, onSort, dim, earns, ownLine }: { cols: Sort[]; so
           <>
             {m.swatch && <span className={`shrink-0 ${m.swatch} ${quiet ? 'opacity-40' : ''}`} aria-hidden="true" />}
             <span className={sort === c ? 'text-ink' : quiet ? 'text-stone-300' : ''}>{m.label}</span>
-            {onSort && sort === c && <span className="text-ink" aria-hidden="true">↓</span>}
+            {/* Every sortable label keeps the arrow's slot, so the label that gains the arrow does not grow into its neighbour. */}
+            {onSort && (
+              <span className={`-ml-0.5 w-2.5 text-center ${sort === c ? 'text-ink' : 'invisible'}`} aria-hidden="true">
+                ↓
+              </span>
+            )}
           </>
         );
         return onSort ? (
@@ -513,7 +523,8 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
   const hasModel = !noPay && FIRST_TOUCH_DIMS.has(tab.dim);
   const model: Model = hasModel ? modelPick : 'last';
   const params = { dim: tab.dim, ...(model === 'first' ? { model } : {}) };
-  const { data, loading, error } = useApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, params)}`, reloadKey);
+  // A tab switch shows skeleton rows until its answer lands, never the previous tab's rows under this tab's name.
+  const { data, loading, error } = useViewApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, params)}`, `${tab.dim}:${model}`, reloadKey);
   // Revenue per visitor answers "which page brings money" on entry pages, where each visit has one.
   const cols = panelColumns(tab.dim, noPay);
   // Five columns need the card's full width: their headers sit on a line of their own under the tabs.

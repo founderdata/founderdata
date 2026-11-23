@@ -56,7 +56,7 @@ export function CopyField({ value, label, mono = true }: { value: string; label?
           aria-labelledby={label ? id : undefined}
           aria-label={label ? undefined : 'Value to copy'}
           tabIndex={0}
-          className={`input min-h-9 min-w-0 select-all whitespace-pre-wrap py-1.5 text-[13px] leading-5 [overflow-wrap:break-word] ${mono ? 'font-mono' : ''}`}
+          className={`input min-h-9 min-w-0 select-all whitespace-pre-wrap py-1.5 text-[13px] leading-5 [overflow-wrap:break-word] ${mono ? 'font-mono [font-variant-ligatures:none]' : ''}`}
         >
           <Breakable text={value} />
         </div>

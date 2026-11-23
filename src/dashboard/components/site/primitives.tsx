@@ -93,6 +93,7 @@ interface TableShape {
   align: Align[] | null;
   head: ReactNode[];
   stack: number[];
+  stackTablet: number[];
 }
 const TableContext = createContext<TableShape | null>(null);
 const alignOf = (align: Align[] | null | undefined, i: number): Align => align?.[i] ?? (i ? 'right' : 'left');
@@ -105,13 +106,15 @@ const alignOf = (align: Align[] | null | undefined, i: number): Align => align?.
  * On a phone (under 640 px) a wide table keeps its answer columns and moves the rest under the row's label: list
  * those columns' indexes in `stack`, and each row shows them as "Header value" pairs on a second line. Whatever
  * still does not fit scrolls sideways with the first column pinned and the hidden edge faded (ui/ScrollX). `label`
- * names the table for screen readers when it scrolls.
+ * names the table for screen readers when it scrolls. `stackTablet` does the same from 640 to 1023 px, for a table
+ * too wide for a tablet: list the columns that move to the second line there (a phone still uses `stack`).
  */
 export function Table({
   head,
   children,
   align,
   stack = [],
+  stackTablet = [],
   label,
   sorted,
 }: {
@@ -119,18 +122,19 @@ export function Table({
   children: ReactNode;
   align?: Align[];
   stack?: number[];
+  stackTablet?: number[];
   label?: string;
   /** The column the rows are sorted by, for its header's aria-sort. */
   sorted?: { col: number; dir: 'ascending' | 'descending' };
 }) {
   return (
-    <TableContext.Provider value={{ align: align ?? null, head, stack }}>
+    <TableContext.Provider value={{ align: align ?? null, head, stack, stackTablet }}>
       <ScrollX sticky label={label ?? (typeof head[0] === 'string' && head[0] ? `${head[0]} table` : 'Table')}>
         <table className="fd-table w-full text-[13px]">
           <thead>
             <tr className="text-left text-xs text-stone-400">
               {head.map((h, i) => (
-                <th key={i} aria-sort={sorted?.col === i ? sorted.dir : undefined} className={`h-9 whitespace-nowrap font-medium ${alignOf(align, i) === 'right' ? 'pl-3 pr-2 text-right' : i ? 'px-3' : 'pl-2'} ${stack.includes(i) ? 'max-sm:hidden' : ''}`}>
+                <th key={i} aria-sort={sorted?.col === i ? sorted.dir : undefined} className={`h-9 whitespace-nowrap font-medium ${alignOf(align, i) === 'right' ? 'pl-3 pr-2 text-right' : i ? 'px-3' : 'pl-2'} ${stack.includes(i) ? 'max-sm:hidden' : ''} ${stackTablet.includes(i) ? 'sm:max-lg:hidden' : ''}`}>
                   {h}
                 </th>
               ))}
@@ -147,11 +151,11 @@ export function Table({
  * The second line a phone shows under a row's label: each stacked column as its header and value. Columns whose
  * cell is `false` are left out, and an empty cell shows a dash, as in the table.
  */
-export function StackedCells({ head, cells, stack }: { head: ReactNode[]; cells: ReactNode[]; stack: number[] }) {
+export function StackedCells({ head, cells, stack, tablet = false }: { head: ReactNode[]; cells: ReactNode[]; stack: number[]; tablet?: boolean }) {
   const shown = stack.filter((i) => i < cells.length && cells[i] !== false);
   if (!shown.length) return null;
   return (
-    <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 whitespace-normal text-xs font-normal text-stone-500 sm:hidden">
+    <div className={`mt-0.5 flex-wrap gap-x-3 gap-y-0.5 whitespace-normal text-xs font-normal text-stone-500 ${tablet ? 'hidden sm:max-lg:flex' : 'flex sm:hidden'}`}>
       {shown.map((i) => {
         const c = cells[i];
         const empty = c === null || c === undefined || c === '';
@@ -191,6 +195,7 @@ export function Num({ value, format = (n: number) => n.toLocaleString('en'), tit
 export function Row({ cells, onClick, title, className = '' }: { cells: ReactNode[]; onClick?: () => void; title?: string; className?: string }) {
   const shape = useContext(TableContext);
   const stack = shape?.stack ?? [];
+  const stackTablet = shape?.stackTablet ?? [];
   return (
     <tr
       className={`border-t border-stone-200/60 transition-colors duration-fast hover:bg-stone-50 ${onClick ? 'cursor-pointer focus-visible:bg-stone-50' : ''} ${className}`}
@@ -203,7 +208,7 @@ export function Row({ cells, onClick, title, className = '' }: { cells: ReactNod
         const empty = c === null || c === undefined || c === '';
         const zero = c === 0 || c === '0';
         const right = alignOf(shape?.align, i) === 'right';
-        const hide = stack.includes(i) ? 'max-sm:hidden' : '';
+        const hide = `${stack.includes(i) ? 'max-sm:hidden' : ''} ${stackTablet.includes(i) ? 'sm:max-lg:hidden' : ''}`;
         if (i === 0) {
           // The label truncates at 280 px on a wide screen. On a phone it wraps between words, and a path or id wraps
           // after "/" or "_" (ui/Breakable), so a long step or source name stays readable and never splits a word.
@@ -211,6 +216,7 @@ export function Row({ cells, onClick, title, className = '' }: { cells: ReactNod
             <td key={i} className={`h-10 py-1.5 pl-2 ${zero ? 'text-stone-400' : ''}`}>
               <div className="max-w-[280px] max-sm:max-w-[60vw] max-sm:[overflow-wrap:break-word] sm:truncate">{empty ? <NoValue /> : typeof c === 'string' ? <Breakable text={c} /> : c}</div>
               {shape && <StackedCells head={shape.head} cells={cells} stack={stack} />}
+              {shape && <StackedCells head={shape.head} cells={cells} stack={stackTablet} tablet />}
             </td>
           );
         }

@@ -274,6 +274,19 @@ describe('privacy: favicon fetcher', () => {
     }) as typeof fetch;
     expect(await findIcon('acme.dev', fetchFn)).toBeNull();
   });
+
+  it('marks a failed or 5xx fetch, so the route answers 503 and caches no miss', async () => {
+    const down = { failed: false };
+    expect(await findIcon('acme.dev', (async () => { throw new Error('timeout'); }) as unknown as typeof fetch, down)).toBeNull();
+    expect(down.failed).toBe(true);
+    const busy = { failed: false };
+    expect(await findIcon('acme.dev', (async () => new Response(null, { status: 503 })) as unknown as typeof fetch, busy)).toBeNull();
+    expect(busy.failed).toBe(true);
+    // A plain 404 is a real miss.
+    const gone = { failed: false };
+    expect(await findIcon('acme.dev', (async () => new Response(null, { status: 404 })) as unknown as typeof fetch, gone)).toBeNull();
+    expect(gone.failed).toBe(false);
+  });
 });
 
 describe('privacy: retention, site delete and the visitor salt', () => {

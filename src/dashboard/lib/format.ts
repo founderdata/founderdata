@@ -60,6 +60,35 @@ export function fmtPct(n: number, digits = 0): string {
   return `${v < 1 && v > 0 && digits === 0 ? v.toFixed(2) : v.toFixed(digits)}%`;
 }
 
+/**
+ * A key the app or site sent (a session property, a goal, a reason) as people read it: "user_state" becomes "User
+ * state", "exp_paywall" "Experiment paywall", "purchase_cancelled" "Purchase cancelled". Short all-caps words keep
+ * their case ("ASA_source" becomes "ASA source"). Show the raw key in a tooltip beside it.
+ */
+export function keyLabel(key: string): string {
+  const words = key
+    .replace(/^exp_/, 'experiment_')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[_\s.-]+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 1 && /^[A-Z0-9]+$/.test(w) ? w : w.toLowerCase()));
+  if (!words.length) return key;
+  const text = words.join(' ');
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+/** keyLabel inside a sentence: "By user state", while "ASA source" keeps its capitals. */
+export function keyLabelInline(key: string): string {
+  const l = keyLabel(key);
+  return /^[A-Z][a-z]/.test(l) ? l[0].toLowerCase() + l.slice(1) : l;
+}
+
+/** A session property filter key ("prop:user_state") as people read it, or null for another key. */
+export function propLabel(filterKey: string): string | null {
+  const key = /^prop:(.+)$/.exec(filterKey)?.[1];
+  return key ? keyLabel(key) : null;
+}
+
 export function fmtDuration(ms: number): string {
   const s = Math.round(ms / 1000);
   if (s < 60) return `${s}s`;

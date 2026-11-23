@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { Row, Table } from '../src/dashboard/components/site/primitives';
 import { breakParts } from '../src/dashboard/components/ui/Breakable';
 import { canPin, STICKY_MAX_SHARE } from '../src/dashboard/components/ui/ScrollX';
-import { lastSpan } from '../src/dashboard/components/ui/StatTile';
+import { stripGrid } from '../src/dashboard/components/ui/StatTile';
 import { bucketLabel } from '../src/dashboard/lib/format';
 
 const read = (p: string) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
@@ -54,11 +54,12 @@ describe('words that wrap', () => {
 });
 
 describe('cards', () => {
-  it('ends a ragged stat strip with a tile that fills the row', () => {
-    expect(lastSpan(7, 4)).toBe(2);
-    expect(lastSpan(8, 4)).toBe(1);
-    expect(lastSpan(5, 4)).toBe(4);
-    expect(lastSpan(6, 6)).toBe(1);
+  it('ends a ragged stat strip with a row that fills the width', () => {
+    // Round 3: the short last row shares the width evenly instead of one wide tile (tables-r3.test.ts).
+    expect(stripGrid(7, 4)).toEqual({ grid: 12, span: 3, tail: 3, tailSpan: 4 });
+    expect(stripGrid(8, 4).tail).toBe(0);
+    expect(stripGrid(5, 4)).toEqual({ grid: 4, span: 1, tail: 1, tailSpan: 4 });
+    expect(stripGrid(6, 6)).toEqual({ grid: 6, span: 1, tail: 0, tailSpan: 1 });
   });
 
   it('labels months with an apostrophe year so they never read as a day', () => {
@@ -80,7 +81,7 @@ describe('cards', () => {
 
   it('keeps a clickable stat tile free of nested buttons', () => {
     const src = read('src/dashboard/components/ui/StatTile.tsx');
-    const tile = src.slice(src.indexOf('if (!onClick)'), src.indexOf('export function lastSpan'));
+    const tile = src.slice(src.indexOf('if (!onClick)'), src.indexOf('export function stripGrid'));
     expect(tile).toMatch(/<button[^>]*\/>/);
     expect(tile).not.toMatch(/<button[^/]*>\s*\{body\}/);
   });

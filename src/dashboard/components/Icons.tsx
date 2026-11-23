@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { domainForSource } from '../../shared/sources';
 import { flag } from '../lib/format';
 
@@ -12,8 +12,22 @@ function iconHost(domain: string): string {
  * sends a tracked or referring domain to anyone else. A 404 shows the fallback: a monochrome glyph, never an emoji.
  */
 export function Favicon({ domain, size = 18, fallback }: { domain?: string | null; size?: number; fallback?: ReactNode }) {
-  const [broken, setBroken] = useState(false);
+  // Failed loads: after the first the glyph shows and the icon is asked once more 3 s later (the Worker answers a
+  // timed-out fetch with an uncached 503), so a slow moment does not leave one row with a glyph beside rows with logos.
+  const [fails, setFails] = useState(0);
+  useEffect(() => {
+    if (fails !== 1) return;
+    const t = setTimeout(() => setFails(2), 3000);
+    return () => clearTimeout(t);
+  }, [fails]);
   const host = domain ? iconHost(domain) : '';
+  // Another domain starts over.
+  const [failedHost, setFailedHost] = useState(host);
+  if (failedHost !== host) {
+    setFailedHost(host);
+    setFails(0);
+  }
+  const broken = fails === 1 || fails > 2;
   // An app-only site's placeholder domain (.invalid) and the reserved example domains (RFC 2606, the demo data) have no
   // icon to fetch, so they ask nothing and leave no 404 in the console.
   if (!host || broken || host.endsWith('.invalid') || /(^|\.)example\.(com|net|org)$/.test(host)) {
@@ -30,8 +44,9 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
       height={size}
       className="shrink-0 rounded"
       alt=""
+      key={fails}
       loading="lazy"
-      onError={() => setBroken(true)}
+      onError={() => setFails((f) => f + 1)}
     />
   );
 }

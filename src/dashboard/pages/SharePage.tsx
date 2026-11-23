@@ -28,7 +28,7 @@ import {
 } from '../components/ui';
 import { api, type BreakdownRow, type Overview } from '../lib/api';
 import { bucketLabel, fmtDuration, fmtMoney, fmtNumber, fmtPct } from '../lib/format';
-import { useApi } from '../lib/useApi';
+import { useApi, useViewApi } from '../lib/useApi';
 import { useTitle } from '../lib/title';
 
 /** GET /api/share/:token (src/worker/share.ts). */
@@ -82,7 +82,8 @@ const change = (cur: number, prev: number | undefined) => (prev ? (cur - prev) /
 function SharePanel({ token, period, tabs, money }: { token: string; period: string; tabs: { label: string; dim: string }[]; money: Money | null }) {
   const [dim, setDim] = useState(tabs[0].dim);
   const [all, setAll] = useState(false);
-  const { data, error, loading } = useApi<BreakdownRow[]>(`/api/share/${token}/breakdown?dim=${dim}&period=${period}`);
+  // A tab switch shows skeleton rows until its answer lands, never the previous tab's rows.
+  const { data, error, loading } = useViewApi<BreakdownRow[]>(`/api/share/${token}/breakdown?dim=${dim}&period=${period}`, dim);
   const rows = useMemo(() => [...(data ?? [])].sort((a, b) => b.visitors - a.visitors), [data]);
   const max = Math.max(1, ...rows.map((r) => r.visitors));
   // A view where no row earned anything shows no revenue column.

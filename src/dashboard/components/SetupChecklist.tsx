@@ -58,7 +58,7 @@ function RowView({ row, reload, lead }: { row: Row; reload: () => void; lead?: b
     <li className={lead ? 'card-inset px-3.5 py-2.5' : look ? 'card-inset px-3.5 py-2.5' : 'py-0.5'}>
       <button type="button" className="flex w-full items-center gap-2.5 rounded-lg py-1.5 text-left max-sm:min-h-10" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)}>
         <StatusChip tone={b.tone}>{b.text}</StatusChip>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+        <span className="min-w-0 flex-1 text-sm font-medium text-ink [overflow-wrap:anywhere]">
           {row.label}
           {row.site && <span className="font-normal text-stone-500"> · {row.site.name}</span>}
         </span>
@@ -68,11 +68,10 @@ function RowView({ row, reload, lead }: { row: Row; reload: () => void; lead?: b
       </button>
       {look && (
         <div className="-mt-0.5 space-y-0.5 text-[13px]">
-          <p className={`text-stone-500 ${open ? '' : 'truncate'}`} title={open ? undefined : row.detail}>
-            {row.detail}
-          </p>
+          {/* Status text wraps: a line cut at "..." hides the part that says what to do. */}
+          <p className="text-stone-500">{row.detail}</p>
           {row.next && (
-            <p className={`text-stone-400 ${open ? '' : 'truncate'}`} title={open ? undefined : row.next}>
+            <p className="text-stone-500">
               Next: {row.next}
             </p>
           )}

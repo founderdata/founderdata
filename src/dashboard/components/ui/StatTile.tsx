@@ -126,27 +126,44 @@ export function StatTile({
   );
 }
 
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+/**
+ * The strip's grid from lg up. A short last row shares the full width evenly, so the strip never ends in an empty-looking
+ * cell: 7 tiles in 4 columns lay out on 12 grid columns, the first row 3 each, the last 3 tiles 4 each. `tail` is the
+ * number of tiles in that short row (0 when every row is full).
+ */
+export function stripGrid(n: number, cols: number): { grid: number; span: number; tail: number; tailSpan: number } {
+  const tail = n % cols;
+  if (!tail) return { grid: cols, span: 1, tail: 0, tailSpan: 1 };
+  const grid = (cols * tail) / gcd(cols, tail);
+  return { grid, span: grid / cols, tail, tailSpan: grid / tail };
+}
+
 /**
  * Stat tiles in one card, one row from lg up with a hairline between tiles, two columns on phones and tablets (an odd
- * last tile spans both), every tile as tall as the tallest. Children are `StatTile`s, direct children.
+ * last tile spans both), every tile as tall as the tallest. A short last row shares the width evenly (stripGrid).
+ * Children are `StatTile`s, direct children.
  *
  * `columns` sets the tiles per row from lg up (default: all of them up to 6, else half, rounded up). `flat` drops the
  * card, for a strip inside a card that goes on below it (a chart); the strip then keeps a hairline under itself.
  * `label` names the group for screen readers.
  */
-/** How many columns the last tile spans so the last row is full: 7 tiles in 4 columns end with a tile 2 wide. */
-export function lastSpan(n: number, cols: number): number {
-  const left = n % cols;
-  return left === 0 ? 1 : cols - left + 1;
-}
-
 export function StatStrip({ children, columns, flat = false, label, className = '' }: { children: ReactNode; columns?: number; flat?: boolean; label?: string; className?: string }) {
   const items = Children.toArray(children);
   const n = items.length;
   const cols = columns ?? (n <= 6 ? Math.max(1, n) : Math.ceil(n / 2));
+  const g = stripGrid(n, cols);
   return (
     <div className={`overflow-hidden ${flat ? '' : 'card'} ${className}`}>
-      <div role={label ? 'group' : undefined} aria-label={label} data-flat={flat || undefined} className="stat-strip" style={{ ['--cols' as string]: cols, ['--last-span' as string]: lastSpan(n, cols) }}>
+      <div
+        role={label ? 'group' : undefined}
+        aria-label={label}
+        data-flat={flat || undefined}
+        data-tail={g.tail || undefined}
+        className="stat-strip"
+        style={{ ['--grid' as string]: g.grid, ['--span' as string]: g.span, ['--tail-span' as string]: g.tailSpan }}
+      >
         <InStrip.Provider value>{items}</InStrip.Provider>
       </div>
     </div>
