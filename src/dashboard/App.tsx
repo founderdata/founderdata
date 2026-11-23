@@ -1,6 +1,10 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { RouteFallback, type FallbackKind } from './components/ui/RouteFallback';
+import { CONTENT_ID } from './components/ui/StickyBar';
+import { EmptyIcons, EmptyState } from './components/ui/EmptyState';
+import { HomeLink } from './components/Logo';
 import { api, setRole } from './lib/api';
+import { clearCache } from './lib/cache';
 import { checkSession, isPublicPath } from './lib/boot';
 import { afterRoute, navigate } from './lib/nav';
 import { Pages, Palette } from './lib/pages';
@@ -60,6 +64,8 @@ export function App() {
 
   // A new page starts at the top; back and forward return to where you were.
   useLayoutEffect(() => {
+    // /drop-off opens Drop-off (lib/routes.ts); the address bar then shows the page's own address.
+    if (/^\/site\/[\w-]+\/drop-off\/?$/.test(path)) window.history.replaceState(window.history.state, '', `${path.replace(/drop-off\/?$/, 'dropoff')}${window.location.search}`);
     afterRoute();
   }, [path]);
   useEffect(() => {
@@ -75,9 +81,23 @@ export function App() {
   // The skeleton of the page being opened holds the screen until the session check answers.
   const route = matchRoute(path);
   if (auth === null) return <RouteFallback kind={kindOf(route)} />;
-  if (!auth) return <Page kind="login"><Pages.Login onLogin={check} team={team} /></Page>;
+  if (!auth)
+    return (
+      <Page kind="login">
+        <Pages.Login
+          onLogin={() => {
+            // Answers and requests from before the login were made without a session (a 401, or one on its way to
+            // being one): drop them, so the page that opens next asks again with the session.
+            clearCache();
+            return check();
+          }}
+          team={team}
+        />
+      </Page>
+    );
   return (
     <>
+      <SkipLink />
       <Page kind={kindOf(route)}>
         <Routes path={path} />
       </Page>
@@ -86,12 +106,66 @@ export function App() {
   );
 }
 
+/**
+ * The first Tab stop on every signed-in page: it moves focus past the header (logo, site switcher, period, the
+ * section row) to the page's content. Hidden until it has focus.
+ */
+function SkipLink() {
+  return (
+    <a
+      href={`#${CONTENT_ID}`}
+      className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-[10px] focus:bg-ink focus:px-3.5 focus:py-2.5 focus:text-[13px] focus:font-medium focus:text-white focus:shadow-overlay"
+      onClick={(e) => {
+        // Focus moves without touching the address: a #hash would mean a Settings card to the Settings page.
+        e.preventDefault();
+        const to = document.getElementById(CONTENT_ID) ?? document.querySelector<HTMLElement>('main');
+        if (!to) return;
+        if (!to.hasAttribute('tabindex')) to.setAttribute('tabindex', '-1');
+        to.focus();
+      }}
+    >
+      Skip to content
+    </a>
+  );
+}
+
+/** Every page sits in the one `main` landmark; the pages' own wrappers are plain elements. */
 function Page({ kind, children }: { kind: FallbackKind; children: ReactNode }) {
   const path = usePath();
   return (
-    <RouteBoundary path={path}>
-      <Suspense fallback={<RouteFallback kind={kind} />}>{children}</Suspense>
-    </RouteBoundary>
+    <main>
+      <RouteBoundary path={path}>
+        <Suspense fallback={<RouteFallback kind={kind} />}>{children}</Suspense>
+      </RouteBoundary>
+    </main>
+  );
+}
+
+/** An address under /site/<id>/ that no section has. */
+function NotFound({ siteId }: { siteId: string }) {
+  return (
+    <div className="mx-auto max-w-xl px-4 py-5 sm:py-10">
+      <HomeLink />
+      <h1 className="sr-only">Page not found</h1>
+      <div className="card mt-10">
+        <EmptyState
+          icon={EmptyIcons.search}
+          title="There is no page at this address"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <button className="btn-dark" onClick={() => navigate(`/site/${siteId}`)}>
+                Open the overview
+              </button>
+              <button className="btn" onClick={() => navigate('/')}>
+                All sites and apps
+              </button>
+            </div>
+          }
+        >
+          <span className="break-all">{window.location.pathname}</span> is not a page of this site. The link may have a typo, or the page moved.
+        </EmptyState>
+      </div>
+    </div>
   );
 }
 
@@ -116,6 +190,8 @@ function Routes({ path }: { path: string }) {
       return <Pages.Settings key={route.siteId} siteId={route.siteId} />;
     case 'dashboard':
       return <Pages.Dashboard key={route.siteId} siteId={route.siteId} view={route.view} />;
+    case 'notFound':
+      return <NotFound siteId={route.siteId} />;
     default:
       return <Pages.Home />;
   }

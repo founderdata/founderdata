@@ -92,7 +92,7 @@ export function Live() {
       ) : live.status === 'error' && !data ? (
         <Notice title="Live data did not load" body="The page asks again on its own, less often after each miss." retry={live.refresh} demo />
       ) : (
-        <main className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-4 px-4 pb-5 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(270px,1fr)_minmax(0,2.1fr)_minmax(300px,1.15fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:pb-8 lg:[grid-template-areas:'hero_globe_feed'_'side_globe_feed'] 2xl:gap-8">
+        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-4 px-4 pb-5 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(270px,1fr)_minmax(0,2.1fr)_minmax(300px,1.15fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:pb-8 lg:[grid-template-areas:'hero_globe_feed'_'side_globe_feed'] 2xl:gap-8">
           <section className="lg:[grid-area:hero]">
             <Hero data={data} loading={live.status === 'loading'} span={span} visitors={visitors} count={count} />
           </section>
@@ -106,7 +106,7 @@ export function Live() {
           <section className="flex flex-col lg:min-h-0 lg:[grid-area:feed]">
             <Feed data={data} span={span} visitors={visitors} count={count} hover={hover} setHover={setHover} />
           </section>
-        </main>
+        </div>
       )}
     </div>
   );
@@ -176,7 +176,7 @@ function Header({ live, root, span, setSpan }: { live: ReturnType<typeof useLive
 
 function Notice({ title, body, retry, demo }: { title: string; body: string; retry?: () => void; demo?: boolean }) {
   return (
-    <main className="grid flex-1 place-items-center px-6 pb-16">
+    <div className="grid flex-1 place-items-center px-6 pb-16">
       <div className="max-w-md text-center">
         <div className="text-[22px] font-semibold tracking-tight">{title}</div>
         <p className="mt-2 text-[14px] leading-relaxed text-stone-500">{body}</p>
@@ -193,7 +193,7 @@ function Notice({ title, body, retry, demo }: { title: string; body: string; ret
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 

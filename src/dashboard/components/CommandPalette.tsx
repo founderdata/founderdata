@@ -7,14 +7,59 @@ import { setThemePref } from '../lib/theme';
 import { useApi } from '../lib/useApi';
 import { SiteIcon } from './Icons';
 import { PERIODS } from './Toolbar';
+import { CARDS, GROUPS } from './setup/status';
 
 interface Item {
   id: string;
   group: string;
   label: string;
   hint?: string;
+  /** More words the row answers to, beyond its label: "api key" finds Agents and API. */
+  keywords?: string;
   icon?: ReactNode;
   run: () => void;
+}
+
+/** Words people type for a Settings group that its name and cards do not say. */
+const SETTINGS_WORDS: Record<string, string> = {
+  install: 'script tag tracker snippet sdk code',
+  site: 'name domain timezone currency goal',
+  payments: 'revenue provider webhook',
+  'agents-api': 'api key keys token mcp claude cursor codex agent',
+  alerts: 'alert rules webhook push phone notify',
+  sharing: 'share link team invite viewer login teammate',
+  privacy: 'erase gdpr data write cap retention recordings',
+  danger: 'delete remove site',
+  imports: 'import history datafast plausible csv',
+  product: 'version update release changelog',
+};
+
+const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * How well a row answers the typed text, best first, or -1 for no match: the label starts with it (0); every typed
+ * word starts a word of the label (1); the label contains it (2, from 3 letters); every typed word starts a word of the
+ * label, hint or keywords (3); the group's name contains it (4, from 3 letters). Exported for the tests.
+ */
+export function rankItem(i: Pick<Item, 'label' | 'hint' | 'keywords' | 'group'>, needle: string): number {
+  const l = i.label.toLowerCase();
+  if (!needle) return 0;
+  if (l.startsWith(needle)) return 0;
+  const parts = words(needle);
+  if (!parts.length) return -1;
+  const own = words(i.label);
+  if (parts.every((p) => own.some((w) => w.startsWith(p)))) return 1;
+  if (needle.length >= 3 && l.includes(needle)) return 2;
+  const more = [...own, ...words(`${i.hint ?? ''} ${i.keywords ?? ''}`)];
+  if (parts.every((p) => more.some((w) => w.startsWith(p)))) return 3;
+  if (needle.length >= 3 && i.group.toLowerCase().includes(needle)) return 4;
+  return -1;
+}
+
+/** Opens a Settings group; the Settings page reads the hash when it opens, and listens for it while it is open. */
+function openSettings(siteId: string, group: string) {
+  navigate(`/site/${siteId}/settings#${group}`);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
 const glyph = (d: string) => (
@@ -29,6 +74,8 @@ const GROUP_ICON: Record<string, ReactNode> = {
   Theme: glyph('M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z'),
 };
 const SECTION_ICON = glyph('M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z');
+const SETTINGS_ICON = glyph('M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6');
+const PERSON_ICON = glyph('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.8 20c1.3-3.2 4-4.8 7.2-4.8s5.9 1.6 7.2 4.8');
 
 /** The label with the typed text in bold, so the eye finds why a row matched. */
 function Marked({ text, needle }: { text: string; needle: string }) {
@@ -114,6 +161,19 @@ export function CommandPalette() {
     if (onData) for (const p of PERIODS) out.push({ id: `p-${p.value}`, group: 'Period', label: p.label, run: () => setPeriod(p.value) });
     out.push({ id: 'go-home', group: 'Go to', label: 'All sites and apps', run: () => navigate('/') });
     if (current) out.push({ id: 'go-settings', group: 'Go to', label: `${current.name} settings and install`, run: () => navigate(`/site/${current.id}/settings`) });
+    // Every Settings group, for the site in view (or the only site). Card names count as words: "stripe" finds Payments.
+    const target = current ?? (sites?.length === 1 ? sites[0] : undefined);
+    if (target && !isViewer())
+      for (const g of GROUPS)
+        out.push({
+          id: `set-${g.id}`,
+          group: `${target.name} settings`,
+          label: g.label,
+          hint: current ? undefined : target.name,
+          keywords: `settings ${CARDS.filter((c) => c.group === g.id).map((c) => c.title).join(' ')} ${SETTINGS_WORDS[g.id] ?? ''}`,
+          icon: SETTINGS_ICON,
+          run: () => openSettings(target.id, g.id),
+        });
     if (!isViewer()) out.push({ id: 'go-alerts', group: 'Go to', label: 'Notifications and alerts', run: () => navigate('/notifications') });
     out.push({ id: 'go-apps', group: 'Go to', label: 'Connected apps', hint: isPro ? undefined : 'Pro', run: () => navigate('/apps') });
     out.push({ id: 'go-dashboards', group: 'Go to', label: 'Dashboards', hint: isPro ? undefined : 'Pro', run: () => navigate('/dashboards') });
@@ -125,22 +185,25 @@ export function CommandPalette() {
   }, [sites, open]);
 
   const needle = text.trim().toLowerCase();
-  // Labels that start with the typed text come first, then labels that contain it, then hints and group names.
+  // People are searched on the People tab, which has the index: a row hands the text over (Pro, on a site page).
+  const peopleSite = isPro ? sites?.find((s) => window.location.pathname.startsWith(`/site/${s.id}`)) : undefined;
   const shown = useMemo(() => {
     if (!needle) return items;
-    const rank = (i: Item) => {
-      const l = i.label.toLowerCase();
-      if (l.startsWith(needle)) return 0;
-      if (l.split(/\s+/).some((w) => w.startsWith(needle))) return 1;
-      if (l.includes(needle)) return 2;
-      return `${i.hint ?? ''} ${i.group}`.toLowerCase().includes(needle) ? 3 : -1;
-    };
-    return items
-      .map((i, n) => ({ i, n, r: rank(i) }))
+    const found = items
+      .map((i, n) => ({ i, n, r: rankItem(i, needle) }))
       .filter((x) => x.r >= 0)
       .sort((a, b) => a.r - b.r || a.n - b.n)
-      .map((x) => ({ ...x.i, group: needle ? 'Results' : x.i.group }));
-  }, [items, needle]);
+      .map((x) => ({ ...x.i, group: 'Results' }));
+    if (peopleSite && needle.length >= 2)
+      found.push({
+        id: 'people-find',
+        group: 'People',
+        label: `Find "${text.trim()}" in People`,
+        icon: PERSON_ICON,
+        run: () => navigate(`/site/${peopleSite.id}/people?find=${encodeURIComponent(text.trim())}`),
+      });
+    return found;
+  }, [items, needle, peopleSite, text]);
   const pick = Math.min(at, Math.max(0, shown.length - 1));
 
   useEffect(() => {
@@ -160,6 +223,7 @@ export function CommandPalette() {
   };
   let group = '';
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const placeholder = peopleSite ? 'Find a section, setting, site or person' : 'Find a site, section, period or setting';
   return (
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center bg-stone-900/25 p-4 pt-[12vh] backdrop-blur-[6px] dark:bg-black/60"
@@ -185,9 +249,9 @@ export function CommandPalette() {
             aria-expanded="true"
             aria-controls="fd-palette-list"
             aria-activedescendant={shown[pick] ? `fd-cmd-${shown[pick].id}` : undefined}
-            aria-label="Find a site, section, period or setting"
+            aria-label={placeholder}
             className="h-14 w-full bg-transparent text-[15px] outline-none placeholder:text-stone-400"
-            placeholder="Find a site, section, period or setting"
+            placeholder={placeholder}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -208,7 +272,7 @@ export function CommandPalette() {
           {shown.length === 0 && (
             <div className="px-3 py-10 text-center">
               <div className="text-sm text-ink">Nothing matches "{text}"</div>
-              <div className="mt-1 text-xs text-stone-400">Try a site name, a section such as SEO, or a period such as 7 days.</div>
+              <div className="mt-1 text-xs text-stone-400">Try a site name, a section such as SEO, a setting such as API keys, or a period such as 7 days.</div>
             </div>
           )}
           {shown.map((i, n) => {
@@ -238,7 +302,8 @@ export function CommandPalette() {
             );
           })}
         </div>
-        <div className="flex items-center gap-4 border-t border-stone-200/70 bg-stone-50/60 px-4 py-2 text-xs text-stone-400">
+        {/* Keyboard hints, so not on a touch screen. */}
+        <div className="flex items-center gap-4 border-t border-stone-200/70 bg-stone-50/60 px-4 py-2 text-xs text-stone-400 [@media(pointer:coarse)]:hidden">
           <span className="flex items-center gap-1.5"><span className="kbd">↑</span><span className="kbd">↓</span> to move</span>
           <span className="flex items-center gap-1.5"><span className="kbd">↵</span> to open</span>
           <span className="ml-auto hidden items-center gap-1.5 sm:flex"><span className="kbd">{mac ? '⌘' : 'Ctrl'}</span><span className="kbd">K</span> to close</span>

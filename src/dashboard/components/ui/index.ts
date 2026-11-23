@@ -17,6 +17,7 @@ export { EmptyState, EmptyIcons } from './EmptyState';
 export { toast, type ToastTone } from './Toast';
 export { LiveDot } from './LiveDot';
 export { Spinner } from './Spinner';
-export { StickyBar } from './StickyBar';
+export { StickyBar, CONTENT_ID } from './StickyBar';
+export { confirmDialog } from './Confirm';
 export { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartLineCursor, chartAnim, chartLine, ChartTooltip, SERIES, type TooltipRow } from './chart';
 export { prefersReducedMotion, useReducedMotion, useIndicator, DUR, EASE_OUT, EASE_SPRING } from './motion';

@@ -69,8 +69,8 @@
         </header>
       </div>
       <script>
-        // A site page has a narrower, tighter frame than the other pages (pages/Dashboard.tsx).
-        if (/^\/site\/[\w-]+\/?/.test(location.pathname) && !/\/settings\/?$/.test(location.pathname)) document.getElementById('fd-shell').className = 'mx-auto max-w-[1240px] px-3 pb-10 pt-4 sm:px-6 sm:pt-6';
+        // A site page has a narrower, tighter frame than the other pages (SITE_PAGE in lib/layout.ts).
+        if (/^\/site\/[\w-]+\/?/.test(location.pathname) && !/\/settings\/?$/.test(location.pathname)) document.getElementById('fd-shell').className = 'mx-auto max-w-[1240px] px-3 pb-10 pt-4 sm:px-6 sm:pt-6 min-[1680px]:max-w-[1560px]';
       </script>
     </div>
     <script type="module" src="./main.tsx"></script>

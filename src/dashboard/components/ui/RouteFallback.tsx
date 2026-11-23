@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SITE_PAGE } from '../../lib/layout';
 
 /**
  * What shows while a page chunk loads or the session check runs: the page's own outline in neutral tokens, so
@@ -137,9 +138,9 @@ export function RouteFallback({ kind = 'home' }: { kind?: FallbackKind }) {
   }
   // A section sits inside the Dashboard, which already has its header and toolbar.
   if (kind === 'section') return <div role="status" aria-label="Loading"><Body kind={kind} /></div>;
-  const wide = kind === 'site' ? 'max-w-[1240px] px-3 pb-10 pt-4 sm:px-6 sm:pt-6' : 'max-w-7xl px-4 py-5 sm:py-10';
+  const wide = kind === 'site' ? SITE_PAGE : 'mx-auto max-w-7xl px-4 py-5 sm:py-10';
   return (
-    <div className={`mx-auto ${wide}`} role="status" aria-label="Loading">
+    <div className={wide} role="status" aria-label="Loading">
       <Header />
       <Body kind={kind} />
     </div>

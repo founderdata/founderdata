@@ -9,6 +9,7 @@ import { EmptyIcons, SetupRow, SkeletonRows, Spinner, StatusChip, toast } from '
 import { CopyField, InlineError, SettingRow, SettingsCard, Switch } from './kit';
 import { useCardStatus, useSetup } from './status';
 import type { Save } from './Payments';
+import { confirmDialog } from '../ui/Confirm';
 
 /** Name, domain, timezone, currency and bundle id, saved together. */
 export function GeneralCard({ site, save }: { site: Site; save: Save }) {
@@ -403,7 +404,7 @@ export function DevicesCard() {
   }, []);
 
   async function revoke(d: Device) {
-    if (!confirm(`Revoke ${d.name}? It signs out and has to log in again.`)) return;
+    if (!(await confirmDialog(`Revoke ${d.name}? It signs out and has to log in again.`, { action: 'Revoke' }))) return;
     setError('');
     try {
       await api(`/api/mobile/devices/${d.id}`, { method: 'DELETE' });
@@ -533,10 +534,11 @@ export function TeamCard() {
               <button
                 className="btn-ghost h-8 hover:text-red-600"
                 disabled={busy}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
+                    await confirmDialog(
                       `Revoke ${m.name}? Their browser signs out on its next request, and the API keys, read keys and share links they made are deleted. Site write keys, webhook secrets, alert webhooks, phone tokens and anything made by someone else stay valid. Rotate those if ${m.name} saw them.`,
+                      { action: 'Revoke' },
                     )
                   )
                     run(() => api(`/api/team/${m.id}`, { method: 'DELETE' }));

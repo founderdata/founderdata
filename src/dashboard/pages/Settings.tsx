@@ -66,7 +66,7 @@ export function Settings({ siteId }: { siteId: string }) {
   const appOnly = site ? isAppOnly(site) : false;
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-      <StickyBar>
+      <StickyBar frame="max-w-[1104px]" pad="px-4 sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <HomeLink compact />
@@ -242,7 +242,7 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
           </div>
         </nav>
 
-        <main className="min-w-0">
+        <div className="min-w-0">
           <div className="lg:hidden">
             <h1 className="text-display text-ink">Settings</h1>
             <label className="sr-only" htmlFor="settings-jump">
@@ -373,7 +373,7 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
             )}
             {group.id === 'danger' && <DeleteSiteCard site={site} />}
           </div>
-        </main>
+        </div>
       </div>
     </OpenCtx.Provider>
   );

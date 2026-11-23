@@ -144,6 +144,8 @@ export const SECTION_PARAMS = [
   'tab', 'view', 'visitor', 'page', 'exit', 'signal', 'outcome', 'device', 'sort', 't',
   // Round 7: Errors (issue, status), Recordings (exp, funnel, step, channel, customer), Content (map, seq), People (scope, split).
   'issue', 'exp', 'status', 'map', 'seq', 'scope', 'split', 'funnel', 'step', 'channel', 'customer',
+  // UX round 1: a People search the command palette started.
+  'find',
 ];
 
 /** The search part a section link keeps: the period and filters, not the section's own state. */

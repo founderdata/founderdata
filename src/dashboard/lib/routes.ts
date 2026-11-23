@@ -22,13 +22,22 @@ export type Route =
   | { page: 'notifications' }
   | { page: 'live' }
   | { page: 'settings'; siteId: string }
-  | { page: 'dashboard'; siteId: string; view: View };
+  | { page: 'dashboard'; siteId: string; view: View }
+  // An address under /site/<id>/ that no section has: a typo or an old link. The page says so and links back.
+  | { page: 'notFound'; siteId: string };
+
+/**
+ * The sections that draw the overview's numbers (the KPI row and chart, the App headline, Content's totals, Drop-off's
+ * app check). The others never ask for /overview: the toolbar works the period out itself.
+ */
+export const overviewViews: View[] = ['overview', 'app', 'content', 'dropoff'];
 
 // Order matters: the first pattern that fits wins, as in the router this replaced.
 const DASHBOARD: [RegExp, View][] = [
   // The agent's growth plan (FounderData Pro). /seo/plan below is the SEO tab's own view, a different page.
   [/^\/site\/([\w-]+)\/plan\/?$/, 'plan'],
-  [/^\/site\/([\w-]+)\/dropoff\/?$/, 'dropoff'],
+  // The tab reads "Drop-off", so /drop-off is the natural guess: it opens the same page (App.tsx then shows /dropoff).
+  [/^\/site\/([\w-]+)\/drop-?off\/?$/, 'dropoff'],
   // Recordings (FounderData Pro): the list, and /recordings/<session id> opens the player. /people/recordings, where the
   // list used to be, opens it too; the section moves the address to /recordings.
   [/^\/site\/([\w-]+)\/(?:people\/)?recordings(?:\/[\w-]+)?\/?$/, 'recordings'],
@@ -75,6 +84,8 @@ export function matchRoute(path: string, viewer: boolean = isViewer()): Route {
     const m = re.exec(path);
     if (m) return { page: 'dashboard', siteId: m[1], view };
   }
+  const site = /^\/site\/([\w-]+)\//.exec(path);
+  if (site) return { page: 'notFound', siteId: site[1] };
   return { page: 'home' };
 }
 
@@ -90,6 +101,7 @@ export function kindOf(route: Route): FallbackKind {
     case 'settings':
       return 'settings';
     case 'live':
+    case 'notFound':
       return 'plain';
     default:
       return 'list';
@@ -117,6 +129,8 @@ function chunksOf(route: Route) {
       return [Pages.Settings];
     case 'dashboard':
       return route.view === 'overview' ? [Pages.Dashboard] : [Pages.Dashboard, Views[route.view]];
+    case 'notFound':
+      return [];
   }
 }
 
@@ -142,7 +156,8 @@ export function dataOf(route: Route, search: string): string[] {
   if (route.page !== 'dashboard') return [];
   const base = `/api/sites/${route.siteId}`;
   const q = readQuery(search);
-  const urls = ['/api/sites', `${base}/overview?${qs(q)}`];
+  const urls = ['/api/sites'];
+  if (overviewViews.includes(route.view)) urls.push(`${base}/overview?${qs(q)}`);
   switch (route.view) {
     case 'overview':
       urls.push(`${base}/notes?${qs({ ...q, filters: {} })}`, `${base}/revenue?${qs(q)}`, `${base}/email?${qs(q)}`, `${base}/x`);

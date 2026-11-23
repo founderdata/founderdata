@@ -19,6 +19,7 @@ import { SetupRow } from './ui/SetupRow';
 import { TabRow } from './ui/Tabs';
 import { Spinner } from './ui/Spinner';
 import { Skeleton } from './ui/Skeleton';
+import { confirmDialog } from './ui/Confirm';
 
 type Tab = CustomerTab;
 const TABS: { key: Tab; label: string }[] = [
@@ -161,7 +162,7 @@ function Funnels() {
           <button
             className="btn-ghost ml-auto h-9 py-1.5 text-stone-500 hover:text-red-600"
             onClick={async () => {
-              if (!confirm(`Delete funnel "${current.name}"?`)) return;
+              if (!(await confirmDialog(`Delete funnel "${current.name}"?`, { action: 'Delete funnel' }))) return;
               await api(`/api/sites/${site.id}/funnels/${current.id}`, { method: 'DELETE' });
               setSelected(null);
               setVersion((v) => v + 1);

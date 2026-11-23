@@ -5,6 +5,7 @@ import { isAppOnly } from '../lib/siteKind';
 import { CopyField, Disclosure, InlineError, SettingsCard, Switch } from './setup/kit';
 import { useCardStatus, useSetup } from './setup/status';
 import { EmptyIcons, SetupRow, SkeletonRows, Spinner, StatusChip, toast } from './ui';
+import { confirmDialog } from './ui/Confirm';
 
 /** A share link, a read API key, or a read key for all sites (src/worker/share.ts, docs/API.md). */
 interface ShareToken {
@@ -128,7 +129,7 @@ export function ShareSection({ site }: { site: Site }) {
   };
   const revoke = async (t: ShareToken) => {
     const kindName = t.kind === 'link' ? 'share link' : t.kind === 'all' ? 'read key for all sites' : 'read key';
-    if (!confirm(`Revoke this ${kindName}${t.label ? ` (${t.label})` : ''}? It stops working within a minute.`)) return;
+    if (!(await confirmDialog(`Revoke this ${kindName}${t.label ? ` (${t.label})` : ''}? It stops working within a minute.`, { action: 'Revoke' }))) return;
     try {
       await api(`${base(t.kind)}/${t.token}`, { method: 'DELETE' });
       setTokens((x) => (x ?? []).filter((y) => y.token !== t.token));

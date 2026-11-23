@@ -4,6 +4,7 @@ import { CardHeader, EmptyIcons, Note, Reveal, Segmented, SetupRow, Skeleton, Sp
 import { Disclosure, Switch } from '../components/setup/kit';
 import { api, type AlertChannel, type AlertKind, type ChannelKind, type Site } from '../lib/api';
 import { ProSlot } from '../components/ProSlot';
+import { confirmDialog } from '../components/ui/Confirm';
 
 /**
  * Alert channels for the whole deployment (src/worker/alerts.ts, docs/GUIDE.md "Alerts and weekly report"): where
@@ -144,8 +145,8 @@ function ChannelCard({ ch, sites, onChange, onRemove }: { ch: AlertChannel; site
           </button>
           <button
             className="btn-ghost hover:text-red-600"
-            onClick={() => {
-              if (confirm(`Remove the ${KIND_LABELS[ch.kind]} channel "${ch.name}"?`)) onRemove();
+            onClick={async () => {
+              if (await confirmDialog(`Remove the ${KIND_LABELS[ch.kind]} channel "${ch.name}"?`, { action: 'Remove' })) onRemove();
             }}
           >
             Remove

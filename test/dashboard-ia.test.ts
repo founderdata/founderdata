@@ -178,7 +178,7 @@ describe('section row on the page', () => {
     expect(toolbar).toMatch(/<SectionNav site=\{site\} view=\{view\} \/>\s*<\/StickyBar>/);
     const page = fs.readFileSync(path.join(ROOT, 'src/dashboard/pages/Dashboard.tsx'), 'utf8');
     // The Toolbar is the first thing inside the page, with no condition on the view.
-    expect(page).toMatch(/<div className="mx-auto max-w-\[1240px\][^"]*">\s*<Toolbar\b/);
+    expect(page).toMatch(/<div className=\{SITE_PAGE\}>\s*<Toolbar\b/);
   });
 });
 

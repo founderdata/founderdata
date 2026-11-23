@@ -1,18 +1,20 @@
 import { warmQuery } from '../lib/prefetch';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../App';
 import type { Overview, Query, Site } from '../lib/api';
-import { quarterOf } from '../../worker/lib/time';
+import { quarterOf, resolveRange } from '../../worker/lib/time';
 import { dayInTz } from '../lib/format';
 import { SiteIcon } from './Icons';
 import { HomeLink } from './Logo';
 import { SupportButton } from './Support';
+import { AccountMenu } from './AccountMenu';
 import { Check, ThemeToggle } from './ThemeToggle';
 import { LiveDot } from './ui/LiveDot';
 import { SegTrack } from './ui/Segmented';
 import { StickyBar } from './ui/StickyBar';
 import { isPro } from '../lib/pro';
 import { SECTION_GROUPS, SECTION_LABELS, SECTION_SHORT_LABELS, sectionState, sectionUrl, type View } from '../lib/sections';
+import { SITE_FRAME } from '../lib/layout';
 
 export const PERIODS: { value: string; label: string }[] = [
   { value: 'today', label: 'Today' },
@@ -66,8 +68,8 @@ export function Dropdown({ button, children, align = 'left', width = 'min-w-[200
     };
   }, [open]);
   return (
-    <div className="relative flex" ref={ref}>
-      <div className="flex" onClick={() => setOpen((o) => !o)}>
+    <div className="relative flex self-stretch" ref={ref}>
+      <div className="flex items-stretch" onClick={() => setOpen((o) => !o)}>
         {button}
       </div>
       {open && (
@@ -86,7 +88,8 @@ export const Chevron = () => (
 );
 
 export function itemCls(active: boolean) {
-  return `flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] outline-none transition-colors duration-fast hover:bg-stone-100 focus-visible:bg-stone-100 ${active ? 'font-medium text-ink' : 'text-stone-600 hover:text-ink'}`;
+  // 40 px tall on a phone, so a finger hits the right row; 30 px with a mouse.
+  return `flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] sm:min-h-0 outline-none transition-colors duration-fast hover:bg-stone-100 focus-visible:bg-stone-100 ${active ? 'font-medium text-ink' : 'text-stone-600 hover:text-ink'}`;
 }
 
 export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="px-2.5 pb-1 pt-2 text-micro uppercase text-stone-400">{children}</div>;
@@ -151,6 +154,9 @@ export function Toolbar({
 }) {
   const [from, setFrom] = useState(q.from ?? '');
   const [to, setTo] = useState(q.to ?? '');
+  // The window the page shows, worked out here the way the server does it, so the arrows work on every section,
+  // also the ones that never load the overview.
+  const range = overview?.range ?? resolveRange(q, site.timezone, site.created_at);
 
   const today = dayInTz(Date.now(), site.timezone);
   const quarter = shownQuarter(q, today);
@@ -163,7 +169,7 @@ export function Toolbar({
         : `${q.from} → ${q.to}`
       : PERIODS.find((p) => p.value === q.period)?.label ?? 'Last 30 days';
   const quick = QUICK.some((p) => p.value === q.period);
-  const granularity = q.granularity ?? overview?.range.granularity;
+  const granularity = q.granularity ?? range.granularity;
 
   function shift(dir: -1 | 1) {
     // A quarter steps by a calendar quarter; any other range by its own length.
@@ -175,15 +181,14 @@ export function Toolbar({
       else update({ period: 'custom', from: next.from, to: next.to });
       return;
     }
-    if (!overview) return;
-    const { from, to } = overview.range;
+    const { from, to } = range;
     const span = Math.max(to - from, 86_400_000);
     const nf = from + dir * span;
     const nt = nf + span - 1;
     if (nf > Date.now()) return;
     update({ period: 'custom', from: dayInTz(nf, site.timezone), to: dayInTz(Math.min(nt, Date.now()), site.timezone) });
   }
-  const canForward = overview ? overview.range.to < Date.now() - 60_000 : false;
+  const canForward = range.to < Date.now() - 60_000;
   const arrow = (dir: -1 | 1) => (
     <button
       className="btn-ghost hidden w-8 px-0 disabled:opacity-30 sm:inline-flex"
@@ -199,7 +204,7 @@ export function Toolbar({
   );
 
   return (
-    <StickyBar>
+    <StickyBar frame={SITE_FRAME}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
       <HomeLink compact />
       <Dropdown
@@ -242,6 +247,7 @@ export function Toolbar({
       <div className="ml-auto flex items-center gap-1.5 sm:hidden">
         <SearchButton />
         <ThemeToggle />
+        <AccountMenu />
       </div>
 
       <div className="flex w-full min-w-0 items-center gap-1.5 sm:ml-auto sm:w-auto">
@@ -249,7 +255,7 @@ export function Toolbar({
         {!hidePeriod && (
           <>
             {arrow(-1)}
-            <SegTrack className="min-w-0 flex-1 justify-between sm:flex-none" label="Period">
+            <SegTrack className="h-12 min-w-0 flex-1 justify-between sm:h-9 sm:flex-none" label="Period">
               {QUICK.map((p) => (
                 <button key={p.value} aria-pressed={q.period === p.value} onMouseEnter={() => warmQuery({ period: p.value, granularity: undefined })} onFocus={() => warmQuery({ period: p.value, granularity: undefined })} onClick={() => update({ period: p.value, granularity: undefined, from: undefined, to: undefined })}>
                   {p.label}
@@ -282,27 +288,25 @@ export function Toolbar({
                       </button>
                     ))}
                     <MenuSep />
-                    <form
-                      className="space-y-2 p-2"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!from || !to) return;
+                    <RangeForm
+                      from={from}
+                      to={to}
+                      today={today}
+                      setFrom={setFrom}
+                      setTo={setTo}
+                      onApply={() => {
                         close();
-                        update({ period: 'custom', from, to: to < from ? from : to, granularity: undefined });
+                        update({ period: 'custom', from, to, granularity: undefined });
                       }}
-                    >
-                      <div className="text-micro uppercase text-stone-400">Custom range</div>
-                      <input type="date" className="input py-1.5" value={from} onChange={(e) => setFrom(e.target.value)} />
-                      <input type="date" className="input py-1.5" value={to} onChange={(e) => setTo(e.target.value)} />
-                      <button className="btn-dark w-full">Apply</button>
-                    </form>
+                    />
                     <MenuSep />
                     <MenuLabel>Group by</MenuLabel>
                     <div className="flex gap-1 px-1.5 pb-1.5">
                       {GRANULARITIES.map((g) => (
                         <button
                           key={g.value}
-                          className={`flex-1 rounded-md py-1 text-[12px] font-medium transition-colors duration-fast ${granularity === g.value ? 'bg-stone-100 text-ink' : 'text-stone-500 hover:text-ink'}`}
+                          aria-pressed={granularity === g.value}
+                          className={`min-h-[40px] flex-1 rounded-md py-1 text-[12px] font-medium transition-colors duration-fast sm:min-h-0 ${granularity === g.value ? 'bg-stone-100 text-ink' : 'text-stone-500 hover:text-ink'}`}
                           onClick={() => {
                             close();
                             update({ granularity: g.value });
@@ -323,6 +327,7 @@ export function Toolbar({
           <SearchButton />
           <ThemeToggle />
           <SupportButton compact />
+          <AccountMenu />
         </div>
       </div>
       </div>
@@ -331,135 +336,256 @@ export function Toolbar({
   );
 }
 
+/** The custom range in the period menu: labelled From and To fields, and Apply only once both make a range. */
+function RangeForm({ from, to, today, setFrom, setTo, onApply }: { from: string; to: string; today: string; setFrom: (v: string) => void; setTo: (v: string) => void; onApply: () => void }) {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const backwards = day.test(from) && day.test(to) && to < from;
+  const ready = day.test(from) && day.test(to) && !backwards;
+  const field = 'grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2';
+  return (
+    <form
+      className="space-y-2 p-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) onApply();
+      }}
+    >
+      <div className="text-micro uppercase text-stone-400">Custom range</div>
+      <label className={field}>
+        <span className="text-[13px] text-stone-500">From</span>
+        <input type="date" className="input min-h-[40px] py-1.5 sm:min-h-0" value={from} max={to && day.test(to) ? to : today} onChange={(e) => setFrom(e.target.value)} />
+      </label>
+      <label className={field}>
+        <span className="text-[13px] text-stone-500">To</span>
+        <input type="date" className="input min-h-[40px] py-1.5 sm:min-h-0" value={to} min={from || undefined} max={today} aria-invalid={backwards || undefined} onChange={(e) => setTo(e.target.value)} />
+      </label>
+      {!ready && (
+        <p className="text-[12px] leading-4 text-stone-400" role={backwards ? 'alert' : undefined}>
+          {backwards ? 'The end is before the start.' : 'Pick both dates to apply.'}
+        </p>
+      )}
+      <button className="btn-dark min-h-[40px] w-full sm:min-h-0" disabled={!ready}>
+        Apply
+      </button>
+    </form>
+  );
+}
+
+/** A section's tab in the row: its short label, a hollow dot when it is not set up, and the Pro mark in core. */
+function SectionTab({ v, site, on, className = '' }: { v: View; site: Site; on: boolean; className?: string }) {
+  const muted = sectionState(site, v).muted;
+  const href = sectionUrl(site.id, v);
+  const full = SECTION_LABELS[v];
+  const short = SECTION_SHORT_LABELS[v];
+  return (
+    <a
+      href={href}
+      data-v={v}
+      aria-current={on ? 'page' : undefined}
+      title={muted ? `${full} is not set up yet. Click for the setup step.` : short !== full ? full : undefined}
+      className={`tab flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2 sm:min-h-[32px] ${on ? 'tab-active' : muted ? 'text-stone-400' : 'text-stone-500'} ${className}`}
+      onClick={(e) => {
+        // A new tab or window keeps the browser's own behavior.
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        navigate(href);
+      }}
+    >
+      {muted && <span className="h-1.5 w-1.5 shrink-0 rounded-full border border-stone-400" aria-hidden="true" />}
+      {short === full ? (
+        full
+      ) : (
+        <>
+          <span aria-hidden="true">{short}</span>
+          <span className="sr-only">{full}</span>
+        </>
+      )}
+      {!isPro && v !== 'overview' && <ProMark />}
+      {muted && <span className="sr-only"> (not set up)</span>}
+    </a>
+  );
+}
+
+const ProMark = () => <span className="rounded border border-stone-200 px-[3px] text-[9px] font-medium uppercase leading-[14px] tracking-wide text-stone-400">Pro</span>;
+
+/** Space between two groups in the row: the margin, the hairline and the padding of `GROUP_GAP`. */
+const GROUP_GAP = 'ml-1.5 border-l border-stone-200/80 pl-1.5';
+const GROUP_GAP_PX = 13;
+
+interface NavFit {
+  /** The sections in the row; null draws all of them (the first paint, and when the row has room for every tab). */
+  shown: View[] | null;
+  /** Group names in front of each group, when the row has room for them too (FounderData Pro only). */
+  labels: boolean;
+}
+
 /**
- * Every section of the site in one row, grouped as Analytics, Organic, Paid and Revenue, each one click away. The
- * twelve fit on one line from 1280 px up; below that the row scrolls sideways under a fade, with the current section
- * scrolled into view. A section the site cannot use yet (no app, no website, no Meta account) stays in the row, muted
- * with a hollow dot, and opens its setup step. In core every section after the Overview is the Pro card: those tabs
- * carry a small Pro mark and the group labels step aside to keep the row on one line.
+ * Which sections the row has room for. Every tab goes in when they all fit, with the group names when those fit as
+ * well. Otherwise the open section goes in first, then the set-up sections in row order, then the ones not set up,
+ * until the next one would not fit next to the More button; the rest go into More. `w` holds each tab's width, `labels`
+ * each group name's, `more` the More button's, all measured.
+ */
+export function fitSections(site: Site, view: View, room: number, w: Record<string, number>, labels: Record<string, number>, more: number, withLabels: boolean): NavFit {
+  const groups = SECTION_GROUPS.map((g) => ({ id: g.id, views: g.views }));
+  const width = (set: Set<View>, named: boolean, menu: boolean) => {
+    let total = 0;
+    let n = 0;
+    for (const g of groups) {
+      const vs = g.views.filter((v) => set.has(v));
+      if (!vs.length) continue;
+      if (n++) total += GROUP_GAP_PX;
+      if (named) total += labels[g.id] ?? 0;
+      total += vs.reduce((t, v) => t + (w[v] ?? 0), 0) + (vs.length - 1);
+    }
+    return total + (menu ? GROUP_GAP_PX + more : 0);
+  };
+  const all = new Set(groups.flatMap((g) => g.views));
+  if (withLabels && width(all, true, false) <= room) return { shown: null, labels: true };
+  if (width(all, false, false) <= room) return { shown: null, labels: false };
+  const order: View[] = [view, ...[...all].filter((v) => v !== view && !sectionState(site, v).muted), ...[...all].filter((v) => v !== view && sectionState(site, v).muted)];
+  const set = new Set<View>([view]);
+  for (const v of order.slice(1)) {
+    const next = new Set(set).add(v);
+    if (width(next, false, true) > room) break;
+    set.add(v);
+  }
+  return { shown: [...all].filter((v) => set.has(v)), labels: false };
+}
+
+/**
+ * Every section of the site, grouped as Agent, Analytics, Organic, Paid and Revenue. When the row has room, all of them
+ * sit in it (with the group names in Pro). When it does not, the row keeps the open section and as many set-up
+ * sections as fit, and a More menu at its end lists the rest under their group names, so every section stays one
+ * click away at any width and no label is cut. A section the site cannot use yet (no app, no website, no Meta account)
+ * is muted with a hollow dot, opens its setup step, and is the first to move into More. In core every section after
+ * the Overview is the Pro card: those tabs carry a small Pro mark.
  */
 export function SectionNav({ site, view }: { site: Site; view: View }) {
+  const box = useRef<HTMLDivElement>(null);
+  const ruler = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<NavFit>({ shown: null, labels: false });
+  const measure = () => {
+    const row = box.current;
+    const r = ruler.current;
+    if (!row || !r) return;
+    const room = row.clientWidth;
+    if (!room) return;
+    const w: Record<string, number> = {};
+    const labels: Record<string, number> = {};
+    let more = 0;
+    for (const el of Array.from(r.children) as HTMLElement[]) {
+      const width = el.getBoundingClientRect().width;
+      if (el.dataset.v) w[el.dataset.v] = width;
+      else if (el.dataset.label) labels[el.dataset.label] = width;
+      else if (el.dataset.more !== undefined) more = width;
+    }
+    const next = fitSections(site, view, room, w, labels, more, isPro);
+    setFit((f) => (f.labels === next.labels && String(f.shown) === String(next.shown) ? f : next));
+  };
+  useLayoutEffect(measure, [site, view]);
+  useEffect(() => {
+    const row = box.current;
+    if (!row) return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(row);
+    // Labels change width when the web font arrives.
+    document.fonts?.ready.then(() => measure());
+    return () => ro.disconnect();
+  }, [site, view]);
+
+  const shown = fit.shown ? new Set(fit.shown) : null;
+  const hidden = shown ? SECTION_GROUPS.map((g) => ({ ...g, views: g.views.filter((v) => !shown.has(v)) })).filter((g) => g.views.length) : [];
+  const groups = SECTION_GROUPS.map((g) => ({ ...g, views: shown ? g.views.filter((v) => shown.has(v)) : g.views })).filter((g) => g.views.length);
   return (
-    <nav aria-label="Sections" className="mt-3 border-b border-stone-200/80 pb-2">
-      <ScrollRow active={view}>
-        <div className="flex w-max items-center">
-          {SECTION_GROUPS.map((g, i) => (
-            <div key={g.id} role="group" aria-label={g.label} className={`flex items-center gap-px ${i ? 'ml-1.5 border-l border-stone-200/80 pl-1.5' : ''}`}>
-              {isPro && (
-                <span className="hidden px-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-stone-400 lg:inline" aria-hidden="true">
-                  {g.label}
-                </span>
+    <nav aria-label="Sections" className="relative mt-3 border-b border-stone-200/80 pb-2 transition-[border-color] duration-base sm:group-data-[stuck]/bar:border-transparent">
+      <div ref={box} className="flex min-w-0 items-center">
+        {groups.map((g, i) => (
+          <div key={g.id} role="group" aria-label={g.label} className={`flex shrink-0 items-center gap-px ${i ? GROUP_GAP : ''}`}>
+            {fit.labels && (
+              <span className="px-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-stone-400" aria-hidden="true">
+                {g.label}
+              </span>
+            )}
+            {g.views.map((v) => (
+              <SectionTab key={v} v={v} site={site} on={v === view} />
+            ))}
+          </div>
+        ))}
+        {hidden.length > 0 && (
+          <div className={`flex shrink-0 items-center ${GROUP_GAP}`}>
+            <Dropdown
+              align="right"
+              width="w-[240px]"
+              button={
+                <button type="button" className="tab flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2 text-stone-500 sm:min-h-[32px]" aria-haspopup="menu" title={`${hidden.reduce((n, g) => n + g.views.length, 0)} more sections`}>
+                  More
+                  <Chevron />
+                </button>
+              }
+            >
+              {(close) => (
+                <div role="menu" aria-label="More sections">
+                  {hidden.map((g) => (
+                    <div key={g.id} role="group" aria-label={g.label}>
+                      <MenuLabel>{g.label}</MenuLabel>
+                      {g.views.map((v) => {
+                        const muted = sectionState(site, v).muted;
+                        const href = sectionUrl(site.id, v);
+                        return (
+                          <a
+                            key={v}
+                            role="menuitem"
+                            href={href}
+                            className={`${itemCls(false)} ${muted ? '!text-stone-400' : ''}`}
+                            onClick={(e) => {
+                              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                              e.preventDefault();
+                              close();
+                              navigate(href);
+                            }}
+                          >
+                            {muted && <span className="h-1.5 w-1.5 shrink-0 rounded-full border border-stone-400" aria-hidden="true" />}
+                            {SECTION_LABELS[v]}
+                            {!isPro && v !== 'overview' && <ProMark />}
+                            {muted && <span className="ml-auto text-[12px] text-stone-400">Not set up</span>}
+                          </a>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
               )}
-              {g.views.map((v) => {
-                const on = v === view;
-                const muted = sectionState(site, v).muted;
-                const href = sectionUrl(site.id, v);
-                const full = SECTION_LABELS[v];
-                const short = SECTION_SHORT_LABELS[v];
-                return (
-                  <a
-                    key={v}
-                    href={href}
-                    aria-current={on ? 'page' : undefined}
-                    title={muted ? `${full} is not set up yet. Click for the setup step.` : short !== full ? full : undefined}
-                    className={`tab flex items-center gap-1.5 whitespace-nowrap px-2 ${on ? 'tab-active' : muted ? 'text-stone-400' : 'text-stone-500'}`}
-                    onClick={(e) => {
-                      // A new tab or window keeps the browser's own behavior.
-                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                      e.preventDefault();
-                      navigate(href);
-                    }}
-                  >
-                    {muted && <span className="h-1.5 w-1.5 shrink-0 rounded-full border border-stone-400" aria-hidden="true" />}
-                    {short === full ? (
-                      full
-                    ) : (
-                      <>
-                        <span aria-hidden="true">{short}</span>
-                        <span className="sr-only">{full}</span>
-                      </>
-                    )}
-                    {!isPro && v !== 'overview' && <span className="rounded border border-stone-200 px-[3px] text-[9px] font-medium uppercase leading-[14px] tracking-wide text-stone-400">Pro</span>}
-                    {muted && <span className="sr-only"> (not set up)</span>}
-                  </a>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </ScrollRow>
+            </Dropdown>
+          </div>
+        )}
+      </div>
+      {/* The ruler: every tab, group name and the More button at their real widths, out of sight, for fitSections. */}
+      <div aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden">
+      <div ref={ruler} className="flex w-max">
+        {SECTION_GROUPS.flatMap((g) => [
+          <span key={`l-${g.id}`} data-label={g.id} className="shrink-0 px-1.5 text-[10px] font-medium uppercase tracking-[0.06em]">
+            {g.label}
+          </span>,
+          ...g.views.map((v) => <RulerTab key={v} v={v} site={site} on={v === view} />),
+        ])}
+        <span data-more="" className="tab flex shrink-0 items-center gap-1 whitespace-nowrap px-2">
+          More
+          <Chevron />
+        </span>
+      </div>
+      </div>
     </nav>
   );
 }
 
-/**
- * A row of tabs that scrolls sideways when it does not fit (a phone, a narrow window), bleeding into the page's px-3
- * gutter on phones, and keeps the active tab (`.tab-active`) in view, centered, whenever `active` changes. Each edge
- * with more tabs behind it fades out over 40 px, so a cut label always reads as "more this way"; on phones that edge
- * also gets a chevron button that scrolls one view further. When the row fits it is a plain row with no mask.
- */
-export function ScrollRow({ active, children }: { active: string; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState({ left: false, right: false });
-  const measure = () => {
-    const row = ref.current;
-    if (!row) return;
-    const left = row.scrollLeft > 8;
-    const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 8;
-    setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
-  };
-  const reveal = () => {
-    const row = ref.current;
-    const tab = row?.querySelector<HTMLElement>('.tab-active');
-    if (!row || !tab || row.scrollWidth <= row.clientWidth) return;
-    const r = row.getBoundingClientRect();
-    const t = tab.getBoundingClientRect();
-    // Only when the tab is cut or touches a fade, then centered.
-    if (t.left < r.left + 48 || t.right > r.right - 56) row.scrollLeft += (t.left + t.right) / 2 - (r.left + r.right) / 2;
-  };
-  useEffect(() => {
-    reveal();
-    measure();
-  }, [active]);
-  useEffect(() => {
-    const row = ref.current;
-    if (!row) return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(row);
-    if (row.firstElementChild) ro.observe(row.firstElementChild);
-    // Labels change width when the web font arrives: place the active tab again once it has.
-    document.fonts?.ready.then(() => {
-      reveal();
-      measure();
-    });
-    return () => ro.disconnect();
-  }, []);
-  const mask = `linear-gradient(to right, transparent, #000 ${more.left ? 40 : 0}px, #000 calc(100% - ${more.right ? 48 : 0}px), transparent)`;
-  const by = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.6, behavior: 'smooth' });
-  const chevron = (dir: 1 | -1) => (
-    <button
-      type="button"
-      className={`absolute top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-500 shadow-card sm:hidden ${dir === 1 ? 'right-1' : 'left-1'}`}
-      onClick={() => by(dir)}
-      aria-label={dir === 1 ? 'More tabs' : 'Earlier tabs'}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={dir === 1 ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} />
-      </svg>
-    </button>
-  );
+/** A tab's twin in the ruler: the same classes and content as SectionTab, but no link, so nothing can focus it. */
+function RulerTab({ v, site, on }: { v: View; site: Site; on: boolean }) {
+  const muted = sectionState(site, v).muted;
   return (
-    <div className="relative -mx-3 min-w-0 max-w-[calc(100%+1.5rem)] sm:mx-0 sm:max-w-full">
-      <div
-        ref={ref}
-        onScroll={measure}
-        className="snap-x snap-mandatory scroll-px-3 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_.tab]:snap-start sm:snap-none sm:px-0"
-        style={more.left || more.right ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-      >
-        {children}
-      </div>
-      {more.left && chevron(-1)}
-      {more.right && chevron(1)}
-    </div>
+    <span data-v={v} className={`tab flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2 ${on ? 'tab-active' : ''}`}>
+      {muted && <span className="h-1.5 w-1.5 shrink-0 rounded-full border" />}
+      {SECTION_SHORT_LABELS[v]}
+      {!isPro && v !== 'overview' && <ProMark />}
+    </span>
   );
 }

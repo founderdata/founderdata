@@ -7,6 +7,7 @@ import { SetupIcons } from './setup/icons';
 import { useCardStatus, useSetup } from './setup/status';
 import { InfoTip } from './InfoTip';
 import { SetupRow, SkeletonRows, Spinner, StatusChip, Tabs, toast } from './ui';
+import { confirmDialog } from './ui/Confirm';
 
 /**
  * Settings, "Agents" (src/worker/keys.ts, docs/API.md "API keys", docs/MCP.md): one key per agent or script, with the
@@ -599,7 +600,7 @@ export function ApiKeysSection({ site }: { site: Site }) {
   }, [keys, actors]);
 
   const revoke = async (k: ApiKey) => {
-    if (!confirm(`Revoke ${k.name}? Calls with it stop working within a minute.`)) return;
+    if (!(await confirmDialog(`Revoke ${k.name}? Calls with it stop working within a minute.`, { action: 'Revoke key' }))) return;
     try {
       await api(`/api/v1/keys/${k.id}`, { method: 'DELETE' });
       setKeys((x) => (x ?? []).filter((y) => y.id !== k.id));
@@ -610,7 +611,7 @@ export function ApiKeysSection({ site }: { site: Site }) {
     }
   };
   const revokeLegacy = async (t: LegacyKey) => {
-    if (!confirm(`Revoke the read key${t.label ? ` ${t.label}` : ''}? It stops working within a minute.`)) return;
+    if (!(await confirmDialog(`Revoke the read key${t.label ? ` ${t.label}` : ''}? It stops working within a minute.`, { action: 'Revoke key' }))) return;
     try {
       await api(`${t.kind === 'all' ? '/api/read-keys' : `/api/sites/${site.id}/share`}/${t.token}`, { method: 'DELETE' });
       setLegacy((x) => x.filter((y) => y.token !== t.token));

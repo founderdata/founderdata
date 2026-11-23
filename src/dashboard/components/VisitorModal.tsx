@@ -11,6 +11,7 @@ import { ProSlot } from './ProSlot';
 import { Skeleton } from './ui/Skeleton';
 import { Spinner } from './ui/Spinner';
 import { StatStrip, StatTile } from './ui/StatTile';
+import { confirmDialog } from './ui/Confirm';
 
 interface Profile {
   visitor: { id: string; first_seen: number; name: string | null; email: string | null; user_id: string | null } | null;
@@ -303,8 +304,9 @@ function EraseButton({ visitorId, visitor, onDone }: { visitorId: string; visito
   const [error, setError] = useState<string | null>(null);
   const who = visitor?.email || visitor?.user_id ? 'everyone with this email or user id' : 'this visitor';
   const run = async () => {
-    const ok = confirm(
+    const ok = await confirmDialog(
       `Erase ${who}? Their visits, pages, clicks and identity are deleted and can't be restored. Payments stay for your books, without their name, email or source.`,
+      { action: 'Erase' },
     );
     if (!ok) return;
     setBusy(true);

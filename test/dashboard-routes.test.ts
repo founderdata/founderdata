@@ -20,19 +20,19 @@ describe('dashboard routes', () => {
     // Recordings: the list, one recording (?t= is the query, not the path), and the old address under People.
     expect(m('/site/s1/recordings/abcdef12-3456')).toEqual({ page: 'dashboard', siteId: 's1', view: 'recordings' });
     expect(m('/site/s1/people/recordings')).toEqual({ page: 'dashboard', siteId: 's1', view: 'recordings' });
-    expect(m('/site/s1/recordings/a/b')).toEqual({ page: 'home' });
+    expect(m('/site/s1/recordings/a/b')).toEqual({ page: 'notFound', siteId: 's1' });
     expect(m('/site/s1/people/v-1')).toMatchObject({ view: 'people' });
     expect(m('/site/s1/people/p/visitor-1')).toMatchObject({ view: 'people' });
     for (const sub of ['search', 'keywords', 'cannibalization', 'ranks', 'ai', 'plan', 'pages']) expect(m(`/site/s1/seo/${sub}`)).toMatchObject({ view: 'seo' });
-    expect(m('/site/s1/seo/other')).toEqual({ page: 'home' });
+    expect(m('/site/s1/seo/other')).toEqual({ page: 'notFound', siteId: 's1' });
     // Round 7: Errors and one issue, Experiments with the form and one experiment, Paths under Content.
     for (const view of ['errors', 'experiments'] as const) expect(m(`/site/s1/${view}`)).toEqual({ page: 'dashboard', siteId: 's1', view });
     expect(m('/site/s1/errors/a1b2c3d4e5f6')).toMatchObject({ view: 'errors' });
     expect(m('/site/s1/experiments/new')).toMatchObject({ view: 'experiments' });
     expect(m('/site/s1/experiments/pricing_headline')).toMatchObject({ view: 'experiments' });
-    expect(m('/site/s1/experiments/a/b')).toEqual({ page: 'home' });
+    expect(m('/site/s1/experiments/a/b')).toEqual({ page: 'notFound', siteId: 's1' });
     expect(m('/site/s1/content/paths')).toMatchObject({ view: 'content' });
-    expect(m('/site/s1/content/other')).toEqual({ page: 'home' });
+    expect(m('/site/s1/content/other')).toEqual({ page: 'notFound', siteId: 's1' });
     expect(m('/site/s1/people/retention')).toMatchObject({ view: 'people' });
     expect(m('/live')).toEqual({ page: 'live' });
     expect(m('/dashboards')).toEqual({ page: 'dashboards', id: null });
@@ -41,6 +41,23 @@ describe('dashboard routes', () => {
     expect(m('/dashboards/db_abc123', true)).toEqual({ page: 'dashboards', id: 'db_abc123' });
     expect(m('/dashboards/a/b')).toEqual({ page: 'home' });
     expect(m('/nowhere')).toEqual({ page: 'home' });
+  });
+
+  it('opens Drop-off at /drop-off too, and says so for any other address under a site (UX round 1, P13)', () => {
+    expect(m('/site/s1/drop-off')).toEqual({ page: 'dashboard', siteId: 's1', view: 'dropoff' });
+    expect(m('/site/s1/drop-off/')).toEqual({ page: 'dashboard', siteId: 's1', view: 'dropoff' });
+    expect(m('/site/s1/nonsense')).toEqual({ page: 'notFound', siteId: 's1' });
+    expect(routes.kindOf(m('/site/s1/nonsense'))).toBe('plain');
+    expect(routes.isAppPath('/site/s1/nonsense')).toBe(true);
+    expect(routes.dataOf(m('/site/s1/nonsense'), '')).toEqual([]);
+  });
+
+  it('asks for the overview only on the sections that draw it (UX round 1, J6)', () => {
+    for (const view of ['plan', 'people', 'recordings', 'errors', 'experiments', 'seo', 'ai', 'aso', 'paid', 'ads', 'subscriptions', 'appstore'] as const) {
+      const path = view === 'ads' ? '/site/s1/ads' : `/site/s1/${view}`;
+      expect(routes.dataOf(m(path), '').some((u) => u.includes('/overview')), view).toBe(false);
+    }
+    for (const path of ['/site/s1', '/site/s1/app', '/site/s1/content', '/site/s1/dropoff']) expect(routes.dataOf(m(path), '')[1]).toMatch(/^\/api\/sites\/s1\/overview\?/);
   });
 
   it('keeps alert channels away from the viewer login', () => {

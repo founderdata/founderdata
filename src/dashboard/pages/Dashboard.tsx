@@ -17,7 +17,9 @@ import { useApi } from '../lib/useApi';
 import { useQueryState } from '../lib/useQueryState';
 import { isAppOnly } from '../lib/siteKind';
 import { SiteTimezoneNote } from '../components/ReportingTimezone';
-import { sectionState, viewsFor, type SectionSetup, type View } from '../lib/sections';
+import { SECTION_LABELS, sectionState, viewsFor, type SectionSetup, type View } from '../lib/sections';
+import { SITE_PAGE } from '../lib/layout';
+import { overviewViews } from '../lib/routes';
 import { closeVisitor as closeVisitorUrl, openVisitor as openVisitorUrl, useSearchParam } from '../lib/urlState';
 import { EmptyIcons, EmptyState } from '../components/ui/EmptyState';
 import { Segmented } from '../components/ui/Segmented';
@@ -84,7 +86,11 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
   const closeVisitor = () => closeVisitorUrl();
   const { data: sites, outdated: sitesOutdated } = useApi<Site[]>('/api/sites');
   const site = sites?.find((s) => s.id === siteId);
-  const { data: overview } = useApi<Overview>(site ? `/api/sites/${siteId}/overview?${qs(q)}` : null, reloadKey);
+  // Only the sections that draw the overview's numbers ask for it (lib/routes.ts overviewViews); the toolbar works out
+  // the period without it. Another section's useApi keeps the last answer, so the null below hides it here too.
+  const wantsOverview = overviewViews.includes(view);
+  const overviewRes = useApi<Overview>(site && wantsOverview ? `/api/sites/${siteId}/overview?${qs(q)}` : null, reloadKey);
+  const overview = wantsOverview ? overviewRes.data : null;
   // Fresh numbers when you come back to the tab after a minute or more; there is no refresh button.
   useEffect(() => {
     let last = Date.now();
@@ -116,7 +122,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
 
   const dash: Dash | null = useMemo(() => {
     if (!site) return null;
-    const decimals = overview?.decimals ?? 2;
+    const decimals = overview?.decimals ?? currencyDecimals(site.currency);
     return {
       site,
       q,
@@ -161,7 +167,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
   const banner = 'mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-200/60 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900';
   return (
     <DashContext.Provider value={dash}>
-      <div className="mx-auto max-w-[1240px] px-3 pb-10 pt-4 sm:px-6 sm:pt-6">
+      <div className={SITE_PAGE}>
         <Toolbar
           site={site}
           sites={sites!}
@@ -171,6 +177,12 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
           view={view}
           hidePeriod={!!setup || view === 'plan' || view === 'seo' || view === 'ai' || view === 'aso' || view === 'people' || (view === 'content' && window.location.pathname.includes('/content/page/'))}
         />
+        {/* The page's one h1, for screen readers: the Plan and a page's detail draw a visible one of their own. */}
+        {view !== 'plan' && !window.location.pathname.includes('/content/page/') && (
+          <h1 className="sr-only">
+            {SECTION_LABELS[view]}, {site.name}
+          </h1>
+        )}
         <SiteTimezoneNote site={site} />
 
         {site.capped_at && (

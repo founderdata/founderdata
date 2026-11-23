@@ -6,6 +6,7 @@ import { useApi } from '../lib/useApi';
 import { ErrorLine, useSiteApi } from './site/primitives';
 import { CardHeader } from './ui/CardHeader';
 import { Skeleton, SkeletonRows } from './ui/Skeleton';
+import { confirmDialog } from './ui/Confirm';
 
 /** GET /api/sites/:id/income: other revenue rows in the period (src/worker/payments.ts listIncome). */
 interface IncomeRow {
@@ -29,7 +30,7 @@ function IncomeList({ onChange }: { onChange: () => void }) {
 
   const remove = async (r: IncomeRow) => {
     const what = `${r.product ?? r.transactionId}, ${fmtMoney(r.amount, r.currency, r.decimals)}`;
-    if (!window.confirm(`Delete ${r.kind === 'refund' ? 'the refund of ' : ''}${what}? Revenue changes at once, and the row can't be restored.`)) return;
+    if (!(await confirmDialog(`Delete ${r.kind === 'refund' ? 'the refund of ' : ''}${what}? Revenue changes at once, and the row can't be restored.`, { action: 'Delete' }))) return;
     setError(null);
     try {
       await api(`/api/sites/${site.id}/income/${encodeURIComponent(r.transactionId)}${r.kind === 'refund' ? '?refunded=true' : ''}`, { method: 'DELETE' });

@@ -3,6 +3,7 @@ import { navigate } from '../App';
 import { api, isViewer, type Site } from '../lib/api';
 import { SettingsCard } from './setup/kit';
 import { Note, SkeletonText, toast } from './ui';
+import { confirmDialog } from './ui/Confirm';
 
 /**
  * The reporting timezone (src/worker/reporting.ts, docs/API.md "Reporting timezone"): the days Home, the iPhone, the
@@ -87,8 +88,8 @@ export function ReportingTimezoneSection() {
   };
   const save = (timezone: string | null) =>
     run(() => api<ReportingTz>('/api/settings/reporting-timezone', { method: 'PUT', json: { timezone } }), timezone ? `Saved. Days now run on ${timezone} time.` : 'Saved. The timezone follows the sites again.');
-  const applyAll = () => {
-    if (!window.confirm(`Count days in ${data.timezone} on every site's page? ${others.map((s) => `${s.name} moves from ${s.timezone}.`).join(' ')}`)) return;
+  const applyAll = async () => {
+    if (!(await confirmDialog(`Count days in ${data.timezone} on every site's page? ${others.map((s) => `${s.name} moves from ${s.timezone}.`).join(' ')}`, { action: 'Apply to every site', tone: 'neutral' }))) return;
     run(() => api<ReportingTz>('/api/settings/reporting-timezone/apply', { method: 'POST' }), `Every site now counts days in ${data.timezone}.`);
   };
 
