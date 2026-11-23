@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Site } from '../src/dashboard/lib/api';
-import { ALL_VIEWS, SECTION_GROUPS, sectionState, type View } from '../src/dashboard/lib/sections';
+import { ALL_VIEWS, INNER_VIEWS, SECTION_GROUPS, sectionState, type View } from '../src/dashboard/lib/sections';
 import { fitSections } from '../src/dashboard/components/Toolbar';
 import { rankItem } from '../src/dashboard/components/CommandPalette';
 import { isPro } from '../src/dashboard/lib/pro';
@@ -59,6 +59,19 @@ describe('command palette matching', () => {
   });
   it('ranks a label that starts with the text above one that only contains it', () => {
     expect(rankItem(row('Subscriptions'), 'sub')).toBeLessThan(rankItem(row('Paid overview', { keywords: 'subscriptions' }), 'sub'));
+  });
+});
+
+describe('command palette inner views (UX round 3, M9)', () => {
+  const row = (v: (typeof INNER_VIEWS)[number]) => ({ label: v.label, keywords: v.keywords, group: 'Results' });
+  it('finds a page inside a section by its name', () => {
+    const find = (needle: string) => INNER_VIEWS.filter((v) => rankItem(row(v), needle) >= 0).map((v) => v.label);
+    expect(find('retention')).toEqual(expect.arrayContaining(['People retention', 'Subscription cohorts']));
+    expect(find('cohort')).toContain('Subscription cohorts');
+    expect(find('paths')).toContain('Content paths');
+  });
+  it('points each view at a section of its own', () => {
+    for (const v of INNER_VIEWS) expect(ALL_VIEWS).toContain(v.view);
   });
 });
 

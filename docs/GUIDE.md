@@ -92,7 +92,9 @@ Agents get the same kind of link: every read API answer that a screen shows carr
 Email delivery numbers sit at the end of the Overview. Without Resend connected, that is one gray line, **Email: Not
 connected**, that opens the setup steps. A viewer login does not see it.
 
-Press ⌘K (Ctrl K on Windows and Linux) to jump to a site, a section, a period or a setting. The page fetches fresh
+Press ⌘K (Ctrl K on Windows and Linux) to jump to a site, a section, a period or a setting. In Pro, the search also finds the
+pages inside a section (People retention, Content paths, Subscription cohorts) and, once you type two letters, the entry pages
+and campaigns of the site you are on: a page opens its Content detail, a campaign the Overview filtered to it. The page fetches fresh
 numbers when you come back to the tab after a minute or more.
 
 ## Deploy
@@ -3888,7 +3890,8 @@ On a site with an app, `/overview` adds `newInstalls` (installs with consent fir
 `consentedInstalls` (installs with consent and an app session in the range) to `current` and `previous`. `/api/home`
 adds `totals.platforms.web` and `totals.platforms.app`, each with `current` and `previous`: `visitors` (one device per day on
 the app without consent), `sessions`, `bounceRate`, `avgDuration`, `customers` (new customers whose payment is linked to a visit on that
-platform), `conversionRate` and `newInstalls` (app only).
+platform), `conversionRate` and `newInstalls` (app only). A site without a bundle id counts every visitor as web, so the
+Web tile equals the sum of those sites' rows; a site with an app splits its visitors by platform. A row's `appVisitors` is 0 for a site without a bundle id.
 Clicking a bar of Home's revenue chart opens it. The dialog reads `GET /api/home/bucket?period=&bucket=&tz=`, with the
 same `period` and `tz` as `/api/home` and `bucket` one of its `series` labels (another label returns 400). `revenue` is
 the bar's height per currency, and `payments` its count with Apple's report units. `sites` and `sources` split that

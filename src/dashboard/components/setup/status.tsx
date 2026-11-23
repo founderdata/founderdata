@@ -123,7 +123,10 @@ interface KeyRow {
 }
 interface AsaStatus {
   configured: boolean;
+  /** Days of Apple Search Ads numbers are stored, whatever the secrets say now. */
+  hasData?: boolean;
   importedAt: number | null;
+  lastDay?: string | null;
   error: string | null;
 }
 interface XStatus {
@@ -136,6 +139,7 @@ interface XStatus {
 interface MetaReport {
   configured: boolean;
   settings: { adAccountId: string | null; capiLastError: string | null };
+  account?: { imported_at: number | null; last_day: string | null } | null;
 }
 
 export interface SetupData {
@@ -165,6 +169,20 @@ export function quietSince(ts: number, timezone: string): string {
     day = new Date(ts).toDateString().slice(4, 10);
   }
   return `Quiet since ${day}`;
+}
+
+/** "Nov 22" from a YYYY-MM-DD day. */
+const dayLabel = (day: string) => {
+  const d = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? day : d.toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+};
+
+/**
+ * An import that has numbers stored but no credentials to fetch more: the data is on the pages, so the chip says
+ * where it came from instead of "Not connected" (UX round 3, J1).
+ */
+function importedNotSyncing(through: string | null | undefined, needs: string): CardStatus {
+  return { tone: 'neutral', label: 'Imported, not syncing', detail: `${through ? `Numbers through ${dayLabel(through)}. ` : ''}${needs} to import more` };
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -221,7 +239,7 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
       const a = d.asa;
       if (!a) return null;
       if (a.error) return { tone: 'error', label: 'Import failed', detail: a.error };
-      if (!a.configured) return { tone: 'neutral', label: 'Not connected', detail: 'Needs ASA_* secrets' };
+      if (!a.configured) return a.hasData ? importedNotSyncing(a.lastDay, 'Needs ASA_* secrets') : { tone: 'neutral', label: 'Not connected', detail: 'Needs ASA_* secrets' };
       return { tone: 'ok', label: 'Connected', detail: a.importedAt ? `Imported ${agoMs(a.importedAt)}` : 'Waiting for the first daily import' };
     }
     case 'google': {
@@ -238,7 +256,7 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
     case 'meta-ads': {
       const m = d.meta;
       if (!m) return null;
-      if (!m.configured) return { tone: 'neutral', label: 'Not connected', detail: 'Needs META_ACCESS_TOKEN' };
+      if (!m.configured) return m.account?.imported_at ? importedNotSyncing(m.account.last_day, 'Needs META_ACCESS_TOKEN') : { tone: 'neutral', label: 'Not connected', detail: 'Needs META_ACCESS_TOKEN' };
       if (!m.settings.adAccountId) return { tone: 'warn', label: 'Needs setup', detail: 'Pick the ad account' };
       if (m.settings.capiLastError) return { tone: 'warn', label: 'Check', detail: m.settings.capiLastError };
       return { tone: 'ok', label: 'Connected', detail: `Ad account ${m.settings.adAccountId}` };

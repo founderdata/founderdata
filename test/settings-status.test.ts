@@ -31,6 +31,24 @@ describe('tracker and SDK chips', () => {
   });
 });
 
+describe('Apple Search Ads and Meta chips', () => {
+  const app = site({ app_bundle_id: 'app.example' });
+  it('says where the numbers came from when data is stored without credentials (UX round 3, J1)', () => {
+    expect(statusFor('apple-search-ads', app, data({}, { asa: { configured: false, hasData: true, importedAt: null, lastDay: '2026-11-22', error: null } }))).toMatchObject({
+      label: 'Imported, not syncing',
+      detail: 'Numbers through Nov 22. Needs ASA_* secrets to import more',
+    });
+    expect(statusFor('apple-search-ads', app, data({}, { asa: { configured: false, hasData: false, importedAt: null, lastDay: null, error: null } }))).toMatchObject({ label: 'Not connected' });
+    expect(statusFor('apple-search-ads', app, data({}, { asa: { configured: true, hasData: true, importedAt: Date.now(), lastDay: '2026-11-22', error: null } }))!.label).toBe('Connected');
+  });
+
+  it('does the same for a Meta ad account that imported before its token went away', () => {
+    const meta = (account: { imported_at: number | null; last_day: string | null } | null) => ({ configured: false, settings: { adAccountId: 'act_1', capiLastError: null }, account });
+    expect(statusFor('meta-ads', site(), data({}, { meta: meta({ imported_at: NOV_17, last_day: '2026-11-16' }) }))).toMatchObject({ label: 'Imported, not syncing', detail: 'Numbers through Nov 16. Needs META_ACCESS_TOKEN to import more' });
+    expect(statusFor('meta-ads', site(), data({}, { meta: meta(null) }))).toMatchObject({ label: 'Not connected' });
+  });
+});
+
 describe('Payments tile', () => {
   it('is Connected while App Store purchases arrive without a provider card', () => {
     const app = site({ app_bundle_id: 'app.example', last_payments: { app_store: Date.now() - 86_400_000 } });

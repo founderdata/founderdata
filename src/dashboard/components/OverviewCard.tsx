@@ -33,6 +33,16 @@ export const NEW_INSTALLS_NOTE =
 /** The app numbers the Overview leads with, from the same routes as the Subscriptions, App and Search Ads views. */
 interface SubsLead { hasData: boolean; current: { mrr: number; mrrStart: number } }
 interface TrialLead { trialToPaid: number | null; trialsPaid: number; trialsEnded: number }
+/** "Oct 24 to Nov 22" from two YYYY-MM-DD days; the year comes along outside this year. */
+function dayRange(from: string, to: string): string {
+  const a = new Date(`${from}T00:00:00Z`);
+  const b = new Date(`${to}T00:00:00Z`);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return `${from} to ${to}`;
+  const year = a.getUTCFullYear() !== b.getUTCFullYear() || a.getUTCFullYear() !== new Date().getUTCFullYear();
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year ? { year: 'numeric' } : {}) };
+  return `${a.toLocaleDateString('en', opts)} to ${b.toLocaleDateString('en', opts)}`;
+}
+
 interface AsaLead { hasSpend: boolean; from: string; to: string; totals: { spend: number | null; paid: number; cpa: number | null; roas: number | null } }
 
 /**
@@ -276,11 +286,11 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                   key: 'asaCpp',
                   label: 'Search Ads cost per paid',
                   ...(asa ? (asa.totals.cpa === null ? { num: null, display: <span className="text-stone-300" title="No paid user from Search Ads yet">–</span> } : { num: asa.totals.cpa, fmt: (n: number) => money(n) }) : { loading: true }),
-                  title: `Apple Search Ads spend over the users it brought who paid${asa ? `, ${asa.from} to ${asa.to}` : ''}. Apple reports a day late, so a period up to today counts the same number of days up to yesterday, as the iPhone does. ROAS is revenue to date from those users over the spend.`,
+                  title: `Apple Search Ads spend over the users it brought who paid${asa ? `, ${asa.from} to ${asa.to}` : ''}. Apple reports a day late, so a period up to today counts the same number of days up to yesterday, as the iPhone does. ROAS is the revenue to date from those users, before Apple's cut, over the spend. The Paid overview's MER divides all revenue after the cut by all spend, so the two differ.`,
                   sub: asa ? (
                     <>
-                      {money(asa.totals.spend ?? 0, true)} spend
-                      {asa.totals.roas !== null && <>, ROAS {fmtPct(asa.totals.roas)}</>}
+                      {money(asa.totals.spend ?? 0, true)} spend, {dayRange(asa.from, asa.to)}
+                      {asa.totals.roas !== null && <>, gross ROAS {fmtPct(asa.totals.roas)}</>}
                     </>
                   ) : undefined,
                 },
