@@ -156,6 +156,17 @@ const EMPTY: SetupData = { row: null, google: null, keys: null, devices: null, r
 /** "2 hours ago", from milliseconds. */
 export const agoMs = (ts: number) => (Date.now() - ts < 60_000 ? 'just now' : `${fmtAgo(Math.max(0, Date.now() - ts))} ago`);
 
+/** "Quiet since Nov 17", in the site's timezone. */
+export function quietSince(ts: number, timezone: string): string {
+  let day: string;
+  try {
+    day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: timezone }).format(ts);
+  } catch {
+    day = new Date(ts).toDateString().slice(4, 10);
+  }
+  return `Quiet since ${day}`;
+}
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
 /** A payment provider's state from its secret, its last payment and refused deliveries. */
@@ -177,7 +188,9 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
       if (row.capped_at) return { tone: 'warn', label: 'Capped', detail: `Write cap hit ${agoMs(row.capped_at)}` };
       const v = row.visitors24h ?? 0;
       if (v > 0) return { tone: 'ok', label: 'Receiving data', detail: `${plural(v, 'visitor')} in 24 hours${row.online ? `, ${row.online} online` : ''}` };
-      return { tone: 'warn', label: 'Needs setup', detail: 'No visits in 24 hours' };
+      // Setup is only missing for a site that never sent anything. One that did and went quiet needs a look, not setup.
+      if (row.last_session_at) return { tone: 'warn', label: 'Quiet', detail: quietSince(row.last_session_at, site.timezone) };
+      return { tone: 'warn', label: 'Needs setup', detail: id === 'ios-sdk' ? 'No app session yet' : 'No visit yet' };
     }
     case 'stripe':
       return providerStatus(site, 'stripe', !!site.stripe_webhook_secret);

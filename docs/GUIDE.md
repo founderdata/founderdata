@@ -530,7 +530,7 @@ banner for 24 hours. Recording that costs 1 row per site at most every 10 minute
 For scripts: `GET /api/sites/:id` returns `usage` with `rows` (the site's rows today), `cap` (its own number, the pool
 size on automatic, or `null` with the cap off), `site_max` (on automatic with more than one site, the share of the pool
 one site may use, else `null`), `auto` (the pool size, 80,000 or `WRITE_POOL_ROWS`), `shared` (on automatic),
-`pool_rows` (all sites today), `capped_at` and `resets_at`. `GET /api/sites` returns `capped_at` per site, and `app_rejected_at` for a site
+`pool_rows` (all sites today), `capped_at` and `resets_at`. `GET /api/sites` returns `capped_at` per site, `last_session_at` (when its newest visit or app session started, `null` for a site that never had one; Settings uses it to say "Quiet since Nov 17" instead of "Needs setup"), and `app_rejected_at` for a site
 without a bundle id whose app was refused in the last 24 hours. `GET /api/usage` returns
 `{ "capped": { "<site id>": <ms> }, "pool": { "rows", "size", "capped_at", "resets_at" } }`: the sites capped today, and
 the rows all sites wrote today against the pool. It reads one row more than before. `GET /api/sites/:id` also returns `last_payments`,
@@ -2245,7 +2245,8 @@ The list has three kinds of card. A critical Fix comes first, then Reply cards (
 - **Decide** is a question from a plan's agent. Click an answer and it is sent. **Undo** takes it back for 6 seconds.
   **Answer in your own words** opens a text field.
 - **Fix** is something broken now, such as a refused payment webhook. **Open** goes to the screen where you fix it.
-  **Mute 24 h** hides the card for 24 hours. A state that recovers and breaks again shows at once.
+  **Mute 24 h** hides the card for 24 hours and shows an **Undo** for 6 seconds. Muted cards stay listed under **Muted** at
+  the bottom of the page, each with **Unmute**. A state that recovers and breaks again shows at once.
 
 **Send** waits 30 seconds before the reply leaves. The bar at the bottom of the screen counts down and has **Undo**.
 If you leave the page in those 30 seconds, nothing is sent. The reply goes to the sender only, inside the thread, as
@@ -2254,7 +2255,7 @@ plain text, and shows in Mail's Sent tab.
 On a wide screen the open reply sits beside the list. On a phone it opens as its own page, with Send, Edit and Not
 needed in a row above the browser's bar. The header has a **Needs you** button with the number of Reply and critical
 Fix cards. Home shows the first three cards above the money cards, with **See all**. With nothing open, Home shows one
-line: "Nothing needs you".
+line: "Nothing needs you". A problem that Needs you lists, or that you muted there, is left out of Home's "Worth a look".
 
 On the iPhone, Today is a tab. Its badge counts the Reply and critical Fix cards. A Reply card opens as a sheet with
 **Send**, **Edit** and **Not needed** at the bottom, and **Edit** opens the reply composer with the draft in it. After

@@ -246,10 +246,10 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
           <div className="lg:hidden">
             <h1 className="text-display text-ink">Settings</h1>
             <label className="sr-only" htmlFor="settings-jump">
-              Section
+              Settings section
             </label>
             <div className="relative mt-3">
-              <select id="settings-jump" className="input appearance-none pr-9 font-medium" value={route.group} onChange={(e) => go(e.target.value)}>
+              <select id="settings-jump" aria-label="Settings section" className="input appearance-none pr-9 font-medium" value={route.group} onChange={(e) => go(e.target.value)}>
                 {GROUPS.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.label}

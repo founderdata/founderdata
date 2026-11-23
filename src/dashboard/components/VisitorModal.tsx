@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, isViewer } from '../lib/api';
 import { useDash } from '../lib/context';
-import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtNumber, shortId, sourceText } from '../lib/format';
+import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtExact, fmtNumber, shortId, sourceText } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { AsaName } from './AsaNameSlot';
 import { Avatar, BrowserIcon, DeviceIcon, Flag, OSIcon, SourceIcon } from './Icons';
@@ -22,7 +22,8 @@ interface Profile {
 }
 
 export function VisitorModal({ visitorId, onClose }: { visitorId: string | null; onClose: () => void }) {
-  const { site, money } = useDash();
+  const { site, decimals } = useDash();
+  const money = (n: number) => fmtExact(n, site.currency, decimals);
   // The parent remounts this per visitor (key), so `data` always belongs to `visitorId`.
   const { data: p } = useApi<Profile>(visitorId ? `/api/sites/${site.id}/visitors/${visitorId}` : null);
   const [erased, setErased] = useState<string | null>(null);

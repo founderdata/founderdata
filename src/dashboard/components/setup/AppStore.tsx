@@ -17,7 +17,7 @@ export function AppStoreGroup({ site, origin, save }: { site: Site; origin: stri
         site={site}
         mark={<Mark>{SetupIcons.appstore}</Mark>}
         title="App Store purchases"
-        desc="Purchases the app reports, plus renewals and refunds from Apple."
+        desc="Purchases the app reports, plus renewals and refunds from Apple. Apple's daily sales report is a separate import, the App Store sales import, with its own ASC_* secrets."
       >
         <AppStoreSetup site={site} origin={origin} save={save} />
       </Integration>

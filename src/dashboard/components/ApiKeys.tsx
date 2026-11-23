@@ -621,6 +621,9 @@ export function ApiKeysSection({ site }: { site: Site }) {
   };
 
   const worse = actors.reduce((sum, a) => sum + a.worse, 0);
+  // The Agents chip counts the keys that work on this site and have not expired; the list below holds every key.
+  const total = keys?.length ?? 0;
+  const forThisSite = (keys ?? []).filter((k) => !k.expired && (!k.sites || k.sites.includes(site.id))).length;
   const startNew = () => {
     setMade(null);
     setCreating(true);
@@ -693,7 +696,7 @@ export function ApiKeysSection({ site }: { site: Site }) {
         {rows.length > 0 && (
           <div>
             <p className="mb-3 flex items-center gap-1.5 text-xs text-stone-400">
-              {plural(keys?.length ?? 0, 'key')} · {plural(actors.length, 'actor')} with changes in 90 days
+              {forThisSite === total ? plural(total, 'key') : `${plural(forThisSite, 'key')} for ${site.name}, ${total} in all`} · {plural(actors.length, 'actor')} with changes in 90 days
               {worse ? ` · ${plural(worse, 'change')} came out worse` : ''}
               <InfoTip label="How agent changes are counted" className="text-stone-400">
                 Changes are the notes each actor logged on {site.name} in the last 90 days, judged 7 days after each. Usage is saved at most once a minute per key. The site API

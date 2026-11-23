@@ -10,7 +10,7 @@ import { LiveDot, Note, Skeleton, Tabs, toast } from '../ui';
 import { SetupIcons } from './icons';
 import { Integration } from './Integration';
 import { CopyButton, Mark, Step, Steps } from './kit';
-import { useSetup } from './status';
+import { quietSince as statusQuiet, useSetup } from './status';
 
 const GUIDE = 'https://github.com/founderdata/founderdata/blob/main/docs/GUIDE.md';
 const REPO = 'https://github.com/founderdata/founderdata';
@@ -172,16 +172,20 @@ export function useFirstData(siteId: string, already: boolean) {
   return { arrived, gaveUp, retry: () => ((started.current = Date.now()), setGaveUp(false)) };
 }
 
-/** "Waiting for the first visit", then the moment it arrives. */
-export function FirstData({ site, already = false, compact = false }: { site: Site; already?: boolean; compact?: boolean }) {
+/**
+ * "Waiting for the first visit", then the moment it arrives. `quietSince` (ms) is the newest session of a site that had
+ * data before: it never waits for a first visit, it is quiet.
+ */
+export function FirstData({ site, already = false, compact = false, quietSince = null }: { site: Site; already?: boolean; compact?: boolean; quietSince?: number | null }) {
   const { arrived, gaveUp, retry } = useFirstData(site.id, already);
   const web = hasWebsite(site);
   const type = typeOf(site);
   const thing = type === 'extension' ? 'install event' : type === 'newsletter' ? 'subscriber event' : web ? 'visit' : 'app session';
   const announce = useRef<HTMLDivElement>(null);
   const wasWaiting = useRef(!arrived);
+  const had = quietSince !== null;
   useEffect(() => {
-    if (arrived && wasWaiting.current) toast(`The first ${thing} arrived`, 'ok');
+    if (arrived && wasWaiting.current) toast(had ? `A ${thing} arrived` : `The first ${thing} arrived`, 'ok');
   }, [arrived]);
 
   if (arrived) {
@@ -193,7 +197,7 @@ export function FirstData({ site, already = false, compact = false }: { site: Si
           </svg>
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-ink">{wasWaiting.current ? `The first ${thing} arrived` : 'Data is arriving'}</div>
+          <div className="text-sm font-semibold text-ink">{wasWaiting.current ? (had ? `A ${thing} arrived` : `The first ${thing} arrived`) : 'Data is arriving'}</div>
           <div className="text-[13px] text-stone-500">Revenue shows once a payment provider is connected.</div>
         </div>
         <button type="button" className="btn-dark" onClick={() => navigate(`/site/${site.id}`)}>
@@ -209,7 +213,7 @@ export function FirstData({ site, already = false, compact = false }: { site: Si
       </span>
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
-          {gaveUp ? `No ${thing} in 30 minutes` : `Waiting for the first ${thing}`}
+          {had ? statusQuiet(quietSince!, site.timezone) : gaveUp ? `No ${thing} in 30 minutes` : `Waiting for the first ${thing}`}
           {web && type === 'website' && (
             <InfoTip label="About localhost" className="text-stone-400">
               The script skips localhost unless the tag has <code>data-allow-localhost</code>.
@@ -217,7 +221,9 @@ export function FirstData({ site, already = false, compact = false }: { site: Si
           )}
         </div>
         <div className="text-[13px] text-stone-500">
-          {web ? (type === 'website' ? `Open ${site.domain} once the script is live.` : 'Open it once with the code in place.') : 'Run the app on a phone or in the Simulator.'}
+          {had
+            ? `No ${thing} in the last 24 hours. ${web ? (type === 'website' ? `Open ${site.domain} to check that the script still runs.` : 'Open it once to check that the code still runs.') : 'Run the app on a phone or in the Simulator to check.'}`
+            : web ? (type === 'website' ? `Open ${site.domain} once the script is live.` : 'Open it once with the code in place.') : 'Run the app on a phone or in the Simulator.'}
         </div>
       </div>
       {gaveUp ? (
@@ -246,7 +252,7 @@ export function InstallGroup({ site, origin }: { site: Site; origin: string }) {
     <div className="space-y-4">
       <AiPromptPanel site={site} origin={origin} />
       {/* Wait for the site's row, so a site that already has data never plays the arrival. */}
-      {row ? <FirstData site={site} already={(row.visitors24h ?? 0) > 0} compact /> : <Skeleton className="h-[64px] w-full rounded-2xl" />}
+      {row ? <FirstData site={site} already={(row.visitors24h ?? 0) > 0} quietSince={row.last_session_at ?? null} compact /> : <Skeleton className="h-[64px] w-full rounded-2xl" />}
       {web && (
         <Integration
           id="tracker"

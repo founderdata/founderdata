@@ -126,6 +126,8 @@ export interface Site {
   capped_at?: number | null;
   visitors24h?: number;
   online?: number;
+  /** GET /api/sites only: when the site's newest session started (ms), web or app; null when it never had one. */
+  last_session_at?: number | null;
   /** GET /api/sites only: the site has subscription rows (the Subscriptions tab). */
   has_subscriptions?: boolean;
   /** The site names a Meta ad account; without one the Meta ads section is muted. */

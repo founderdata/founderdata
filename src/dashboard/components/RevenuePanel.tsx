@@ -89,8 +89,9 @@ interface ProviderRevenue {
 
 export const PROVIDER_NAMES: Record<string, string> = {
   stripe: 'Stripe',
-  app_store: 'App Store',
-  app_store_sandbox: 'App Store sandbox',
+  // The same name as Settings' "App Store purchases" card and the footer. "App Store sales import" is Apple's daily report.
+  app_store: 'App Store purchases',
+  app_store_sandbox: 'App Store sandbox purchases',
   revenuecat: 'RevenueCat',
   dodo: 'Dodo Payments',
   api: 'Payments API',
@@ -124,9 +125,9 @@ export function RevenuePanel() {
 
   const info = data && data.length > 0 && (
     <>
-      Net of refunds. App Store amounts are gross: what the customer paid, tax included, before Apple's commission. On days FounderData has imported
-      Apple's daily sales report, the App Store line comes from that report. On other days, such as today, it comes from the purchases FounderData
-      recorded.
+      Net of refunds. App Store amounts are gross: what the customer paid, tax included, before Apple's commission. On days the App Store sales import
+      has brought in Apple's daily sales report, the App Store line comes from that report. On other days, such as today, it comes from the App Store
+      purchases FounderData recorded.
       {converted && ` Payments in other currencies count in ${site.currency} at the ECB rate of the payment day.`}
       {outside && ` Lines with no rate yet stay out of the total.`}
     </>

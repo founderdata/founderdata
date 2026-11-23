@@ -12,6 +12,14 @@ export function channelLabel(ch: Pick<AlertChannel, 'kind' | 'name'>): string {
   return name.toLowerCase().startsWith(kind.toLowerCase()) ? name : `${kind} ${name}`;
 }
 
+/** The channels a rule with Channels on sends to: every channel for a rule for all sites, else those that cover its site. */
+export function channelsCovering(
+  r: { site_id: string; all_sites?: boolean },
+  channels: Pick<AlertChannel, 'kind' | 'name' | 'sites'>[],
+): Pick<AlertChannel, 'kind' | 'name' | 'sites'>[] {
+  return channels.filter((ch) => r.all_sites || !ch.sites || ch.sites.includes(r.site_id));
+}
+
 /**
  * Where a rule sends, as one line: "Slack #growth, Email founders, iPhone push, webhook hooks.example.com". With channels
  * on, every channel that covers the rule's site (all of them for a rule for all sites), and a note when none does. Null while the channels are not loaded.
@@ -23,7 +31,7 @@ export function ruleDestinations(
   const out: string[] = [];
   if (r.channels) {
     if (!channels) return null;
-    const covering = channels.filter((ch) => r.all_sites || !ch.sites || ch.sites.includes(r.site_id));
+    const covering = channelsCovering(r, channels);
     if (covering.length) out.push(...covering.map(channelLabel));
     else out.push('notification channels (none covers this site yet)');
   }

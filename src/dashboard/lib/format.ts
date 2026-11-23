@@ -21,6 +21,20 @@ export function fmtMoney(minor: number, currency: string, decimals: number, comp
   }
 }
 
+/**
+ * One payment, or one person's total, to the cent: $39.99, $4,900.50, and a whole amount without ".00" ($49). Tiles and
+ * totals use fmtMoney, which rounds to whole units from $10 up; an amount a customer paid is never rounded.
+ */
+export function fmtExact(minor: number, currency: string, decimals: number): string {
+  const v = minor / 10 ** decimals;
+  const whole = Number.isInteger(v);
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency, minimumFractionDigits: whole ? 0 : decimals, maximumFractionDigits: decimals }).format(v);
+  } catch {
+    return `${v.toFixed(whole ? 0 : decimals)} ${currency}`;
+  }
+}
+
 /** An amount in major units (4.9 is 4.90), as the App Store sales API sends it. */
 export function fmtMajor(amount: number, currency: string, compact = false): string {
   const decimals = currencyDecimals(currency);
