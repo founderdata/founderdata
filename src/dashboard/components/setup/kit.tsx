@@ -34,18 +34,30 @@ export function CopyButton({ value, label = 'Copy', className = 'btn', onCopied 
   );
 }
 
-/** A read-only value with a copy button: a URL, a key, a command on one line. */
+/**
+ * A read-only value with a copy button: a URL, a key, a command. The whole value shows: a long one wraps instead of
+ * running under the edge, so two commands that start the same never look identical. One click selects all of it.
+ */
 export function CopyField({ value, label, mono = true }: { value: string; label?: string; mono?: boolean }) {
   const id = useId();
   return (
     <div>
       {label && (
-        <label className="label" htmlFor={id}>
+        <div className="label" id={id}>
           {label}
-        </label>
+        </div>
       )}
-      <div className="flex gap-2">
-        <input id={id} className={`input min-w-0 py-1.5 text-[13px] ${mono ? 'font-mono' : ''}`} readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
+      <div className="flex items-start gap-2">
+        <div
+          role="textbox"
+          aria-readonly="true"
+          aria-labelledby={label ? id : undefined}
+          aria-label={label ? undefined : 'Value to copy'}
+          tabIndex={0}
+          className={`input min-h-9 min-w-0 select-all whitespace-pre-wrap py-1.5 text-[13px] leading-5 [overflow-wrap:anywhere] ${mono ? 'font-mono' : ''}`}
+        >
+          {value}
+        </div>
         <CopyButton value={value} />
       </div>
     </div>
@@ -421,7 +433,7 @@ export function IntegrationCard({
           {mark}
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-semibold text-ink">{title}</span>
-            <span className="mt-0.5 block truncate text-[13px] font-normal text-stone-500" title={typeof (status?.detail ?? desc) === 'string' ? (status?.detail ?? (desc as string)) : undefined}>
+            <span className="mt-0.5 block text-pretty text-[13px] font-normal text-stone-500" title={typeof (status?.detail ?? desc) === 'string' ? (status?.detail ?? (desc as string)) : undefined}>
               {status?.detail ?? splitDesc(desc).line}
             </span>
           </span>

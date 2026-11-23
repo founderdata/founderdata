@@ -419,7 +419,9 @@ describe('dashboard_url', () => {
     expect(u('stats/breakdown?dim=source&period=7d&limit=5')).toBe(`${o}/site/SITE?period=7d&tab=source`);
     // Goals have their own tab in the customers card.
     expect(u('stats/breakdown?dim=goal')).toBe(`${o}/site/SITE?tab=goal`);
-    expect(u('stats/breakdown?dim=utm_medium')).toBe(`${o}/site/SITE`);
+    // UTM source and medium have their own tabs in the sources card; utm_content has none, so it opens the Overview.
+    expect(u('stats/breakdown?dim=utm_medium')).toBe(`${o}/site/SITE?tab=utm_medium`);
+    expect(u('stats/breakdown?dim=utm_content')).toBe(`${o}/site/SITE`);
     expect(u('customers?from=2026-11-01&to=2026-11-07')).toBe(`${o}/site/SITE?period=custom&from=2026-11-01&to=2026-11-07&tab=journey`);
     expect(u(`stats/overview?filters=${encodeURIComponent('{"country":"DE"}')}`)).toBe(`${o}/site/SITE?filters=${encodeURIComponent('{"country":"DE"}')}`);
     expect(u('stats/overview?filters=nope')).toBe(`${o}/site/SITE`);

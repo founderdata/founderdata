@@ -19,5 +19,6 @@ export { LiveDot } from './LiveDot';
 export { Spinner } from './Spinner';
 export { StickyBar, CONTENT_ID } from './StickyBar';
 export { confirmDialog } from './Confirm';
+export { ScrollX, scrollEdges, type ScrollEdges } from './ScrollX';
 export { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartLineCursor, chartAnim, chartLine, ChartTooltip, SERIES, type TooltipRow } from './chart';
 export { prefersReducedMotion, useReducedMotion, useIndicator, DUR, EASE_OUT, EASE_SPRING } from './motion';

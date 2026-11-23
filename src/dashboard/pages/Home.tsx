@@ -94,7 +94,7 @@ export function Home() {
           <div className="mt-1 flex min-h-5 items-center text-[13px] text-stone-500">
             {data ? (
               hasSites && (
-                <p className="truncate">
+                <p className="text-pretty">
                   {countLine(data.sites)}, against {PREVIOUS[period]}
                 </p>
               )
