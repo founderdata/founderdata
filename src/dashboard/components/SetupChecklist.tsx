@@ -55,7 +55,7 @@ function RowView({ row, reload, lead }: { row: Row; reload: () => void; lead?: b
   const look = row.status === 'error' || row.status === 'warn';
   return (
     <li className={lead ? 'card-inset px-3.5 py-2.5' : look ? 'card-inset px-3.5 py-2.5' : 'py-0.5'}>
-      <button type="button" className="flex w-full items-center gap-2.5 rounded-lg py-1.5 text-left" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="flex w-full items-center gap-2.5 rounded-lg py-1.5 text-left max-sm:min-h-10" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)}>
         <StatusChip tone={b.tone}>{b.text}</StatusChip>
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
           {row.label}

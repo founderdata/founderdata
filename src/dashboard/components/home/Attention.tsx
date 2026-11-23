@@ -34,7 +34,7 @@ const TONE: Record<Kind, { ring: string; glyph: ReactNode }> = {
   traffic_down: { ring: 'bg-red-50 text-red-600', glyph: <path d="M8 4v8M4.8 8.8 8 12l3.2-3.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> },
   traffic_up: { ring: 'bg-emerald-50 text-emerald-700', glyph: <path d="M8 12V4M4.8 7.2 8 4l3.2 3.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> },
   falling: { ring: 'bg-red-50 text-red-600', glyph: <path d="M4 5l4 4 1.6-1.6L12 10M12 6.8V10H8.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> },
-  first_sale: { ring: 'bg-revenueSoft text-revenue', glyph: <path d="m8 3.8 1.3 2.7 3 .4-2.2 2 .6 2.9L8 10.4l-2.7 1.4.6-2.9-2.2-2 3-.4z" fill="currentColor" /> },
+  first_sale: { ring: 'bg-revenueSoft text-revenueText', glyph: <path d="m8 3.8 1.3 2.7 3 .4-2.2 2 .6 2.9L8 10.4l-2.7 1.4.6-2.9-2.2-2 3-.4z" fill="currentColor" /> },
   payments_stopped: { ring: 'bg-red-50 text-red-600', glyph: <path d="M8 4.5v4.2M8 11.2v.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /> },
   webhook_refused: { ring: 'bg-red-50 text-red-600', glyph: <path d="M8 4.5v4.2M8 11.2v.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /> },
   search_drop: { ring: 'bg-red-50 text-red-600', glyph: <path d="M3.5 5.5 7 9l2-2 3.5 3.5M12.5 7.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> },

@@ -6,6 +6,7 @@ import { InfoTip } from '../InfoTip';
 import { NoComparison } from '../ui/ChangeBadge';
 import { EmptyIcons, EmptyState } from '../ui/EmptyState';
 import { MeterBar } from '../ui/MeterBar';
+import { Breakable } from '../ui/Breakable';
 import { ScrollX } from '../ui/ScrollX';
 import { Skeleton } from '../ui/Skeleton';
 
@@ -153,10 +154,11 @@ export function StackedCells({ head, cells, stack }: { head: ReactNode[]; cells:
       {shown.map((i) => {
         const c = cells[i];
         const empty = c === null || c === undefined || c === '';
+        // A pair wraps between words when the column is narrow, so a long value never widens the pinned column. A
+        // no-break space ties the value's first word to its header, so a lone dash never ends up on a line of its own.
         return (
-          <span key={i} className="inline-flex items-baseline gap-1 whitespace-nowrap">
-            <span className="text-stone-400">{head[i]}</span>
-            <span className="tabular-nums text-stone-600">{empty ? <NoValue /> : c}</span>
+          <span key={i} className="min-w-0 [overflow-wrap:break-word]">
+            <span className="text-stone-400">{head[i]}</span>{'\u00a0'}<span className="tabular-nums text-stone-600">{empty ? <NoValue /> : c}</span>
           </span>
         );
       })}
@@ -202,10 +204,11 @@ export function Row({ cells, onClick, title, className = '' }: { cells: ReactNod
         const right = alignOf(shape?.align, i) === 'right';
         const hide = stack.includes(i) ? 'max-sm:hidden' : '';
         if (i === 0) {
-          // The label truncates at 280 px on a wide screen; on a phone it wraps, so a long step or source name stays readable.
+          // The label truncates at 280 px on a wide screen. On a phone it wraps between words, and a path or id wraps
+          // after "/" or "_" (ui/Breakable), so a long step or source name stays readable and never splits a word.
           return (
             <td key={i} className={`h-10 py-1.5 pl-2 ${zero ? 'text-stone-400' : ''}`}>
-              <div className="max-w-[280px] max-sm:max-w-[60vw] max-sm:[overflow-wrap:anywhere] sm:truncate">{empty ? <NoValue /> : c}</div>
+              <div className="max-w-[280px] max-sm:max-w-[60vw] max-sm:[overflow-wrap:break-word] sm:truncate">{empty ? <NoValue /> : typeof c === 'string' ? <Breakable text={c} /> : c}</div>
               {shape && <StackedCells head={shape.head} cells={cells} stack={stack} />}
             </td>
           );

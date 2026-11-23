@@ -105,7 +105,10 @@ export function bucketLabel(bucket: string, g: string, long = false): string {
     return long ? `${d.toLocaleDateString('en', { day: 'numeric', month: 'short', timeZone: 'UTC' })}, ${time}` : time;
   }
   if (g === 'month') {
-    return new Date(bucket + '-01T00:00:00Z').toLocaleDateString('en', { month: 'short', year: long ? 'numeric' : '2-digit', timeZone: 'UTC' });
+    // Short form "Nov '26": "Nov 26" would read as a day next to the daily charts.
+    const d = new Date(bucket + '-01T00:00:00Z');
+    const month = d.toLocaleDateString('en', { month: 'short', timeZone: 'UTC' });
+    return long ? `${month} ${d.getUTCFullYear()}` : `${month} '${String(d.getUTCFullYear()).slice(2)}`;
   }
   const d = new Date(bucket + 'T00:00:00Z');
   const s = d.toLocaleDateString('en', { day: '2-digit', month: 'short', timeZone: 'UTC' });

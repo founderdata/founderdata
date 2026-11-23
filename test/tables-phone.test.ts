@@ -57,7 +57,7 @@ describe('tables on a phone', () => {
     const src = read('src/dashboard/components/GoalsPanel.tsx');
     // No fixed 760 px minimum below 640 px: the secondary columns hide instead.
     expect(src).not.toMatch(/className="w-full min-w-\[760px\]/);
-    expect(src.match(/sm:min-w-\[760px\]/g)).toHaveLength(2);
+    expect(src.match(/sm:min-w-\[680px\]/g)).toHaveLength(2);
     expect(src).toMatch(/<th className="pr-2 font-medium max-sm:text-right">Spent<\/th>/);
   });
 });

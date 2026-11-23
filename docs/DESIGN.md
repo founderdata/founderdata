@@ -26,7 +26,7 @@ a `dark:` color variant for anything these cover.
 | Decoration | `text-stone-300`, `bg-stone-300` | Dashes for "not measured", off dots. Never text a person must read. |
 | On a fill | `text-onFill` | Text on a solid coral, blue or mint fill (live pills). Dark in both themes: white on these fills is 3:1 or less. Heatmap cells keep `text-ink` on a fill capped at 70 %. |
 | Visitors | `visitors`, `visitorsSoft` | Blue. Every visitor, session or traffic series. |
-| Revenue | `revenue`, `revenueSoft` | Coral. Every money series. |
+| Revenue | `revenue`, `revenueSoft`, `revenueText` | Coral. Every money series. `revenueText` is coral text on the `revenueSoft` tint (pills), 4.5:1 or more in both themes. |
 | Brand | `brand`, `brand-text`, `brand-soft`, `brand-navy` | Mint and navy from the logo. `brand-text` for mint text (AA), `brand` for dots and glows. |
 | Status | `emerald-*`, `amber-*`, `red-*`, `sky-*` | Good, warning, bad, info. `-50` chip background, `-700` chip text. |
 | Focus | `focus` | The ring color. Global `:focus-visible` already draws it. |

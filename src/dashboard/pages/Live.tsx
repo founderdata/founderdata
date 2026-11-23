@@ -238,7 +238,7 @@ function Hero({ data, loading, span, visitors, count }: { data: LiveData | null;
         <div className="mt-3 flex flex-wrap gap-1.5 text-[12px] 2xl:text-[14px]">
           {appOn > 0 && <span className="rounded-full border border-stone-200 px-2 py-0.5 text-stone-600">{appOn} in an app</span>}
           {customers > 0 && (
-            <span className="rounded-full bg-revenueSoft px-2 py-0.5 font-medium text-revenue">{customers === 1 ? '1 customer' : `${customers} customers`}</span>
+            <span className="rounded-full bg-revenueSoft px-2 py-0.5 font-medium text-revenueText">{customers === 1 ? '1 customer' : `${customers} customers`}</span>
           )}
         </div>
       )}
@@ -433,7 +433,7 @@ function VisitorRow({ v, sites, now, leaving, online, dot, lit, setHover }: { v:
             </span>
           )}
           <span className="truncate text-[13.5px] font-medium 2xl:text-[15px]">{placeLabel(v)}</span>
-          {v.customer && <span className="shrink-0 rounded-md bg-revenueSoft px-1.5 py-px text-[10.5px] font-semibold text-revenue">Customer</span>}
+          {v.customer && <span className="shrink-0 rounded-md bg-revenueSoft px-1.5 py-px text-[10.5px] font-semibold text-revenueText">Customer</span>}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-stone-400 2xl:text-[13px]">
           {site && <Favicon domain={site.domain} size={12} />}

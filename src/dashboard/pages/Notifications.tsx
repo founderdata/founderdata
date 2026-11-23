@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { PageBar } from '../components/home/PageBar';
 import { CardHeader, EmptyIcons, Note, Reveal, Segmented, SetupRow, Skeleton, Spinner } from '../components/ui';
+import { ScrollX } from '../components/ui/ScrollX';
 import { Disclosure, Switch } from '../components/setup/kit';
 import { api, type AlertChannel, type AlertKind, type ChannelKind, type Site } from '../lib/api';
 import { ProSlot } from '../components/ProSlot';
@@ -272,7 +273,7 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
   const emailOff = kind === 'email' && !email;
   return (
     <div>
-      <div className="max-w-full overflow-x-auto">
+      <ScrollX focusable={false} className="max-w-full">
         <Segmented
           label="Channel type"
           value={kind}
@@ -286,7 +287,7 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
             title: k === 'email' && !email ? 'Email is not set up on this Worker' : undefined,
           }))}
         />
-      </div>
+      </ScrollX>
       {emailOff ? (
         <Note
           className="mt-4"
