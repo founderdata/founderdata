@@ -252,12 +252,12 @@ const coreTools = (pro: Pro | null): Tool[] => [
       'the visit it is credited to (source, channel, utm_campaign, country, device, entry_page). matched_by says how it found its visitor ' +
       '(null: none); visits counts that visitor\'s visits before it. next_offset pages. Needs read:revenue.',
     inputSchema: schema({
-      kind: { type: 'string', enum: ['payment', 'refund', 'all'], description: 'payment (default), refund, or all, which sums to revenue.' },
+      kind: { type: 'string', enum: ['payment', 'refund', 'all'], description: 'payment (default), refund, or all: plus app_store_report, revenue.' },
       offset: { type: 'integer', minimum: 0, description: 'Rows to skip.' },
       limit: limitProp(1000, 50, 'Rows to return.'),
       ...RANGE_PROPS,
     }),
-    outputSchema: out({ rows: arr(out({ id: str, ts: num, kind: str, amount: num, currency: str, provider: str, product: nstr, matched_by: nstr, name: alwaysNull, email: alwaysNull, user_id: alwaysNull }, ['id', 'amount', 'currency'])), next_offset: nnum }, ['rows', 'next_offset']),
+    outputSchema: out({ rows: arr(out({ id: str, ts: num, kind: str, amount: num, currency: str, provider: str, product: nstr, matched_by: nstr, name: alwaysNull, email: alwaysNull, user_id: alwaysNull }, ['id', 'amount', 'currency'])), next_offset: nnum, app_store_report: num }, ['rows', 'next_offset', 'app_store_report']),
     annotations: READ,
     scopes: ['read:revenue'],
     route: (a) => {
@@ -267,7 +267,8 @@ const coreTools = (pro: Pro | null): Tool[] => [
     },
     shape: (body, res) => {
       const next = res.headers.get('x-next-offset');
-      return { rows: body, next_offset: next === null ? null : Number(next) };
+      // Revenue in Apple's sales report that no row stands for, net, in minor units (stats.ts appStoreWithoutRows).
+      return { rows: body, next_offset: next === null ? null : Number(next), app_store_report: Number(res.headers.get('x-app-store-report') ?? 0) };
     },
     more: 'Call again with offset set to the rows already read, or a smaller limit.',
   },
@@ -294,7 +295,7 @@ const coreTools = (pro: Pro | null): Tool[] => [
       from: RANGE_PROPS.from,
       to: RANGE_PROPS.to,
     }),
-    outputSchema: out({ rows: arr(NOTE_OUT), truncated: bool, site_id: str, days: num, window_days: { type: ['number', 'null'] }, actors: arr(out({ actor: str, changes: num }, ['actor', 'changes'])) }, [], 'rows for list and due; actors for view actors.'),
+    outputSchema: out({ rows: arr(NOTE_OUT), truncated: bool, more: str, site_id: str, days: num, window_days: { type: ['number', 'null'] }, actors: arr(out({ actor: str, changes: num }, ['actor', 'changes'])) }, [], 'rows for list and due; actors for view actors.'),
     annotations: READ,
     route: (a) => {
       const view = oneOf(a, 'view', NOTE_VIEWS, 'list')!;
@@ -327,7 +328,11 @@ const coreTools = (pro: Pro | null): Tool[] => [
       if (a.limit === undefined) a.limit = NOTES_AGENT_LIMIT;
       return { path: '/api/v1/notes', query: ['actor', 'kind', 'granularity', 'limit', 'compact', 'period', 'from', 'to'] };
     },
-    shape: (body, res) => (Array.isArray(body) ? { rows: body, ...(res.headers.get('x-truncated') ? { truncated: true } : {}) } : body),
+    // truncated alone left an agent with 2 of 11 notes and no way on: say what brings the older ones.
+    shape: (body, res, a) =>
+      Array.isArray(body)
+        ? { rows: body, ...(res.headers.get('x-truncated') ? { truncated: true, more: Number(a.limit) < NOTES_MAX_LIMIT ? `Older notes were left out. Raise limit (up to ${NOTES_MAX_LIMIT}), or narrow the range with from and to.` : 'Older notes were left out. Narrow the range with from and to.' } : {}) }
+        : body,
     more: 'Use a smaller limit, compact true, a shorter range, or filter by actor or kind.',
   },
   {

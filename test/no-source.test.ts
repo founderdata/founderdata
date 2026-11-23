@@ -88,6 +88,23 @@ describe('source panels add up to the Revenue tile', () => {
     expect(filtered.some((r: any) => r.noVisit || r.appStore)).toBe(false);
   }, 60_000);
 
+  it('customers: the payment rows plus the App Store report revenue with no row add up to the revenue tile', async () => {
+    const key = (await w.admin('/api/v1/keys', { method: 'POST', json: { name: 'customers', scopes: ['read', 'read:revenue'], sites: [site.id] } })).body.key as string;
+    const read = (limit: number) => w.fetch(`/api/v1/customers?from=2026-10-01&to=2026-10-28&tz=UTC&kind=all&limit=${limit}`, { headers: { authorization: `Bearer ${key}` } });
+    const res = await read(1000);
+    const rows = await res.json<any[]>();
+    // Every payment row, the App Store one of the day Apple has not reported included; the report's 499 has no row.
+    expect(rows.reduce((n, r) => n + r.amount, 0)).toBe(TILE - 499);
+    expect(res.headers.get('x-app-store-report')).toBe('499');
+    // An App Store row on a day the report covers is in the report already: the header leaves it out, the sum holds.
+    await pay('apple_panels_reported', 'app_store', REPORT_DAY, 499, null);
+    const again = await read(999);
+    const total = (await again.json<any[]>()).reduce((n, r) => n + r.amount, 0) + Number(again.headers.get('x-app-store-report') ?? 0);
+    await w.db.prepare("DELETE FROM payments WHERE id = 'apple_panels_reported'").run();
+    expect(total).toBe(TILE);
+    expect(again.headers.get('x-app-store-report')).toBeNull();
+  }, 60_000);
+
   itPro("get_portfolio's attribution coverage equals get_breakdown's for the same site and period", async () => {
     const key = (await w.admin('/api/v1/keys', { method: 'POST', json: { name: 'coverage', scopes: ['read', 'read:revenue'] } })).body.key as string;
     const read = async (path: string) => (await w.fetch(path, { headers: { authorization: `Bearer ${key}` } })).json<any>();

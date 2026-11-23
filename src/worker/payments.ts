@@ -465,7 +465,7 @@ export async function handlePaymentApi(c: Context<AppEnv>) {
     return c.json({ error: 'transaction_id (string) and amount (number, e.g. 29.99) are required' }, 400);
   }
   if (b.kind !== undefined && b.kind !== 'payment' && b.kind !== 'income' && b.kind !== 'other') {
-    return c.json({ error: 'kind is "payment" (the default) or "income"' }, 400);
+    return c.json({ error: 'kind is "payment" (the default), or "income" for revenue that is not a purchase. "other" means the same as "income"' }, 400);
   }
   // Each of these used to be stored as sent and counted wrong: a negative payment as a new customer who took money
   // away, an unknown currency as a customer with no revenue, an unreadable time as now.

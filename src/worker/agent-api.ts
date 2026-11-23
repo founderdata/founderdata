@@ -26,7 +26,7 @@ import {
 import { currencyDecimals } from './payments';
 import { valueError } from './lib/query-values';
 import { ALL_SITES, allSitesOf, cacheKey, cached, rangeOut, readKeyAnySite, readKeyOf, requireReadKey, SHARE_TTL, tokenOf, type Computed } from './share';
-import { CUSTOMER_KINDS, FILTER_KEYS, funnel, nativeBreakdown, customers, type CustomerKind, makeCtx, pageOf, PROP_FILTER, type BreakdownRow, type Ctx, type FunnelStep } from './stats';
+import { CUSTOMER_KINDS, FILTER_KEYS, funnel, nativeBreakdown, customers, type CustomerKind, makeCtx, pageOf, PROP_FILTER, appStoreWithoutRows, type BreakdownRow, type Ctx, type FunnelStep } from './stats';
 import { isDay } from './mcp-kit';
 import { dataLocation } from './location';
 import { canRead, LEGACY_SCOPES, noKeyText, SCOPE_TEXT, type Scope } from './keys';
@@ -186,6 +186,8 @@ export function readRoute(name: string, opts: RouteOpts, run: Run) {
           }
           const next = out.headers.get('x-next-offset');
           if (next) headers = { 'x-next-offset': next };
+          const apple = out.headers.get('x-app-store-report');
+          if (apple) headers = { ...headers, 'x-app-store-report': apple };
           const cut = out.headers.get('x-truncated');
           if (cut) headers = { ...headers, 'x-truncated': cut };
           if (opts.raw) return { body: await out.text(), headers };
@@ -594,8 +596,14 @@ export function registerAgentRoutes(app: Hono<AppEnv>) {
     readRoute('customers', { params: [...RANGE, 'offset', 'limit', 'kind'], money: 'block' }, async (c) => {
       const kind = c.req.query('kind') || 'payment';
       if (!(CUSTOMER_KINDS as readonly string[]).includes(kind)) throw new Refused(400, `kind is one of ${CUSTOMER_KINDS.join(', ')}`);
-      const { rows, next } = await customers(makeCtx(c), pageOf(c.req.query()), kind as CustomerKind);
-      return Response.json(rows, { headers: next === null ? {} : { 'x-next-offset': String(next) } });
+      const ctx = makeCtx(c);
+      // Revenue from Apple's sales report has no payment rows to list. Its net, less the App Store rows it stands for,
+      // goes in a header, so kind=all plus it adds up to the overview's revenue.
+      const [{ rows, next }, apple] = await Promise.all([customers(ctx, pageOf(c.req.query()), kind as CustomerKind), appStoreWithoutRows(ctx)]);
+      const headers: Record<string, string> = {};
+      if (next !== null) headers['x-next-offset'] = String(next);
+      if (apple) headers['x-app-store-report'] = String(apple);
+      return Response.json(rows, { headers });
     }),
   );
   // One page: visits and revenue per week, Google numbers, and the notes aimed at it with their impact.

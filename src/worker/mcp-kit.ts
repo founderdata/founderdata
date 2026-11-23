@@ -172,6 +172,9 @@ function rangeText(p: PropSchema): string {
  * different question. A number or true/false sent as text ("50", "true") is turned into the value. Nested objects are
  * left to the route. Returns the message for the first argument that does not fit, or null.
  */
+/** Arguments that hold words for a person to read: checkArgs refuses a number there instead of reading it as text. */
+const PROSE = ['text', 'title', 'summary', 'body', 'comment', 'cause', 'next', 'detail', 'why', 'question', 'description', 'name'];
+
 export function checkArgs(inputSchema: Json, a: Args): string | null {
   const props = (inputSchema.properties ?? {}) as Record<string, PropSchema>;
   for (const k of (inputSchema.required ?? []) as string[]) {
@@ -202,6 +205,9 @@ export function checkArgs(inputSchema: Json, a: Args): string | null {
       if (v === 'true' || v === 'false') v = v === 'true';
       if (typeof v !== 'boolean') return `${k} is true or false`;
     } else if (types.includes('string')) {
+      // An id sent as a number (an app id, a product id) is read as its text. A line or a body a person reads is not:
+      // text: 5 is a mistake, not a note.
+      if (typeof v === 'number' && PROSE.includes(k)) return `${k} is text, not a number`;
       if (typeof v === 'number' && Number.isFinite(v)) v = String(v);
       if (typeof v !== 'string') return `${k} is text`;
       if (p.maxLength !== undefined && v.length > p.maxLength) return `${k} is at most ${p.maxLength} characters`;

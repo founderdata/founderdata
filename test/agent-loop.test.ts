@@ -172,7 +172,9 @@ describe('agent loop: page-scoped impact, verdict, due list and review', () => {
       expect(mine.map((n: any) => n.id)).toEqual([ids.pricing]);
       expect((await json('/api/v1/notes?due=true&limit=1')).length).toBe(1);
       expect((await json('/api/v1/notes?due=true&window=14')).map((n: any) => n.id)).toEqual([]);
-      for (const bad of ['limit=0', 'limit=21', 'window=29', 'kind=vibes']) expect((await get(`/api/v1/notes?due=true&${bad}`)).status, bad).toBe(400);
+      for (const bad of ['limit=0', 'window=29', 'kind=vibes']) expect((await get(`/api/v1/notes?due=true&${bad}`)).status, bad).toBe(400);
+      // A limit above the maximum (20 for one site) is cut to it, as on every route.
+      expect((await get('/api/v1/notes?due=true&limit=21')).status).toBe(200);
       // Without due, the list is the range's notes as before.
       expect((await json('/api/v1/notes?period=30d&actor=pricing-agent')).length).toBe(2);
     });

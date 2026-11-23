@@ -56,7 +56,7 @@ b) App Store Server Notifications V2: `POST /api/webhooks/apple/:siteId` with `{
 
 Amounts are customer prices including tax, stored in the transaction currency. A purchase in another currency than the site's also gets `amount_conv`, the amount in the site's currency at the ECB rate of the purchase day, which the revenue totals count. Label them "gross" in the dashboard.
 
-These rows count in revenue only on days FounderData has not imported from Apple's daily sales report. On an imported day the report counts the App Store sales (gross customer price, converted per day) and the payment rows of that day stay out, so a sale never counts twice. Attribution, customers and the Customers tab keep using the payment rows. The rule lives in `src/worker/revenue.ts`; the "How revenue is counted" section of [GUIDE.md](GUIDE.md) explains it.
+These rows count in revenue only on days FounderData has not imported from Apple's daily sales report. On an imported day the report counts the App Store sales (gross customer price, converted per day) and the payment rows of that day stay out, so a sale never counts twice. Attribution, customers and the Customers tab keep using the payment rows. `GET /api/v1/customers` gives the report's part that no row stands for in its `X-App-Store-Report` header, so its rows plus that header add up to revenue ([API.md](API.md#customers)). The rule lives in `src/worker/revenue.ts`; the "How revenue is counted" section of [GUIDE.md](GUIDE.md) explains it.
 
 ### Forward from your backend
 

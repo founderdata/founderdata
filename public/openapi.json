@@ -952,6 +952,10 @@
                   "actor": {
                     "type": "string",
                     "maxLength": 64
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "additionalProperties": false
@@ -1307,6 +1311,10 @@
                     "type": "string",
                     "maxLength": 64,
                     "description": "Who made the change, for every task in the call that names none."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -1535,6 +1543,10 @@
                   "idempotency_key": {
                     "type": "string",
                     "maxLength": 128
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "additionalProperties": false
@@ -1635,6 +1647,10 @@
                   "idempotency_key": {
                     "type": "string",
                     "maxLength": 128
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -1964,7 +1980,12 @@
                       "payment",
                       "income",
                       "other"
-                    ]
+                    ],
+                    "description": "payment (the default), or income for revenue that is not a purchase (ads, affiliate commissions, sponsorships). other is the same as income."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -2131,6 +2152,10 @@
                     "type": "object",
                     "description": "Up to 20 keys.",
                     "additionalProperties": true
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -2205,15 +2230,17 @@
                   },
                   "kind": {
                     "type": "string",
-                    "description": "What kind of change.",
+                    "description": "What kind of change. outage marks a gap in the data and needs ends_at.",
                     "enum": [
                       "copy",
                       "pricing",
                       "aso",
                       "seo",
                       "ads",
+                      "ai",
                       "release",
                       "launch",
+                      "outage",
                       "other"
                     ]
                   },
@@ -2238,6 +2265,46 @@
                   "idempotency_key": {
                     "type": "string",
                     "maxLength": 128
+                  },
+                  "metric": {
+                    "type": "string",
+                    "enum": [
+                      "visits",
+                      "keyword_rank",
+                      "search_clicks",
+                      "google_rank",
+                      "ai_mention_rate",
+                      "ai_citation_rate",
+                      "cpa",
+                      "roas",
+                      "paywall_conversion",
+                      "trial_rate",
+                      "app_downloads",
+                      "trial_to_paid"
+                    ],
+                    "description": "What the verdict judges. The kind and target pick it when it is left out, and limit what it may be."
+                  },
+                  "window_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 28,
+                    "description": "Days on each side of the note the verdict compares. Default from the metric."
+                  },
+                  "group": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "Notes with the same group are one change, such as the copies of one text in several languages."
+                  },
+                  "ends_at": {
+                    "type": [
+                      "string",
+                      "number"
+                    ],
+                    "description": "kind outage only, and required there: when the gap ended, as ISO 8601 or ms since 1970. At most 90 days after timestamp."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -2501,6 +2568,10 @@
                   "comment": {
                     "type": "string",
                     "maxLength": 280
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -2585,6 +2656,10 @@
                     "type": "string",
                     "description": "For the erase log. No name or email.",
                     "maxLength": 200
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "additionalProperties": false
@@ -2899,7 +2974,10 @@
                       "type": "integer"
                     },
                     "previous": {
-                      "type": "object",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
                       "properties": {
                         "visitors": {
                           "type": "integer"
@@ -2961,6 +3039,78 @@
                         "revenue": {
                           "$ref": "#/components/schemas/Money",
                           "description": "With a revenue key: revenue a DataFast import reported for the imported days. Not part of revenue."
+                        }
+                      }
+                    },
+                    "previous_from": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Where the period before starts."
+                    },
+                    "previous_to": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Where the period before stops: at from, or hours earlier for a range that ends now."
+                    },
+                    "previous_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Why previous, or some of its fields, is null; else null."
+                    },
+                    "data_since": {
+                      "type": "object",
+                      "description": "Where visitors and revenue start.",
+                      "properties": {
+                        "visitors": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "revenue": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "outages": {
+                      "type": "array",
+                      "description": "Outage notes that overlap the range or the period before.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "in": {
+                            "type": "string",
+                            "enum": [
+                              "current",
+                              "previous",
+                              "both"
+                            ]
+                          }
                         }
                       }
                     }
@@ -4127,6 +4277,12 @@
               },
               "X-Dashboard-Url": {
                 "$ref": "#/components/headers/DashboardUrl"
+              },
+              "X-App-Store-Report": {
+                "description": "Revenue from Apple's sales report that no payment row stands for, net, in minor units of the site currency. The rows of kind=all plus it add up to the overview's revenue. Missing when 0.",
+                "schema": {
+                  "type": "integer"
+                }
               }
             }
           },
@@ -7548,7 +7704,10 @@
                       "type": "integer"
                     },
                     "completionRate": {
-                      "type": "number"
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "steps": {
                       "type": "array",
@@ -7656,7 +7815,10 @@
                       "type": "integer"
                     },
                     "conversionRate": {
-                      "type": "number"
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "trialToPaid": {
                       "type": [
@@ -10396,8 +10558,23 @@
                       "additionalProperties": true
                     },
                     "reviewCounts": {
-                      "type": "object",
-                      "additionalProperties": true
+                      "type": "array",
+                      "description": "Written reviews per country and rating: [country, rating, count].",
+                      "items": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "integer"
+                          }
+                        ],
+                        "items": false
+                      }
                     }
                   },
                   "additionalProperties": true
@@ -10792,7 +10969,10 @@
                       "type": "integer"
                     },
                     "window_days": {
-                      "type": "integer"
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
                     },
                     "truncated": {
                       "type": "boolean",
@@ -11731,7 +11911,12 @@
                       "ai_visits",
                       "asa_spend",
                       "asa_roas",
-                      "note_verdict"
+                      "meta_spend",
+                      "meta_roas",
+                      "meta_cpa",
+                      "meta_cac",
+                      "note_verdict",
+                      "new_error"
                     ]
                   },
                   "site_id": {
@@ -13209,6 +13394,10 @@
                   "idempotency_key": {
                     "type": "string",
                     "maxLength": 128
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -14397,6 +14586,10 @@
                       "maxLength": 100
                     },
                     "maxItems": 100
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -14516,6 +14709,10 @@
                   "refresh": {
                     "type": "boolean",
                     "description": "true buys fresh data and skips the research log."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -14673,6 +14870,10 @@
                   "refresh": {
                     "type": "boolean",
                     "description": "true buys fresh data and skips the research log."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "additionalProperties": false
@@ -15353,6 +15554,10 @@
                     },
                     "maxItems": 100,
                     "description": "Prompt ids to stop checking (prompt_id on get_ai_answers rows). Their past answers stay."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "additionalProperties": false
@@ -16087,17 +16292,118 @@
                       }
                     },
                     "exits": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Where sessions that started the flow and did not buy ended, per platform; null for a platform the site does not have.",
+                      "properties": {
+                        "scope": {
+                          "type": "string"
+                        },
+                        "web": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "sessions": {
+                              "type": "integer"
+                            },
+                            "pages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "page": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "sessions": {
+                                    "type": "integer"
+                                  },
+                                  "share": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "smallSample": {
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        "app": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "sessions": {
+                              "type": "integer"
+                            },
+                            "pages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "page": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "sessions": {
+                                    "type": "integer"
+                                  },
+                                  "share": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "smallSample": {
+                              "type": "boolean"
+                            }
+                          }
+                        }
                       }
                     },
                     "flowExits": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "App only: the flow steps sessions left from, with how many still bought. null without an app.",
+                      "properties": {
+                        "sessions": {
+                          "type": "integer"
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "step": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "sessions": {
+                                "type": "integer"
+                              },
+                              "bought": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "smallSample": {
+                          "type": "boolean"
+                        }
                       }
                     }
                   },
@@ -16457,6 +16763,10 @@
                       "maxLength": 100
                     },
                     "maxItems": 200
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -17003,6 +17313,10 @@
                       ]
                     },
                     "maxItems": 500
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
