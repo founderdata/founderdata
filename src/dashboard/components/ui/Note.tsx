@@ -53,7 +53,7 @@ export function Note({ tone = 'neutral', children, more, className = '' }: { ton
               aria-expanded={open}
               aria-controls={id}
               onClick={() => setOpen((o) => !o)}
-              className="rounded font-medium text-stone-500 underline decoration-stone-300 underline-offset-2 transition-colors duration-fast hover:text-ink hover:decoration-stone-500"
+              className="fd-hit rounded font-medium text-stone-500 underline decoration-stone-300 underline-offset-2 transition-colors duration-fast hover:text-ink hover:decoration-stone-500"
             >
               {open ? 'Less' : 'More'}
             </button>

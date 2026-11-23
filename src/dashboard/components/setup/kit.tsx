@@ -342,7 +342,7 @@ export function Disclosure({
 }) {
   return (
     <details className={`group ${className}`} open={open ?? (defaultOpen || undefined)} onToggle={onOpenChange ? (e) => onOpenChange((e.currentTarget as HTMLDetailsElement).open) : undefined}>
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink [&::-webkit-details-marker]:hidden">
+      <summary className="fd-hit inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink [&::-webkit-details-marker]:hidden">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="transition-transform duration-base ease-out group-open:rotate-90" aria-hidden="true">
           <path d="m9 6 6 6-6 6" />
         </svg>

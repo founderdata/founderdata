@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SITE_PAGE } from '../../lib/layout';
+import { ACCOUNT_PAGE, SITE_PAGE } from '../../lib/layout';
 
 /**
  * What shows while a page chunk loads or the session check runs: the page's own outline in neutral tokens, so
@@ -28,7 +28,7 @@ const MARK = (
 
 function Header() {
   return (
-    <header className="mx-[calc(50%-50vw)] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+    <header className="flex items-center justify-between gap-3 py-3">
       <div className="flex items-center gap-2">
         {MARK}
         <span className="text-lg font-semibold tracking-tight">FounderData</span>
@@ -138,7 +138,7 @@ export function RouteFallback({ kind = 'home' }: { kind?: FallbackKind }) {
   }
   // A section sits inside the Dashboard, which already has its header and toolbar.
   if (kind === 'section') return <div role="status" aria-label="Loading"><Body kind={kind} /></div>;
-  const wide = kind === 'site' ? SITE_PAGE : 'mx-auto max-w-7xl px-4 py-5 sm:py-10';
+  const wide = kind === 'site' ? SITE_PAGE : ACCOUNT_PAGE;
   return (
     <div className={wide} role="status" aria-label="Loading">
       <Header />

@@ -20,6 +20,7 @@ import { LiveCard } from '../components/live/LiveCard';
 import { Reveal, Skeleton, StatusChip } from '../components/ui';
 import { api, isViewer } from '../lib/api';
 import { useApi } from '../lib/useApi';
+import { ACCOUNT_PAGE } from '../lib/layout';
 import type { GrowthData } from '../../shared/growth';
 
 function usePeriod(): [string, (p: string) => void] {
@@ -40,6 +41,22 @@ function usePeriod(): [string, (p: string) => void] {
       setPeriod(p);
     },
   ];
+}
+
+const HAS_APPS_KEY = 'fd-home-has-apps';
+function lastHasApps(): boolean {
+  try {
+    return localStorage.getItem(HAS_APPS_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+function rememberHasApps(v: boolean) {
+  try {
+    localStorage.setItem(HAS_APPS_KEY, v ? '1' : '0');
+  } catch {
+    // Private mode or blocked storage: the next visit falls back to showing the slot.
+  }
 }
 
 function PlusIcon() {
@@ -73,7 +90,12 @@ export function Home() {
   const coverLoaded = useCoverLoaded();
   const waitForCover = isPro && !viewer && !coverLoaded;
   const attention = useMemo(() => (data ? withoutCovered(data.attention, cover) : []), [data, cover]);
-  const hasApps = !!sites?.some((s) => s.hasApp);
+  // "All apps" in the nav: until the sites arrive, the answer from the last visit holds its slot (yes on a first
+  // visit), so the nav does not shift when the data lands.
+  const hasApps = sites ? sites.some((s) => s.hasApp) : lastHasApps();
+  useEffect(() => {
+    if (sites) rememberHasApps(hasApps);
+  }, [sites, hasApps]);
   const hasSites = !!sites?.length;
 
   useEffect(() => {
@@ -92,7 +114,7 @@ export function Home() {
   const dim = `transition-opacity duration-base ${refreshing ? 'opacity-60' : ''}`;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-16 pt-3 sm:px-6 sm:pt-4">
+    <div className={ACCOUNT_PAGE}>
       <HomeHeader period={period} onPeriod={setPeriod} hasApps={hasApps} viewer={viewer} showPeriod={!data || hasSites} onLogout={logout} />
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mt-8">

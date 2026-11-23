@@ -10,8 +10,9 @@ import { ThemeToggle } from '../ThemeToggle';
 import { AccountMenu } from '../AccountMenu';
 import { SearchButton } from '../Toolbar';
 import { StickyBar } from '../ui';
+import { SITE_FRAME } from '../../lib/layout';
 
-const link = 'inline-flex h-9 items-center rounded-[10px] px-3 text-[13px] font-medium transition-colors duration-fast';
+const link = 'fd-hit inline-flex h-9 items-center rounded-[10px] px-3 text-[13px] font-medium transition-colors duration-fast';
 
 /**
  * The bar on top of All apps, Dashboards, Mail, Notifications and Needs you: the logo, the deployment-wide pages with the current one marked,
@@ -29,7 +30,7 @@ export function PageBar({ current, children }: { current: 'apps' | 'notification
     ...(isViewer() ? [] : [{ key: 'notifications', label: 'Notifications', to: '/notifications' }]),
   ];
   return (
-    <StickyBar>
+    <StickyBar frame={SITE_FRAME}>
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-3">
         {/* A phone leaves the logo out: "All sites" goes to the same place, and the header buttons then fit on one row. */}
         <span className="hidden sm:contents">

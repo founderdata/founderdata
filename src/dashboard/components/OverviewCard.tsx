@@ -727,7 +727,7 @@ function QuietLine({ since, app, settingsHref, timezone }: { since: number; app:
       <span>
         No {app ? 'app sessions' : 'visits'} for {gap}. {app ? 'Check that the app still sends events.' : 'Check the tracking script.'}
       </span>
-      <a className="ml-auto font-medium underline underline-offset-2 hover:text-ink" href={settingsHref}>
+      <a className="fd-hit ml-auto font-medium underline underline-offset-2 hover:text-ink" href={settingsHref}>
         Settings & install
       </a>
     </div>
