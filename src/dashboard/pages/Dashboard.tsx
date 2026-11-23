@@ -14,6 +14,7 @@ import { DashContext, useDash, type Dash } from '../lib/context';
 import { currencyDecimals, fmtDateTime, fmtMoney, propLabel } from '../lib/format';
 import { Views } from '../lib/pages';
 import { useApi } from '../lib/useApi';
+import { rememberSite } from '../lib/lastSite';
 import { usePathname } from '../lib/paths';
 import { useQueryState } from '../lib/useQueryState';
 import { isAppOnly } from '../lib/siteKind';
@@ -82,6 +83,10 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
   const closeVisitor = () => closeVisitorUrl();
   const { data: sites, outdated: sitesOutdated } = useApi<Site[]>('/api/sites');
   const site = sites?.find((s) => s.id === siteId);
+  // Notifications and other pages outside a site start their site pickers on the one opened last (lib/lastSite.ts).
+  useEffect(() => {
+    if (site) rememberSite(site.id);
+  }, [site?.id]);
   // Only the sections that draw the overview's numbers ask for it (lib/routes.ts overviewViews); the toolbar works out
   // the period without it. Another section's useApi keeps the last answer, so the null below hides it here too.
   const wantsOverview = view !== null && overviewViews.includes(view);
@@ -329,12 +334,12 @@ function OverviewView({ overview, platformTabs, controls }: { overview: Overview
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         {/* The four breakdown cards (src/shared/dashboard-tabs.ts); each keeps its open tab in ?tab=. */}
         {BREAKDOWN_CARDS.map((tabs) => (
-          <Panel key={tabs[0].dim} tabs={tabs} />
+          <Panel key={tabs[0].dim} tabs={tabs} totals={overview ? { visitors: overview.current.visitors, customers: overview.current.customers } : undefined} />
         ))}
         {platformTabs.length > 0 && <Panel key={platformTabs.map((t) => t.dim).join()} tabs={platformTabs} />}
         {/* A site with no payments connected has no revenue to break down (home.ts paymentsConnected). Alone in its row, it takes the whole row. */}
         {payments && (
-          <div className={platformTabs.length ? 'grid' : 'grid lg:col-span-2'}>
+          <div className={platformTabs.length ? 'grid min-w-0' : 'grid min-w-0 lg:col-span-2'}>
             <RevenuePanel />
           </div>
         )}

@@ -17,7 +17,7 @@ import { REAL } from './stats';
 import { alertToday, stoppedProviders, stoppedText, type StoppedProvider } from './silence';
 import { batchingDb } from './lib/d1-trace';
 import type { SiteGoal } from './primary-goal';
-import { headlineOf, type ProductNumbers, type ProductType } from './product-type';
+import { headlineOf, productType, type ProductNumbers, type ProductType } from './product-type';
 import { reportingTimezone } from './reporting';
 import { noKeyText } from './keys';
 // Last, so every module this file needs has loaded before Pro's tree (which imports them back) does.
@@ -88,6 +88,7 @@ export async function dailyItems(db: D1Database, now: number): Promise<Attention
     domain: s.domain,
     createdAt: s.created_at,
     kind: s.app_bundle_id ? (seen.get(s.id)?.web ? 'both' : 'app') : 'web',
+    type: productType(s),
     lastSeen: seen.get(s.id)?.last ?? null,
     current: kpis(count.get(s.id)?.cur ?? 0),
     previous: kpis(count.get(s.id)?.prev ?? 0),

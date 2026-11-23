@@ -3,6 +3,7 @@ import { Breakable } from '../ui/Breakable';
 import { InfoTip } from '../InfoTip';
 import { Spinner, StatusChip, type StatusTone } from '../ui';
 import { CardTitle } from '../ui/Heading';
+import { currencyChoices, currencyLabel } from '../../../shared/currency';
 
 /**
  * Small pieces every setup card shares: a copy button, a secret field with a reveal toggle, numbered steps for work a
@@ -235,6 +236,19 @@ export function CheckResult({ ok, title, children, onRetry }: { ok: boolean; tit
         </button>
       )}
     </div>
+  );
+}
+
+/** The options of a currency select: the common codes first, then every ISO 4217 code, and `current` if it is outside both. */
+export function CurrencyOptions({ current }: { current?: string }) {
+  return (
+    <>
+      {currencyChoices(current).map((c) => (
+        <option key={c} value={c}>
+          {currencyLabel(c)}
+        </option>
+      ))}
+    </>
   );
 }
 

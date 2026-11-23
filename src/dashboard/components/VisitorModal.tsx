@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, isViewer } from '../lib/api';
 import { useDash } from '../lib/context';
-import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtExact, fmtNumber, shortId, sourceText } from '../lib/format';
+import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtExact, fmtNumber, personLabel, sourceText } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { AsaName } from './AsaNameSlot';
 import { Avatar, BrowserIcon, DeviceIcon, Flag, OSIcon, SourceIcon } from './Icons';
@@ -68,7 +68,7 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
           <div className="flex items-center gap-4">
             <Avatar id={visitorId!} name={p.visitor?.name || p.visitor?.email} size={56} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-title text-ink">{p.visitor?.name || p.visitor?.email || `Visitor ${shortId(visitorId!)}`}</div>
+              <div className="truncate text-title text-ink">{personLabel({ name: p.visitor?.name, email: p.visitor?.email, city: last?.city, country: last?.country })}</div>
               {p.visitor?.email && p.visitor.name && <div className="text-[13px] text-stone-500">{p.visitor.email}</div>}
               {/* identify() joined devices: say so, since the visits below come from all of them. */}
               {devices.length > 1 && <div className="text-[13px] text-stone-500">Visits from {andList(devices)}, joined by their sign-in</div>}

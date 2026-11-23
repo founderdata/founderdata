@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, apiPage, isViewer, qs, type BreakdownRow } from '../lib/api';
 import { useDash } from '../lib/context';
-import { countryName, currencyDecimals, fmtAgo, fmtDateTime, fmtDuration, fmtExact, fmtNumber, fmtPct, shortId } from '../lib/format';
+import { countryName, currencyDecimals, fmtAgo, fmtDateTime, fmtDuration, fmtExact, fmtNumber, fmtPct, personLabel } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { useUrlTab } from '../lib/urlState';
 import { CUSTOMER_TABS, type CustomerTab } from '../../shared/dashboard-tabs';
@@ -314,7 +314,7 @@ function VisitorCell({ id, name, email, country, city, device, os, browser, badg
       <Avatar id={id} name={name || email} size={36} />
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className="font-medium text-ink max-sm:[overflow-wrap:anywhere] sm:truncate">{name || email || `Visitor ${shortId(id)}`}</span>
+          <span className="font-medium text-ink max-sm:[overflow-wrap:anywhere] sm:truncate">{personLabel({ name, email, city, country })}</span>
           {badge}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-stone-500">
@@ -375,7 +375,7 @@ function usePaged(url: string, reloadKey: number) {
   return { rows, hasMore: next !== null, more, loading };
 }
 
-function ShowAll({ total, shown, hasMore, loading, onClick, onMore }: { total: number; shown: number; hasMore: boolean; loading: boolean; onClick: () => void; onMore: () => void }) {
+function ShowAll({ total, shown, hasMore, loading, onClick, onMore, unit }: { unit?: string; total: number; shown: number; hasMore: boolean; loading: boolean; onClick: () => void; onMore: () => void }) {
   const cls = 'flex items-center gap-1.5 fd-hit rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink disabled:opacity-60';
   if (total > shown) {
     return (
@@ -383,6 +383,7 @@ function ShowAll({ total, shown, hasMore, loading, onClick, onMore }: { total: n
         <button className={cls} onClick={onClick}>
           Show all {total}
           {hasMore ? '+' : ''}
+          {unit ? ` ${unit}` : ''}
         </button>
       </div>
     );
@@ -513,7 +514,7 @@ function Journey({ search }: { search: string }) {
                     name={r.name ?? r.pay_name}
                     email={r.email ?? r.pay_email}
                     country={r.country}
-                    city={null}
+                    city={r.city}
                     device={r.device}
                     os={r.os}
                     browser={r.browser}
@@ -562,7 +563,7 @@ function Journey({ search }: { search: string }) {
         </tbody>
       </table>
       </ScrollX>
-      {!search && <ShowAll total={data.length} shown={all ? data.length : 10} hasMore={hasMore} loading={loading} onClick={() => setAll(true)} onMore={more} />}
+      {!search && <ShowAll unit={data.length === 1 ? 'payment' : 'payments'} total={data.length} shown={all ? data.length : 10} hasMore={hasMore} loading={loading} onClick={() => setAll(true)} onMore={more} />}
     </div>
   );
 }

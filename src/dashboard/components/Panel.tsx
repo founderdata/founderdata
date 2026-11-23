@@ -360,7 +360,7 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
               {cols.map((c) => (
                 <span key={c} className={`${COL[c]} text-right ${c === 'visitors' ? 'font-medium' : 'text-stone-500'} ${narrowHide(c, cols, sort)}`}>
                   {c === 'customers' || c === 'conversion' ? (
-                    special || !earns ? (
+                    r.appStore || !earns || (r.noVisit && (c === 'conversion' || !r.customers)) ? (
                       dash
                     ) : !r.customers ? (
                       <span className="text-stone-400">{c === 'customers' ? '0' : '0%'}</span>
@@ -508,7 +508,22 @@ export function RowMenu({ label, actions, onFilter, onOpenChange }: { label: str
   );
 }
 
-export function Panel({ tabs }: { tabs: TabDef[] }) {
+/**
+ * Under a source tab: why its rows add up to more than the totals above the card. A visitor who came by two routes
+ * counts in each row; a customer with two first payments counts twice. Null when the rows match, or on a tab that
+ * is not split by visit.
+ */
+export function sumsNote(dim: string, rows: BreakdownRow[], totals: { visitors: number; customers: number } | undefined, money: boolean): string | null {
+  if (!totals || !PAYING_DIMS.has(dim) || !rows.length) return null;
+  const visitors = rows.reduce((n, r) => n + (r.appStore || r.noVisit ? 0 : r.visitors), 0);
+  const customers = rows.reduce((n, r) => n + (r.appStore ? 0 : (r.customers ?? 0)), 0);
+  const parts: string[] = [];
+  if (visitors > totals.visitors) parts.push(`A visitor who came by more than one route counts in each row, so the rows add up to ${fmtNumber(visitors)} visitors, not ${fmtNumber(totals.visitors)}.`);
+  if (money && customers > totals.customers) parts.push(`Customers add up to ${fmtNumber(customers)}, not ${fmtNumber(totals.customers)}, because a person with two first payments in the period can count twice.`);
+  return parts.length ? parts.join(' ') : null;
+}
+
+export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: number; customers: number } }) {
   const { site, q, reloadKey, addFilter, money } = useDash();
   // No payments connected: no revenue sort and no money columns.
   const noPay = site.payments_connected === false;
@@ -565,6 +580,7 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
         {data && data.length > 0 && tab.dim === 'heard_about' && <AnswersLine rows={data} />}
         {data && <Bars key={`${tab.dim}-${model}`} rows={data} dim={tab.dim} tab={filters ? tab : { ...tab, filter: undefined }} sort={sort} cols={cols} limit={10} onPick={pick} earns={earns} />}
         {data && data.length > 0 && tab.dim === 'page' && earns && <p className="px-2.5 pt-2 text-xs text-stone-500">{PAGE_REVENUE_NOTE}</p>}
+        {data && model === 'last' && !search && sumsNote(tab.dim, data, totals, earns) && <p className="px-2.5 pt-2 text-xs text-stone-500">{sumsNote(tab.dim, data, totals, earns)}</p>}
       </div>
       {data && data.length > 0 && (
         // One footer row in every card: the credit model on the left, the list actions on the right.

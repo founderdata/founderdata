@@ -137,7 +137,7 @@ export function RevenuePanel() {
   const empty = !!data && data.length === 0;
 
   return (
-    <div className={`card fd-reveal flex flex-col ${empty ? 'self-start' : ''}`}>
+    <div className={`card fd-reveal flex min-w-0 flex-col ${empty ? 'self-start' : ''}`}>
       <CardHeader
         title="Revenue by provider"
         info={info || undefined}
@@ -181,12 +181,12 @@ export function RevenuePanel() {
                   <div className="absolute inset-0 rounded-lg bg-stone-900/[0.035] opacity-0 transition-opacity duration-fast group-hover:opacity-100 dark:bg-white/[0.04]" />
                   <div className="relative flex min-w-0 flex-1 items-center gap-2 px-2.5 text-sm">
                     <span className="h-2 w-2 shrink-0 rounded-[3px] bg-revenue" style={{ opacity: r.counted ? 1 : 0.3 }} aria-hidden="true" />
-                    <span className="truncate">
+                    <span className="max-w-[70%] shrink-0 truncate">
                       {PROVIDER_NAMES[r.provider] ?? r.provider}
                       {(lines.get(r.provider) ?? 0) > 1 ? `, ${r.currency}` : ''}
                     </span>
                     {isGross(r.provider) && (
-                      <span className="rounded-md bg-stone-100 px-1.5 text-[11px] font-medium text-stone-500" title={GROSS_HINT}>
+                      <span className="shrink-0 rounded-md bg-stone-100 px-1.5 text-[11px] font-medium text-stone-500" title={GROSS_HINT}>
                         gross
                       </span>
                     )}

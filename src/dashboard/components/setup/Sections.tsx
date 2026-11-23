@@ -6,7 +6,7 @@ import { fmtAgo, fmtDateTime } from '../../lib/format';
 import { isAppOnly } from '../../lib/siteKind';
 import { Code } from '../Code';
 import { EmptyIcons, SetupRow, SkeletonRows, Spinner, StatusChip, toast } from '../ui';
-import { CopyField, InlineError, SettingRow, SettingsCard, Switch } from './kit';
+import { CopyField, CurrencyOptions, InlineError, SettingRow, SettingsCard, Switch } from './kit';
 import { useCardStatus, useSetup } from './status';
 import type { Save } from './Payments';
 import { confirmDialog } from '../ui/Confirm';
@@ -25,7 +25,7 @@ export function GeneralCard({ site, save }: { site: Site; save: Save }) {
   });
   const [addDomain, setAddDomain] = useState(false);
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
   const showDomain = !appOnly || addDomain;
   const ids = { name: useId(), domain: useId(), tz: useId(), cur: useId(), bundle: useId(), store: useId() };
   return (
@@ -77,7 +77,9 @@ export function GeneralCard({ site, save }: { site: Site; save: Save }) {
             <label className="label" htmlFor={ids.cur}>
               Revenue currency
             </label>
-            <input id={ids.cur} className="input" value={form.currency} maxLength={3} onChange={set('currency')} />
+            <select id={ids.cur} className="input" value={form.currency} onChange={set('currency')}>
+              <CurrencyOptions current={site.currency} />
+            </select>
           </div>
           <div className="sm:col-span-2">
             <label className="label" htmlFor={ids.bundle}>
@@ -130,20 +132,33 @@ const PRESETS = [
   { label: 'Product Hunt', source: 'producthunt', medium: 'referral' },
 ];
 
+/** "Launch Week" is "launch-week": the campaign name as it goes into the link. */
+export const campaignSlug = (name: string) => name.trim().toLowerCase().replace(/\s+/g, '-');
+
+/** The page's address with its utm tags, or '' when the page is not a web address. */
+export function buildLink(page: string, source: string, medium: string, slug: string): string {
+  try {
+    const u = new URL(page.trim());
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    u.searchParams.set('utm_source', source);
+    u.searchParams.set('utm_medium', medium);
+    if (slug) u.searchParams.set('utm_campaign', slug);
+    return u.toString();
+  } catch {
+    return '';
+  }
+}
+
 /** Build a tagged link per post or article, so each one shows up by name in Campaign. */
 export function LinkBuilderCard({ domain }: { domain: string }) {
   const [url, setUrl] = useState(`https://${domain}/`);
   const [preset, setPreset] = useState(PRESETS[0]);
   const [campaign, setCampaign] = useState('');
   const ids = { page: useId(), where: useId(), name: useId() };
-  let built = '';
-  try {
-    const u = new URL(url);
-    u.searchParams.set('utm_source', preset.source);
-    u.searchParams.set('utm_medium', preset.medium);
-    if (campaign) u.searchParams.set('utm_campaign', campaign.trim().toLowerCase().replace(/\s+/g, '-'));
-    built = u.toString();
-  } catch {}
+  const slug = campaignSlug(campaign);
+  const built = buildLink(url, preset.source, preset.medium, slug);
+  // A box with text the builder cannot read says so, instead of dropping the link without a word.
+  const badUrl = !built && url.trim() !== '';
   return (
     <SettingsCard
       id="link-builder"
@@ -155,7 +170,12 @@ export function LinkBuilderCard({ domain }: { domain: string }) {
           <label className="label" htmlFor={ids.page}>
             Page
           </label>
-          <input id={ids.page} className="input" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <input id={ids.page} className="input" value={url} onChange={(e) => setUrl(e.target.value)} aria-invalid={badUrl || undefined} aria-describedby={badUrl ? `${ids.page}-err` : undefined} />
+          {badUrl && (
+            <p id={`${ids.page}-err`} role="alert" className="mt-1.5 text-xs text-red-600">
+              Enter a full address, such as https://{domain}/pricing.
+            </p>
+          )}
         </div>
         <div>
           <label className="label" htmlFor={ids.where}>
@@ -180,7 +200,7 @@ export function LinkBuilderCard({ domain }: { domain: string }) {
         </div>
       )}
       <p className="mt-2 text-xs text-stone-500">
-        Shorter: <code>?ref=launch-tweet</code> shows up as the referrer.
+        Shorter: <code>?ref={encodeURIComponent(slug) || 'launch-tweet'}</code> shows up as the referrer.
       </p>
     </SettingsCard>
   );
@@ -458,6 +478,19 @@ interface Member {
 }
 
 /** Teammate logins for the whole deployment (pro/worker/team.ts): invite by link, reset link, revoke. */
+const NAME_MAX = 60;
+
+/** What is wrong with an invite before it is sent, in the Worker's rules (pro/worker/team.ts invite), or null. */
+export function inviteError(name: string, email: string): string | null {
+  const n = name.trim();
+  const e = email.trim();
+  if (!n) return 'Enter a name.';
+  if (n.length > NAME_MAX) return `Use a name of up to ${NAME_MAX} characters.`;
+  if (n.includes('@')) return 'The name cannot contain an @. Put the address in the email field.';
+  if (e && (e.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) return 'That email address does not look right.';
+  return null;
+}
+
 export function TeamCard() {
   const [members, setMembers] = useState<Member[] | null>(null);
   const [error, setError] = useState('');
@@ -466,6 +499,8 @@ export function TeamCard() {
   const [role, setRole] = useState<'viewer' | 'owner'>('viewer');
   const [link, setLink] = useState<{ who: string; url: string; expires: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  // What is wrong with the invite form shows under it, next to the Invite button; `error` is for the list above.
+  const [formError, setFormError] = useState('');
   const setup = useSetup();
   const status = useCardStatus('team', { id: '' } as Site);
 
@@ -477,7 +512,7 @@ export function TeamCard() {
     load();
   }, []);
 
-  async function run(fn: () => Promise<void>) {
+  async function run(fn: () => Promise<void>, onError: (message: string) => void = setError) {
     setError('');
     setBusy(true);
     try {
@@ -485,7 +520,7 @@ export function TeamCard() {
       await load();
       setup?.reload();
     } catch (e) {
-      setError((e as Error).message);
+      onError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -563,21 +598,28 @@ export function TeamCard() {
 
       <form
         className="mt-5 grid gap-2 border-t border-stone-200/60 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] sm:items-end"
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          setFormError('');
+          const bad = inviteError(name, email);
+          if (bad) return setFormError(bad);
           run(async () => {
-            const r = await api<{ name: string; invite_url: string; invite_expires: number }>('/api/team', { method: 'POST', json: { name, email: email || undefined, role } });
+            const r = await api<{ name: string; invite_url: string; invite_expires: number }>('/api/team', { method: 'POST', json: { name: name.trim(), email: email.trim() || undefined, role } });
             show(r.name, r);
             setName('');
             setEmail('');
-          });
+          }, setFormError);
         }}
       >
         <div>
           <label className="label" htmlFor="team-name">
             Name
           </label>
-          <input id="team-name" className="input" value={name} onChange={(e) => setName(e.target.value)} />
+          <input id="team-name" className="input" maxLength={NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} aria-describedby="team-name-hint" />
+          <p id="team-name-hint" className="mt-1 text-xs text-stone-500">
+            Up to {NAME_MAX} characters, no @.
+          </p>
         </div>
         <div>
           <label className="label" htmlFor="team-email">
@@ -597,6 +639,11 @@ export function TeamCard() {
         <button className="btn-dark" disabled={!name.trim() || busy}>
           Invite
         </button>
+        {formError && (
+          <p role="alert" className="text-sm text-red-600 sm:col-span-4">
+            {formError}
+          </p>
+        )}
       </form>
     </SettingsCard>
   );

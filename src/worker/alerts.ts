@@ -201,6 +201,25 @@ const isLocalHttpUrl = (s: string) => {
   }
 };
 
+/** The hosts a Slack or Discord incoming webhook lives on. */
+const WEBHOOK_HOSTS: Record<'slack' | 'discord', { hosts: string[]; path: string }> = {
+  slack: { hosts: ['hooks.slack.com'], path: '/' },
+  discord: { hosts: ['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com'], path: '/api/webhooks/' },
+};
+const WEBHOOK_HOST_ERROR = {
+  slack: 'That is not a Slack webhook. Slack webhook URLs start with https://hooks.slack.com/services/',
+  discord: 'That is not a Discord webhook. Discord webhook URLs start with https://discord.com/api/webhooks/',
+};
+export function isWebhookHost(kind: 'slack' | 'discord', target: string): boolean {
+  try {
+    const u = new URL(target);
+    const rule = WEBHOOK_HOSTS[kind];
+    return rule.hosts.includes(u.hostname) && !u.username && !u.password && !u.port && u.pathname.startsWith(rule.path) && u.pathname.length > rule.path.length;
+  } catch {
+    return false;
+  }
+}
+
 export function cleanAlerts(v: unknown, base: Record<AlertKind, boolean>): Record<AlertKind, boolean> {
   const out = { ...base };
   if (v && typeof v === 'object') for (const k of ALERT_KINDS) if (typeof (v as any)[k] === 'boolean') out[k] = (v as any)[k];
@@ -233,6 +252,8 @@ export function readChannel(b: Record<string, unknown> | null, env: Partial<Env>
     }
   } else if (kind === 'slack' || kind === 'discord') {
     if (!isHttpsUrl(target) || target.length > 500) return { error: 'Enter the webhook URL, starting with https://' };
+    // Only the service's own hosts: any other address would be sent every alert, and the channel would still read "Slack".
+    if (!isWebhookHost(kind, target)) return { error: WEBHOOK_HOST_ERROR[kind] };
   } else if (kind === 'telegram') {
     secret = typeof b?.secret === 'string' ? b.secret.trim() : '';
     if (!/^\d{5,15}:[\w-]{20,60}$/.test(secret)) return { error: 'Enter the bot token from BotFather, like 123456789:AAE...' };

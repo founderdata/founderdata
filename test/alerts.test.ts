@@ -1,7 +1,7 @@
 // Alerts, the weekly report and chart notes (src/worker/alerts.ts, src/worker/notes.ts): channel CRUD, one send per
 // channel for a payment, the write cap alert, the daily and weekly crons, and notes from the dashboard and the API.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { requestsFor, splitText, type ChannelRow } from '../src/worker/alerts';
+import { isWebhookHost, requestsFor, splitText, type ChannelRow } from '../src/worker/alerts';
 import { buildDigest, dailyItems, digestMessage, runDailyAlerts } from '../src/worker/digest';
 import { resetBudgetForTests } from '../src/worker/budget';
 import worker from '../src/worker/index';
@@ -103,6 +103,17 @@ describe('alert channels', () => {
     expect((await post({ kind: 'pager' })).status).toBe(400);
     expect((await post({ kind: 'slack', target: 'http://hooks.slack.com/x' })).body.error).toMatch(/https/);
     expect((await post({ kind: 'webhook', target: 'not a url' })).status).toBe(400);
+    // Slack and Discord take only their own webhook hosts, and the error names the host (UX round 4, maya 10).
+    const notSlack = await post({ kind: 'slack', target: 'https://example.com/not-slack' });
+    expect(notSlack.status).toBe(400);
+    expect(notSlack.body.error).toBe('That is not a Slack webhook. Slack webhook URLs start with https://hooks.slack.com/services/');
+    expect((await post({ kind: 'slack', target: 'https://hooks.slack.com.evil.example/services/T/B/x' })).status).toBe(400);
+    expect((await post({ kind: 'slack', target: 'https://hooks.slack.com@evil.example/services/T/B/x' })).status).toBe(400);
+    expect((await post({ kind: 'slack', target: 'https://hooks.slack.com/' })).status).toBe(400);
+    expect((await post({ kind: 'discord', target: SLACK })).body.error).toMatch(/Discord webhook URLs start with https:\/\/discord\.com\/api\/webhooks\//);
+    expect((await post({ kind: 'discord', target: 'https://discord.com/channels/1/2' })).status).toBe(400);
+    expect(isWebhookHost('discord', 'https://discordapp.com/api/webhooks/1/x')).toBe(true);
+    expect(isWebhookHost('slack', SLACK)).toBe(true);
     expect((await post({ kind: 'telegram', target: '123', secret: 'short' })).body.error).toMatch(/bot token/);
     expect((await post({ kind: 'telegram', target: 'my chat', secret: TG_TOKEN })).body.error).toMatch(/chat id/);
     // Email stays off until the Worker has a Resend key and a sender.

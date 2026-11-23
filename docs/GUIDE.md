@@ -2132,6 +2132,12 @@ one.
   total into the two, and `/api/home`, the site overview and `/api/v1/portfolio` carry `basis` per site:
   `net_of_refunds`, `app_store_gross` or `mixed`. A small chip next to Home's Revenue and a site's Revenue tile says
   `net`, `gross` or `mixed`, and the weekly report names the basis under its first line.
+- **Breakdown rows say when they add up to more.** A visitor who arrives through two channels in a period counts in
+  both rows, so the Channel, Referrer and Campaign tabs can add up to more than the Overview's visitors, and a person
+  with two first payments can count twice in Customers. A line under the table gives both sums when they differ. The
+  Customers table under the breakdowns lists payments, one row each, and its button reads "Show all 162 payments" where
+  the Overview counts 154 customers. A person without a name reads "Visitor from Toronto" there, on the visitor card
+  and on People.
 - **MRR says what moved it.** Under Home's MRR, one line splits the change into new, expansion and churned. New plus
   expansion minus churned is the change. Churned includes price cuts.
 - **Linked revenue is labeled.** The Content list, and panels like Browser or Country, only see revenue linked to a
@@ -2411,8 +2417,8 @@ gets a table with a column for app visitors and one for MRR when a site has them
 
 To set up each channel:
 
-- Slack: create an app at api.slack.com/apps, turn on Incoming Webhooks, add one to a channel and paste its URL.
-- Discord: the channel's settings, Integrations, Webhooks, New Webhook. Paste its URL.
+- Slack: create an app at api.slack.com/apps, turn on Incoming Webhooks, add one to a channel and paste its URL. It must start with `https://hooks.slack.com/`.
+- Discord: the channel's settings, Integrations, Webhooks, New Webhook. Paste its URL. It must start with `https://discord.com/api/webhooks/` (`discordapp.com`, `ptb.discord.com` and `canary.discord.com` work too). Any other address on a Slack or Discord channel answers `400`; use a Webhook channel for it.
 - Telegram: message @BotFather, send `/newbot` and paste the token. Send the bot a message (or add it to a group), open
   `https://api.telegram.org/bot<token>/getUpdates` and copy `chat.id`.
 - Webhook: FounderData POSTs JSON to your URL. Every alert has `type` (`purchase`, `renewal`, `refund`, `trial`,

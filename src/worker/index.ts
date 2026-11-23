@@ -27,7 +27,7 @@ import { pro } from './edition';
 import { installPro, proHooks } from './pro-hooks';
 import { handleFavicon } from './favicon';
 import { randomId } from './lib/crypto';
-import { deleteIncome, handleDeletePaymentApi, handleGoalApi, handlePaymentApi, listIncome, rematchPayments } from './payments';
+import { deleteIncome, handleDeletePaymentApi, handleGoalApi, handlePaymentApi, isCurrencyCode, listIncome, rematchPayments } from './payments';
 import { handleDodoWebhook } from './dodo';
 import { pruneClickIds, pruneOldData, retentionOf } from './retention';
 import { dataLocation } from './location';
@@ -377,6 +377,8 @@ app.post('/api/sites', async (c) => {
     return c.json({ error: bundle || b.domain?.trim() ? 'Enter a domain like example.com' : 'Enter a domain like example.com or a bundle id like com.example.app' }, 400);
   }
   const tz = b.timezone && validTimezone(b.timezone) ? b.timezone : 'UTC';
+  const currency = typeof b.currency === 'string' && b.currency.trim() ? b.currency.trim().toUpperCase() : 'USD';
+  if (b.currency !== undefined && b.currency !== null && b.currency !== '' && !isCurrencyCode(currency)) return c.json({ error: currencyError(b.currency) }, 400);
   // website, app, extension or newsletter (src/worker/product-type.ts); none means automatic.
   const typed = typeOnCreate((b as { type?: unknown }).type, bundle || null);
   if ('error' in typed) return c.json({ error: typed.error }, 400);
@@ -385,7 +387,7 @@ app.post('/api/sites', async (c) => {
     name: (b.name?.trim() || (b.domain?.trim() ? domain : bundle || domain)).slice(0, 100),
     domain,
     timezone: tz,
-    currency: (b.currency || 'USD').toUpperCase().slice(0, 3),
+    currency,
     api_key: 'rt_' + randomId(16),
     dodo_webhook_secret: null,
     created_at: Date.now(),
@@ -444,6 +446,9 @@ app.get('/api/sites/:id', async (c) => {
   });
 });
 
+/** The 400 text for a site currency that is not an ISO 4217 code the runtime knows. */
+const currencyError = (v: unknown) => `Currency ${typeof v === 'string' ? v.slice(0, 20) : String(v)} is not an ISO 4217 code, such as USD or EUR`;
+
 app.patch('/api/sites/:id', async (c) => {
   const site = c.get('site');
   const b = await c.req.json<Partial<Site>>().catch(() => ({}) as Partial<Site>);
@@ -458,7 +463,12 @@ app.patch('/api/sites/:id', async (c) => {
     if (!validTimezone(b.timezone)) return c.json({ error: 'Unknown timezone' }, 400);
     next.timezone = b.timezone;
   }
-  if (typeof b.currency === 'string' && /^[A-Za-z]{3}$/.test(b.currency)) next.currency = b.currency.toUpperCase();
+  if (b.currency !== undefined && b.currency !== null) {
+    const cc = typeof b.currency === 'string' ? b.currency.trim().toUpperCase() : '';
+    // A code stored before this check (a site saved as ZZZ) stays valid for edits that do not change it.
+    if (cc !== site.currency && !isCurrencyCode(cc)) return c.json({ error: currencyError(b.currency) }, 400);
+    next.currency = cc;
+  }
   if (typeof b.dodo_webhook_secret === 'string' && !b.dodo_webhook_secret.includes('•')) {
     next.dodo_webhook_secret = b.dodo_webhook_secret.trim() || null;
   }

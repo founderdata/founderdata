@@ -12,7 +12,7 @@ import type { SiteMrr } from './pro-hooks';
 import { type ConvertedProceeds, type MoneyLine, APPLE_PAYMENT, appStoreLayerPlan, ascPrefetch, ascPrefetchSpan, appleNet, appleSplitColumns, dayBucket, KEPT_CHANNEL_SQL, KEPT_CREDIT, KEPT_SOURCE_SQL, noSourceAmount, revenueBasis } from './revenue';
 import { asaPrefetch, sinceYesterday } from './since-yesterday';
 import { goalCounts, siteGoal } from './primary-goal';
-import { COUNTED_SITES, productNumbers, productTrend, productType } from './product-type';
+import { COUNTED_SITES, productNumbers, productTrend, productType, quietWords, type ProductType } from './product-type';
 import { pickTimezone, savedTimezone, type TimezoneSource } from './reporting';
 import { searchDropText } from './search-drop-text';
 import type { SearchDrop } from '../shared/seo-insights';
@@ -993,6 +993,8 @@ type SiteRow = {
   id: string;
   name: string;
   kind: SiteKind;
+  /** website, app, extension or newsletter: what the quiet-site advice names. Rows without it read as websites. */
+  type?: ProductType;
   domain: string;
   createdAt: number;
   lastSeen: number | null;
@@ -1049,14 +1051,21 @@ export function attention(rows: SiteRow[], now: number, drops?: Map<string, Sear
     const drop = drops?.get(r.id);
     if (drop) out.push({ siteId: r.id, kind: 'search_drop', text: searchDropText(r.name, drop), link: 'seo' });
     if (r.lastSeen === null) {
-      if (r.kind === 'web') out.push({ siteId: r.id, kind: 'no_data', text: `${r.name} has not received a visit yet. Check that the script is installed.`, link: 'settings' });
+      if (r.kind === 'web') {
+        const text =
+          r.type === 'newsletter'
+            ? `${r.name} has not received a subscriber event yet. Check that your newsletter tool sends them.`
+            : r.type === 'extension'
+              ? `${r.name} has not received an extension event yet. Check that the extension sends install and active events.`
+              : `${r.name} has not received a visit yet. Check that the script is installed.`;
+        out.push({ siteId: r.id, kind: 'no_data', text, link: 'settings' });
+      }
       continue;
     }
     const hours = Math.floor((now - r.lastSeen) / 3_600_000);
     if (hours >= QUIET_HOURS) {
       const since = hours >= 48 ? `${Math.floor(hours / 24)} days` : `${hours} hours`;
-      const what = r.kind === 'app' ? 'app sessions' : 'visits';
-      const cause = r.kind === 'app' ? 'Check that the app still sends events.' : 'Check that the tracking script is still on the site.';
+      const { what, cause } = quietWords(r.type === 'extension' || r.type === 'newsletter' ? r.type : r.kind === 'app' ? 'app' : 'website');
       out.push({ siteId: r.id, kind: 'quiet', text: `${r.name} has had no ${what} for ${since}. ${cause}`, link: 'settings' });
       // A swing on a site that stopped sending data says nothing new.
       continue;

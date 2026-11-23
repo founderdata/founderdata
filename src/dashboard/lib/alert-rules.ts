@@ -70,3 +70,37 @@ export function ruleState(r: { enabled: boolean; metric: string; crossed: string
   }
   return { tone: 'ok', text: 'Not firing' };
 }
+
+/**
+ * What is wrong with the form before it is sent, in plain words, or null. It mirrors readRule in
+ * pro/worker/alert-rules.ts: the same limits, so a form that passes here is not refused there for them.
+ */
+export function ruleFormError(
+  d: { metric: string; value: string; webhook_url: string; channels: boolean; push: boolean },
+  o: { fixed: boolean; keepsWebhook: boolean; value: number; absolute: boolean },
+): string | null {
+  if (!o.fixed) {
+    if (!d.value.trim() || !Number.isFinite(o.value)) return 'Enter a threshold, such as 15.';
+    if (o.value < 0) return 'Enter a threshold of 0 or more.';
+    if (!o.absolute && (o.value <= 0 || o.value > 10_000)) return 'Enter a percent above 0, such as 15.';
+    if (o.absolute && d.metric === 'conversion_rate' && o.value > 100) return 'Enter a conversion rate from 0% to 100%.';
+  }
+  if (!d.webhook_url.trim() && !o.keepsWebhook && !d.channels && !d.push) return 'Pick where it should go: a webhook, your channels or the iPhone app.';
+  return null;
+}
+
+/** An API error in the words of the form: the API names its fields (threshold, webhook_url), the page names what a person sees. */
+export function plainRuleError(message: string): string {
+  const rules: [RegExp, string][] = [
+    [/^Pick at least one destination/, 'Pick where it should go: a webhook, your channels or the iPhone app.'],
+    [/^threshold is a number/, 'Enter a threshold of 0 or more.'],
+    [/^threshold is a percent/, 'Enter a percent above 0, such as 15.'],
+    [/^webhook_url starts with/, 'The webhook URL starts with https://.'],
+    [/^min_volume is a whole number/, 'Enter a minimum of 0 or more, as a whole number.'],
+    [/^auth_header goes with/, 'A header goes with a webhook URL. Add the URL or clear the header.'],
+  ];
+  for (const [re, text] of rules) if (re.test(message)) return text;
+  const text = message.replace(/\b([a-z]+)_([a-z_]+)\b/g, (_, a: string, b: string) => `${a} ${b.replace(/_/g, ' ')}`);
+  const sentence = text.charAt(0).toUpperCase() + text.slice(1);
+  return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
+}

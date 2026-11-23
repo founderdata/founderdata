@@ -198,6 +198,21 @@ export function languageName(code: string | null | undefined): string {
   }
 }
 
+/** Where the person is, for someone without a name: "Berlin", "Germany". Null when unknown. */
+export const placeOf = (r: { city?: string | null; country?: string | null }) => r.city || (r.country ? countryName(r.country) : null);
+
+/**
+ * How a person is named in every list: the name or email, else "Visitor from Berlin", else "A visitor". The Customers
+ * tab, the Visitors tab and People share it, so one person reads the same on each.
+ */
+export function personLabel(r: { name?: string | null; email?: string | null; city?: string | null; country?: string | null; app?: boolean }): string {
+  if (r.name) return r.name;
+  if (r.email) return r.email;
+  const place = placeOf(r);
+  if (r.app) return place ? `App user in ${place}` : 'App user';
+  return place ? `Visitor from ${place}` : 'A visitor';
+}
+
 export function shortId(id: string) {
   return id.replace(/-/g, '').slice(0, 6);
 }

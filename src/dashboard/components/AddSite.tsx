@@ -6,10 +6,9 @@ import { Modal } from './Modal';
 import { TypeSetup } from './ProductType';
 import { SetupIcons } from './setup/icons';
 import { AiPromptPanel, FirstData, SdkSteps, TrackerSnippet } from './setup/Install';
-import { InlineError, Step, Steps } from './setup/kit';
+import { CurrencyOptions, InlineError, Step, Steps } from './setup/kit';
 import { Spinner } from './ui';
 
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'SGD', 'JPY', 'BRL'];
 
 /** What is being added. A website can also be a browser extension or a newsletter (components/ProductType.tsx). */
 type Kind = 'website' | 'app' | 'both' | 'extension' | 'newsletter';
@@ -198,9 +197,7 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
                 Revenue currency
               </label>
               <select id={ids.cur} className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                {CURRENCIES.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
+                <CurrencyOptions />
               </select>
             </div>
           </div>
