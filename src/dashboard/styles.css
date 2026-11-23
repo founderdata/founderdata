@@ -375,6 +375,11 @@
       transition-[border-color,box-shadow] duration-fast ease-out placeholder:text-stone-400
       hover:border-stone-300 focus:border-focus/60 focus:ring-[3px] focus:ring-focus/15 disabled:cursor-not-allowed disabled:opacity-60;
   }
+  /* Below lg (phones and tablets) every field and select is at least 40 px high, a finger's target, whatever height
+     its page gives it. */
+  @media (max-width: 1023px) {
+    .input { min-height: 40px; }
+  }
   .dark .input { border-color: rgb(255 255 255 / 0.09); }
   .dark .input:hover { border-color: rgb(255 255 255 / 0.16); }
   .input[aria-invalid='true'] { @apply border-red-500/70 focus:border-red-500 focus:ring-red-500/15; }

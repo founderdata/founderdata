@@ -6,7 +6,7 @@ import { fmtAgo, fmtDateTime } from '../../lib/format';
 import { isAppOnly } from '../../lib/siteKind';
 import { Code } from '../Code';
 import { EmptyIcons, SetupRow, SkeletonRows, Spinner, StatusChip, toast } from '../ui';
-import { CopyField, CurrencyOptions, InlineError, SettingRow, SettingsCard, Switch } from './kit';
+import { CopyField, CurrencyOptions, InlineError, NameCount, SettingRow, SettingsCard, SITE_NAME_MAX, Switch } from './kit';
 import { useCardStatus, useSetup } from './status';
 import type { Save } from './Payments';
 import { confirmDialog } from '../ui/Confirm';
@@ -50,7 +50,8 @@ export function GeneralCard({ site, save }: { site: Site; save: Save }) {
             <label className="label" htmlFor={ids.name}>
               Name
             </label>
-            <input id={ids.name} className="input" value={form.name} onChange={set('name')} />
+            <input id={ids.name} className="input" maxLength={SITE_NAME_MAX} value={form.name} onChange={set('name')} />
+            <NameCount length={form.name.length} />
           </div>
           <div>
             <label className="label" htmlFor={ids.domain}>
@@ -457,7 +458,7 @@ export function DevicesCard() {
                 {d.push ? 'Notifications on' : 'Notifications off'}
               </div>
             </div>
-            <button className="btn-ghost hover:text-red-600" onClick={() => revoke(d)}>
+            <button className="btn-ghost hover:text-red-600" aria-label={`Revoke ${d.name}`} onClick={() => revoke(d)}>
               Revoke
             </button>
           </li>
@@ -570,6 +571,7 @@ export function TeamCard() {
               <button
                 className="btn-ghost h-8 hover:text-red-600"
                 disabled={busy}
+                aria-label={`Revoke ${m.name}`}
                 onClick={async () => {
                   if (
                     await confirmDialog(
@@ -679,9 +681,10 @@ export function DeleteSiteCard({ site }: { site: Site }) {
           }
         }}
       >
-        <div className="min-w-0 flex-1">
+        {/* A 240 px basis: on a phone the field takes the whole row and the button goes under it. */}
+        <div className="min-w-0 flex-1 basis-60">
           <label className="label" htmlFor="delete-confirm">
-            Type <span className="font-mono text-ink">{word}</span> to confirm
+            Type <span className="inline-block max-w-full font-mono text-ink [overflow-wrap:anywhere]">{word}</span> to confirm
           </label>
           <input id="delete-confirm" className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
         </div>

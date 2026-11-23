@@ -38,3 +38,20 @@ export function Breakable({ text }: { text: string }): ReactNode {
     ),
   );
 }
+
+/**
+ * A command or a value to copy: lines break at a space only, so "CLOUDFLARE_API_TOKEN" and "scripts/wrangler.mjs"
+ * stay whole. Each word is an inline block as wide as the box at most; a word wider than that still wraps inside
+ * itself, after a "/", "_" or "." (Breakable). Spaces and line breaks stay as typed.
+ */
+export function BreakableWords({ text }: { text: string }): ReactNode {
+  return text.split(/(\s+)/).map((w, i) =>
+    i % 2 ? (
+      w
+    ) : w ? (
+      <span key={i} className="inline-block max-w-full">
+        <Breakable text={w} />
+      </span>
+    ) : null,
+  );
+}

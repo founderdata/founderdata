@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useDash } from '../../lib/context';
 import { changeView } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
@@ -133,11 +133,17 @@ export function Table({
         <table className="fd-table w-full text-[13px]">
           <thead>
             <tr className="text-left text-xs text-stone-400">
-              {head.map((h, i) => (
-                <th key={i} aria-sort={sorted?.col === i ? sorted.dir : undefined} className={`h-9 whitespace-nowrap font-medium ${alignOf(align, i) === 'right' ? 'pl-3 pr-2 text-right' : i ? 'px-3' : 'pl-2'} ${stack.includes(i) ? 'max-sm:hidden' : ''} ${stackTablet.includes(i) ? 'sm:max-lg:hidden' : ''}`}>
-                  {h}
-                </th>
-              ))}
+              {head.map((h, i) => {
+                const cls = `h-9 whitespace-nowrap font-medium ${alignOf(align, i) === 'right' ? 'pl-3 pr-2 text-right' : i ? 'px-3' : 'pl-2'} ${stack.includes(i) ? 'max-sm:hidden' : ''} ${stackTablet.includes(i) ? 'sm:max-lg:hidden' : ''}`;
+                // A column without a heading gets a plain cell: an empty <th> names nothing for a screen reader.
+                return h === '' ? (
+                  <td key={i} className={cls} />
+                ) : (
+                  <th key={i} aria-sort={sorted?.col === i ? sorted.dir : undefined} className={cls}>
+                    {h}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>{children}</tbody>
@@ -192,16 +198,36 @@ export function Num({ value, format = (n: number) => n.toLocaleString('en'), tit
  * or "0" is muted to stone-400, and a cell that is null, undefined or "" shows a stone dash; `false` renders nothing,
  * so `cond && <X />` still works. Alignment follows the Table's `align`.
  */
-export function Row({ cells, onClick, title, className = '' }: { cells: ReactNode[]; onClick?: () => void; title?: string; className?: string }) {
+/** The row that last opened another page (Row `opens`), so Back can give it focus again. */
+let opened: { url: string; key: string } | null = null;
+const here = () => window.location.pathname + window.location.search;
+
+/**
+ * `opens`: the row opens a page of its own (a page's detail), named by this key. After Back the same row has focus
+ * again, so a keyboard does not start over from the top of the page.
+ */
+export function Row({ cells, onClick, title, className = '', opens }: { cells: ReactNode[]; onClick?: () => void; title?: string; className?: string; opens?: string }) {
   const shape = useContext(TableContext);
   const stack = shape?.stack ?? [];
   const stackTablet = shape?.stackTablet ?? [];
+  const ref = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (!opens || !opened || opened.key !== opens || opened.url !== here()) return;
+    opened = null;
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView({ block: 'center' });
+  }, [opens]);
+  const activate = onClick && (() => {
+    if (opens) opened = { url: here(), key: opens };
+    onClick();
+  });
   return (
     <tr
+      ref={ref}
       className={`border-t border-stone-200/60 transition-colors duration-fast hover:bg-stone-50 ${onClick ? 'cursor-pointer focus-visible:bg-stone-50' : ''} ${className}`}
-      onClick={onClick}
+      onClick={activate}
       tabIndex={onClick ? 0 : undefined}
-      onKeyDown={onClick ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick()) : undefined}
+      onKeyDown={activate ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), activate()) : undefined}
       title={title ?? (onClick ? 'Click to filter' : undefined)}
     >
       {cells.map((c, i) => {

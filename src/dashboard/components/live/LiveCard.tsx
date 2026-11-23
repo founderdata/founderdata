@@ -42,8 +42,10 @@ export function LiveCard({ className = '', demo }: { className?: string; demo?: 
   const wide = width >= 600;
   // On a phone the card stands alone in the column, so with nobody online and nothing new it drops to the height of
   // its text instead of keeping 360 px for a list that is empty. Beside the money card it keeps that card's height.
+  // Then the card is as tall as its text (about 180 px), with no blank band above "No arrivals".
   const quiet = live.status === 'ready' && !!data && data.online === 0 && activity(data, 1).length === 0;
-  const H = !wide && quiet ? 236 : 360;
+  const short = !wide && quiet;
+  const H = short ? 180 : 360;
   const xwide = width >= 900;
   const G = xwide ? H * 1.3 : wide ? Math.min(H * 1.25, width * 0.62) : H * 1.08;
   const right = xwide ? Math.min(width * 0.12, width - 420 - G) : wide ? -G * 0.1 : -G * 0.42;
@@ -62,7 +64,7 @@ export function LiveCard({ className = '', demo }: { className?: string; demo?: 
         }
       }}
       className={`card group relative cursor-pointer overflow-hidden outline-none transition hover:border-stone-300 focus-visible:ring-2 focus-visible:ring-stone-300 ${className}`}
-      style={{ height: H }}
+      style={short ? { minHeight: H } : { height: H }}
     >
       <LiveStyles />
       <div

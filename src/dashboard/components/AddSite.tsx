@@ -6,7 +6,7 @@ import { Modal } from './Modal';
 import { TypeSetup } from './ProductType';
 import { SetupIcons } from './setup/icons';
 import { AiPromptPanel, FirstData, SdkSteps, TrackerSnippet } from './setup/Install';
-import { CurrencyOptions, InlineError, Step, Steps } from './setup/kit';
+import { CurrencyOptions, InlineError, NameCount, SITE_NAME_MAX, Step, Steps } from './setup/kit';
 import { Spinner } from './ui';
 
 
@@ -92,7 +92,7 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
     <Modal open={open} onClose={close} title="Add a website or app" width="max-w-2xl">
       <ol className="mb-5 flex items-center gap-2 text-xs font-medium" aria-label="Steps">
         {STEPS.map((s, i) => (
-          <li key={s.id} className="flex min-w-0 flex-1 items-center gap-2" aria-current={i === at ? 'step' : undefined}>
+          <li key={s.id} className={`flex min-w-0 items-center gap-2 ${i < STEPS.length - 1 ? 'flex-1' : ''}`} aria-current={i === at ? 'step' : undefined}>
             <span
               className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ring-1 ring-inset transition-colors duration-base ${
                 i < at ? 'bg-emerald-500 text-[#fff] ring-emerald-500' : i === at ? 'bg-ink text-white ring-ink' : 'bg-stone-50 text-stone-400 ring-stone-200'
@@ -101,8 +101,8 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
             >
               {i < at ? '✓' : i + 1}
             </span>
-            <span className={`truncate ${i === at ? 'text-ink' : 'text-stone-400'}`}>{s.label}</span>
-            {i < STEPS.length - 1 && <span className="h-px min-w-3 flex-1 bg-stone-200" aria-hidden="true" />}
+            <span className={`shrink-0 whitespace-nowrap ${i === at ? 'text-ink' : 'text-stone-400'}`}>{s.label}</span>
+            {i < STEPS.length - 1 && <span className="h-px min-w-2 flex-1 bg-stone-200" aria-hidden="true" />}
           </li>
         ))}
       </ol>
@@ -183,7 +183,8 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
             <label className="label" htmlFor={ids.name}>
               Name
             </label>
-            <input id={ids.name} className="input" placeholder={app && !web ? 'My app' : domain.trim() || 'My SaaS'} value={name} onChange={(e) => setName(e.target.value)} />
+            <input id={ids.name} className="input" placeholder={app && !web ? 'My app' : domain.trim() || 'My SaaS'} maxLength={SITE_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
+            <NameCount length={name.length} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

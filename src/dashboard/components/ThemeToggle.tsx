@@ -78,7 +78,7 @@ export function ThemeToggle({ align = 'right', small = false }: { align?: 'left'
               role="menuitemradio"
               aria-checked={pref === value}
               autoFocus={pref === value}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] outline-none transition-colors duration-fast hover:bg-stone-100 focus-visible:bg-stone-100 ${pref === value ? 'font-medium text-ink' : 'text-stone-600'}`}
+              className={`flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left sm:min-h-0 text-[13px] outline-none transition-colors duration-fast hover:bg-stone-100 focus-visible:bg-stone-100 ${pref === value ? 'font-medium text-ink' : 'text-stone-600'}`}
               onClick={() => {
                 setPref(value);
                 setOpen(false);

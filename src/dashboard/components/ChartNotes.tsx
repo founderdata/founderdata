@@ -9,6 +9,7 @@ import { Modal } from './Modal';
 import { Skeleton } from './ui/Skeleton';
 import { StatusChip, type StatusTone } from './ui/StatusChip';
 import { EmptyState } from './ui/EmptyState';
+import { confirmDialog } from './ui/Confirm';
 import { CardTitle } from './ui/Heading';
 
 /**
@@ -689,6 +690,8 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
   const [text, setText] = useState('');
   const [when, setWhen] = useState(() => localInput(Date.now()));
   const [error, setError] = useState('');
+  // A save can take seconds on a busy server: the button waits, so a second click cannot add the note twice.
+  const [adding, setAdding] = useState(false);
   const sorted = newestFirst(notes.list);
   const shown = all ? sorted : sorted.slice(0, FIRST_ROWS);
   const n = sorted.length;
@@ -697,18 +700,26 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
   useEffect(() => load(shownIds ? shownIds.split(',') : []), [shownIds, load]);
 
   async function add() {
+    if (adding) return;
     setError('');
+    setAdding(true);
     try {
       await api(`/api/sites/${site.id}/notes`, { method: 'POST', json: { text, ts: new Date(when).getTime() } });
       setText('');
       notes.reload();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setAdding(false);
     }
   }
 
-  async function remove(id: string) {
-    await api(`/api/sites/${site.id}/notes/${id}`, { method: 'DELETE' }).catch((e) => setError(e.message));
+  async function remove(note: ChartNote) {
+    const ok = await confirmDialog(`Delete the note "${note.text}"? It leaves the chart and the changes list, with its before and after verdict.`, {
+      action: 'Delete note',
+    });
+    if (!ok) return;
+    await api(`/api/sites/${site.id}/notes/${note.id}`, { method: 'DELETE' }).catch((e) => setError(e.message));
     notes.reload();
   }
 
@@ -786,8 +797,8 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
             <input className="input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
           </div>
           <div className="flex items-center gap-3">
-            <button className="btn-dark" disabled={!text.trim() || !when} onClick={add}>
-              Add note
+            <button className="btn-dark" disabled={!text.trim() || !when || adding} aria-busy={adding} onClick={add}>
+              {adding ? 'Adding...' : 'Add note'}
             </button>
             {error && <span className="text-sm text-red-600">{error}</span>}
           </div>
@@ -803,7 +814,11 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
                     {fmtDateTime(note.ts, site.timezone)}, {actorOf(note)}
                   </div>
                 </div>
-                <button className="rounded-lg px-2 py-1 text-xs text-stone-500 hover:bg-stone-100 hover:text-red-600" onClick={() => remove(note.id)}>
+                <button
+                  className="fd-hit rounded-lg px-2 py-1 text-xs text-stone-500 hover:bg-stone-100 hover:text-red-600"
+                  aria-label={`Delete the note ${note.text}`}
+                  onClick={() => remove(note)}
+                >
                   Delete
                 </button>
               </li>

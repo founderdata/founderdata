@@ -33,7 +33,11 @@ export function PageBar({ current, children }: { current: 'apps' | 'notification
     <StickyBar frame={SITE_FRAME}>
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-3">
         {/* A phone leaves the logo out: "All sites" goes to the same place, and the header buttons then fit on one row. */}
-        <span className="hidden sm:contents">
+        {/* From sm to lg the logo drops its wordmark, so the six pages and the buttons fit one row at 820 px, as on Home. */}
+        <span className="hidden sm:contents lg:hidden">
+          <HomeLink compact />
+        </span>
+        <span className="hidden lg:contents">
           <HomeLink />
         </span>
         <nav className="-ml-2 flex items-center gap-0.5 sm:ml-3" aria-label="Main">
@@ -48,7 +52,8 @@ export function PageBar({ current, children }: { current: 'apps' | 'notification
           {/* On phones the page links hide, so Needs you keeps a button of its own (not on its own page). */}
           {!isViewer() && current !== 'needsYou' && <NeedsYouSlot className={phoneLink.replace('md:hidden', 'sm:hidden')} />}
           {children}
-          <SearchButton />
+          {/* Six page links leave no room for the search box at 820 px: an icon until lg, as Home's nav is. */}
+          <SearchButton wideFrom="lg" />
           <ThemeToggle />
           <span className="hidden sm:contents">
             <SupportButton compact />

@@ -1,11 +1,18 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Open dialogs, the newest last. Only the newest answers Escape and Tab, so a confirm over a dialog closes alone. */
+const stack: object[] = [];
 
 /**
  * A dialog over a blurred page. It springs in (320 ms), keeps Tab inside itself, closes on Escape or a click outside,
  * and gives focus back to whatever opened it. A field with autoFocus inside keeps its focus; otherwise the dialog
  * itself takes it, so the first Tab lands on the first control.
+ *
+ * It renders into `document.body`: a card that animates with a CSS transform would otherwise become the containing
+ * block of the fixed overlay and clip the dialog to the card.
  */
 export function Modal({
   open,
@@ -41,8 +48,11 @@ export function Modal({
     if (!open) return;
     const back = opener.current;
     const box = panel.current;
+    const me = {};
+    stack.push(me);
     if (box && !box.contains(document.activeElement)) box.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
+      if (stack[stack.length - 1] !== me) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         close.current();
@@ -68,14 +78,17 @@ export function Modal({
     if (gap) document.body.style.paddingRight = `${gap}px`;
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-      document.body.style.paddingRight = '';
+      stack.splice(stack.indexOf(me), 1);
+      if (!stack.length) {
+        document.body.style.overflow = '';
+        document.body.style.paddingRight = '';
+      }
       if (back && document.contains(back)) back.focus({ preventScroll: true });
     };
   }, [open]);
 
   if (!open) return null;
-  return (
+  return createPortal(
     <div
       className={`fixed inset-0 z-50 flex justify-center overflow-y-auto bg-stone-900/25 p-4 backdrop-blur-[6px] dark:bg-black/60 sm:p-10 ${center ? 'items-center' : 'items-start'}`}
       style={{ animation: 'fd-fade var(--dur-base) var(--ease-out) both' }}
@@ -109,6 +122,7 @@ export function Modal({
         )}
         <div className="p-6">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

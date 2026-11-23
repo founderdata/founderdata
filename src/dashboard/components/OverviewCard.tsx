@@ -741,7 +741,8 @@ function QuietLine({ since, app, settingsHref, timezone }: { since: number; app:
       <span>
         No {app ? 'app sessions' : 'visits'} for {gap}. {app ? 'Check that the app still sends events.' : 'Check the tracking script.'}
       </span>
-      <a className="fd-hit ml-auto font-medium underline underline-offset-2 hover:text-ink" href={settingsHref}>
+      {/* 40 px high inside the banner itself: the card's overflow-hidden would clip a hit area that reached above it. */}
+      <a className="-my-2 ml-auto inline-flex min-h-10 items-center font-medium underline underline-offset-2 hover:text-ink" href={settingsHref}>
         Settings & install
       </a>
     </div>

@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Breakable } from '../ui/Breakable';
+import { BreakableWords } from '../ui/Breakable';
 import { InfoTip } from '../InfoTip';
 import { Spinner, StatusChip, type StatusTone } from '../ui';
 import { CardTitle } from '../ui/Heading';
@@ -59,7 +59,7 @@ export function CopyField({ value, label, mono = true }: { value: string; label?
           tabIndex={0}
           className={`input min-h-9 min-w-0 select-all whitespace-pre-wrap py-1.5 text-[13px] leading-5 [overflow-wrap:break-word] ${mono ? 'font-mono [font-variant-ligatures:none]' : ''}`}
         >
-          <Breakable text={value} />
+          <BreakableWords text={value} />
         </div>
         <CopyButton value={value} />
       </div>
@@ -253,6 +253,19 @@ export function CurrencyOptions({ current }: { current?: string }) {
 }
 
 /** An error next to its cause, with a retry. */
+/** A site name's limit: the Worker keeps the first 100 characters (POST and PATCH /api/sites). */
+export const SITE_NAME_MAX = 100;
+
+/** Under a site name field: how much of the limit is used, once the name gets close to it. */
+export function NameCount({ length }: { length: number }) {
+  if (length < SITE_NAME_MAX - 20) return null;
+  return (
+    <p className={`mt-1 text-xs ${length >= SITE_NAME_MAX ? 'text-amber-700 dark:text-amber-400' : 'text-stone-500'}`} aria-live="polite">
+      {length} of {SITE_NAME_MAX} characters
+    </p>
+  );
+}
+
 export function InlineError({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-red-600">

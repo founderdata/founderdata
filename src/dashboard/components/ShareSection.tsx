@@ -177,7 +177,7 @@ export function ShareSection({ site }: { site: Site }) {
                   <a className="btn h-8" href={`/share/${t.token}`} target="_blank" rel="noreferrer">
                     Open
                   </a>
-                  <button className="btn-ghost h-8 hover:text-red-600" onClick={() => revoke(t)}>
+                  <button className="btn-ghost h-8 hover:text-red-600" aria-label={t.label ? `Revoke the link ${t.label}` : 'Revoke this link'} onClick={() => revoke(t)}>
                     Revoke
                   </button>
                 </span>
