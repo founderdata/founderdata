@@ -16,7 +16,7 @@ import { Views } from '../lib/pages';
 import { useApi } from '../lib/useApi';
 import { rememberSite } from '../lib/lastSite';
 import { usePathname } from '../lib/paths';
-import { useQueryState } from '../lib/useQueryState';
+import { queryProblem, useQueryState } from '../lib/useQueryState';
 import { isAppOnly } from '../lib/siteKind';
 import { SiteTimezoneNote } from '../components/ReportingTimezone';
 import { SECTION_LABELS, sectionState, viewsFor, type SectionSetup, type View } from '../lib/sections';
@@ -89,7 +89,9 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
   }, [site?.id]);
   // Only the sections that draw the overview's numbers ask for it (lib/routes.ts overviewViews); the toolbar works out
   // the period without it. Another section's useApi keeps the last answer, so the null below hides it here too.
-  const wantsOverview = view !== null && overviewViews.includes(view);
+  // A link whose filters no route takes (a hand-made one, an old bookmark) asks for nothing: the page says it once.
+  const problem = queryProblem(q);
+  const wantsOverview = view !== null && overviewViews.includes(view) && !problem;
   const overviewRes = useApi<Overview>(site && wantsOverview ? `/api/sites/${siteId}/overview?${qs(q)}` : null, reloadKey);
   const overview = wantsOverview ? overviewRes.data : null;
   // Fresh numbers when you come back to the tab after a minute or more; there is no refresh button.
@@ -235,6 +237,20 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
         <div className="mt-4">
           {setup ? (
             <SectionSetupState setup={setup} siteId={site.id} />
+          ) : problem ? (
+            <div className="card">
+              <EmptyState
+                icon={EmptyIcons.search}
+                title={problem.count === 1 ? 'This filter does not work' : 'These filters do not work'}
+                action={
+                  <button className="btn-dark" onClick={() => update({ filters: problem.filters })}>
+                    {problem.count === 1 ? 'Clear the filter' : 'Clear these filters'}
+                  </button>
+                }
+              >
+                {problem.text}
+              </EmptyState>
+            </div>
           ) : view === 'overview' ? (
             <OverviewView
               overview={overview}

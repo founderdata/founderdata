@@ -60,6 +60,9 @@ export function fmtPct(n: number, digits = 0): string {
   return `${v < 1 && v > 0 && digits === 0 ? v.toFixed(2) : v.toFixed(digits)}%`;
 }
 
+/** Words keyLabel writes the way people do, whatever case the key used: "3ds_failed" reads "3DS failed". */
+const ACRONYMS: Record<string, string> = { '3ds': '3DS', id: 'ID', url: 'URL', utm: 'UTM', api: 'API', ios: 'iOS', sku: 'SKU' };
+
 /**
  * A key the app or site sent (a session property, a goal, a reason) as people read it: "user_state" becomes "User
  * state", "exp_paywall" "Experiment paywall", "purchase_cancelled" "Purchase cancelled". Short all-caps words keep
@@ -71,10 +74,10 @@ export function keyLabel(key: string): string {
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .split(/[_\s.-]+/)
     .filter(Boolean)
-    .map((w) => (w.length > 1 && /^[A-Z0-9]+$/.test(w) ? w : w.toLowerCase()));
+    .map((w) => ACRONYMS[w.toLowerCase()] ?? (w.length > 1 && /^[A-Z0-9]+$/.test(w) ? w : w.toLowerCase()));
   if (!words.length) return key;
   const text = words.join(' ');
-  return text[0].toUpperCase() + text.slice(1);
+  return words[0] === 'iOS' ? text : text[0].toUpperCase() + text.slice(1);
 }
 
 /** keyLabel inside a sentence: "By user state", while "ASA source" keeps its capitals. */

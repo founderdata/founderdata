@@ -158,7 +158,7 @@ describe('data access', () => {
 
     it('exports a breakdown panel with ?format=csv', async () => {
       const rows = parseCsv(await (await w.fetch(`/api/sites/${site.id}/breakdown?dim=page&period=today&format=csv`)).text());
-      expect(rows[0]).toEqual(['value', 'visitors', 'pageviews', 'revenue', 'currency', 'customers', 'conversion_rate', 'revenue_per_visitor', 'note']);
+      expect(rows[0]).toEqual(['page', 'visitors', 'pageviews', 'revenue', 'currency', 'customers', 'conversion_rate', 'revenue_per_visitor', 'note']);
       expect(rows.find((r) => r[0] === '/pricing')?.[3]).toBe('24.99');
       expect((await w.fetch(`/api/sites/${site.id}/breakdown?dim=nope&period=today&format=csv`)).status).toBe(400);
     });

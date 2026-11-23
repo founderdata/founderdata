@@ -299,7 +299,12 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
   // No payments connected (home.ts paymentsConnected): the tooltip leaves out revenue, customers and conversion.
   const noPay = site.payments_connected === false;
   const value = (r: BreakdownRow) => (sort === 'perVisitor' ? perVisitor(r) : sort === 'conversion' ? conversion(r) : (r[sort] ?? 0));
-  const sorted = useMemo(() => [...rows].sort((a, b) => value(b) - value(a) || b.visitors - a.visitors), [rows, sort]);
+  // The App Store and "No source" rows show a dash in every column but Revenue, so under any other sort they go last.
+  const dashed = (r: BreakdownRow) => sort !== 'revenue' && !!(r.appStore || r.noVisit);
+  const sorted = useMemo(
+    () => [...rows].sort((a, b) => Number(dashed(a)) - Number(dashed(b)) || value(b) - value(a) || b.visitors - a.visitors),
+    [rows, sort],
+  );
   const shown = limit ? sorted.slice(0, limit) : sorted;
   const maxV = Math.max(1, ...rows.map((r) => r.visitors));
   const maxR = Math.max(1, ...rows.map((r) => r.revenue));

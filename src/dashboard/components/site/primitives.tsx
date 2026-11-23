@@ -266,6 +266,21 @@ export function SkeletonTable({ rows = 5, cols = 4, className = '' }: { rows?: n
   );
 }
 
+/**
+ * A muted "Not filtered" next to numbers that cannot follow the filter chips: Search Console data, page speed, the
+ * Overview's recordings and errors cards. It shows only while a filter is on. `what` names those numbers in its title;
+ * `label` replaces the visible words where "Not filtered" alone would not say which numbers.
+ */
+export function NotFiltered({ what, label = 'Not filtered', className = '' }: { what: string; label?: string; className?: string }) {
+  const { q } = useDash();
+  if (!Object.keys(q.filters).length) return null;
+  return (
+    <span className={`text-xs font-normal text-stone-500 ${className}`} title={`The filters above do not apply to ${what}.`}>
+      {label}
+    </span>
+  );
+}
+
 /** The server's message next to the card it broke, and a button to ask again. */
 export function ErrorLine({ error, retry, className = '' }: { error: string; retry?: () => void; className?: string }) {
   return (

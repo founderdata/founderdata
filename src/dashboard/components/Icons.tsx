@@ -7,14 +7,20 @@ function iconHost(domain: string): string {
   return domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/?#:].*$/, '');
 }
 
+/** Hosts whose icon failed twice in this tab: every later Favicon for them draws the glyph and asks nothing. */
+const failedHosts = new Set<string>();
+
 /**
  * A domain's icon, fetched by this Worker (GET /api/favicon/:domain, src/worker/favicon.ts), so the browser never
  * sends a tracked or referring domain to anyone else. A 404 shows the fallback: a monochrome glyph, never an emoji.
+ * The image stays invisible until it has loaded, so a busy page never shows the browser's broken-image mark in the
+ * moment between a failed load and its error handler.
  */
 export function Favicon({ domain, size = 18, fallback }: { domain?: string | null; size?: number; fallback?: ReactNode }) {
   // Failed loads: after the first the glyph shows and the icon is asked once more 3 s later (the Worker answers a
   // timed-out fetch with an uncached 503), so a slow moment does not leave one row with a glyph beside rows with logos.
   const [fails, setFails] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (fails !== 1) return;
     const t = setTimeout(() => setFails(2), 3000);
@@ -26,8 +32,9 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
   if (failedHost !== host) {
     setFailedHost(host);
     setFails(0);
+    setLoaded(false);
   }
-  const broken = fails === 1 || fails > 2;
+  const broken = fails === 1 || fails > 2 || failedHosts.has(host);
   // An app-only site's placeholder domain (.invalid) and the reserved example domains (RFC 2606, the demo data) have no
   // icon to fetch, so they ask nothing and leave no 404 in the console.
   if (!host || broken || host.endsWith('.invalid') || /(^|\.)example\.(com|net|org)$/.test(host)) {
@@ -42,11 +49,20 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
       src={`/api/favicon/${encodeURIComponent(host)}`}
       width={size}
       height={size}
-      className="shrink-0 rounded"
+      className={`shrink-0 rounded transition-opacity duration-fast ${loaded ? '' : 'opacity-0'}`}
       alt=""
       key={fails}
       loading="lazy"
-      onError={() => setFails((f) => f + 1)}
+      // An icon from the memory cache can be done before React sees its events: read the element itself.
+      ref={(el) => {
+        if (!el?.complete) return;
+        if (el.naturalWidth > 0) setLoaded(true);
+      }}
+      onLoad={() => setLoaded(true)}
+      onError={() => {
+        if (fails >= 2) failedHosts.add(host);
+        setFails((f) => f + 1);
+      }}
     />
   );
 }
