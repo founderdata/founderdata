@@ -24,6 +24,7 @@ import {
   parseMetric,
 } from './notes';
 import { currencyDecimals } from './payments';
+import { valueError } from './lib/query-values';
 import { ALL_SITES, allSitesOf, cacheKey, cached, rangeOut, readKeyAnySite, readKeyOf, requireReadKey, SHARE_TTL, tokenOf, type Computed } from './share';
 import { CUSTOMER_KINDS, FILTER_KEYS, funnel, nativeBreakdown, customers, type CustomerKind, makeCtx, pageOf, PROP_FILTER, type BreakdownRow, type Ctx, type FunnelStep } from './stats';
 import { isDay } from './mcp-kit';
@@ -567,6 +568,8 @@ export function registerAgentRoutes(app: Hono<AppEnv>) {
   const notesRoute = readRoute('notes', { params: [...RANGE, 'granularity', 'actor', 'kind', 'limit', 'compact'], raw: true }, (c) => listNotesApi(c));
   // Due notes also answer across sites: an all-sites key without ?site= gets every site's, without impacts.
   app.get('/api/v1/notes', readKeyAnySite, customRange, (c) => {
+    const due = valueError(c, 'due', ['true', 'false']);
+    if (due) return c.json({ error: due }, 400);
     if (c.req.query('due') === 'true') return dueNotesRoute(c);
     if (allSitesOf(c)) return needSite(c);
     return notesRoute(c);

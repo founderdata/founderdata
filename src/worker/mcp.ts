@@ -15,7 +15,7 @@ import type { Context, Hono } from 'hono';
 import openapi from '../../public/openapi.json';
 import type { AppEnv } from './env';
 import { FIRST_TOUCH_DIM_NAMES } from './stats';
-import { bearerSecret } from './keys';
+import { bearerSecret, noKeyText } from './keys';
 import { proHooks } from './pro-hooks';
 import type { Pro } from './pro-hooks';
 import {
@@ -563,9 +563,14 @@ function nextStep(res: Response, msg: string): string {
   if (res.status === 403 && /does not cover/.test(msg)) return '';
   if (res.status === 404 && /No site has the id|site not found/.test(msg)) return /get_portfolio|whoami/.test(forAgents(msg)) ? '' : ' Call whoami or get_portfolio for the site ids.';
   if (res.status === 404 && msg === 'not found') return ' This deployment does not have that route yet; the owner needs to update FounderData.';
+  // A deployment setting (DataForSEO, Google, a provider key) is the owner's to fix: no argument changes the answer.
+  if (res.status === 400 && SETUP_FAULT.test(msg)) return ' The owner has to set this up. Other arguments give the same answer.';
   if (res.status === 400) return ' Fix the argument named above and call again.';
   return '';
 }
+
+/** A 400 about the deployment's setup, not the call (dataforseo.ts NOT_CONFIGURED, gsc-connect.ts). */
+const SETUP_FAULT = /as Worker secrets|^Set [A-Z_]+ and [A-Z_]+ first/;
 
 /** The breakdown dimensions with a first-touch column (model first). */
 const FIRST_MODEL_DIMS = FIRST_TOUCH_DIM_NAMES;
@@ -581,8 +586,9 @@ async function callTool(app: App, c: Context<AppEnv>, tool: Tool, a: Args) {
     if (extra.length) {
       // Personal data never comes back, so a name or email argument says so (the wording of pro/shared/recordings.ts).
       const pii = extra.some((k) => /^(name|email|e-?mail|user_?id|user|visitor_?id|visitor|ip|phone)$/i.test(k));
+      const takes = Object.keys(known.properties ?? {});
       return toolError(
-        `Unknown argument ${extra.join(', ')}. ${pii ? `${tool.name} never returns names, emails or user ids. ` : ''}${tool.name} takes ${Object.keys(known.properties ?? {}).join(', ')}.`,
+        `Unknown argument ${extra.join(', ')}. ${pii ? `${tool.name} never returns names, emails or user ids. ` : ''}${tool.name} ${takes.length ? `takes ${takes.join(', ')}` : 'takes no arguments'}.`,
       );
     }
   }
@@ -754,10 +760,11 @@ async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: bo
       return ok(prompt);
     }
     case 'tools/call': {
-      const tool = typeof params.name === 'string' ? toolSet().byName.get(params.name) : undefined;
-      const moved = typeof params.name === 'string' && !tool ? RETIRED[params.name] : undefined;
+      if (typeof params.name !== 'string' || !params.name) return { status: 200, body: rpcError(id, -32602, 'name is required. tools/list names the tools.') };
+      const tool = toolSet().byName.get(params.name);
+      const moved = !tool ? RETIRED[params.name] : undefined;
       if (moved) return ok(toolError(`${params.name} was folded into another tool. Call ${moved}, with the same arguments otherwise. tools/list names every tool.`));
-      if (!tool) return { status: 200, body: rpcError(id, -32602, `Unknown tool: ${String(params.name)}. tools/list names the tools.`) };
+      if (!tool) return { status: 200, body: rpcError(id, -32602, `Unknown tool: ${params.name}. tools/list names the tools.`) };
       const args = params.arguments ?? {};
       if (typeof args !== 'object' || Array.isArray(args)) return { status: 200, body: rpcError(id, -32602, 'arguments is an object') };
       return ok(await callTool(app, c, tool, { ...(args as Args) }));
@@ -781,8 +788,10 @@ async function handleMcp(app: App, c: Context<AppEnv>): Promise<Response> {
   // A live key: a read key (rtr_...) or a scoped key (fdk_...) of any scopes. Each tool's route checks the scope. The
   // lookup is cached per isolate (share.ts, keys.ts) and does not count as a call of the key.
   const auth = c.req.header('authorization') ?? '';
+  // The four texts of /api/v1 (keys.ts noKeyText): no header, a header without a FounderData key, the site API key,
+  // and a key this deployment does not have.
   const refused = () =>
-    json(401, rpcError(null, -32001, 'Send an API key: Authorization: Bearer fdk_... (Settings, Agents) or a read key rtr_....'), {
+    json(401, rpcError(null, -32001, noKeyText(c, 'an API key')), {
       'www-authenticate': 'Bearer realm="founderdata"',
     });
   if (!/^Bearer\s+\S+$/i.test(auth)) return refused();

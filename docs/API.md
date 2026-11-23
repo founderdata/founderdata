@@ -173,7 +173,8 @@ is the key as the list shows it, plus `key`, the secret, this once:
 ```
 
 `GET /api/v1/keys` lists every key without the secret. `DELETE /api/v1/keys/<id>` revokes one. A deployment has 50
-keys at most.
+keys at most. All three routes answer `401` "This route takes the dashboard login" to a request with an API key or
+without the cookie.
 
 ## Write
 
@@ -480,6 +481,11 @@ Every `/api/v1` route answers `400` with a message that names the parameter when
 - `limit` or `offset` is not a whole number, or `limit` is `0`. Only [`GET /api/v1/ai-answers`](#get-apiv1ai-answers)
   takes `limit=0`. A `limit` above a route's maximum is cut to that maximum.
 - `tz` is not an IANA timezone such as `Europe/Berlin`.
+- A parameter with a fixed list of values gets a value outside it, such as `model=zz` on `stats/breakdown`, `split`,
+  `view` or `money` on `subscriptions`, `platform` or `split` on `dropoff`, `view` on `seo`, `asa` and `portfolio`, or
+  `due=maybe` on `notes`. The message lists the values. A `view` that the MCP tool takes and another route answers
+  names that route, such as `view cohorts has its own path: GET /api/v1/cohorts`. Earlier versions answered the
+  default for these, and the owner's routes below still do.
 
 A query parameter a route does not take is ignored, as on most HTTP APIs. A filter belongs inside `filters`:
 `?country=US` alone answers the unfiltered number, and `?filters={"country":"US"}` the filtered one.
@@ -493,17 +499,16 @@ under `/api/sites/<site id>/`, which take the dashboard login, answer the same `
 A route called with a method it does not take answers `405` with an `Allow` header, for example `POST
 /api/v1/stats/overview`.
 
-**The period before.** A range of days compares with the same number of days right before it, up to the same time of
-day. At 09:00, `7d` holds six whole days plus today until 09:00, so it compares with the seven days before it until
-09:00 on the last of them. `previous_from` is always a midnight, so calls on one day start the period before at the
-same moment, and the two periods always have the same length. While the range's last day is still running,
-`previous_to` sits that many hours before `from`. A finished range (`yesterday`, or `from` and `to` in the past) ends its
-period before exactly at `from`. `today`, `24h` and `48h` compare with the hours right before them, because they roll by
-the hour. A quarter compares with the same stretch of the quarter before. Answers name the period with `previous_from`
-and, where they have it, `previous_to`.
-
-Before this, a range through today compared with a period of the same length. `previous_to` then moved with the
-clock, and the hours between it and `from` belonged to neither period.
+**The period before.** A range of days compares with the same number of days right before it. `previous_from` is
+always a midnight, so every call on one day starts the period before at the same moment. A finished range
+(`yesterday`, or `from` and `to` in the past) ends its period before exactly at `from`. It counts local days, so a
+clock change inside the period before makes it one hour longer or shorter than the range, with no gap. A range that
+runs to now has a period before of the same length. At 09:00, `7d` holds six whole days plus today until 09:00, so it
+compares with the seven days before it until 09:00 on the last of them. `previous_to` then sits 15 hours before
+`from`, and the rest of that last day belongs to neither period. `today`, `24h` and `48h` compare with the hours right
+before them, because they roll by the hour. `lastquarter` compares with all of the quarter before, so 92 days can meet
+91. `thisquarter` compares with the same stretch from the first day of the quarter before. Answers name the period
+with `previous_from` and, where they have it, `previous_to`.
 
 Every answer has these fields first, after `dashboard_url` when the answer has one ([Dashboard links](#dashboard-links)):
 
@@ -649,6 +654,10 @@ revenue add up to the overview: `note: "no_visit"` is payments with no linked vi
 `note: "app_store_no_source"` is App Store revenue no linked payment explains. A key without revenue leaves out
 `revenue`, `customers` and those two rows. An unknown `dim` gets `400`.
 
+A customer counts once per row, as in [`query`](#post-apiv1query-pro). A buyer whose new payments came from visits on
+two rows counts on both, so the rows' `customers` can add up to more than the overview's. On `page` and `goal` a buyer
+counts on every page they viewed and every goal they reached.
+
 On those source dimensions, without filters and with a revenue key, `attribution` says how much of the revenue any row
 can explain ([Attribution coverage](#attribution-coverage)). Read a ranking of sources as covering `attributed_share`
 of the revenue, not all of it.
@@ -658,7 +667,9 @@ On dates before the site's first own visit, imported days ([IMPORT.md](IMPORT.md
 ### `GET /api/v1/stats/timeseries`
 
 The chart. `granularity` is `hour`, `day`, `week` or `month`; by default it follows the range (hours up to 2 days,
-days up to 120 days, then weeks, then months). Hours work for ranges up to 7 days.
+days up to 120 days, then weeks, then months). Hours work for ranges up to 7 days. On a longer range
+`granularity=hour` gets that default instead, and the answer's `granularity` says which one you got: `day` for `90d`,
+`week` for `12m`.
 
 ```json
 { "site_id": "SITE_ID", "...": "...", "granularity": "day",
@@ -714,7 +725,12 @@ visitors and pageviews per bucket, as on the chart. A split by `product` or `pro
 `provider` `app_store`, with `note: "app_store_report"` and `product` `null`. Visitors count once per row, so the rows
 of a split can add up to more visitors than the total. Customers count once per row too: a buyer with first payments
 on two rows, such as two products in two weeks, counts on both. `compare` adds `previous` to `totals` and to each row;
-a time bucket compares with the bucket at the same place in the period before.
+a time bucket compares with the bucket at the same place in the period before. When a site's visits or payments start
+after `previous_from`, its zeros there mean "not tracked yet", so the metrics they feed are `null` in `previous`, by
+the rule of `stats/overview` above: visitor and goal metrics when visits started later, `customers`, `payments`,
+`revenue` and `refunds` when payments did, `conversion_rate` and `rpv` with either. When no asked metric is left,
+`previous` is `null`. Each site's `previous_reason` says why in one sentence, else `null`. Earlier versions answered
+`0` there.
 
 Limits: a day bucket covers at most 400 days. Every site's statements run in one D1 batch. The grouped statements of
 one query return at most 2,000 rows together. The visit, payment and goal statements of each site and each period
@@ -802,7 +818,7 @@ Three rules hold for all of them:
 | `GET /api/v1/seo/decay` (Pro) | `limit` (1 to 100, default 20) | (new, see below) |
 | `GET /api/v1/seo/opportunities` (Pro) | `days` (7, 28, 91, 182 or 365, default 28), `limit` (1 to 100, default 10) | (new, see below) |
 | `GET /api/v1/seo/cannibalization` (Pro) | `limit` (1 to 100, default 20) | (new, see below) |
-| `GET /api/v1/aso` (Pro) | `days` (7 to 90, default 90), `changed_since` | `GET /api/sites/<id>/aso` ([ASO.md](ASO.md)) |
+| `GET /api/v1/aso` (Pro) | `days` (7 to 90, default 90), `changed_since`. It answers every country; `country` gets `400` and points to `aso/keywords?country=` | `GET /api/sites/<id>/aso` ([ASO.md](ASO.md)) |
 | `GET /api/v1/aso/keywords` (Pro) | `changed_since`, `country` | (new, see below) |
 | `GET /api/v1/aso/reviews` (Pro) | `country`, `stars` (1 to 5), `since` (`YYYY-MM-DD`), `limit` (1 to 100, default 20), `offset` | (new, see below) |
 | `GET /api/v1/appstore` (Pro) | `period`, or `from` and `to` | `GET /api/sites/<id>/appstore`, the App Store tab, with amounts in minor units. Needs `read:revenue`. See below. |
@@ -1136,7 +1152,7 @@ sites, or the dashboard login. A read key for one site gets `403`.
 
 | Parameter | |
 | --- | --- |
-| `period` | `today`, `yesterday`, `24h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. |
+| `period` | `today`, `yesterday`, `24h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. `all` starts on the first recorded day of any site, as on Home. Another value, such as `48h`, gets `400`, and so do `from` and `to`. |
 | `tz` | The timezone the days start in, such as `Europe/Berlin`. Default: the reporting timezone (below). All sites share it, as on Home. |
 
 ```bash
@@ -3765,9 +3781,12 @@ one function in the Pro repository: an unknown key gets `401`, a scoped key with
 
 ### `POST /api/v1/alerts/rules`
 
+This rule watches revenue per visitor, so its key needs `alerts:write` and `read:revenue`. The site API key (`rt_...`)
+has no `read:revenue` and gets `403` for it. It can make the same rule on `visitors`.
+
 ```bash
 curl -X POST https://founderdata.example.com/api/v1/alerts/rules \
-  -H "Authorization: Bearer rt_..." -H "Content-Type: application/json" \
+  -H "Authorization: Bearer fdk_..." -H "Content-Type: application/json" \
   -d '{"metric":"revenue_per_visitor","comparison":"falls_pct","threshold":15,"window":"7d",
        "webhook_url":"https://agent.example.com/hooks/founderdata","push":true}'
 ```

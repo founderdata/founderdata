@@ -33,8 +33,8 @@ Older keys still work. A read key (`rtr_...`) has `read`, plus `read:revenue` wh
 
 - Range: `period` (`today`, `yesterday`, `24h`, `48h`, `7d`, `30d` by default, `90d`, `12m`, `thisquarter`, `lastquarter`, `all`), or `from` and `to` as `YYYY-MM-DD` in the site's timezone, both days included.
 - Filters: `filters` is JSON, for example `{"country":"DE","utm_campaign":"launch"}`.
-- A bad value answers 400 and names the parameter: a day not in the calendar, `from` after `to` or in the future, `to` without `from`, a filter key outside the list, a `limit` or `offset` that is not a whole number. A route called with the wrong method answers 405.
-- The period before a range of days is as many whole days that end where the range starts, so `previous_to` equals `from` and every call on one day compares with the same days. `period=all` starts on the first recorded day.
+- A bad value answers 400 and names the parameter: a day not in the calendar, `from` after `to` or in the future, `to` without `from`, a filter key outside the list, a `limit` or `offset` that is not a whole number, a value outside a parameter's list (such as `model=zz` or `view=zzz`; the message lists the values). A route called with the wrong method answers 405.
+- The period before a range of days is as many days right before it, starting at a midnight, so every call on one day starts it at the same moment. A finished range (`yesterday`, or `from` and `to` in the past) ends it at `from`. A range that runs to now compares with the same length, so at 09:00 `previous_to` is 15 hours before `from`. `today`, `24h` and `48h` compare with the hours right before them. `period=all` starts on the first recorded day.
 - `GET /api/v1/definitions?topic=money,revenue` answers only those definitions; all of them come to about 28,000 characters.
 - Money is an integer in minor units of the site's currency: 2999 with USD is $29.99.
 - Answers are cached for 60 seconds. One key gets 120 new answers a minute, then 429 with Retry-After.

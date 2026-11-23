@@ -10,6 +10,7 @@ import { getSite, type AppEnv, type Site } from './env';
 import { convertPayments } from './fx';
 import { canRead, coversSite, noKeyText, scopedKeyOf, type ApiKey, type Scope } from './keys';
 import { randomId } from './lib/crypto';
+import { valueError } from './lib/query-values';
 import { previousRange, resolveRange, tzOffset } from './lib/time';
 import { currencyDecimals } from './payments';
 import { dataStarts, noPrevious, withDataStart } from './sources';
@@ -558,6 +559,8 @@ const ANSWER_DOCS = 'https://github.com/founderdata/founderdata/blob/main/docs/A
 async function apiBreakdown(c: Context<AppEnv>) {
   const tok = tokenOf(c);
   const dim = c.req.query('dim') ?? 'source';
+  const model = valueError(c, 'model', ['last', 'first']);
+  if (model) return c.json({ error: model }, 400);
   const key = cacheKey(c, 'breakdown', ['dim', 'limit', 'model', 'period', 'from', 'to', 'filters']);
   try {
     return await cached(c, key, SHARE_TTL, 'application/json', async () => {

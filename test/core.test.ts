@@ -135,6 +135,28 @@ describe('time ranges', () => {
     const day = resolveRange({ period: '24h' }, 'UTC', 0, now);
     expect(previousRange(day, '24h', 'UTC')).toEqual({ from: now - 2 * 86_400_000, to: now - 86_400_000 });
   });
+  it('ends the period before a finished range at from when a clock change falls inside it', () => {
+    const tz = 'Europe/Berlin';
+    const at = Date.UTC(2026, 10, 23, 7);
+    // 2 to 11 Nov: ten local days. The ten days before (23 Oct to 1 Nov) hold the 25-hour 25 Oct, so they are 241 hours
+    // and still end at the range's first midnight, not an hour before it.
+    const nov = resolveRange({ period: 'custom', from: '2026-11-02', to: '2026-11-11' }, tz, 0, at);
+    expect(nov.from).toBe(Date.UTC(2026, 10, 1, 23));
+    expect(previousRange(nov, 'custom', tz)).toEqual({ from: Date.UTC(2026, 9, 22, 22), to: Date.UTC(2026, 10, 1, 23) });
+    const oct = resolveRange({ period: 'custom', from: '2026-10-26', to: '2026-11-04' }, tz, 0, at);
+    expect(previousRange(oct, 'custom', tz)).toEqual({ from: Date.UTC(2026, 9, 15, 22), to: Date.UTC(2026, 9, 25, 23) });
+    // The spring change makes the period before 239 hours; it still ends at from.
+    const apr = resolveRange({ period: 'custom', from: '2026-04-01', to: '2026-04-10' }, tz, 0, at);
+    expect(previousRange(apr, 'custom', tz)).toEqual({ from: Date.UTC(2026, 2, 21, 23), to: Date.UTC(2026, 2, 31, 22) });
+    // yesterday right after the autumn change compares with the 25-hour day itself.
+    const yday = resolveRange({ period: 'yesterday' }, tz, 0, Date.UTC(2026, 9, 27, 9));
+    expect(previousRange(yday, 'yesterday', tz)).toEqual({ from: Date.UTC(2026, 9, 24, 22), to: Date.UTC(2026, 9, 25, 23) });
+    // A range through now keeps its rule: the same length from a midnight.
+    const running = resolveRange({ period: '7d' }, tz, 0, Date.UTC(2026, 10, 1, 8));
+    const before = previousRange(running, '7d', tz);
+    expect(before.from).toBe(Date.UTC(2026, 9, 18, 22));
+    expect(before.to - before.from).toBe(running.to - running.from);
+  });
 });
 
 describe('Standard Webhooks (Dodo)', () => {

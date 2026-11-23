@@ -9,7 +9,7 @@
 // Usage per key (last used, last write, calls in the last 24 hours) costs at most 1 row written a minute per key and
 // isolate: calls are counted in memory and added to the row on the first call after a minute (noteUse).
 import type { Context, Hono, Next } from 'hono';
-import { requireAuth, sha256Hex } from './auth';
+import { requireAuth, sessionRole, sha256Hex } from './auth';
 import { getSite, type AppEnv, type Site } from './env';
 import { randomId } from './lib/crypto';
 
@@ -472,10 +472,22 @@ async function revokeKey(c: Context<AppEnv>) {
   return c.json({ ok: true });
 }
 
+/**
+ * Keys are managed with the dashboard login only. A request with an API key in its header, or with nothing, gets a 401
+ * that says so, instead of requireAuth's bare "unauthorized". A phone's token (64 hex characters) goes on to
+ * requireAuth and adminOnly as before.
+ */
+const keysTakeLogin = async (c: Context<AppEnv>, next: Next) => {
+  if (!/^Bearer\s+[0-9a-f]{64}$/i.test(c.req.header('authorization')?.trim() ?? '') && !(await sessionRole(c))) {
+    return c.json({ error: "This route takes the dashboard login. An API key can't list, create or revoke keys. Sign in and open Settings, Agents." }, 401);
+  }
+  await next();
+};
+
 /** Registers GET, POST /api/v1/keys and DELETE /api/v1/keys/:id. Call it before the /api/* catch-all. */
 export function registerKeyRoutes(app: Hono<AppEnv>) {
-  app.use('/api/v1/keys', requireAuth, adminOnly);
-  app.use('/api/v1/keys/*', requireAuth, adminOnly);
+  app.use('/api/v1/keys', keysTakeLogin, requireAuth, adminOnly);
+  app.use('/api/v1/keys/*', keysTakeLogin, requireAuth, adminOnly);
   app.get('/api/v1/keys', listKeys);
   app.post('/api/v1/keys', createKey);
   app.delete('/api/v1/keys/:id', revokeKey);
