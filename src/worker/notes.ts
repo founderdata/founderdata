@@ -32,6 +32,7 @@ import {
   type VerdictMetric as MetricName,
 } from './note-metrics';
 import { proHooks } from './pro-hooks';
+import { limitParam } from './lib/limit';
 
 /**
  * Chart notes (docs/GUIDE.md, "Chart notes"): a launch, a deploy or a price change, drawn as a marker on the site's
@@ -191,6 +192,18 @@ function readNote(
     annotation[col] = v;
   }
   const given = (k: string) => b?.[k] !== undefined && b?.[k] !== null && b?.[k] !== '';
+  // An SEO change is judged on a page or a keyword. A target that is neither ("pricing" for /pricing) would be judged
+  // on the whole site's Search Console clicks, so it is refused.
+  if (annotation.change_kind === 'seo' && annotation.target && parseTarget(annotation.target).type === 'none') {
+    const t = annotation.target;
+    let page = `/${t.replace(/^\/+/, '').split(/\s+/)[0]}`;
+    try {
+      if (/^https?:\/\//i.test(t)) page = new URL(t).pathname;
+    } catch {
+      page = '/pricing';
+    }
+    return { error: `target for kind seo is a page path that starts with /, such as ${page}, or keyword:<term>` };
+  }
   // An outage marks a gap from its time to ends_at. It has no metric and no verdict.
   if (annotation.change_kind === 'outage') {
     if (given('metric') || given('window_days')) return { error: 'An outage has no verdict, so it takes no metric or window_days' };
@@ -400,8 +413,8 @@ export async function listNotesApi(c: Context<AppEnv>) {
   const q = c.req.query();
   const f = noteFilters(q);
   if ('error' in f) return c.json({ error: f.error }, 400);
-  const limit = q.limit === undefined || q.limit === '' ? NOTES_MAX_LIMIT : Number(q.limit);
-  if (!Number.isInteger(limit) || limit < 1 || limit > NOTES_MAX_LIMIT) return c.json({ error: `limit is a whole number from 1 to ${NOTES_MAX_LIMIT}` }, 400);
+  const limit = limitParam(q.limit, NOTES_MAX_LIMIT, NOTES_MAX_LIMIT);
+  if (typeof limit !== 'number') return c.json({ error: limit.error }, 400);
   if (q.compact !== undefined && q.compact !== 'true' && q.compact !== 'false') return c.json({ error: 'compact is true or false' }, 400);
   const { results } = await ctx.db
     .prepare(
@@ -1192,8 +1205,8 @@ export async function dueNotesRoute(c: Context<AppEnv>) {
   if (days !== null && typeof days !== 'number') return c.json({ error: days.error }, 400);
   const many = allSitesOf(c);
   const max = many ? DUE_ALL_MAX_LIMIT : DUE_MAX_LIMIT;
-  const limit = q.limit === undefined || q.limit === '' ? (many ? DUE_MAX_LIMIT : DUE_DEFAULT_LIMIT) : Number(q.limit);
-  if (!Number.isInteger(limit) || limit < 1 || limit > max) return c.json({ error: `limit is a whole number from 1 to ${max}` }, 400);
+  const limit = limitParam(q.limit, many ? DUE_MAX_LIMIT : DUE_DEFAULT_LIMIT, max);
+  if (typeof limit !== 'number') return c.json({ error: limit.error }, 400);
   const now = Date.now();
   if (many) {
     // Every site: the due notes with their site, oldest first, and no impact. One impact runs the overview queries

@@ -164,9 +164,11 @@ export const requireReadKey = async (c: Context<AppEnv>, next: Next) => {
       return c.json({ error: `This key covers ${what}. Add ?site=<site id>; GET /api/v1/portfolio lists the ids.` }, 400);
     }
   }
-  // A scoped key for one site that asks for another gets 403, not its own site's numbers.
-  const refused = noReadScope(c, tok, tok.sites && c.req.query('site') ? c.req.query('site') : siteId);
+  // A key for one site that asks for another gets 403, not its own site's numbers: a scoped key, and a read key (rtr_).
+  const asked = c.req.query('site')?.trim();
+  const refused = noReadScope(c, tok, tok.sites && asked ? asked : siteId);
   if (refused) return refused;
+  if (tok.kind === 'api' && asked && asked !== tok.site_id) return c.json({ error: `This key does not cover the site ${asked}.` }, 403);
   const site = await getSite(c.env.DB, siteId);
   if (!site) {
     if (tok.kind === 'all') return c.json({ error: `No site has the id ${siteId}. GET /api/v1/portfolio lists the ids.` }, 404);

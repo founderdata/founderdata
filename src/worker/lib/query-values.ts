@@ -18,5 +18,7 @@ export function viewError(c: Context, route: string, here: readonly string[], pa
   const v = c.req.query('view');
   if (v === undefined || v === '' || here.includes(v)) return null;
   if (Object.hasOwn(paths, v)) return `view ${v} has its own path: ${paths[v]}. /api/v1/${route} answers ${here.join(', ')}`;
-  return `view is one of ${[...here, ...Object.keys(paths)].join(', ')}`;
+  // Only the views this route answers are values to send here; the rest are named with their own paths.
+  const elsewhere = Object.entries(paths).map(([k, p]) => `${k} (${p})`);
+  return `view is one of ${here.join(', ')}${elsewhere.length ? `. Other views have their own paths: ${elsewhere.join(', ')}` : ''}`;
 }

@@ -588,6 +588,22 @@ export async function unlinkedRevenue(ctx: Ctx, keptSource = false): Promise<{ p
   };
 }
 
+/**
+ * Revenue from Apple's sales report that no payment row stands for, in minor units of the site currency: the report's
+ * net on the days it covers, less the App Store payment rows of those days, which the revenue total replaces with the
+ * report (src/worker/revenue.ts). A list of payment rows (GET /api/v1/customers) plus this adds up to the overview's
+ * revenue. 0 without an app in App Store Connect or with filters; below 0 when the rows hold more than the report.
+ */
+export async function appStoreWithoutRows(ctx: Ctx): Promise<number> {
+  const layer = await siteLayer(ctx, [ctx.range]);
+  if (!layer) return 0;
+  const row = await ctx.db
+    .prepare(`SELECT COALESCE(SUM(${AMOUNT}), 0) AS n FROM payments p WHERE p.site_id = ? AND p.ts >= ? AND p.ts < ? AND ${REAL} AND ${APPLE_PAYMENT} AND ${layer.reported}`)
+    .bind(ctx.site.currency, ctx.site.id, ctx.range.from, ctx.range.to)
+    .first<{ n: number }>();
+  return Math.round(appleNet(layer.total(ctx.site.id, 0)) - Number(row?.n ?? 0));
+}
+
 /** One provider's line of attributionCoverage(). Amounts in the site currency, minor units. */
 export interface ProviderCoverage {
   provider: string;

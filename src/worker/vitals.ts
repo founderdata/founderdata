@@ -11,6 +11,7 @@ import type { Context } from 'hono';
 import type { AppEnv, Site } from './env';
 import { normalizePath } from './collect';
 import { mapCutoffSql } from './page-maps';
+import { limitParam } from './lib/limit';
 
 export const METRICS = ['lcp', 'inp', 'cls', 'ttfb', 'fcp'] as const;
 export type Metric = (typeof METRICS)[number];
@@ -448,7 +449,7 @@ export async function vitalsRoute(c: Context<AppEnv>) {
     if (!q.path.startsWith('/')) return c.json({ error: 'path is a page path that starts with /, such as /pricing' }, 400);
     path = normalizePath(q.path.split(/[?#]/)[0]);
   }
-  const limit = q.limit === undefined || q.limit === '' ? 20 : Number(q.limit);
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) return c.json({ error: 'limit is a whole number from 1 to 100' }, 400);
+  const limit = limitParam(q.limit, 20, 100);
+  if (typeof limit !== 'number') return c.json({ error: limit.error }, 400);
   return c.json(await vitalsReport(c.env.DB, c.get('site'), { days, path, limit }));
 }

@@ -228,9 +228,36 @@ const WRITE_TEXT: Record<WriteScope, string> = {
 };
 
 /**
+ * The site a write call names: `?site=<id>`, or `site_id` in a JSON body. The body is read as text, which Hono keeps,
+ * so the route reads it again as JSON. `*` (all sites) is the alert rules route's own value and names no one site here.
+ * Both given and different: an error, since either one could be the site the caller meant.
+ */
+async function namedSite(c: Context<AppEnv>): Promise<{ id: string | null } | { error: string; status: 400 }> {
+  const query = c.req.query('site')?.trim() || null;
+  let body: string | null = null;
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && /json/i.test(c.req.header('content-type') ?? '')) {
+    const text = await c.req.text().catch(() => '');
+    // Parse only a body that can hold the field: a spend upload can be large, and CPU is 10 ms a request.
+    if (text.includes('"site_id"')) {
+      try {
+        const b = JSON.parse(text) as unknown;
+        const v = b && typeof b === 'object' && !Array.isArray(b) ? (b as Record<string, unknown>).site_id : undefined;
+        if (typeof v === 'string' && v.trim() && v.trim() !== '*') body = v.trim();
+      } catch {
+        // Not JSON: the route answers that itself.
+      }
+    }
+  }
+  if (query && body && query !== body) return { error: `?site=${query} and site_id ${body} name different sites. Name the site once.`, status: 400 };
+  return { id: query ?? body };
+}
+
+/**
  * The site a write route acts on, from the key in `Authorization: Bearer`:
- * - a scoped key (fdk_) with `scope`, for its one site, or for `?site=<id>` when it covers more than one;
- * - the site's API key (rt_...), which has payments:write and notes:write.
+ * - a scoped key (fdk_) with `scope`, for the site the call names (`?site=<id>` or `site_id` in the body), or for its
+ *   one site when the call names none;
+ * - the site's API key (rt_...), which has payments:write and notes:write, for its own site.
+ * A write never lands on a site the call did not name: a key for one site that names another gets 403, as a read does.
  * A missing or unknown key gets 401, a key without the scope 403.
  */
 export async function writeSiteOf(c: Context<AppEnv>, scope: WriteScope): Promise<WriteAuth> {
@@ -244,7 +271,9 @@ export async function writeSiteOf(c: Context<AppEnv>, scope: WriteScope): Promis
         status: 403,
       };
     }
-    let siteId = key.sites?.length === 1 ? key.sites[0] : c.req.query('site');
+    const named = await namedSite(c);
+    if ('error' in named) return named;
+    const siteId = named.id ?? (key.sites?.length === 1 ? key.sites[0] : null);
     if (!siteId) return { error: 'This key covers more than one site. Add ?site=<site id>; GET /api/v1/whoami lists the sites it covers.', status: 400 };
     if (!coversSite(key, siteId)) return { error: `This key does not cover the site ${siteId}.`, status: 403 };
     const site = await getSite(c.env.DB, siteId);
@@ -257,6 +286,9 @@ export async function writeSiteOf(c: Context<AppEnv>, scope: WriteScope): Promis
   if (!LEGACY_SCOPES.siteKey.includes(scope)) {
     return { error: `The site API key can't ${WRITE_TEXT[scope]}. Create a key with the ${scope} scope in Settings, Agents.`, status: 403 };
   }
+  const named = await namedSite(c);
+  if ('error' in named) return named;
+  if (named.id && named.id !== site.id) return { error: `This key does not cover the site ${named.id}. The site API key writes to its own site only.`, status: 403 };
   return { site, key: null };
 }
 
