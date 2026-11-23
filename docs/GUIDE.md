@@ -1581,7 +1581,7 @@ tab filtered to that campaign or keyword:
 | First purchases | Those installs with a first purchase |
 | Revenue | Every payment credited to those installs up to today, renewals and refunds included |
 | Cost per paid | Spend divided by first purchases |
-| ROAS | Revenue divided by spend. 100% means the period's spend has paid for itself so far |
+| ROAS | Revenue divided by spend, written 0.82 like on the Paid and Meta ads pages. 1.00 means the period's spend has paid for itself so far |
 
 The columns sit in three groups, Spend, Trials and Paid, and every header sorts the table. Two switches change what
 Revenue and ROAS count. **Revenue window** picks **To date**, **7 days**, **14 days** or **30 days**: trials, first
@@ -1606,7 +1606,7 @@ the backfill button continues where the run stopped.
 - Apple's days are UTC; the period follows the site's timezone. On a short period they can be a day apart.
 - Apple reports a day after it ends, so a period that reaches into today counts Apple's days one day back: **30 days**
   is the 30 days up to yesterday, with the installs of those days. The site's Overview, the App tab, the iPhone and
-  `GET /api/v1/asa` read the same days, so spend, cost per paid and ROAS agree. ROAS shows as a percent everywhere.
+  `GET /api/v1/asa` read the same days, so spend, cost per paid and ROAS agree. The Paid overview counts the period's days up to today, so its Apple Search Ads row can differ by that one day, and it shows ROAS after Apple's cut where this page starts on gross.
 - Installs from Search Match have a campaign but no keyword. They show as "No keyword (Search Match)", and their
   spend is in the campaign's row only.
 
@@ -3390,7 +3390,8 @@ the next hours. The alert names the message and the page, how many people it hit
 they pay a month, and links to the issue. The link needs your dashboard's address, which FounderData saves when you
 open the Errors page or make the rule there. Until then the alert says to open the issue from the Errors page.
 Settings, Alert rules lists it,
-and the preset "A new error on the checkout" makes the same rule there. An AI agent reads the alert's issue with
+and the preset "A new error on the checkout" makes the same rule there. Once the rule exists the button reads
+"Alert is on for /checkout" and opens it in Settings. An AI agent reads the alert's issue with
 `get_recordings`, `view` `error`.
 
 ### Recordings filters
@@ -3450,12 +3451,13 @@ Visitors see the control until the page view's answer arrives. On a local server
 it also waits for a database write, and that time has not been measured. Keep both versions the same size so nothing
 jumps.
 
-**Read the result.** Each row of the list has one sentence, such as "b: $1.84 per visitor against $1.21, likely
-better", or "Too few customers to compare revenue: 12 of 30". The list shows every experiment of the site; one that ran
+**Read the result.** Each row of the list has one sentence, such as "Version b: $1.84 per visitor against $1.21 for
+control, likely better", or "Too few customers to compare revenue: 12 of 30". The list shows every experiment of the site; one that ran
 outside the period you picked says when it ran, and its link opens the experiment with its run as the period.
 
-The experiment's page has each version's visitors, people who reached the goal, customers, the paid rate, revenue,
-revenue per visitor, MRR and MRR per visitor. Each version links to the Overview filtered to its visitors over the run
+The experiment's page opens with that sentence, then each version's visitors, people who reached the goal, customers,
+the paid rate, revenue, revenue per visitor, MRR and MRR per visitor. **Show the statistics** below the table opens the
+p-values, the 95% range, what counts as revenue and the cookie caveat. Each version links to the Overview filtered to its visitors over the run
 and to **Watch visits** for its recorded visits. The customers per version link to their pages. FounderData calls a
 gap likely real when a gap that big would show up by chance less than 5 times in 100, and shows the uplift and its 95%
 range. Revenue gets a verdict only once each version has 30 customers; the goal once each has 100 visitors. Pick that
