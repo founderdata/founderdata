@@ -6,6 +6,7 @@ import { InfoTip } from '../InfoTip';
 import { NoComparison } from '../ui/ChangeBadge';
 import { EmptyIcons, EmptyState } from '../ui/EmptyState';
 import { MeterBar } from '../ui/MeterBar';
+import { ScrollX } from '../ui/ScrollX';
 import { Skeleton } from '../ui/Skeleton';
 
 /**
@@ -76,31 +77,58 @@ export function Card({ title, right, children, note, info, infoLabel, sub, class
         </div>
         {right && <div className="-my-0.5 flex min-h-8 items-center gap-2">{right}</div>}
       </div>
-      <div className="min-w-0 flex-1 overflow-x-auto">{children}</div>
+      <ScrollX className="min-w-0 flex-1" label={typeof title === 'string' ? title : 'Card'}>
+        {children}
+      </ScrollX>
       {note && <p className="px-3 pt-3 text-xs text-stone-500">{note}</p>}
     </section>
   );
 }
 
-/** Column alignment a Table hands to its Rows. */
+/** Column alignment a Table hands to its Rows, the header cells, and the columns that stack on a phone. */
 type Align = 'left' | 'right';
-const AlignContext = createContext<Align[] | null>(null);
-const alignOf = (align: Align[] | null, i: number): Align => align?.[i] ?? (i ? 'right' : 'left');
+interface TableShape {
+  align: Align[] | null;
+  head: ReactNode[];
+  stack: number[];
+}
+const TableContext = createContext<TableShape | null>(null);
+const alignOf = (align: Align[] | null | undefined, i: number): Align => align?.[i] ?? (i ? 'right' : 'left');
 
 /**
  * A table whose first column is the label and the rest right-aligned numbers (`align` overrides a column). The header
  * is 12 px medium stone-400 and 36 px tall, rows are 40 px with a hairline between them. `head` entries are nodes:
  * a plain string is enough.
+ *
+ * On a phone (under 640 px) a wide table keeps its answer columns and moves the rest under the row's label: list
+ * those columns' indexes in `stack`, and each row shows them as "Header value" pairs on a second line. Whatever
+ * still does not fit scrolls sideways with the first column pinned and the hidden edge faded (ui/ScrollX). `label`
+ * names the table for screen readers when it scrolls.
  */
-export function Table({ head, children, align }: { head: ReactNode[]; children: ReactNode; align?: Align[] }) {
+export function Table({
+  head,
+  children,
+  align,
+  stack = [],
+  label,
+  sorted,
+}: {
+  head: ReactNode[];
+  children: ReactNode;
+  align?: Align[];
+  stack?: number[];
+  label?: string;
+  /** The column the rows are sorted by, for its header's aria-sort. */
+  sorted?: { col: number; dir: 'ascending' | 'descending' };
+}) {
   return (
-    <AlignContext.Provider value={align ?? null}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-[13px]">
+    <TableContext.Provider value={{ align: align ?? null, head, stack }}>
+      <ScrollX sticky label={label ?? (typeof head[0] === 'string' && head[0] ? `${head[0]} table` : 'Table')}>
+        <table className="fd-table w-full text-[13px]">
           <thead>
             <tr className="text-left text-xs text-stone-400">
               {head.map((h, i) => (
-                <th key={i} className={`h-9 whitespace-nowrap font-medium ${alignOf(align ?? null, i) === 'right' ? 'pl-3 pr-2 text-right' : i ? 'px-3' : 'pl-2'}`}>
+                <th key={i} aria-sort={sorted?.col === i ? sorted.dir : undefined} className={`h-9 whitespace-nowrap font-medium ${alignOf(align, i) === 'right' ? 'pl-3 pr-2 text-right' : i ? 'px-3' : 'pl-2'} ${stack.includes(i) ? 'max-sm:hidden' : ''}`}>
                   {h}
                 </th>
               ))}
@@ -108,8 +136,31 @@ export function Table({ head, children, align }: { head: ReactNode[]; children: 
           </thead>
           <tbody>{children}</tbody>
         </table>
-      </div>
-    </AlignContext.Provider>
+      </ScrollX>
+    </TableContext.Provider>
+  );
+}
+
+/**
+ * The second line a phone shows under a row's label: each stacked column as its header and value. Columns whose
+ * cell is `false` are left out, and an empty cell shows a dash, as in the table.
+ */
+export function StackedCells({ head, cells, stack }: { head: ReactNode[]; cells: ReactNode[]; stack: number[] }) {
+  const shown = stack.filter((i) => i < cells.length && cells[i] !== false);
+  if (!shown.length) return null;
+  return (
+    <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 whitespace-normal text-xs font-normal text-stone-500 sm:hidden">
+      {shown.map((i) => {
+        const c = cells[i];
+        const empty = c === null || c === undefined || c === '';
+        return (
+          <span key={i} className="inline-flex items-baseline gap-1 whitespace-nowrap">
+            <span className="text-stone-400">{head[i]}</span>
+            <span className="tabular-nums text-stone-600">{empty ? <NoValue /> : c}</span>
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
@@ -135,7 +186,8 @@ export function Num({ value, format = (n: number) => n.toLocaleString('en'), tit
  * so `cond && <X />` still works. Alignment follows the Table's `align`.
  */
 export function Row({ cells, onClick, title, className = '' }: { cells: ReactNode[]; onClick?: () => void; title?: string; className?: string }) {
-  const align = useContext(AlignContext);
+  const shape = useContext(TableContext);
+  const stack = shape?.stack ?? [];
   return (
     <tr
       className={`border-t border-stone-200/60 transition-colors duration-fast hover:bg-stone-50 ${onClick ? 'cursor-pointer focus-visible:bg-stone-50' : ''} ${className}`}
@@ -147,8 +199,19 @@ export function Row({ cells, onClick, title, className = '' }: { cells: ReactNod
       {cells.map((c, i) => {
         const empty = c === null || c === undefined || c === '';
         const zero = c === 0 || c === '0';
+        const right = alignOf(shape?.align, i) === 'right';
+        const hide = stack.includes(i) ? 'max-sm:hidden' : '';
+        if (i === 0) {
+          // The label truncates at 280 px on a wide screen; on a phone it wraps, so a long step or source name stays readable.
+          return (
+            <td key={i} className={`h-10 py-1.5 pl-2 ${zero ? 'text-stone-400' : ''}`}>
+              <div className="max-w-[280px] max-sm:max-w-[60vw] max-sm:[overflow-wrap:anywhere] sm:truncate">{empty ? <NoValue /> : c}</div>
+              {shape && <StackedCells head={shape.head} cells={cells} stack={stack} />}
+            </td>
+          );
+        }
         return (
-          <td key={i} className={`h-10 py-1.5 ${alignOf(align, i) === 'right' ? 'pl-3 pr-2 text-right tabular-nums' : i ? 'px-3' : 'max-w-[280px] truncate pl-2'} ${zero ? 'text-stone-400' : ''}`}>
+          <td key={i} className={`h-10 py-1.5 ${right ? 'pl-3 pr-2 text-right tabular-nums max-sm:whitespace-nowrap' : 'px-3'} ${zero ? 'text-stone-400' : ''} ${hide}`}>
             {empty ? <NoValue /> : c}
           </td>
         );

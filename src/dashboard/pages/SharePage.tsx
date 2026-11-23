@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Area, Bar, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Favicon } from '../components/Icons';
 import { LogoMark } from '../components/Logo';
-import { renderLabel } from '../components/Panel';
+import { PAGE_REVENUE_NOTE, renderLabel } from '../components/Panel';
+import { ScrollX } from '../components/ui/ScrollX';
 import { ThemeToggle } from '../components/ThemeToggle';
 import {
   ChartTooltip,
@@ -88,7 +89,9 @@ function SharePanel({ token, period, tabs, money }: { token: string; period: str
   return (
     <div className="card flex min-h-[220px] min-w-0 flex-col p-3">
       <div className="flex flex-col gap-2 pb-2 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center">
-        <Tabs label="Breakdown" items={tabs.map((t) => ({ value: t.dim, label: t.label }))} value={dim} onChange={(d) => (setDim(d), setAll(false))} className="min-w-0 overflow-x-auto" />
+        <ScrollX className="min-w-0 [scrollbar-width:none]" focusable={false}>
+          <Tabs label="Breakdown" items={tabs.map((t) => ({ value: t.dim, label: t.label }))} value={dim} onChange={(d) => (setDim(d), setAll(false))} />
+        </ScrollX>
         <div className="flex shrink-0 items-center self-end pr-2.5 text-xs font-medium text-stone-400 sm:self-auto lg:self-end xl:self-auto">
           <span className="flex w-16 items-center justify-end gap-1">
             <span className="h-2 w-2 rounded-[3px] bg-visitors" aria-hidden="true" />
@@ -118,6 +121,7 @@ function SharePanel({ token, period, tabs, money }: { token: string; period: str
             </div>
           </div>
         ))}
+        {dim === 'page' && earns && rows.length > 0 && <p className="px-2.5 pt-2 text-xs text-stone-500">{PAGE_REVENUE_NOTE}</p>}
       </div>
       {rows.length > 10 && !all && (
         <div className="mt-auto flex min-h-8 items-center justify-end pt-2">

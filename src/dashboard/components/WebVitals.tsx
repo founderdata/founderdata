@@ -89,7 +89,8 @@ function Shares({ s }: { s: MetricSummary }) {
 function Overall({ data }: { data: Vitals }) {
   const t = data.thresholds;
   return (
-    <StatStrip columns={5} label="Core Web Vitals">
+    // On a page's own screen the card sits in the narrow side column: 2 tiles a row keep each label and value whole.
+    <StatStrip columns={data.path ? 2 : 5} label="Core Web Vitals">
       {METRICS.map((m) => {
         const s = data.overall[m.id];
         return (

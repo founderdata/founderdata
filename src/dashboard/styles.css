@@ -274,6 +274,23 @@
   }
   /* A card inside a card is never the parent's surface: it drops to the inset shade and loses its shadow. */
   .card .card { @apply bg-stone-50 shadow-none; background-image: none; }
+
+  /*
+   * ui/ScrollX: a sideways scroller fades the edge that hides content, so a cut-off column reads as "more this way",
+   * not as a bug. With `sticky`, a .fd-table's first column stays put on the card's surface while the rest scrolls.
+   */
+  .card { --fd-surface: rgb(var(--white)); }
+  .card .card, .card-inset { --fd-surface: rgb(var(--stone-50)); }
+  .fd-scroll[data-fade-right] { -webkit-mask-image: linear-gradient(to left, transparent, #000 40px); mask-image: linear-gradient(to left, transparent, #000 40px); }
+  .fd-scroll[data-fade-left] { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+  .fd-scroll[data-fade-left][data-fade-right] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  }
+  .fd-scroll[data-over]:focus-visible { outline: 2px solid rgb(var(--focus)); outline-offset: 2px; border-radius: 6px; }
+  .fd-scroll[data-sticky][data-over] .fd-table > * > tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--fd-surface, rgb(var(--white))); }
+  .fd-scroll[data-sticky][data-over] .fd-table > tbody > tr:hover > :first-child { background: rgb(var(--stone-50)); }
+  .fd-scroll[data-sticky][data-scrolled] .fd-table > * > tr > :first-child { box-shadow: 1px 0 0 rgb(var(--stone-200)), 8px 0 8px -8px rgb(20 20 19 / 0.12); }
   /* A well inside a card: a table's frame, a setup row, a code or note block. */
   .card-inset { @apply rounded-xl border border-stone-200/60 bg-stone-50; }
   .dark .card-inset { border-color: rgb(255 255 255 / 0.06); }

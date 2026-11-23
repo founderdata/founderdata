@@ -89,7 +89,7 @@ Fast, and only where it explains a change. Animate `transform` and `opacity` onl
 | `duration-fast`, `--dur-fast` | 120 ms | Hover, press, color changes |
 | `duration-base`, `--dur-base` | 180 ms | Menus, fades, tooltips |
 | `duration-slow`, `--dur-slow` | 240 ms | Entrances, sliding thumbs, theme crossfade |
-| `duration-slower`, `--dur-slower` | 320 ms | Dialogs, number ticks, bar growth, chart draw-in |
+| `duration-slower`, `--dur-slower` | 320 ms | Dialogs, number ticks, bar growth |
 | `ease-out`, `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | Default for everything that arrives |
 | `ease-spring`, `--ease-spring` | `cubic-bezier(0.34, 1.36, 0.64, 1)` | Dialogs and toasts, a slight overshoot |
 | `ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | Loops (shimmer, the sign-in glow) |
@@ -101,8 +101,10 @@ Rules:
 - Nothing blocks input while it animates.
 - `prefers-reduced-motion` collapses every animation and transition to its end state (a rule in `styles.css`). In
   JavaScript, check `prefersReducedMotion()` before you start one.
-- Two sanctioned exceptions to transform-only: the sliding thumb of `Tabs` and `Segmented` animates its width (one
-  small absolutely placed element), and Recharts animates the series shape on draw-in (`chartAnim()`).
+- One sanctioned exception to transform-only: the sliding thumb of `Tabs` and `Segmented` animates its width (one
+  small absolutely placed element).
+- Charts do not draw in. `chartAnim()` turns Recharts' animation off, so a chart shows its data on the first paint and
+  keeps it while a menu is open.
 
 Ready-made animations: `animate-rise`, `animate-fade`, `animate-pop-in`, `animate-dialog-in`, `animate-spin`,
 `animate-shake`, and the classes `.fd-reveal`, `.fd-stagger`, `.pop-in`.
@@ -268,9 +270,19 @@ at 36 px, rows are 40 px with a `border-stone-200/60` hairline and a `bg-stone-5
 tabular. `Row` mutes a cell that is `0` or `'0'` and shows a stone dash for `null`, `undefined` or `''`; `false` renders
 nothing. `Table align={['left', 'right', 'left']}` overrides a column. `Delta` takes `variant="tile"` inside a stat tile.
 
+On a phone (under 640 px) a table keeps the label and its answer columns, the money or the count the card is about.
+List the other columns in `stack`: each row shows them as "Header value" pairs under its label, and the label wraps
+instead of truncating. `sorted={{ col, dir }}` puts `aria-sort` on the sorted header; a sort arrow is `aria-hidden`
+and shows only on that column.
+
 ```tsx
-<Table head={['Page', 'Visitors', 'Revenue']}><Row cells={[path, <Num value={v} />, money(r)]} /></Table>
+<Table head={['Page', 'Visitors', 'Bounce', 'Revenue']} stack={[2]}><Row cells={[path, <Num value={v} />, pct(b), money(r)]} /></Table>
 ```
+
+**ScrollX** wraps anything that can be wider than its box. When it overflows, the hidden edge fades over 40 px, the box
+takes focus so arrow keys scroll it, and screen readers hear it as a region named by `label`. `sticky` pins the first
+column of a `.fd-table` inside it. `Table` and `Card` use it already; a hand-written table wraps itself in
+`<ScrollX sticky label="...">` and adds `fd-table` to the `<table>`.
 
 **StatusChip** a state in a word or two: `ok`, `warn`, `error`, `info`, `neutral`, `live` (pulses in mint).
 

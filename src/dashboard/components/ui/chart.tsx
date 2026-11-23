@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { prefersReducedMotion } from './motion';
 
 /**
  * Recharts in the house style, two lines per chart:
@@ -49,12 +48,12 @@ export const chartTooltip = {
 export const chartLineCursor = { stroke: 'var(--chart-cursor-line)', strokeWidth: 1 } as const;
 
 /**
- * Draw-in for series: 320 ms from the baseline on first render, off under reduced motion. Recharts animates the shape
- * itself here (a path, not a transform); it is the one sanctioned exception, because it runs once per data change.
+ * Series draw at once, with their data, on the first paint. Recharts' draw-in started every series from an empty clip
+ * or a zero height: under load, in a background tab or behind an open menu it stayed there, and the chart showed axes
+ * with no line or bars. Spread it on every series so a chart keeps one rule.
  */
 export function chartAnim() {
-  const off = prefersReducedMotion();
-  return { isAnimationActive: !off, animationDuration: 320, animationEasing: 'ease-out' as const };
+  return { isAnimationActive: false } as const;
 }
 
 /** Line and area series style: 2 px, rounded, a ringed dot on hover. */

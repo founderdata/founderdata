@@ -17,6 +17,7 @@ import { Num, Row, Table } from './site/primitives';
 import { EmptyIcons, EmptyState } from './ui/EmptyState';
 import { SkeletonRows } from './ui/Skeleton';
 import { TabRow } from './ui/Tabs';
+import { ScrollX } from './ui/ScrollX';
 import { isPro } from '../lib/pro';
 import { DEFAULT_LABELS } from '../../shared/surveys';
 
@@ -203,14 +204,32 @@ function AnswersLine({ rows }: { rows: BreakdownRow[] }) {
   );
 }
 
-type Sort = 'visitors' | 'revenue' | 'perVisitor';
+type Sort = 'visitors' | 'customers' | 'conversion' | 'revenue' | 'perVisitor';
 
 /** The number columns of a panel: their header and each row use the same widths, so the numbers line up. */
-const COL = { visitors: 'w-[64px]', revenue: 'w-[76px]', perVisitor: 'w-[84px]' } as const;
+const COL = { visitors: 'w-[64px]', customers: 'w-[76px]', conversion: 'w-[80px]', revenue: 'w-[76px]', perVisitor: 'w-[84px]' } as const;
+/**
+ * Tabs that answer "which source brings paying customers": they add Customers, Conversion and Per visitor columns.
+ * Those three show from 1280 px wide, where the card has room; narrower, only the one the rows are sorted by stays.
+ */
+const PAYING_DIMS = new Set(['channel', 'source', 'campaign', 'utm_source', 'utm_medium', 'keyword']);
+const EXTRA_COLS: ReadonlySet<Sort> = new Set(['customers', 'conversion']);
+/** The columns a breakdown tab shows: visitors always, then the money columns when payments are connected. */
+export function panelColumns(dim: string, noPay: boolean): Sort[] {
+  if (noPay) return ['visitors'];
+  if (dim === 'entry_page') return ['visitors', 'revenue', 'perVisitor'];
+  if (PAYING_DIMS.has(dim)) return ['visitors', 'customers', 'conversion', 'revenue', 'perVisitor'];
+  return ['visitors', 'revenue'];
+}
+/** A column that only fits on a wide card: hidden under 1280 px unless the rows are sorted by it. */
+const narrowHide = (c: Sort, cols: Sort[], sort: Sort) => (cols.length > 3 && c !== sort && (EXTRA_COLS.has(c) || c === 'perVisitor') ? 'max-xl:hidden' : '');
 /** The Heard about tab counts people who answered, under a wider header. Rows keep COL: both align on the right. */
 const colW = (c: Sort, dim: string) => (c === 'visitors' && dim === 'heard_about' ? 'w-[136px]' : COL[c]);
 /** Under this many answers a row's share moves a lot with one more answer (the dot beside its count). */
 const FEW_ANSWERS = 20;
+
+/** Under the Page tab: why page revenue adds up to more than the site's revenue. */
+export const PAGE_REVENUE_NOTE = 'A customer counts on every page they viewed, so the pages add up to more than total revenue.';
 
 /** What the Revenue column counts on each tab. A page view isn't a session, so pages count customers who viewed them. */
 function revenueHint(dim: string): string {
@@ -220,6 +239,7 @@ function revenueHint(dim: string): string {
 }
 
 const perVisitor = (r: BreakdownRow) => (r.visitors ? r.revenue / r.visitors : 0);
+const conversion = (r: BreakdownRow) => (r.visitors ? (r.customers ?? 0) / r.visitors : 0);
 
 /** Column headers on the right of the panel: Visitors, Revenue and, for entry pages, revenue per visitor. Click to sort. */
 function Columns({ cols, sort, onSort, dim, earns }: { cols: Sort[]; sort: Sort; onSort?: (s: Sort) => void; dim: string; earns: boolean }) {
@@ -229,8 +249,10 @@ function Columns({ cols, sort, onSort, dim, earns }: { cols: Sort[]; sort: Sort;
       dim === 'heard_about'
         ? { label: 'People who answered', swatch: 'h-2 w-2 rounded-[3px] bg-visitors', title: 'People who answered in this period and visited in it. Each person counts once, by their latest answer.' }
         : { label: 'Visitors', swatch: 'h-2 w-2 rounded-[3px] bg-visitors', title: 'Unique visitors. The blue bar behind each row is its visitors against the top row.' },
+    customers: { label: 'Customers', title: 'Visitors who paid for the first time in this period, credited to this row.' },
+    conversion: { label: 'Conversion', title: 'New customers divided by visitors.' },
     revenue: { label: 'Revenue', swatch: 'h-2 w-2 rounded-[3px] bg-revenue', title: revenueHint(dim) },
-    perVisitor: { label: 'Per visitor', title: 'Revenue divided by visitors. The page that brings the most money per visit.' },
+    perVisitor: { label: 'Per visitor', title: dim === 'entry_page' ? 'Revenue divided by visitors. The page that brings the most money per visit.' : 'Revenue divided by visitors.' },
   };
   return (
     <div className={`flex shrink-0 items-center self-end pr-2.5 text-xs font-medium text-stone-400 ${dim === 'heard_about' ? '' : 'sm:self-auto lg:self-end xl:self-auto'}`}>
@@ -246,11 +268,11 @@ function Columns({ cols, sort, onSort, dim, earns }: { cols: Sort[]; sort: Sort;
           </>
         );
         return onSort ? (
-          <button key={c} className={`${colW(c, dim)} flex items-center justify-end gap-1 whitespace-nowrap hover:text-ink`} onClick={() => onSort(c)} title={`${m.title} Click to sort.`} aria-pressed={sort === c}>
+          <button key={c} className={`${colW(c, dim)} flex items-center justify-end gap-1 whitespace-nowrap hover:text-ink ${narrowHide(c, cols, sort)}`} onClick={() => onSort(c)} title={`${m.title} Click to sort.`} aria-pressed={sort === c}>
             {body}
           </button>
         ) : (
-          <span key={c} className={`${colW(c, dim)} flex items-center justify-end gap-1 whitespace-nowrap`} title={m.title}>
+          <span key={c} className={`${colW(c, dim)} flex items-center justify-end gap-1 whitespace-nowrap ${narrowHide(c, cols, sort)}`} title={m.title}>
             {body}
           </span>
         );
@@ -265,7 +287,7 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
   const [menuFor, setMenuFor] = useState<number | null>(null);
   // No payments connected (home.ts paymentsConnected): the tooltip leaves out revenue, customers and conversion.
   const noPay = site.payments_connected === false;
-  const value = (r: BreakdownRow) => (sort === 'perVisitor' ? perVisitor(r) : (r[sort] ?? 0));
+  const value = (r: BreakdownRow) => (sort === 'perVisitor' ? perVisitor(r) : sort === 'conversion' ? conversion(r) : (r[sort] ?? 0));
   const sorted = useMemo(() => [...rows].sort((a, b) => value(b) - value(a) || b.visitors - a.visitors), [rows, sort]);
   const shown = limit ? sorted.slice(0, limit) : sorted;
   const maxV = Math.max(1, ...rows.map((r) => r.visitors));
@@ -325,8 +347,18 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
                 </span>
               )}
               {cols.map((c) => (
-                <span key={c} className={`${COL[c]} text-right ${c === 'visitors' ? 'font-medium' : 'text-stone-500'}`}>
-                  {c === 'visitors' ? (
+                <span key={c} className={`${COL[c]} text-right ${c === 'visitors' ? 'font-medium' : 'text-stone-500'} ${narrowHide(c, cols, sort)}`}>
+                  {c === 'customers' || c === 'conversion' ? (
+                    special || !earns ? (
+                      dash
+                    ) : !r.customers ? (
+                      <span className="text-stone-400">{c === 'customers' ? '0' : '0%'}</span>
+                    ) : c === 'customers' ? (
+                      fmtNumber(r.customers)
+                    ) : (
+                      fmtPct(conversion(r), 1)
+                    )
+                  ) : c === 'visitors' ? (
                     special ? (
                       dash
                     ) : dim === 'heard_about' && r.visitors < FEW_ANSWERS ? (
@@ -482,7 +514,9 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
   const params = { dim: tab.dim, ...(model === 'first' ? { model } : {}) };
   const { data, loading, error } = useApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, params)}`, reloadKey);
   // Revenue per visitor answers "which page brings money" on entry pages, where each visit has one.
-  const cols: Sort[] = noPay ? ['visitors'] : tab.dim === 'entry_page' ? ['visitors', 'revenue', 'perVisitor'] : ['visitors', 'revenue'];
+  const cols = panelColumns(tab.dim, noPay);
+  // Five columns need the card's full width: their headers sit on a line of their own under the tabs.
+  const ownLine = tab.dim === 'heard_about' || cols.length > 3;
   const sort: Sort = cols.includes(sortBy) ? sortBy : 'visitors';
 
   // The filters match the visit itself, so a first-touch row has nothing to filter by.
@@ -502,14 +536,16 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
     <div className="card flex min-h-[220px] min-w-0 flex-col p-3">
       {/* Narrow screens: the column headers on a line of their own under the tabs. */}
       {/* The Heard about tab's wider column header sits under the tabs at every width. */}
-      <div className={`flex flex-col gap-2 pb-2 ${tab.dim === 'heard_about' ? '' : 'sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center'}`}>
-        <TabRow className="min-w-0 overflow-x-auto [scrollbar-width:none]" activeKey={tab.dim} label="Breakdown">
-          {tabs.map((t) => (
-            <button key={t.dim} role="tab" aria-selected={t.dim === tab.dim} className={`tab whitespace-nowrap ${t.dim === tab.dim ? 'tab-active' : ''}`} onClick={() => setActive(t.dim)}>
-              {t.label}
-            </button>
-          ))}
-        </TabRow>
+      <div className={`flex flex-col gap-2 pb-2 ${ownLine ? '' : 'sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center'}`}>
+        <ScrollX className="min-w-0 [scrollbar-width:none]" focusable={false}>
+          <TabRow activeKey={tab.dim} label="Breakdown">
+            {tabs.map((t) => (
+              <button key={t.dim} role="tab" aria-selected={t.dim === tab.dim} className={`tab whitespace-nowrap ${t.dim === tab.dim ? 'tab-active' : ''}`} onClick={() => setActive(t.dim)}>
+                {t.label}
+              </button>
+            ))}
+          </TabRow>
+        </ScrollX>
         <Columns cols={cols} sort={sort} onSort={noPay ? undefined : setSort} dim={tab.dim} earns={earns || !data} />
       </div>
       <div className={`flex-1 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''}`}>
@@ -518,6 +554,7 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
         {data && data.length === 0 && (tab.dim === 'heard_about' ? <NoAnswers siteId={site.id} /> : <EmptyState compact icon={EmptyIcons.chart} title="No visits in this period" />)}
         {data && data.length > 0 && tab.dim === 'heard_about' && <AnswersLine rows={data} />}
         {data && <Bars key={`${tab.dim}-${model}`} rows={data} dim={tab.dim} tab={filters ? tab : { ...tab, filter: undefined }} sort={sort} cols={cols} limit={10} onPick={pick} earns={earns} />}
+        {data && data.length > 0 && tab.dim === 'page' && earns && <p className="px-2.5 pt-2 text-xs text-stone-500">{PAGE_REVENUE_NOTE}</p>}
       </div>
       {data && data.length > 0 && (
         // One footer row in every card: the credit model on the left, the list actions on the right.
@@ -535,7 +572,11 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
       )}
       <Modal open={details} onClose={() => setDetails(false)} title={tab.label} width="max-w-3xl">
         <input className="input mb-4" placeholder="Search" aria-label={`Search ${tab.label.toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
-        <Table head={[tab.label, tab.dim === 'heard_about' ? 'People who answered' : 'Visitors', ...(noPay ? [] : ['Revenue', 'Conv.', 'Rev/visitor'])]}>
+        <Table
+          label={tab.label}
+          stack={noPay ? [] : [2, 4]}
+          head={[tab.label, tab.dim === 'heard_about' ? 'People who answered' : 'Visitors', ...(noPay ? [] : ['Customers', 'Conversion', 'Revenue', 'Per visitor'])]}
+        >
           {filtered.map((r, i) => (
             <Row
               key={i}
@@ -550,7 +591,14 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
                   )}
                 </div>,
                 <Num value={r.visitors} />,
-                ...(noPay ? [] : [<Num value={r.revenue} format={(n) => money(n)} />, r.visitors ? fmtPct(r.customers / r.visitors, 1) : null, r.visitors ? <Num value={r.revenue / r.visitors} format={(n) => money(n)} /> : null]),
+                ...(noPay
+                  ? []
+                  : [
+                      <Num value={r.customers ?? 0} />,
+                      r.visitors ? fmtPct(conversion(r), 1) : null,
+                      <Num value={r.revenue} format={(n) => money(n)} />,
+                      r.visitors ? <Num value={r.revenue / r.visitors} format={(n) => money(n)} /> : null,
+                    ]),
               ]}
             />
           ))}

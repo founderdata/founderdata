@@ -156,7 +156,7 @@ export function OverviewGroup({ site }: { site: Site }) {
                   {x.status ? <StatusChip tone={x.status.tone}>{x.status.label}</StatusChip> : <Skeleton className="h-[22px] w-20 rounded-full" />}
                 </span>
                 <span className="mt-3 truncate text-sm font-semibold text-ink">{x.title}</span>
-                <span className="mt-0.5 block h-5 truncate text-[13px] text-stone-500" title={x.status?.detail}>
+                <span className="mt-0.5 line-clamp-2 min-h-5 text-[13px] text-stone-500" title={x.status?.detail}>
                   {x.status ? (x.status.detail ?? ' ') : <Skeleton className="mt-1 h-3.5 w-28" />}
                 </span>
               </a>
