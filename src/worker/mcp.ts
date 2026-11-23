@@ -703,7 +703,7 @@ async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: bo
     return { status: 400, body: rpcError(id, -32600, `Unsupported MCP-Protocol-Version ${headerVersion}. Supported: ${SUPPORTED.join(', ')}`) };
   }
 
-  const ok = (result: Json, cache?: 'public' | 'private'): Reply => ({
+  const ok = (result: Json, cache?: 'public'): Reply => ({
     status: 200,
     body: {
       jsonrpc: '2.0',
@@ -730,8 +730,8 @@ async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: bo
     case 'ping':
       return ok({});
     case 'tools/list':
-      // The list depends on the key's scopes, so a cache keeps it per key (cacheScope private, in ok).
-      return ok({ tools: toolList(scopes) }, 'private');
+      // The list depends on the key's scopes, so it carries no shared cache hint.
+      return ok({ tools: toolList(scopes) });
     case 'prompts/list':
       return ok({ prompts: promptList() }, 'public');
     case 'prompts/get': {

@@ -93,7 +93,8 @@ describe('MCP server', () => {
       const h = (method: string, name?: string) => ({ 'mcp-protocol-version': MODERN, 'mcp-method': method, ...(name ? { 'mcp-name': name } : {}) });
       const list = await rpc('tools/list', meta, h('tools/list'));
       expect(list.status).toBe(200);
-      expect(list.body.result).toMatchObject({ resultType: 'complete', cacheScope: 'private', _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'founderdata' } } });
+      expect(list.body.result.cacheScope).toBeUndefined();
+      expect(list.body.result).toMatchObject({ resultType: 'complete', _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'founderdata' } } });
       expect(list.body.result.ttlMs).toBeGreaterThan(0);
       const discover = await rpc('server/discover', meta, h('server/discover'));
       expect(discover.body.result.supportedVersions).toEqual(expect.arrayContaining([MODERN, '2025-06-18', '2025-03-26']));
