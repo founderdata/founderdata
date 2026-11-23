@@ -127,6 +127,24 @@ export function dayInTz(ts: number, tz: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ts);
 }
 
+/**
+ * A range of days for a label, from two YYYY-MM-DD days: "Nov 10 to 16", "Oct 28 to Nov 3", or with years when the
+ * range is not all in `thisYear` (YYYY): "Dec 28, 2025 to Jan 3, 2026". One day reads "Nov 10".
+ */
+export function fmtDayRange(from: string, to: string, thisYear?: string): string {
+  const [fy, fm] = from.split('-');
+  const [ty, tm] = to.split('-');
+  const d = (day: string, opts: Intl.DateTimeFormatOptions) => new Date(day + 'T00:00:00Z').toLocaleDateString('en', { ...opts, timeZone: 'UTC' });
+  const years = fy !== ty || (thisYear !== undefined && fy !== thisYear);
+  if (years) {
+    const long = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+    return from === to ? d(from, long) : `${d(from, long)} to ${d(to, long)}`;
+  }
+  const start = d(from, { day: 'numeric', month: 'short' });
+  if (from === to) return start;
+  return `${start} to ${fm === tm ? d(to, { day: 'numeric' }) : d(to, { day: 'numeric', month: 'short' })}`;
+}
+
 export function bucketLabel(bucket: string, g: string, long = false): string {
   if (g === 'hour') {
     const d = new Date(bucket + ':00Z');

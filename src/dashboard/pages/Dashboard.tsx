@@ -280,7 +280,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
           {/* The SEO tab mixes two clocks: Search Console counts Pacific days, FounderData the site's timezone. */}
           {view === 'seo' ? `Search Console days: Pacific. FounderData: ${site.timezone}` : `Times in ${site.timezone}`} · {site.currency}
           {site.app_bundle_id ? ', App Store purchases gross' : ''} ·{' '}
-          <button className="underline-offset-2 hover:text-ink hover:underline" onClick={() => navigate(`/site/${site.id}/settings`)}>
+          <button className="fd-hit underline-offset-2 hover:text-ink hover:underline" onClick={() => navigate(`/site/${site.id}/settings`)}>
             Settings and install
           </button>
         </p>

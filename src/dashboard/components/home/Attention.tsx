@@ -209,7 +209,7 @@ function ShownList({ rows, label }: { rows: ReactNode[]; label: string }) {
       </ul>
       {rows.length > SHOWN && (
         <div className="px-5 pb-2 pt-1">
-          <button type="button" className="rounded text-xs font-medium text-stone-500 transition-colors duration-fast hover:text-ink" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+          <button type="button" className="fd-hit rounded text-xs font-medium text-stone-500 transition-colors duration-fast hover:text-ink" aria-expanded={all} onClick={() => setAll((a) => !a)}>
             {all ? 'Show fewer' : `Show all ${rows.length}`}
           </button>
         </div>

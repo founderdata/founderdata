@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { navigate } from '../App';
 import type { Overview, Query, Site } from '../lib/api';
 import { quarterOf, resolveRange } from '../../worker/lib/time';
-import { dayInTz } from '../lib/format';
+import { dayInTz, fmtDayRange } from '../lib/format';
 import { SiteIcon } from './Icons';
 import { HomeLink } from './Logo';
 import { SupportButton } from './Support';
@@ -168,9 +168,7 @@ export function Toolbar({
     q.period === 'custom' && quarter
       ? quarterName(quarter)
       : q.period === 'custom'
-      ? q.from === q.to
-        ? new Date(q.from + 'T00:00:00Z').toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-        : `${q.from} → ${q.to}`
+      ? fmtDayRange(q.from ?? today, q.to ?? today, today.slice(0, 4))
       : PERIODS.find((p) => p.value === q.period)?.label ?? 'Last 30 days';
   const quick = QUICK.some((p) => p.value === q.period);
   const granularity = q.granularity ?? range.granularity;
@@ -402,7 +400,7 @@ function SectionTab({ v, site, on, className = '' }: { v: View; site: Site; on: 
       data-v={v}
       aria-current={on ? 'page' : undefined}
       title={muted ? `${full}: ${why}. Click for the setup step.` : short !== full ? full : undefined}
-      className={`tab flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2 sm:min-h-[32px] ${on ? 'tab-active' : muted ? 'text-stone-400' : 'text-stone-500'} ${className}`}
+      className={`tab flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2 lg:min-h-[32px] ${on ? 'tab-active' : muted ? 'text-stone-400' : 'text-stone-500'} ${className}`}
       onClick={(e) => {
         // A new tab or window keeps the browser's own behavior.
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -537,7 +535,7 @@ export function SectionNav({ site, view }: { site: Site; view: View | null }) {
               align="right"
               width="w-[240px]"
               button={
-                <button type="button" className="tab flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2 text-stone-500 sm:min-h-[32px]" aria-haspopup="menu" aria-label="More sections" title={`${hidden.reduce((n, g) => n + g.views.length, 0)} more sections`}>
+                <button type="button" className="tab flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2 text-stone-500 lg:min-h-[32px]" aria-haspopup="menu" aria-label="More sections" title={`${hidden.reduce((n, g) => n + g.views.length, 0)} more sections`}>
                   More
                   <Chevron />
                 </button>

@@ -34,7 +34,7 @@ function ModelToggle({ model, onChange }: { model: Model; onChange: (m: Model) =
       type="button"
       aria-pressed={model === m}
       title={title}
-      className={`rounded-md px-2 py-1 text-xs font-medium transition-colors duration-fast ${model === m ? 'bg-stone-100 text-ink' : 'text-stone-400 hover:bg-stone-100 hover:text-ink'}`}
+      className={`fd-hit rounded-md px-2 py-1 text-xs font-medium transition-colors duration-fast ${model === m ? 'bg-stone-100 text-ink' : 'text-stone-400 hover:bg-stone-100 hover:text-ink'}`}
       onClick={() => onChange(m)}
     >
       {label}
@@ -279,7 +279,7 @@ function Columns({ cols, sort, onSort, dim, earns, ownLine }: { cols: Sort[]; so
           </>
         );
         return onSort ? (
-          <button key={c} className={`${colW(c, dim)} flex items-center justify-end gap-1 whitespace-nowrap hover:text-ink ${narrowHide(c, cols, sort)}`} onClick={() => onSort(c)} title={`${m.title} Click to sort.`} aria-pressed={sort === c}>
+          <button key={c} className={`fd-hit max-lg:min-h-10 ${colW(c, dim)} flex items-center justify-end gap-1 whitespace-nowrap hover:text-ink ${narrowHide(c, cols, sort)}`} onClick={() => onSort(c)} title={`${m.title} Click to sort.`} aria-pressed={sort === c}>
             {body}
           </button>
         ) : (
@@ -459,7 +459,7 @@ export function RowMenu({ label, actions, onFilter, onOpenChange }: { label: str
         aria-label={`Open ${label || 'this row'} in another view`}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`flex h-7 w-7 items-center justify-center rounded-md text-stone-400 transition-[opacity,background-color,color] duration-fast hover:bg-stone-100 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${open ? 'bg-stone-100 text-ink opacity-100' : 'opacity-0'}`}
+        className={`fd-hit flex h-7 w-7 items-center justify-center rounded-md text-stone-400 transition-[opacity,background-color,color] duration-fast hover:bg-stone-100 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${open ? 'bg-stone-100 text-ink opacity-100' : 'opacity-0'}`}
         onClick={() => setOpen(!open)}
       >
         <Glyph name="referral" size={14} />
@@ -572,7 +572,7 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
           {hasModel ? <ModelToggle model={model} onChange={setModel} /> : <span />}
           <div className="flex items-center gap-1">
             {data.length > 10 && (
-              <button className="rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setDetails(true)}>
+              <button className="fd-hit rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setDetails(true)}>
                 Show all {fmtNumber(data.length)}
               </button>
             )}

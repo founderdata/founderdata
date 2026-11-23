@@ -56,8 +56,13 @@
   --revenue: 224 89 58;
   --visitors-soft: 228 238 251;
   --revenue-soft: 251 228 221;
-  /* Coral text on the soft coral tint (pills): 5.0:1, where the series coral is 3.0:1. */
+  /*
+   * Text shades of the two series. `text-revenue` and `text-visitors` use these (tailwind.config.js), so a money or
+   * visitor number is 4.5:1 or more on the card, the page, a hover row and both soft tints. Fills, strokes and chart
+   * marks keep the brighter series tones above, which only need 3:1.
+   */
   --revenue-text: 176 58 28;
+  --visitors-text: 37 99 196;
   /* Brand: the logo's navy and its mint trail. For brand and live moments only, never for a data series. */
   --brand: 46 230 166;
   --brand-text: 10 122 86;
@@ -152,6 +157,7 @@
   --visitors-soft: 26 36 54;
   --revenue-soft: 56 32 27;
   --revenue-text: 240 128 98;
+  --visitors-text: 79 143 234;
   --brand: 46 230 166;
   --brand-text: 72 232 176;
   --brand-navy: 22 32 63;
@@ -290,6 +296,13 @@
     -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
     mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
   }
+  /* A strip of tabs (ScrollX focusable=false): clear for the 24 px arrow plus a gap, then a 40 px fade. */
+  .fd-scroll[data-strip][data-fade-right] { -webkit-mask-image: linear-gradient(to left, transparent 28px, #000 68px); mask-image: linear-gradient(to left, transparent 28px, #000 68px); }
+  .fd-scroll[data-strip][data-fade-left] { -webkit-mask-image: linear-gradient(to right, transparent 28px, #000 68px); mask-image: linear-gradient(to right, transparent 28px, #000 68px); }
+  .fd-scroll[data-strip][data-fade-left][data-fade-right] {
+    -webkit-mask-image: linear-gradient(to right, transparent 28px, #000 68px, #000 calc(100% - 68px), transparent calc(100% - 28px));
+    mask-image: linear-gradient(to right, transparent 28px, #000 68px, #000 calc(100% - 68px), transparent calc(100% - 28px));
+  }
   .fd-scroll[data-over]:focus-visible { outline: 2px solid rgb(var(--focus)); outline-offset: 2px; border-radius: 6px; }
   .fd-scroll[data-sticky][data-over] .fd-table > * > tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--fd-surface, rgb(var(--white))); }
   .fd-scroll[data-sticky][data-over] .fd-table > tbody > tr:hover > :first-child { background: rgb(var(--stone-50)); }
@@ -320,6 +333,22 @@
     .stat-strip[data-tail='3'] > :nth-last-child(-n + 3),
     .stat-strip[data-tail='4'] > :nth-last-child(-n + 4),
     .stat-strip[data-tail='5'] > :nth-last-child(-n + 5) { grid-column: span var(--tail-span, 1); }
+  }
+
+  /*
+   * Tap targets: a control drawn smaller than 40 px gets an invisible hit area of at least 40 x 40 px around its
+   * centre, so it is easy to tap without looking bigger. Buttons, tabs and segments get it by their class; any other
+   * small control (a sort header, an info icon, a "Show all" link) takes `fd-hit`.
+   */
+  .fd-hit, .btn, .btn-dark, .btn-ghost, .tab, .seg button { position: relative; }
+  .fd-hit::after, .btn::after, .btn-dark::after, .btn-ghost::after, .tab::after, .seg button::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 40px);
+    height: max(100%, 40px);
+    transform: translate(-50%, -50%);
   }
 
   .btn {
@@ -356,8 +385,8 @@
   .tabs { @apply inline-flex items-center gap-0.5; }
   .tab { @apply relative rounded-lg px-2.5 py-1 text-[13px] font-medium text-stone-400 transition-colors duration-fast hover:text-stone-700 active:text-ink; }
   .tab-active { @apply bg-stone-100 text-ink hover:text-ink; }
-  /* On a phone a tab is a 40 px tap target. */
-  @media (max-width: 639px) { .tab { min-height: 40px; } }
+  /* On a phone and a tablet a tab is a 40 px tap target; with a mouse (lg up) its hit area does the job. */
+  @media (max-width: 1023px) { .tab { min-height: 40px; } }
   .tabs[data-indicator] .tab-active { background: transparent; }
 
   /* A segmented control: the same tabs on a tray, for a choice that switches the whole page. ui/Segmented and

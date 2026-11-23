@@ -32,6 +32,7 @@ import { api, isViewer, type Site } from '../lib/api';
 import { isPro } from '../lib/pro';
 import { hasWebsite, isAppOnly } from '../lib/siteKind';
 import { useTitle } from '../lib/title';
+import { PAGE_COLUMN, SITE_FRAME } from '../lib/layout';
 
 /**
  * A site's settings as a place to navigate: a rail of groups on wide screens and a jump menu on phones, one group at
@@ -70,8 +71,8 @@ export function Settings({ siteId }: { siteId: string }) {
 
   const appOnly = site ? isAppOnly(site) : false;
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-      <StickyBar frame="max-w-[1104px]" pad="px-4 sm:px-6">
+    <div className={`${PAGE_COLUMN} pb-24`}>
+      <StickyBar frame={SITE_FRAME}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <HomeLink compact />
@@ -225,7 +226,10 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
       <div className="mt-6 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-10">
         <nav className="hidden lg:block" aria-label="Settings">
           <div className="sticky top-20 space-y-0.5">
-            <h1 className="mb-3 px-3 text-display text-ink">Settings</h1>
+            {/* The page's one h1 sits at the top of the content column; this is its visible twin beside the groups. */}
+            <p className="mb-3 px-3 text-display text-ink" aria-hidden="true">
+              Settings
+            </p>
             {GROUPS.map((g) => {
               const active = g.id === route.group;
               const f = flag(g.id);
@@ -252,8 +256,8 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
         </nav>
 
         <div className="min-w-0">
+          <h1 className="text-display text-ink lg:sr-only">Settings</h1>
           <div className="lg:hidden">
-            <h1 className="text-display text-ink">Settings</h1>
             <label className="sr-only" htmlFor="settings-jump">
               Settings section
             </label>

@@ -25,11 +25,11 @@ export const SECTION_LABELS = {
 export type View = keyof typeof SECTION_LABELS;
 
 /**
- * What the section row shows. Meta ads and Apple Search Ads read "Meta" and "Apple" there, next to each other in the
- * Paid group; a screen reader and the command palette keep the full name (SECTION_LABELS). Paid overview keeps its
- * full name, so the row never shows two tabs called "Overview".
+ * What the section row shows: the full names. "Meta" and "Apple" alone read like the companies (Apple reads like the
+ * App Store), so the Paid group says "Meta ads" and "Apple Search Ads", as the More menu does. When the row is short
+ * of room, whole tabs move into More (fitSections); no label is shortened.
  */
-export const SECTION_SHORT_LABELS: Record<View, string> = { ...SECTION_LABELS, ads: 'Meta', asa: 'Apple' };
+export const SECTION_SHORT_LABELS: Record<View, string> = { ...SECTION_LABELS };
 
 /** The section row's groups, left to right. Every section sits in exactly one. */
 export const SECTION_GROUPS: { id: 'agent' | 'analytics' | 'organic' | 'paid' | 'revenue'; label: string; views: View[] }[] = [

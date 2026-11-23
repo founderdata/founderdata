@@ -39,8 +39,11 @@ export function LiveCard({ className = '', demo }: { className?: string; demo?: 
   // The globe glows only where people are online now and where something happened in the same minutes.
   const recent = useMemo(() => (data ? recentEvents(data.events, data.now, data.windowMinutes) : []), [data]);
   const open = () => navigate(live.demo ? '/live?demo=1' : '/live');
-  const H = 360;
   const wide = width >= 600;
+  // On a phone the card stands alone in the column, so with nobody online and nothing new it drops to the height of
+  // its text instead of keeping 360 px for a list that is empty. Beside the money card it keeps that card's height.
+  const quiet = live.status === 'ready' && !!data && data.online === 0 && activity(data, 1).length === 0;
+  const H = !wide && quiet ? 236 : 360;
   const xwide = width >= 900;
   const G = xwide ? H * 1.3 : wide ? Math.min(H * 1.25, width * 0.62) : H * 1.08;
   const right = xwide ? Math.min(width * 0.12, width - 420 - G) : wide ? -G * 0.1 : -G * 0.42;
@@ -176,7 +179,7 @@ function CardBody({ live }: { live: ReturnType<typeof useLive> }) {
         </ul>
       )}
 
-      <ul className="mt-auto space-y-1 border-t border-stone-200/70 pt-3" aria-label="Latest arrivals and payments">
+      <ul className="mt-auto space-y-1 pt-3" aria-label="Latest arrivals and payments">
         {rows.length === 0 && <li className="text-[12.5px] text-stone-400">No arrivals in the last {data.windowMinutes} minutes</li>}
         {rows.map(({ item, key, leaving }) => (
           <li key={key} className={`flex h-[22px] items-center gap-2 text-[12.5px] ${leaving ? 'fd-live-out' : 'fd-live-in'}`}>

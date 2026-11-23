@@ -382,7 +382,7 @@ function Flag({ viewBox, label, kind, notes, onHover }: { viewBox?: { x: number;
       onBlur={hide}
     >
       {!onHover && <title>{label}</title>}
-      <circle cx={viewBox.x} cy={y} r={14} fill="transparent" />
+      <circle cx={viewBox.x} cy={y} r={20} fill="transparent" />
       <g className="transition-transform duration-fast ease-out [.fd-note-flag:focus-visible_&]:scale-[1.15] [.fd-note-flag:hover_&]:scale-[1.15]" style={{ transformOrigin: `${viewBox.x}px ${y}px` }}>
         <circle cx={viewBox.x} cy={y} r={8} fill="rgb(var(--stone-100))" stroke="var(--chart-dot-ring)" strokeWidth={2} />
         <circle cx={viewBox.x} cy={y} r={8} fill="none" stroke={color} strokeWidth={1.25} strokeOpacity={0.55} />
@@ -764,7 +764,7 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
           </ul>
           {n > FIRST_ROWS && (
             <div className="flex justify-end pt-2">
-              <button className="rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setAll((a) => !a)}>
+              <button className="fd-hit rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setAll((a) => !a)}>
                 {all ? 'Show fewer' : `Show all ${n}`}
               </button>
             </div>

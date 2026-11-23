@@ -93,7 +93,7 @@ export function InfoTip({ label, children, size = 14, className = '' }: { label:
       <button
         ref={btn}
         type="button"
-        className={`inline-flex shrink-0 items-center justify-center rounded-full p-0.5 align-middle text-stone-400 transition-colors duration-fast hover:text-stone-700 ${open ? 'text-stone-700' : ''} ${className}`}
+        className={`fd-hit inline-flex shrink-0 items-center justify-center rounded-full p-0.5 align-middle text-stone-400 transition-colors duration-fast hover:text-stone-700 ${open ? 'text-stone-700' : ''} ${className}`}
         aria-label={label}
         aria-expanded={open}
         aria-describedby={open ? id : undefined}

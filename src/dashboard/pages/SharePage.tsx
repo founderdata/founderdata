@@ -127,7 +127,7 @@ function SharePanel({ token, period, tabs, money }: { token: string; period: str
       </div>
       {rows.length > 10 && !all && (
         <div className="mt-auto flex min-h-8 items-center justify-end pt-2">
-          <button className="rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setAll(true)}>
+          <button className="fd-hit rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setAll(true)}>
             Show all {fmtNumber(rows.length)}
           </button>
         </div>

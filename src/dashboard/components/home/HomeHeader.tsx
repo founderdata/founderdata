@@ -7,6 +7,7 @@ import { AccountMenu } from '../AccountMenu';
 import { Check, ThemeToggle } from '../ThemeToggle';
 import { Chevron, Dropdown, itemCls, MenuLabel, SearchButton } from '../Toolbar';
 import { SegTrack, StickyBar } from '../ui';
+import { SITE_FRAME } from '../../lib/layout';
 import { PERIODS } from './shared';
 
 /** The periods on the track; the rest sit in its More menu. */
@@ -100,16 +101,17 @@ export function HomeHeader({
   onLogout: () => void;
 }) {
   return (
-    // Lined up with Home's column (max-w-7xl, px-4 sm:px-6 in pages/Home.tsx).
-    <StickyBar frame="max-w-[1232px]" pad="px-4 sm:px-6">
+    // Lined up with the page column every page shares (lib/layout.ts).
+    <StickyBar frame={SITE_FRAME}>
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-3">
         {isPro && !viewer ? (
-          // Pro's Needs you button needs the room on phones, so the logo drops its wordmark there.
+          // Pro's nav has five pages, so below lg the logo drops its wordmark and the nav, Search, theme and account
+          // fit on one row at 820 px.
           <>
-            <span className="md:hidden">
+            <span className="lg:hidden">
               <HomeLink compact />
             </span>
-            <span className="hidden md:contents">
+            <span className="hidden lg:contents">
               <HomeLink />
             </span>
           </>
@@ -148,7 +150,8 @@ export function HomeHeader({
           <ThemeToggle small />
           <AccountMenu hasApps={hasApps} pagesFrom="md" home onLogout={onLogout} />
         </div>
-        {showPeriod && <PeriodControl period={period} onChange={onPeriod} className="h-12 w-full justify-between sm:h-9 lg:hidden [&>*]:flex-1 [&>button]:px-1" />}
+        {/* A phone stretches the period across its own row; a tablet keeps the pills their own size, under the logo. */}
+        {showPeriod && <PeriodControl period={period} onChange={onPeriod} className="h-12 w-full justify-between sm:h-9 sm:w-auto sm:justify-start lg:hidden max-sm:[&>*]:flex-1 max-sm:[&>button]:px-1" />}
       </div>
     </StickyBar>
   );

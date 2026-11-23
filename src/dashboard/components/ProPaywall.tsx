@@ -5,6 +5,7 @@ import { useOffer } from '../lib/offer';
 import { PRO_APPS_PAGE, PRO_CARDS, PRO_DASHBOARDS_PAGE, PRO_MAIL_PAGE, PRO_SECTIONS } from '../lib/proFeatures';
 import { matchRoute } from '../lib/routes';
 import { PageBar } from './home/PageBar';
+import { ACCOUNT_PAGE } from '../lib/layout';
 import { AFTER_PAYING, BuyLink, eur, InstallPrompt, priceOf, stepText } from './ProUpsell';
 import './ProPaywall.css';
 import { CardTitle } from './ui/Heading';
@@ -256,7 +257,7 @@ export function ProUpsellView() {
   // Connected apps and Dashboards are pages of their own, not sections inside the site dashboard, so they bring the page bar.
   if (route.page !== 'apps' && route.page !== 'dashboards') return view;
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 pt-3 sm:px-6 sm:pt-4">
+    <div className={ACCOUNT_PAGE}>
       <PageBar current={route.page} />
       <div className="mt-5 sm:mt-8">{view}</div>
     </div>

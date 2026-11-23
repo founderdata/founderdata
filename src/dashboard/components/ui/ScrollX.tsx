@@ -91,7 +91,11 @@ export function ScrollX({
   }, []);
   const pinned = sticky && edges.pin;
   // A strip of controls hides its scrollbar, so a small arrow on each hidden side says "more this way" and scrolls
-  // there on a click or tap. The controls themselves stay reachable by Tab, so the arrows skip the tab order.
+  // there on a click or tap. The controls themselves stay reachable by Tab (a focused tab scrolls into view), so the
+  // arrows skip the tab order; screen readers still find them by name. The strip's fade is wider than a table's and
+  // fully clear under the arrow, so the last tab fades out beside it instead of showing half a word behind it.
+  // A strip scrolls, so it clips: 6 px of padding above and below (taken back by a negative margin) leave room for
+  // the 40 px hit area of a 28 px tab or segment.
   const strip = !focusable;
   const nudge = (dir: 1 | -1) => {
     const el = ref.current;
@@ -101,12 +105,13 @@ export function ScrollX({
   const scroller = (
     <div
       ref={ref}
-      className={`fd-scroll overflow-x-auto ${strip ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : className}`}
+      className={`fd-scroll overflow-x-auto ${strip ? '-my-1.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : className}`}
       style={strip ? undefined : style}
       data-over={edges.over || undefined}
       data-fade-left={(edges.left && !pinned) || undefined}
       data-fade-right={edges.right || undefined}
       data-sticky={pinned || undefined}
+      data-strip={strip || undefined}
       data-scrolled={edges.left || undefined}
       tabIndex={edges.over && focusable ? 0 : undefined}
       role={edges.over && focusable ? 'region' : undefined}
@@ -130,11 +135,12 @@ function StripArrow({ side, onClick }: { side: 'left' | 'right'; onClick: () => 
     <button
       type="button"
       tabIndex={-1}
-      aria-hidden="true"
+      aria-label={side === 'left' ? 'Scroll tabs left' : 'Scroll tabs right'}
+      title={side === 'left' ? 'Scroll tabs left' : 'Scroll tabs right'}
       onClick={onClick}
       className={`fd-strip-arrow absolute top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-stone-200/80 bg-white text-stone-500 shadow-card transition-colors duration-fast hover:text-ink before:absolute before:-inset-2 before:content-[''] ${side === 'left' ? 'left-0' : 'right-0'}`}
     >
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={side === 'left' ? 'rotate-180' : ''}>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={side === 'left' ? 'rotate-180' : ''}>
         <path d="m9 6 6 6-6 6" />
       </svg>
     </button>

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { PageBar } from '../components/home/PageBar';
+import { ACCOUNT_PAGE } from '../lib/layout';
 import { CardHeader, EmptyIcons, Note, Reveal, Segmented, SetupRow, Skeleton, Spinner } from '../components/ui';
 import { ScrollX } from '../components/ui/ScrollX';
 import { Disclosure, Switch } from '../components/setup/kit';
@@ -159,7 +160,7 @@ function ChannelCard({ ch, sites, onChange, onRemove }: { ch: AlertChannel; site
       <Disclosure className="mt-3" summary={`Alert types, ${ALERT_LABELS.filter((a) => ch.alerts[a.key]).length} of ${ALERT_LABELS.length} on`}>
         <div className="grid gap-x-6 sm:grid-cols-2">
           {ALERT_LABELS.map((a) => (
-            <div key={a.key} className="flex items-center justify-between gap-3 border-b border-stone-200/60 py-2" title={a.hint}>
+            <div key={a.key} className="flex items-center justify-between gap-3 border-b border-stone-200/60 py-2.5" title={a.hint}>
               <span className="min-w-0 truncate text-[13px] text-ink">{a.label}</span>
               <Switch checked={ch.alerts[a.key]} label={a.label} onChange={(v) => patch({ alerts: { ...ch.alerts, [a.key]: v } })} />
             </div>
@@ -380,9 +381,9 @@ export function Notifications() {
   const channels = data?.channels ?? [];
   const showForm = !!data && (adding || !channels.length);
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 pt-3 sm:px-6 sm:pt-4">
+    <div className={ACCOUNT_PAGE}>
       <PageBar current="notifications" />
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className="max-w-3xl space-y-4">
         <div className="mt-5 sm:mt-8">
           <h1 className="text-display text-ink">Notifications</h1>
           <p className="mt-1 text-[13px] text-stone-500">Where alerts and the Monday report go. These settings cover every site.</p>

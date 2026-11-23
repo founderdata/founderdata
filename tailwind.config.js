@@ -22,6 +22,9 @@ export default {
         micro: ['11px', { lineHeight: '16px', letterSpacing: '0.04em', fontWeight: '500' }],
       },
       borderColor: { DEFAULT: v('border-default') },
+      // Text in a series colour takes its darker text shade, so `text-revenue` and `text-visitors` stay AA in both
+      // themes while bg-, fill- and stroke- keep the bright series tone.
+      textColor: { revenue: v('revenue-text'), visitors: v('visitors-text') },
       colors: {
         white: v('white'),
         paper: v('paper'),
@@ -32,6 +35,7 @@ export default {
         revenueSoft: v('revenue-soft'),
         revenueText: v('revenue-text'),
         visitorsSoft: v('visitors-soft'),
+        visitorsText: v('visitors-text'),
         brand: { DEFAULT: v('brand'), text: v('brand-text'), navy: v('brand-navy'), soft: v('brand-soft') },
         focus: v('focus'),
         stone: ramp('stone', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]),
