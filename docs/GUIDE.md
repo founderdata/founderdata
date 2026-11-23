@@ -3306,6 +3306,9 @@ lists what a recording stores.
 People has two views: **People** (the list) and **Retention**, at `/people/retention`. Retention answers two questions
 about your website: does the base grow, and do people come back?
 
+An app without a website has no cookies to follow, so its Retention view shows the App tab's retention card: returns
+after 1, 7 and 30 days counted from the install id, and the weekly grid.
+
 - **Lifecycle** draws each week as a bar. Above the axis: new people (active for the first time), returning people
   (active this week and the week before) and people back after a break (active, not the week before, but earlier).
   Below the axis: people who went quiet (active the week before, not this week). The current week is still running, so
@@ -3435,7 +3438,8 @@ issues writes nothing.
 ## Experiments (Pro)
 
 Test two versions of a page, or turn new code on for a share of visitors, and see which one brings more revenue per
-visitor, not only more clicks. Experiments from your iOS app (`FounderData.experiment()`) sit in the same list.
+visitor, not only more clicks. Experiments from your iOS app (`FounderData.experiment()`) sit in the same list. An app
+without a website has no form: its Experiments page shows the line of Swift that starts a test instead.
 
 **Start one.**
 
@@ -3461,7 +3465,7 @@ Visitors see the control until the page view's answer arrives. On a local server
 it also waits for a database write, and that time has not been measured. Keep both versions the same size so nothing
 jumps.
 
-**Read the result.** Each row of the list has one sentence, such as "Version b: $1.84 per visitor against $1.21 for
+**Read the result.** Each row of the list has one sentence, such as "$1.84 per visitor with b against $1.21 for
 control, likely better", or "Too few customers to compare revenue: 12 of 30". The list shows every experiment of the site; one that ran
 outside the period you picked says when it ran, and its link opens the experiment with its run as the period.
 

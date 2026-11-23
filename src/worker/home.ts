@@ -136,6 +136,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   const offsets = offsetsIn(tz, Math.min(before.from, range.from), range.to);
   const sb = bucketSql('s.started_at', range.granularity, offsets);
   const pb = bucketSql('p.ts', range.granularity, offsets);
+  const xb = bucketSql('x.ts', range.granularity, offsets);
   const tb = bucketSql('trial_start', range.granularity, offsets);
   const labels = bucketLabels(range, offsets);
   // The comparison period's buckets, at the same granularity, so point i of both charts lines up.
@@ -228,10 +229,22 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
         `SELECT p.site_id, ${payCurrency('st.currency')} AS currency, (p.ts >= ?) AS cur, ${pb} AS b,
                 SUM(CASE WHEN ${rep} THEN 0 ELSE ${PAY_AMOUNT} END) AS revenue,
                 SUM(CASE WHEN p.kind = 'payment' AND NOT ${rep} THEN 1 ELSE 0 END) AS payments,
-                COUNT(DISTINCT CASE WHEN p.kind = 'payment' AND p.renewal = 0 THEN COALESCE(p.visitor_id, p.customer_id, p.id) END) AS customers,
                 SUM(CASE WHEN ${APPLE_PAYMENT} AND NOT ${rep} THEN ${PAY_AMOUNT} ELSE 0 END) AS apple
          FROM payments p JOIN sites st ON st.id = p.site_id
          WHERE ${IN_SITES('p')} AND ${both('p.ts')} AND ${REAL} GROUP BY p.site_id, 2, cur, b`,
+      )
+      .bind(range.from, ...bothBind),
+    // New customers per site and bucket, each counted once in its period, on the day of its first payment that is not a
+    // renewal. `pay` has one row per day and currency, so summing its distinct counts would count a customer who paid on
+    // two days twice (and in two currencies twice); a site's Overview counts them once.
+    buyers: db
+      .prepare(
+        `SELECT x.site_id, x.cur, ${xb} AS b, COUNT(*) AS customers FROM (
+           SELECT p.site_id, (p.ts >= ?) AS cur, MIN(p.ts) AS ts
+           FROM payments p
+           WHERE ${IN_SITES('p')} AND ${both('p.ts')} AND ${REAL} AND p.kind = 'payment' AND p.renewal = 0
+           GROUP BY p.site_id, cur, COALESCE(p.visitor_id, p.customer_id, p.id)
+         ) x GROUP BY x.site_id, x.cur, b`,
       )
       .bind(range.from, ...bothBind),
     // Trials started per site and bucket in both periods, sandbox left out: the "Since yesterday" count over these periods.
@@ -369,16 +382,19 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     get(r.cur ? cur : prev, r.site_id).trials += r.n;
     pointAt(r.cur, r.b).trials += r.n;
   }
+  for (const r of rowsOf('buyers')) {
+    if (!known.has(r.site_id)) continue;
+    get(r.cur ? cur : prev, r.site_id).customers += r.customers;
+    pointAt(r.cur, r.b).customers += r.customers;
+  }
   const revenueSeries = new Map<string, Map<string, Money>>();
   for (const r of rowsOf('pay')) {
     const k = get(r.cur ? cur : prev, r.site_id);
     addMoney(k.revenue, r.currency, r.revenue);
     if (r.apple) addMoney(k.appStoreRevenue, r.currency, r.apple);
     k.payments += r.payments;
-    k.customers += r.customers;
     const pt = pointAt(r.cur, r.b);
     addMoney(pt.revenue, r.currency, r.revenue);
-    pt.customers += r.customers;
     if (r.cur) {
       if (!revenueSeries.has(r.site_id)) revenueSeries.set(r.site_id, new Map());
       const bySite = revenueSeries.get(r.site_id)!;

@@ -282,6 +282,9 @@ export function PulseStrip({ data }: { data: HomeData }) {
   // No web sessions before: rates and times had nothing to measure, so there is nothing to compare.
   const webNoSessions = web.previous.sessions === 0;
   const conversion = hasWeb ? web : app;
+  // A site's row counts every visitor of the site. These app visitors sit in a website's row but in the App tile, so the
+  // tiles and the rows differ by exactly this many.
+  const appInWebsites = data.sites.filter((s) => s.kind !== 'app').reduce((n, s) => n + s.appVisitors, 0);
   // No tile has a sparkline: the only series Home has is every visitor on every platform, which the chart below it draws.
   return (
     <StatStrip label="Visitors, customers and conversion">
@@ -294,6 +297,11 @@ export function PulseStrip({ data }: { data: HomeData }) {
           info={
             <InfoTip label="How web visitors are counted">
               <p>{VISITOR_SUM_NOTE}</p>
+              {appInWebsites > 0 && (
+                <p>
+                  {fmtNumber(appInWebsites)} app {appInWebsites === 1 ? 'visitor' : 'visitors'} of these websites count in the App visitors tile, so the site rows below add up to {fmtNumber(appInWebsites)} more than this tile.
+                </p>
+              )}
               <p>
                 Bounce rate {fmtPct(web.current.bounceRate)}
                 {webNoSessions ? '' : `, ${fmtPct(web.previous.bounceRate)} before`}. Session time {fmtDuration(web.current.avgDuration)}
@@ -318,6 +326,11 @@ export function PulseStrip({ data }: { data: HomeData }) {
                 </p>
               )}
               <p>Each app's visitors, added up. {APP_VISITORS_NOTE}</p>
+              {appInWebsites > 0 && (
+                <p>
+                  Includes {fmtNumber(appInWebsites)} {appInWebsites === 1 ? 'visitor' : 'visitors'} of a website that also sent app sessions. That website's row counts them in its own visitors.
+                </p>
+              )}
               <p>{NEW_INSTALLS_NOTE}</p>
             </InfoTip>
           }

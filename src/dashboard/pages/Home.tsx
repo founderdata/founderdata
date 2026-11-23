@@ -7,7 +7,7 @@ import { WorthALook } from '../components/home/Attention';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { countLine, FirstRun, HomeError, HomeSkeleton, HowCounted } from '../components/home/HomeStates';
 import { ProSlot } from '../components/ProSlot';
-import { useCovered, withoutCovered } from '../lib/covered';
+import { useCovered, useCoverLoaded, withoutCovered } from '../lib/covered';
 import { isPro } from '../lib/pro';
 import { MoneyCard, PulseStrip } from '../components/home/MoneyCard';
 import { Ranking } from '../components/home/Ranking';
@@ -69,6 +69,9 @@ export function Home() {
   const sites = data?.sites;
   // "Worth a look" leaves out what Needs you already lists (Pro).
   const cover = useCovered();
+  // In Pro the Needs you strip says what it lists. Until it answers, the card keeps its room and shows no items.
+  const coverLoaded = useCoverLoaded();
+  const waitForCover = isPro && !viewer && !coverLoaded;
   const attention = useMemo(() => (data ? withoutCovered(data.attention, cover) : []), [data, cover]);
   const hasApps = !!sites?.some((s) => s.hasApp);
   const hasSites = !!sites?.length;
@@ -181,7 +184,7 @@ export function Home() {
             {(attention.length > 0 || data.changes || (data.actions?.length ?? 0) > 0) && (
               <Reveal delay={120} className="order-3 lg:order-4 lg:col-span-12">
                 <div className={dim}>
-                  <WorthALook items={attention} actions={data.actions ?? []} changes={data.changes} sites={data.sites} />
+                  {waitForCover ? <Skeleton className="h-40 w-full rounded-2xl" /> : <WorthALook items={attention} actions={data.actions ?? []} changes={data.changes} sites={data.sites} />}
                 </div>
               </Reveal>
             )}

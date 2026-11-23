@@ -598,6 +598,9 @@ export function ApiKeysSection({ site }: { site: Site }) {
     for (const a of actors) if (!keyed.has(a.actor)) list.push({ name: a.actor, k: null, actor: a });
     return list;
   }, [keys, actors]);
+  // This site's keys first (a key for every site, or one that names this site), then the keys that cover only other sites.
+  const here = rows.filter((r) => !r.k || !r.k.sites || r.k.sites.includes(site.id));
+  const elsewhere = rows.filter((r) => !here.includes(r));
 
   const revoke = async (k: ApiKey) => {
     if (!(await confirmDialog(`Revoke ${k.name}? Calls with it stop working within a minute.`, { action: 'Revoke key' }))) return;
@@ -704,11 +707,25 @@ export function ApiKeysSection({ site }: { site: Site }) {
                 key under Payments keeps working too. Four workflows (weekly review, log a change, SEO opportunities, ASO check) come with the server as MCP prompts.
               </InfoTip>
             </p>
-            <ul className="divide-y divide-stone-200/60">
-              {rows.map((r) => (
-                <AgentRow key={r.k?.id ?? `actor:${r.name}`} name={r.name} k={r.k} actor={r.actor} site={site} siteName={siteName} onRevoke={() => r.k && revoke(r.k)} />
-              ))}
-            </ul>
+            {here.length > 0 ? (
+              <ul className="divide-y divide-stone-200/60">
+                {here.map((r) => (
+                  <AgentRow key={r.k?.id ?? `actor:${r.name}`} name={r.name} k={r.k} actor={r.actor} site={site} siteName={siteName} onRevoke={() => r.k && revoke(r.k)} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-stone-500">No key reaches {site.name} yet.</p>
+            )}
+            {elsewhere.length > 0 && (
+              <>
+                <h4 className="mb-1 mt-5 text-xs font-semibold uppercase tracking-wide text-stone-400">Other sites</h4>
+                <ul className="divide-y divide-stone-200/60">
+                  {elsewhere.map((r) => (
+                    <AgentRow key={r.k?.id ?? `actor:${r.name}`} name={r.name} k={r.k} actor={r.actor} site={site} siteName={siteName} onRevoke={() => r.k && revoke(r.k)} />
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
         )}
 

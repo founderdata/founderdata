@@ -71,6 +71,9 @@ export function GoalsPanel({ totalVisitors, notes, impacts }: { totalVisitors: n
   );
 }
 
+/** Under the Goals tab: why goal revenue adds up to more than the site's revenue. */
+export const GOAL_REVENUE_NOTE = 'A customer counts under every goal they completed, so the goals add up to more than total revenue.';
+
 function Goals({ totalVisitors }: { totalVisitors: number }) {
   const { site, q, reloadKey, money, addFilter } = useDash();
   const { data, loading } = useApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, { dim: 'goal' })}`, reloadKey);
@@ -82,9 +85,12 @@ function Goals({ totalVisitors }: { totalVisitors: number }) {
       </EmptyState>
     );
   const top = Math.max(1, ...data.map((g) => g.visitors));
+  // A goal can complete more than once per visitor. With no row where it did, a Completions column repeats Visitors.
+  const repeats = data.some((g) => (g.pageviews ?? 0) > g.visitors);
+  const paid = data.some((g) => g.revenue);
   return (
     <div className={`transition-opacity duration-base ${loading ? 'opacity-60' : ''}`}>
-      <Table head={['Goal', 'Visitors', 'Completions', 'Conversion', 'Revenue']}>
+      <Table head={repeats ? ['Goal', 'Visitors', 'Completions', 'Conversion', 'Revenue'] : ['Goal', 'Visitors', 'Conversion', 'Revenue']}>
         {data.map((g) => (
           <Row
             key={g.label}
@@ -101,13 +107,14 @@ function Goals({ totalVisitors }: { totalVisitors: number }) {
                 </div>
               </div>,
               <span className="font-medium text-ink">{fmtNumber(g.visitors)}</span>,
-              g.pageviews ? fmtNumber(g.pageviews) : null,
+              ...(repeats ? [g.pageviews ? fmtNumber(g.pageviews) : null] : []),
               totalVisitors ? fmtPct(g.visitors / totalVisitors, 1) : null,
               g.revenue ? money(g.revenue) : null,
             ]}
           />
         ))}
       </Table>
+      {paid && <p className="px-2.5 pt-2 text-xs text-stone-500">{GOAL_REVENUE_NOTE}</p>}
     </div>
   );
 }
