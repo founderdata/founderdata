@@ -1847,7 +1847,7 @@ all of them. It can also be made without revenue.
 
 - On `/api/v1/portfolio` it needs nothing else.
 - On every other read route, add `?site=<site id>`. The ids are in the portfolio's `sites`. Without `site` the
-  answer is `400`, with an unknown id `404`. A key for one site ignores `site`.
+  answer is `400`, with an unknown id `404`. A key for one site that names another site gets `403`.
 - Four routes also answer without `site`, for every site the key covers: `/api/v1/definitions`,
   `/api/v1/notes?due=true`, `/api/v1/research` and `/api/v1/alerts/rules`. Each row then has its `site_id`.
 - Caching and limits work per key, so the 120 new answers a minute cover all sites together.
