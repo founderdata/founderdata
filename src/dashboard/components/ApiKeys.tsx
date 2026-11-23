@@ -4,7 +4,7 @@ import { fmtAgo, fmtDateTime } from '../lib/format';
 import { Code } from './Code';
 import { CopyButton, CopyField, InlineError, SettingsCard } from './setup/kit';
 import { SetupIcons } from './setup/icons';
-import { useCardStatus, useSetup } from './setup/status';
+import { statusFor, useSetup } from './setup/status';
 import { InfoTip } from './InfoTip';
 import { SetupRow, SkeletonRows, Spinner, StatusChip, Tabs, toast } from './ui';
 import { confirmDialog } from './ui/Confirm';
@@ -516,7 +516,7 @@ function AgentRow({ name, k, actor, site, siteName, onRevoke }: { name: string; 
         {/* The same width with or without a key, so the numbers line up from row to row. */}
         <div className="w-full text-right sm:w-16">
           {k && (
-            <button className="btn-ghost h-8 hover:text-red-600" onClick={onRevoke}>
+            <button className="btn-ghost h-8 hover:text-red-600" aria-label={`Revoke ${name}`} onClick={onRevoke}>
               Revoke
             </button>
           )}
@@ -547,7 +547,7 @@ function LegacyRow({ t, site, onRevoke }: { t: LegacyKey; site: Site; onRevoke: 
           </div>
         </div>
         <CopyButton value={t.token} className="btn h-8" />
-        <button className="btn-ghost h-8 hover:text-red-600" onClick={onRevoke}>
+        <button className="btn-ghost h-8 hover:text-red-600" aria-label={`Revoke ${t.label || `the read key ending ${t.token.slice(-4)}`}`} onClick={onRevoke}>
           Revoke
         </button>
       </div>
@@ -570,7 +570,9 @@ export function ApiKeysSection({ site }: { site: Site }) {
   const [error, setError] = useState<string | null>(null);
   const [n, setN] = useState(0);
   const setup = useSetup();
-  const status = useCardStatus('agents', site);
+  // The header chip counts from this list once it has loaded, so a revoke or a new key shows in it at once
+  // instead of after the Settings page reads every status again.
+  const status = setup ? statusFor('agents', site, keys ? { ...setup.data, keys } : setup.data) : null;
   const origin = window.location.origin;
   const newButton = useRef<HTMLButtonElement>(null);
 

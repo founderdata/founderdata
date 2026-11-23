@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { RouteFallback, type FallbackKind } from './components/ui/RouteFallback';
 import { CONTENT_ID } from './components/ui/StickyBar';
 import { api, setRole } from './lib/api';
@@ -179,25 +179,40 @@ function Routes({ path }: { path: string }) {
 
 // The palette opens with the keyboard or the toolbar's Search button. The shell listens for both and loads the
 // palette on the first one, so the shortcut answers at once and the palette's code downloads only for people who use it.
-function PaletteOpened() {
+function PaletteOpened({ typed }: { typed: () => string }) {
   // The palette listens for this event once it has mounted; the keystroke that loaded it is already gone. Effects of
-  // a child run before its parent's, so the listener exists by the time this fires.
+  // a child run before its parent's, so the listener exists by the time this fires. It carries what was typed while
+  // the palette's code loaded, so the first letters of a search are not lost.
   useEffect(() => {
-    window.dispatchEvent(new Event('fd:palette'));
-  }, []);
+    window.dispatchEvent(new CustomEvent('fd:palette', { detail: typed() }));
+  }, [typed]);
   return <Palette />;
 }
 
 function PaletteHost() {
   const [wanted, setWanted] = useState(false);
   const wantedRef = useRef(false);
+  // Keys typed between the shortcut and the palette's first render: null once the palette has taken them.
+  const buffer = useRef<string | null>('');
+  const typed = useCallback(() => {
+    const text = buffer.current ?? '';
+    buffer.current = null;
+    return text;
+  }, []);
   useEffect(() => {
     const want = () => {
       wantedRef.current = true;
       setWanted(true);
     };
     const key = (e: KeyboardEvent) => {
-      if (wantedRef.current) return;
+      if (wantedRef.current) {
+        if (buffer.current === null || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.key.length === 1) buffer.current += e.key;
+        else if (e.key === 'Backspace') buffer.current = buffer.current.slice(0, -1);
+        else return;
+        e.preventDefault();
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         want();
@@ -214,7 +229,7 @@ function PaletteHost() {
   if (!wanted) return null;
   return (
     <Suspense fallback={null}>
-      <PaletteOpened />
+      <PaletteOpened typed={typed} />
     </Suspense>
   );
 }

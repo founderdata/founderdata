@@ -110,18 +110,25 @@ export const HEADER_ICON = 'h-10 w-10 sm:h-9 sm:w-9';
 /** Opens the command palette (CommandPalette.tsx listens for it). */
 export const openPalette = () => window.dispatchEvent(new Event('fd:palette'));
 
-export function SearchButton() {
+/** The search box from md up, an icon below. `wideFrom="lg"` keeps the icon to lg, for a header with a long nav. */
+export function SearchButton({ wideFrom = 'md' }: { wideFrom?: 'md' | 'lg' }) {
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  const lg = wideFrom === 'lg';
   return (
-    <button className={`btn ${HEADER_ICON} px-0 text-stone-400 hover:text-ink md:w-auto md:min-w-[150px] md:justify-between md:gap-6 md:px-3`} onClick={openPalette} aria-label="Search" aria-keyshortcuts="Meta+K Control+K">
+    <button
+      className={`btn ${HEADER_ICON} px-0 text-stone-400 hover:text-ink ${lg ? 'lg:w-auto lg:min-w-[150px] lg:justify-between lg:gap-6 lg:px-3' : 'md:w-auto md:min-w-[150px] md:justify-between md:gap-6 md:px-3'}`}
+      onClick={openPalette}
+      aria-label="Search"
+      aria-keyshortcuts="Meta+K Control+K"
+    >
       <span className="flex items-center gap-2">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
         </svg>
-        <span className="hidden font-normal md:inline">Search</span>
+        <span className={`hidden font-normal ${lg ? 'lg:inline' : 'md:inline'}`}>Search</span>
       </span>
-      <span className="kbd hidden md:inline-flex">{mac ? '⌘K' : 'Ctrl K'}</span>
+      <span className={`kbd hidden ${lg ? 'lg:inline-flex' : 'md:inline-flex'}`}>{mac ? '⌘K' : 'Ctrl K'}</span>
     </button>
   );
 }
@@ -218,12 +225,15 @@ export function Toolbar({
           starts at the logo's edge. From lg everything sits on one line. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
       <HomeLink compact />
+      {/* A zero basis keeps a long site name from pushing Search, Theme and the menu to a row of their own: the
+          picker takes the room that is left and its name truncates. */}
+      <div className="flex min-w-0 grow basis-0 self-stretch">
       <Dropdown
         width="min-w-[240px]"
         button={
-          <button className="btn h-10 gap-2 pl-2 pr-2.5 sm:h-9">
+          <button className="btn h-10 min-w-0 gap-2 pl-2 pr-2.5 sm:h-9">
             <SiteIcon domain={site.domain} app={!!site.app_bundle_id} size={18} />
-            <span className="max-w-[130px] truncate font-semibold sm:max-w-[200px]">{site.name}</span>
+            <span className="min-w-0 max-w-[130px] truncate font-semibold sm:max-w-[200px]">{site.name}</span>
             <Chevron />
           </button>
         }
@@ -255,6 +265,7 @@ export function Toolbar({
           </>
         )}
       </Dropdown>
+      </div>
       <div className="ml-auto flex items-center gap-1.5 lg:hidden">
         <OnlineChip count={overview?.online ?? null} />
         <SearchButton />

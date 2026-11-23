@@ -137,14 +137,24 @@ export function CommandPalette() {
   const { data: pageRows } = useApi<BreakdownRow[]>(viewing && hasWebsite(viewing) ? `/api/sites/${viewing.id}/breakdown?${range}&dim=entry_page&limit=100` : null);
   const { data: campaignRows } = useApi<BreakdownRow[]>(viewing ? `/api/sites/${viewing.id}/breakdown?${range}&dim=campaign&limit=50` : null);
 
+  const openRef = useRef(open);
+  openRef.current = open;
   useEffect(() => {
+    // Opening starts empty, in the same render as the input: a reset in a later effect would wipe what was typed
+    // in between. The shell passes the keys typed while this code was still loading (App.tsx, PaletteHost).
+    const start = (typed = '') => {
+      setText(typed);
+      setAt(0);
+      setOpen(true);
+    };
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setOpen((o) => !o);
+        if (openRef.current) setOpen(false);
+        else start();
       }
     };
-    const show = () => setOpen(true);
+    const show = (e: Event) => start(typeof (e as CustomEvent).detail === 'string' ? (e as CustomEvent<string>).detail : '');
     window.addEventListener('keydown', key);
     window.addEventListener('fd:palette', show);
     return () => {
@@ -152,12 +162,6 @@ export function CommandPalette() {
       window.removeEventListener('fd:palette', show);
     };
   }, []);
-  useEffect(() => {
-    if (open) {
-      setText('');
-      setAt(0);
-    }
-  }, [open]);
 
   // Pages and campaigns count only once something is typed, so the opening list stays short.
   const searching = text.trim().length >= 2;

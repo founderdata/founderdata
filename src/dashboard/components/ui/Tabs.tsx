@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useIndicator } from './motion';
 import { ScrollX } from './ScrollX';
 
@@ -12,7 +12,7 @@ export interface TabItem<T extends string> {
  * Arrow keys move between tabs. Wrap your own `.tab` buttons with TabRow when they are not a plain list.
  */
 export function Tabs<T extends string>({ items, value, onChange, label, className = '' }: { items: TabItem<T>[]; value: T; onChange: (v: T) => void; label: string; className?: string }) {
-  const move = (e: React.KeyboardEvent, i: number) => {
+  const move = (e: KeyboardEvent, i: number) => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
@@ -49,12 +49,32 @@ export function TabRow({ children, label, className = '', activeKey }: { childre
   const box = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   useIndicator(box, thumb, '.tab-active', activeKey);
+  // One Tab stop for the row, on the selected tab; the arrow keys, Home and End move between tabs and pick one.
+  useEffect(() => {
+    const tabs = tabsIn(box.current);
+    const on = tabs.find((t) => t.getAttribute('aria-selected') === 'true') ?? tabs[0];
+    for (const t of tabs) t.tabIndex = t === on ? 0 : -1;
+  });
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented) return;
+    const tabs = tabsIn(box.current);
+    const i = tabs.indexOf(document.activeElement as HTMLElement);
+    if (i < 0) return;
+    const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
+    next.focus();
+    next.click();
+  };
   return (
     <ScrollX focusable={false} className="min-w-0 max-w-full">
-      <div ref={box} role="tablist" aria-label={label} className={`tabs relative ${className}`} data-indicator="">
+      <div ref={box} role="tablist" aria-label={label} className={`tabs relative ${className}`} data-indicator="" onKeyDown={onKeyDown}>
         <span ref={thumb} className="fd-thumb !rounded-lg" aria-hidden="true" />
         {children}
       </div>
     </ScrollX>
   );
 }
+
+const tabsIn = (box: HTMLElement | null) => (box ? Array.from(box.querySelectorAll<HTMLElement>('[role="tab"]:not([disabled])')) : []);

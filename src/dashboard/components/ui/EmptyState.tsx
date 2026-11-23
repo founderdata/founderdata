@@ -2,9 +2,27 @@ import type { ReactNode } from 'react';
 
 /**
  * What a card or a page shows when there is nothing to show yet. Say what is missing and why in `title`, the one next
- * step in `children` or `action`. `compact` is for inside a card; the default is for a whole section.
+ * step in `children` or `action`. `compact` is for inside a card; the default is for a whole section. `heading` makes
+ * the title a heading, for a page whose only content is this state (`h1` on a share link that no longer works).
  */
-export function EmptyState({ icon, title, children, action, compact = false, className = '' }: { icon?: ReactNode; title: ReactNode; children?: ReactNode; action?: ReactNode; compact?: boolean; className?: string }) {
+export function EmptyState({
+  icon,
+  title,
+  children,
+  action,
+  compact = false,
+  className = '',
+  heading,
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+  compact?: boolean;
+  className?: string;
+  heading?: 'h1' | 'h2' | 'h3';
+}) {
+  const Title = heading ?? 'div';
   return (
     <div className={`flex flex-col items-center text-center ${compact ? 'px-4 py-8' : 'px-6 py-14'} ${className}`}>
       {icon && (
@@ -12,7 +30,7 @@ export function EmptyState({ icon, title, children, action, compact = false, cla
           {icon}
         </div>
       )}
-      <div className={`font-medium text-ink ${compact ? 'text-sm' : 'text-title'}`}>{title}</div>
+      <Title className={`font-medium text-ink ${compact ? 'text-sm' : 'text-title'}`}>{title}</Title>
       {children && <div className={`mt-1 max-w-sm text-stone-500 ${compact ? 'text-[13px]' : 'text-sm'}`}>{children}</div>}
       {action && <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>

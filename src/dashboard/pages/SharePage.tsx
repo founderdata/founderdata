@@ -243,7 +243,7 @@ export function SharePage({ token }: { token: string }) {
     return (
       <div className="mx-auto max-w-lg px-4 py-24">
         <div className="card">
-          <EmptyState icon={EmptyIcons.chart} title="This share link does not work">
+          <EmptyState icon={EmptyIcons.chart} heading="h1" title="This share link does not work">
             It was revoked, it expired, or the address is not complete. Ask the person who sent it for a new one.
           </EmptyState>
         </div>

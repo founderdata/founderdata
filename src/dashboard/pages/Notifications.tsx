@@ -340,8 +340,8 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
               <input className="input" placeholder={`${KIND_LABELS[kind]}, #sales`} value={name} onChange={(e) => setName(e.target.value)} />
             </div>
           </div>
-          <div className="mt-4 flex items-center gap-3">
-            <button className="btn-dark" disabled={saving || !target.trim()} onClick={add}>
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button className="btn-dark shrink-0 whitespace-nowrap" disabled={saving || !target.trim()} onClick={add}>
               {saving ? (
                 <>
                   <Spinner /> Adding
@@ -350,7 +350,7 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
                 'Add channel'
               )}
             </button>
-            {error && <span className="text-sm text-red-600">{error}</span>}
+            {error && <span className="min-w-0 basis-56 grow text-sm text-red-600">{error}</span>}
           </div>
           <Note className="mt-4" more={<p>A new channel gets new payments, refunds, failed payments, cancellations, worth a look, payments stopped arriving, refused webhooks, the write cap and the weekly report for every site. Daily numbers stays off until you tick it. Change that once it is added.</p>}>
             A new channel gets every alert for every site except daily numbers.
@@ -383,7 +383,8 @@ export function Notifications() {
   return (
     <div className={ACCOUNT_PAGE}>
       <PageBar current="notifications" />
-      <div className="max-w-3xl space-y-4">
+      {/* One reading column, centred under the full-width header, as on Settings. */}
+      <div className="mx-auto max-w-3xl space-y-4">
         <div className="mt-5 sm:mt-8">
           <h1 className="text-display text-ink">Notifications</h1>
           <p className="mt-1 text-[13px] text-stone-500">Where alerts and the Monday report go. These settings cover every site.</p>

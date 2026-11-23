@@ -147,7 +147,7 @@ export function HomeHeader({
           {!viewer && <NeedsYouSlot className={phoneLink} />}
           {showPeriod && <PeriodControl period={period} onChange={onPeriod} className="hidden lg:inline-flex" />}
           <SearchButton />
-          <ThemeToggle small />
+          <ThemeToggle />
           <AccountMenu hasApps={hasApps} pagesFrom="md" home onLogout={onLogout} />
         </div>
         {/* A phone stretches the period across its own row; a tablet keeps the pills their own size, under the logo. */}
