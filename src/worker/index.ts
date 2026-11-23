@@ -48,6 +48,7 @@ import { exportBreakdown, exportTable } from './export';
 import { refreshTrackingSince } from './sources';
 import { readKeyAnySite, registerShareRoutes } from './share';
 import { checkPeriod, registerAgentRoutes } from './agent-api';
+import { namesFile, wrongMethod } from './http-errors';
 import { keyOrLogin, registerKeyRoutes } from './keys';
 import { registerMcpRoutes } from './mcp';
 import { keepErasures, registerPrivacyRoutes } from './privacy';
@@ -126,7 +127,10 @@ const timed = async (c: Context<AppEnv>, next: Next) => {
 app.use('/api/*', timed);
 // A read answer the dashboard shows says where: X-Dashboard-Url and a dashboard_url field (dashboard-url.ts). No I/O.
 app.use('/api/v1/*', dashboardLinks);
-// A period outside the documented list answers 400 on every /api/v1 route (agent-api.ts checkPeriod).
+// A route that exists for another method answers 405 with Allow, before a route's middleware answers for it.
+app.use('/api/v1/*', (c, next) => wrongMethod(app, c, next));
+// A period outside the documented list, a day that is not one, from after to, unknown filters or a limit that is not a
+// whole number answer 400 on every /api/v1 route (agent-api.ts checkPeriod and queryError).
 app.use('/api/v1/*', checkPeriod);
 app.use('/api/event', cors({ origin: '*', allowMethods: ['POST', 'OPTIONS'], maxAge: 86400 }));
 app.post('/api/event', handleEvent);
@@ -599,7 +603,8 @@ app.get('/api/sites/:id/breakdown', async (c, next) => {
     return c.json({ error: (e as Error).message }, 400);
   }
 });
-app.get('/api/sites/:id/export/:table', exportTable);
+// The CSV export takes the read API's range, so it refuses what the read API refuses (agent-api.ts queryError).
+app.get('/api/sites/:id/export/:table', checkPeriod, exportTable);
 app.delete('/api/sites/:id/visitors/:vid', eraseVisitor);
 app.post('/api/sites/:id/erase', erasePerson);
 registerShareRoutes(app);
@@ -747,8 +752,14 @@ pro?.routes?.(app);
 
 app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
 
-// Everything else is the dashboard (static files).
-app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
+// Everything else is the dashboard (static files). The assets answer the dashboard page for any path they have no file
+// for, so a path that names a file (robots.txt, /.well-known/..., see run_worker_first in wrangler.jsonc) that comes
+// back as the page does not exist: 404, not a 200 HTML page a crawler or an agent reads as the file.
+app.all('*', async (c) => {
+  const res = await c.env.ASSETS.fetch(c.req.raw);
+  if (namesFile(c.req.path) && (res.headers.get('content-type') ?? '').startsWith('text/html')) return c.text('Not found', 404, { 'cache-control': 'no-store' });
+  return res;
+});
 
 export { app };
 

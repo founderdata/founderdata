@@ -142,6 +142,13 @@ export async function setupSites({ base, password, sites, dryRun = false, replac
       (want.domain && existing.find((s) => s.domain === want.domain)) ||
       (want.app_bundle_id && existing.find((s) => s.app_bundle_id === want.app_bundle_id && (!want.domain || isAppOnly(s))));
     if (site && want.domain && site.domain !== want.domain) fields.domain = want.domain;
+    // A secret the server would refuse fails its entry before anything is created, so a mistyped secret does not leave a
+    // new site half set up, and --dry-run says so too.
+    const bad = secretError(want);
+    if (bad) {
+      results.push({ site: site ?? { id: '(new)', domain: want.domain ?? null, ...fields }, action: 'failed', changed: [], kept: [], error: bad, gumroad: false });
+      continue;
+    }
     const secrets = SECRETS.filter((k) => typeof want[k] === 'string' && want[k].trim());
     // Gumroad needs its ping URL's token, which only the server makes (gumroad_new_token).
     const gumroad = !!want.gumroad_seller_id || want.gumroad === true;
@@ -279,6 +286,25 @@ export function readSites(path) {
     }
   }
   return sites;
+}
+
+/**
+ * The first webhook secret of a sites.json entry the server would refuse, in its words, or null. The same rules as
+ * PATCH /api/sites/:id (src/worker/index.ts and providers.ts): a Stripe signing secret starts with whsec_, RevenueCat's
+ * has 16 to 200 characters without spaces, the others 6 to 300.
+ */
+export function secretError(site) {
+  for (const k of SECRETS) {
+    const v = site[k];
+    if (v === undefined || v === null) continue;
+    if (typeof v !== 'string') return `${k} is text.`;
+    const secret = v.trim();
+    if (!secret) continue;
+    if (k === 'stripe_webhook_secret' && !/^whsec_\w+$/.test(secret)) return 'stripe_webhook_secret: a Stripe signing secret starts with whsec_.';
+    if (k === 'revenuecat_auth' && !/^[\x21-\x7e]{16,200}$/.test(secret.replace(/^Bearer\s+/i, ''))) return 'revenuecat_auth needs 16 to 200 characters without spaces.';
+    if (k !== 'stripe_webhook_secret' && k !== 'revenuecat_auth' && !/^[\x21-\x7e]{6,300}$/.test(secret)) return `${k}: paste the signing secret as it is shown, without spaces.`;
+  }
+  return null;
 }
 
 function readPassword() {

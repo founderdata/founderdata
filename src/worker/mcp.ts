@@ -22,13 +22,13 @@ import {
   ACTION_OUT,
   ACTION_VIEWS,
   ArgError,
+  checkArgs,
+  toolScopes,
   BREAKDOWN_DIMS,
   COVERAGE_OUT,
-  DAY,
   NOTE_MODES,
   NOTE_OUT,
   NOTE_VIEWS,
-  PERIODS,
   RANGE,
   RANGE_OUT,
   RANGE_PROPS,
@@ -182,7 +182,7 @@ const coreTools = (pro: Pro | null): Tool[] => [
       'previous_from; previous_reason says why.' + (pro ? ' view actions: next actions, as in get_portfolio.' : ''),
     // Next actions (/api/v1/actions) are a Pro route, so core's get_overview takes no view.
     inputSchema: schema({ ...RANGE_PROPS, ...(pro ? { view: { type: 'string', enum: ACTION_VIEWS, description: 'Default summary.' } } : {}) }),
-    outputSchema: out({ ...RANGE_OUT, visitors: num, sessions: num, pageviews: num, bounce_rate: num, avg_duration_seconds: num, revenue: num, payments: num, customers: num, conversion_rate: num, revenue_per_visitor: num, online: num, imported: nobj, previous: nobj, previous_from: str, previous_reason: nstr, data_since: anyObj, outages: arr(), actions: arr(ACTION_OUT), computed: arr() }, [], 'summary: the numbers. actions: actions and computed.'),
+    outputSchema: out({ ...RANGE_OUT, visitors: num, sessions: num, pageviews: num, bounce_rate: num, avg_duration_seconds: num, revenue: num, payments: num, customers: num, conversion_rate: num, revenue_per_visitor: num, online: num, imported: nobj, previous: nobj, previous_from: str, previous_to: str, previous_reason: nstr, data_since: anyObj, outages: arr(), actions: arr(ACTION_OUT), computed: arr() }, [], 'summary: the numbers. actions: actions and computed.'),
     annotations: READ,
     route: (a) => {
       const view = pro ? oneOf(a, 'view', ACTION_VIEWS, 'summary')! : 'summary';
@@ -211,7 +211,6 @@ const coreTools = (pro: Pro | null): Tool[] => [
         limit: limitProp(500, 100, 'Rows, sorted by visitors.'),
         ...RANGE_PROPS,
       },
-      ['dim'],
     ),
     outputSchema: out({ ...RANGE_OUT, dim: str, model: str, attribution: COVERAGE_OUT, rows: arr(out({ value: nstr, visitors: num, pageviews: num, revenue: num, customers: num, note: str }, [])) }, ['dim', 'rows']),
     annotations: READ,
@@ -258,6 +257,7 @@ const coreTools = (pro: Pro | null): Tool[] => [
     }),
     outputSchema: out({ rows: arr(out({ id: str, ts: num, kind: str, amount: num, currency: str, provider: str, product: nstr, matched_by: nstr, name: alwaysNull, email: alwaysNull, user_id: alwaysNull }, ['id', 'amount', 'currency'])), next_offset: nnum }, ['rows', 'next_offset']),
     annotations: READ,
+    scopes: ['read:revenue'],
     route: (a) => {
       if (a.limit === undefined) a.limit = 50;
       oneOf(a, 'kind', ['payment', 'refund', 'all']);
@@ -416,8 +416,19 @@ function toolSet() {
 /** Every tool, core's and Pro's, in tools/list order. Built on first use, after the entry installed the edition. */
 export const tools = (): Tool[] => toolSet().tools;
 
-const toolList = () =>
-  tools().map(({ name, title, description, inputSchema, outputSchema, annotations }) => ({ name, title, description, inputSchema, outputSchema, annotations }));
+/**
+ * tools/list: the tools a key can run. A scoped key (fdk_...) gets the tools one of its scopes opens (toolScopes), so a
+ * read-only key does not carry mail, the plan's writes or add_ai_prompts in every turn's context. A legacy read key
+ * (rtr_..., `scopes` null) may write notes with the site API key in X-FounderData-Api-Key, so it gets every tool. A tool
+ * left out still answers tools/call, with the scope it needs.
+ */
+const toolList = (scopes: readonly string[] | null) =>
+  tools()
+    .filter((t) => {
+      const need = toolScopes(t);
+      return !scopes || !need || need.some((s) => scopes.includes(s));
+    })
+    .map(({ name, title, description, inputSchema, outputSchema, annotations }) => ({ name, title, description, inputSchema, outputSchema, annotations }));
 
 // ---------- prompts: the skills in skills/*/SKILL.md (bundled by pro/scripts/sync-skills.mjs into skills.ts)
 
@@ -436,12 +447,15 @@ function getPrompt(name: unknown, args: unknown): Json | null {
 
 // ---------- fitting an answer into MAX_CHARS
 
+/** What fit cut: per array path ("rows", "sites[0].pages"), its length before and the rows kept. */
+export type Cut = Map<string, { total: number; kept: number }>;
+
 /** Halves the longest arrays until the JSON fits, and says what was cut. */
-export function fit(value: unknown, max = MAX_CHARS, more?: string): { value: unknown; text: string } {
+export function fit(value: unknown, max = MAX_CHARS, more?: string, note?: (cut: Cut, out: Json) => string): { value: unknown; text: string; cut: Cut } {
   let text = JSON.stringify(value);
-  if (text.length <= max || !value || typeof value !== 'object') return { value, text };
+  const cut: Cut = new Map();
+  if (text.length <= max || !value || typeof value !== 'object') return { value, text, cut };
   const out = structuredClone(value) as Json;
-  const cut = new Map<string, { total: number; kept: number }>();
   for (let i = 0; i < 40 && text.length > max; i++) {
     let best: { holder: Json | unknown[]; key: string | number; path: string; size: number; arr: unknown[] } | null = null;
     const walk = (v: unknown, holder: Json | unknown[] | null, key: string | number, path: string, depth: number) => {
@@ -466,11 +480,30 @@ export function fit(value: unknown, max = MAX_CHARS, more?: string): { value: un
   }
   if (cut.size) {
     const what = [...cut.entries()].map(([p, c]) => `${p} kept ${c.kept} of ${c.total}`).join('; ');
-    out.trimmed = `This answer was cut to about ${max} characters: ${what}. ${more ?? 'Use a shorter range, a lower limit or a filter for the rest.'}`;
+    // A paged answer says where the next page starts (note), so following it reads the rows cut here.
+    const paging = note?.(cut, out);
+    out.trimmed = `This answer was cut to about ${max} characters: ${what}. ${paging || more || 'Use a shorter range, a lower limit or a filter for the rest.'}`;
     text = JSON.stringify(out);
   }
   if (text.length > max * 2) text = text.slice(0, max) + '... (cut: the answer is too large for one tool result)';
-  return { value: out, text };
+  return { value: out, text, cut };
+}
+
+/** The arrays a paged answer pages through: get_customers and list_research rows, ASO reviews, mail lists. */
+const PAGED = ['rows', 'reviews', 'threads', 'messages', 'templates'];
+
+/**
+ * A paged answer that fit cut: next_offset becomes the offset plus the rows kept, so following it reads the rows cut
+ * here instead of skipping them, and a last page cut in half still has a next page. Returns the sentence for `trimmed`.
+ */
+export function pageAfterCut(a: Args) {
+  return (cut: Cut, out: Json): string => {
+    const key = PAGED.find((k) => cut.has(k));
+    if (!key || !('next_offset' in out)) return '';
+    const next = (typeof a.offset === 'number' ? a.offset : 0) + cut.get(key)!.kept;
+    out.next_offset = next;
+    return `next_offset is ${next}: call again with offset ${next} for the rest, or a lower limit.`;
+  };
 }
 
 // ---------- calling the app
@@ -542,19 +575,10 @@ async function callTool(app: App, c: Context<AppEnv>, tool: Tool, a: Args) {
       );
     }
   }
-  // from and to are days wherever a tool declares them as days. FounderData Pro's mail tool takes addresses under the same names.
-  const props = ((tool.inputSchema as { properties?: Record<string, { pattern?: string }> }).properties ?? {});
-  for (const k of ['from', 'to']) {
-    if (props[k]?.pattern !== DAY.source) continue;
-    if (a[k] !== undefined && (typeof a[k] !== 'string' || !DAY.test(a[k] as string))) return toolError(`${k} is a day as YYYY-MM-DD`);
-  }
-  if (a.period !== undefined) {
-    try {
-      oneOf(a, 'period', PERIODS);
-    } catch (e) {
-      return toolError((e as Error).message);
-    }
-  }
+  // Every argument as its schema states it (mcp-kit.ts checkArgs): types, enums, ranges, lengths and days. from and to
+  // are days wherever a tool declares them as days; FounderData Pro's mail tool takes addresses under the same names.
+  const bad = checkArgs(tool.inputSchema, a);
+  if (bad) return toolError(`${bad}.`.replace(/\.\.$/, '.'));
   let r: ReturnType<Tool['route']>;
   try {
     r = tool.route(a);
@@ -576,26 +600,39 @@ async function callTool(app: App, c: Context<AppEnv>, tool: Tool, a: Args) {
       );
     }
   }
-  const path = r.path + queryOf(a, r.query);
-  const res = await internal(app, c, path, { method: r.method, auth, body: r.body });
-  const raw = await res.text();
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    body = raw;
+  const route = r;
+  const call = async (args: Args) => {
+    const res = await internal(app, c, route.path + queryOf(args, route.query), { method: route.method, auth, body: route.body });
+    const raw = await res.text();
+    let body: unknown;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      body = raw;
+    }
+    if (!res.ok) {
+      const msg = body && typeof body === 'object' && 'error' in body ? String((body as { error: unknown }).error) : raw.slice(0, 300);
+      const said = forAgents(msg, tool.name).trim();
+      return { ok: false as const, error: toolError(`${tool.name} failed (${res.status}): ${said}${/[.!?:]$/.test(said) ? '' : '.'}${nextStep(res, msg)}`) };
+    }
+    const shaped = tool.shape ? tool.shape(body, res, args) : body;
+    let structured = (shaped && typeof shaped === 'object' && !Array.isArray(shaped) ? shaped : { result: shaped }) as Json;
+    // The dashboard screen with the same numbers (dashboard-url.ts). A shaped or array answer gets it from the header.
+    const link = res.headers.get('x-dashboard-url');
+    if (link && !('dashboard_url' in structured)) structured = { ...structured, dashboard_url: link };
+    return { ok: true as const, structured, ...fit(structured, MAX_CHARS, tool.more, pageAfterCut(args)) };
+  };
+  let done = await call(a);
+  // A list paged by cursor (the mail tool) cannot start its next page inside a cut one: ask again for as many rows as
+  // fit, so next_cursor follows the last row the agent reads. Twice at most; rows differ in length.
+  for (let i = 0; i < 2 && done.ok && typeof done.structured.next_cursor === 'string' && route.query?.includes('limit'); i++) {
+    const cut = done.cut;
+    const key = PAGED.find((k) => cut.has(k));
+    if (!key) break;
+    done = await call({ ...a, limit: cut.get(key)!.kept });
   }
-  if (!res.ok) {
-    const msg = body && typeof body === 'object' && 'error' in body ? String((body as { error: unknown }).error) : raw.slice(0, 300);
-    return toolError(`${tool.name} failed (${res.status}): ${forAgents(msg, tool.name)}${nextStep(res, msg)}`);
-  }
-  const shaped = tool.shape ? tool.shape(body, res, a) : body;
-  let structured = (shaped && typeof shaped === 'object' && !Array.isArray(shaped) ? shaped : { result: shaped }) as Json;
-  // The dashboard screen with the same numbers (dashboard-url.ts). A shaped or array answer gets it from the header.
-  const link = res.headers.get('x-dashboard-url');
-  if (link && !('dashboard_url' in structured)) structured = { ...structured, dashboard_url: link };
-  const { value, text } = fit(structured, MAX_CHARS, tool.more);
-  return { content: [{ type: 'text', text }], structuredContent: value };
+  if (!done.ok) return done.error;
+  return { content: [{ type: 'text', text: done.text }], structuredContent: done.value };
 }
 
 // ---------- JSON-RPC
@@ -632,7 +669,7 @@ function decodeHeader(v: string): string {
   }
 }
 
-async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: boolean): Promise<Reply> {
+async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: boolean, scopes: readonly string[] | null = null): Promise<Reply> {
   if (!m || typeof m !== 'object' || Array.isArray(m)) return { status: 400, body: rpcError(null, -32600, 'Invalid Request: send a JSON-RPC 2.0 object') };
   if (m.method === undefined && (m.result !== undefined || m.error !== undefined)) return { status: 202, body: null };
   if (m.jsonrpc !== '2.0' || typeof m.method !== 'string') {
@@ -666,13 +703,13 @@ async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: bo
     return { status: 400, body: rpcError(id, -32600, `Unsupported MCP-Protocol-Version ${headerVersion}. Supported: ${SUPPORTED.join(', ')}`) };
   }
 
-  const ok = (result: Json, cache?: boolean): Reply => ({
+  const ok = (result: Json, cache?: 'public' | 'private'): Reply => ({
     status: 200,
     body: {
       jsonrpc: '2.0',
       id,
       result: modern
-        ? { resultType: 'complete', ...result, ...(cache ? { ttlMs: 3_600_000, cacheScope: 'public' } : {}), _meta: { 'io.modelcontextprotocol/serverInfo': SERVER_INFO } }
+        ? { resultType: 'complete', ...result, ...(cache ? { ttlMs: 3_600_000, cacheScope: cache } : {}), _meta: { 'io.modelcontextprotocol/serverInfo': SERVER_INFO } }
         : result,
     },
   });
@@ -689,13 +726,14 @@ async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: bo
       });
     }
     case 'server/discover':
-      return ok({ supportedVersions: SUPPORTED, capabilities, ...(modern ? {} : { serverInfo: SERVER_INFO }), instructions: instructions(proHooks()) }, true);
+      return ok({ supportedVersions: SUPPORTED, capabilities, ...(modern ? {} : { serverInfo: SERVER_INFO }), instructions: instructions(proHooks()) }, 'public');
     case 'ping':
       return ok({});
     case 'tools/list':
-      return ok({ tools: toolList() }, true);
+      // The list depends on the key's scopes, so a cache keeps it per key (cacheScope private, in ok).
+      return ok({ tools: toolList(scopes) }, 'private');
     case 'prompts/list':
-      return ok({ prompts: promptList() }, true);
+      return ok({ prompts: promptList() }, 'public');
     case 'prompts/get': {
       const prompt = getPrompt(params.name, params.arguments);
       if (!prompt) return { status: 200, body: rpcError(id, -32602, `Unknown prompt: ${String(params.name)}. prompts/list names the prompts.`) };
@@ -734,7 +772,9 @@ async function handleMcp(app: App, c: Context<AppEnv>): Promise<Response> {
       'www-authenticate': 'Bearer realm="founderdata"',
     });
   if (!/^Bearer\s+\S+$/i.test(auth)) return refused();
-  if (!(await readKeyOf(c, { count: false }))) return refused();
+  const tok = await readKeyOf(c, { count: false });
+  if (!tok) return refused();
+  const scopes = tok.scopes ?? null;
 
   let msg: unknown;
   try {
@@ -748,12 +788,12 @@ async function handleMcp(app: App, c: Context<AppEnv>): Promise<Response> {
       if (!msg.length) return json(400, rpcError(null, -32600, 'Invalid Request: empty batch'));
       const replies = [];
       for (const m of msg) {
-        const r = await handleMessage(app, c, m as Message, true);
+        const r = await handleMessage(app, c, m as Message, true, scopes);
         if (r.body) replies.push(r.body);
       }
       return replies.length ? json(200, replies) : new Response(null, { status: 202 });
     }
-    const r = await handleMessage(app, c, msg as Message, false);
+    const r = await handleMessage(app, c, msg as Message, false, scopes);
     return r.body ? json(r.status, r.body) : new Response(null, { status: 202 });
   } catch (e) {
     console.error('MCP request failed', e);

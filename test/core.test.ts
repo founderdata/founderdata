@@ -115,8 +115,22 @@ describe('time ranges', () => {
     // This quarter so far (1 Oct to 23 Oct 12:00) against the same stretch of Q3.
     const thisQ = resolveRange({ period: 'thisquarter' }, 'UTC', 0, now);
     expect(previousRange(thisQ, 'thisquarter', 'UTC')).toEqual({ from: Date.UTC(2026, 6, 1), to: Date.UTC(2026, 6, 23, 12) });
+    // 30 days to 23 Oct 12:00 (24 Sep to 23 Oct) against the 30 days before from their first midnight, up to 12:00 of
+    // the last one: the same comparison all day long, not one that starts at the clock's time.
     const d30 = resolveRange({ period: '30d' }, 'UTC', 0, now);
-    expect(previousRange(d30, '30d', 'UTC')).toEqual({ from: d30.from - (d30.to - d30.from), to: d30.from });
+    expect(previousRange(d30, '30d', 'UTC')).toEqual({ from: Date.UTC(2026, 7, 25), to: Date.UTC(2026, 8, 23, 12) });
+    const later = resolveRange({ period: '30d' }, 'UTC', 0, now + 3 * 3_600_000);
+    expect(previousRange(later, '30d', 'UTC').from).toBe(Date.UTC(2026, 7, 25));
+    // In Berlin, across the clock change of 25 Oct: 7 days from midnight, the 7 days before from their midnight.
+    const berlin = resolveRange({ period: '7d' }, 'Europe/Berlin', 0, Date.UTC(2026, 9, 27, 12));
+    expect(previousRange(berlin, '7d', 'Europe/Berlin').from).toBe(Date.UTC(2026, 9, 13, 22));
+    // Whole days (from and to in the past) end where the range starts; today and 24h still compare with the hours before.
+    const days = resolveRange({ period: 'custom', from: '2026-10-01', to: '2026-10-10' }, 'UTC', 0, now);
+    expect(previousRange(days, 'custom', 'UTC')).toEqual({ from: Date.UTC(2026, 8, 21), to: Date.UTC(2026, 9, 1) });
+    const today = resolveRange({ period: 'today' }, 'UTC', 0, now);
+    expect(previousRange(today, 'today', 'UTC')).toEqual({ from: Date.UTC(2026, 9, 22, 12), to: Date.UTC(2026, 9, 23) });
+    const day = resolveRange({ period: '24h' }, 'UTC', 0, now);
+    expect(previousRange(day, '24h', 'UTC')).toEqual({ from: now - 2 * 86_400_000, to: now - 86_400_000 });
   });
 });
 

@@ -18,6 +18,11 @@ export interface Tool {
   annotations: Json;
   /** The scope a write tool needs; the route checks it. */
   scope?: WriteScope;
+  /**
+   * tools/list shows the tool to a scoped key with one of these scopes (toolScopes has the default: read for a read
+   * tool, `scope` or notes:write for a write tool). The route still checks each call.
+   */
+  scopes?: string[];
   /** The route names unknown fields in `ignored`, so callTool passes them on instead of refusing them (the plan's writes). */
   namesUnknown?: true;
   /** The route and query, from the arguments. Throws ArgError for a bad argument. */
@@ -133,6 +138,95 @@ export function oneOf(a: Args, key: string, allowed: readonly string[], fallback
   return v;
 }
 
+/** A real calendar day as YYYY-MM-DD: 2026-02-30 and 2026-13-01 match DAY but are not days. */
+export function isDay(s: unknown): s is string {
+  if (typeof s !== 'string' || !DAY.test(s)) return false;
+  const t = Date.parse(`${s}T00:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s;
+}
+
+interface PropSchema {
+  type?: string | string[];
+  enum?: unknown[];
+  minimum?: number;
+  maximum?: number;
+  maxLength?: number;
+  maxItems?: number;
+  pattern?: string;
+  description?: string;
+  additionalProperties?: unknown;
+}
+
+/** "a whole number from 1 to 500", "a whole number of at least 0": the range of a number argument in words. */
+function rangeText(p: PropSchema): string {
+  const what = p.type === 'integer' || (Array.isArray(p.type) && p.type.includes('integer')) ? 'a whole number' : 'a number';
+  if (p.minimum !== undefined && p.maximum !== undefined) return `${what} from ${p.minimum} to ${p.maximum}`;
+  if (p.minimum !== undefined) return `${what} of at least ${p.minimum}`;
+  if (p.maximum !== undefined) return `${what} of at most ${p.maximum}`;
+  return what;
+}
+
+/**
+ * Checks each argument against its property in the tool's inputSchema: type, enum, minimum, maximum, maxLength,
+ * maxItems and pattern, the same rules the schema states, so a call the schema refuses never reaches the route with a
+ * different question. A number or true/false sent as text ("50", "true") is turned into the value. Nested objects are
+ * left to the route. Returns the message for the first argument that does not fit, or null.
+ */
+export function checkArgs(inputSchema: Json, a: Args): string | null {
+  const props = (inputSchema.properties ?? {}) as Record<string, PropSchema>;
+  for (const k of (inputSchema.required ?? []) as string[]) {
+    if (a[k] !== undefined && a[k] !== null) continue;
+    const p = props[k];
+    return `${k} is required${p?.enum ? `: one of ${p.enum.filter((x) => x !== null).join(', ')}` : p?.description ? `. ${p.description}` : ''}`;
+  }
+  for (const [k, raw] of Object.entries(a)) {
+    const p = props[k];
+    if (!p || raw === undefined) continue;
+    const types = p.type === undefined ? [] : Array.isArray(p.type) ? p.type : [p.type];
+    if (raw === null) {
+      if (types.length && !types.includes('null')) return `${k} is not null. Leave it out for the default.`;
+      continue;
+    }
+    let v: unknown = raw;
+    // A property of several kinds ("string or list") is the route's to check.
+    if (types.filter((t) => t !== 'null' && t !== 'integer').length > 1) {
+      if (p.enum && !p.enum.includes(v)) return `${k} is one of ${p.enum.filter((x) => x !== null).join(', ')}`;
+      continue;
+    }
+    if (types.includes('integer') || types.includes('number')) {
+      if (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) v = Number(v);
+      const whole = types.includes('integer') && !types.includes('number');
+      if (typeof v !== 'number' || !Number.isFinite(v) || (whole && !Number.isInteger(v))) return `${k} is ${rangeText(p)}`;
+      if ((p.minimum !== undefined && v < p.minimum) || (p.maximum !== undefined && v > p.maximum)) return `${k} is ${rangeText(p)}`;
+    } else if (types.includes('boolean')) {
+      if (v === 'true' || v === 'false') v = v === 'true';
+      if (typeof v !== 'boolean') return `${k} is true or false`;
+    } else if (types.includes('string')) {
+      if (typeof v === 'number' && Number.isFinite(v)) v = String(v);
+      if (typeof v !== 'string') return `${k} is text`;
+      if (p.maxLength !== undefined && v.length > p.maxLength) return `${k} is at most ${p.maxLength} characters`;
+      if (p.pattern === DAY.source) {
+        if (!DAY.test(v)) return `${k} is a day as YYYY-MM-DD`;
+        if (!isDay(v)) return `${k} ${v} is not a day in the calendar`;
+      } else if (p.pattern && !new RegExp(p.pattern).test(v)) {
+        return `${k} has the wrong format${p.description ? `: ${p.description}` : ''}`;
+      }
+    } else if (types.includes('array')) {
+      if (!Array.isArray(v)) return `${k} is a list`;
+      if (p.maxItems !== undefined && v.length > p.maxItems) return `${k} has at most ${p.maxItems} items`;
+    } else if (types.includes('object')) {
+      if (typeof v !== 'object' || Array.isArray(v)) {
+        return k === 'filters' ? 'filters is an object such as {"country":"DE"}, not text. get_definitions lists the keys.' : `${k} is an object`;
+      }
+      const values = p.additionalProperties as PropSchema | undefined;
+      if (values?.type === 'string' && Object.values(v as Json).some((x) => typeof x !== 'string')) return `Each value of ${k} is text, such as {"country":"DE"}`;
+    }
+    if (p.enum && !p.enum.includes(v)) return `${k} is one of ${p.enum.filter((x) => x !== null).join(', ')}`;
+    a[k] = v;
+  }
+  return null;
+}
+
 export const BREAKDOWN_DIMS = [
   'channel', 'source', 'referrer', 'campaign', 'keyword', 'utm_source', 'utm_medium', 'utm_content', 'ref',
   'country', 'region', 'city', 'browser', 'os', 'device', 'platform', 'app_version', 'hostname',
@@ -161,6 +255,13 @@ export const NOTE_MODES = {
   due: { label: 'due true', how: 'set due to true and leave out view' },
   actors: { label: 'view "actors"', how: 'set view to "actors" and leave out due' },
 };
+
+/** Scopes that read: a read tool is listed for a key with either. */
+export const READ_SCOPES = ['read', 'read:revenue'];
+
+/** The scopes that make a tool worth listing for a key: its own, else read for a read tool, else its write scope. */
+export const toolScopes = (t: Tool): string[] | null =>
+  t.scopes ?? (t.name === 'whoami' ? null : t.annotations.readOnlyHint === true ? READ_SCOPES : [t.scope ?? 'notes:write']);
 
 export const wrapRows = (body: unknown) => (Array.isArray(body) ? { rows: body } : body);
 
