@@ -210,7 +210,7 @@ export function CommandPalette() {
             hint: `${fmtNumber(r.visitors)} ${r.visitors === 1 ? 'visitor' : 'visitors'}`,
             keywords: `campaign utm ${r.label}`,
             icon: SECTION_ICON,
-            run: () => navigate(rowActions(current, 'campaign', r, `?${qs({ ...readQuery(), filters: {} })}`)[0]?.href ?? `/site/${current.id}${searchWithFilter(`?${qs({ ...readQuery(), filters: {} })}`, 'campaign', r.label!)}`),
+            run: () => navigate(rowActions(current, 'campaign', r, `?${qs({ ...readQuery(), filters: {} })}`)[0]?.href ?? `/site/${current.id}${searchWithFilter(`?${qs({ ...readQuery(), filters: {} })}`, 'utm_campaign', r.label!)}`),
           });
     }
     for (const s of sites ?? [])

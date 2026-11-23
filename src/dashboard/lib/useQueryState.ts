@@ -1,21 +1,52 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Filters, Query } from './api';
+import { FILTER_KEYS, PROP_FILTER } from '../../shared/filters';
 import { URL_EVENT, useUrlChange, type UrlWindow } from './urlState';
 
-/** Period, granularity and filters live in the URL so a refresh or shared link keeps them. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Period, granularity and filters live in the URL so a refresh or shared link keeps them. A hand-written link gets
+ * the obvious reading: from and to without a period are a custom range, and a range written end first is turned round.
+ */
 export function readQuery(search: string = window.location.search): Query {
   const p = new URLSearchParams(search);
   let filters: Filters = {};
   try {
-    filters = JSON.parse(p.get('filters') || '{}');
+    const parsed = JSON.parse(p.get('filters') || '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) filters = parsed;
   } catch {}
+  let from = p.get('from') || undefined;
+  let to = p.get('to') || undefined;
+  if (from && to && DAY.test(from) && DAY.test(to) && from > to) [from, to] = [to, from];
   return {
-    period: p.get('period') || '30d',
-    from: p.get('from') || undefined,
-    to: p.get('to') || undefined,
+    period: p.get('period') || (from && to ? 'custom' : '30d'),
+    from,
+    to,
     granularity: p.get('granularity') || undefined,
     filters,
   };
+}
+
+/** What a link's filters ask that no route answers, the words for it, and the filters without it. */
+export interface QueryProblem {
+  text: string;
+  /** How many filters are wrong. */
+  count: number;
+  filters: Filters;
+}
+
+/**
+ * Filters in the URL the read routes refuse (src/shared/filters.ts): an unknown key, or a value that is not text. The
+ * site page shows one line with a Clear button for them instead of every card's error. Null when all are fine.
+ */
+export function queryProblem(q: Query): QueryProblem | null {
+  const bad = Object.entries(q.filters).filter(([k, v]) => typeof v !== 'string' || !(FILTER_KEYS.includes(k) || PROP_FILTER.test(k)));
+  if (!bad.length) return null;
+  const names = bad.map(([k]) => `"${k}"`);
+  const text = `FounderData has no ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`} filter. It came with this link.`;
+  const filters = Object.fromEntries(Object.entries(q.filters).filter(([k]) => !bad.some(([b]) => b === k))) as Filters;
+  return { text, count: bad.length, filters };
 }
 
 /** The query after a change: a period other than custom drops the custom days. */

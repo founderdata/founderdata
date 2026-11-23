@@ -8,6 +8,7 @@ import { proHooks } from './pro-hooks';
 import { importFilter, importInfo, importInfoOf, importedSpan, importedTotals, withImported, type ImportInfoRow, type ImportedTotals } from './imports';
 import { goalCounts, siteGoal } from './primary-goal';
 import { countedSql } from './datacenter';
+import { FILTER_KEYS, PROP_FILTER, SESSION_FILTERS } from '../shared/filters';
 import { heardAboutRows } from './surveys';
 import { APPLE_PAYMENT, appStoreLayer, appStoreLayerPlan, appleNet, appleSplitColumns, dayBucket, KEPT_CREDIT, noSourceAmount, revenueBasis, type AppStoreLayer, type AscPrefetch, type LayerPlan } from './revenue';
 
@@ -21,36 +22,8 @@ export const AMOUNT = `CASE WHEN p.currency = ? THEN p.amount ELSE COALESCE(p.am
 /** iOS app sessions have the hostname ios:<bundle id>. */
 const PLATFORM = `(CASE WHEN s.hostname LIKE 'ios:%' THEN 'iOS' ELSE 'Web' END)`;
 
-/** Filters that live on the session row (clicking a row in the dashboard adds one of these). */
-const SESSION_FILTERS = [
-  'channel',
-  'source',
-  'referrer_domain',
-  'utm_source',
-  'utm_medium',
-  'utm_campaign',
-  'utm_term',
-  'utm_content',
-  'ref',
-  'country',
-  'region',
-  'city',
-  'browser',
-  'os',
-  'device',
-  'entry_page',
-  'exit_page',
-  'hostname',
-  'app_version',
-  'language',
-  'click_network',
-] as const;
-
-/** Every filter key parseFilters keeps, besides `prop:<key>`. */
-export const FILTER_KEYS: readonly string[] = [...SESSION_FILTERS, 'page', 'goal', 'platform'];
-
-/** A session property filter: `prop:<key>` (sessions.props, FounderDataKit API v2). */
-export const PROP_FILTER = /^prop:([a-z0-9_]{1,40})$/;
+// Filters that live on the session row, and every filter key: src/shared/filters.ts.
+export { FILTER_KEYS, PROP_FILTER };
 
 export type Filters = Partial<Record<(typeof SESSION_FILTERS)[number] | 'page' | 'goal' | 'platform', string>> & {
   [prop: `prop:${string}`]: string | undefined;

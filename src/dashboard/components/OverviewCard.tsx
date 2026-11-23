@@ -20,6 +20,8 @@ import { Delta, Key } from './site/primitives';
 type Metric = 'visitors' | 'revenue';
 
 /** The tiles a site without payments leaves out (home.ts paymentsConnected). */
+/** Tiles that divide by visits or visitors: with none in the period they have no value. */
+const PER_VISIT = new Set<string>(['conversionRate', 'revenuePerVisitor', 'bounceRate', 'avgDuration']);
 const MONEY_TILES = new Set(['revenue', 'conversionRate', 'revenuePerVisitor']);
 
 /** What an app's visitor count is without consent (docs/APP-API.md section 3). */
@@ -131,7 +133,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
   const installs = app && c?.newInstalls !== undefined;
   const noConsent = installs && !c!.consentedInstalls && !p!.consentedInstalls;
   const convDigits = c && c.conversionRate >= 0.1 ? 0 : 2;
-  const kpis: {
+  const kpiList: {
     key: keyof Kpis;
     label: string;
     chip?: ReactNode;
@@ -199,6 +201,8 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
         { key: 'avgDuration', label: 'Session time', num: c.avgDuration, show: fmtDuration, fmt: fmtDuration, noData: noSessions },
       ]
     : [];
+  // A rate over no visits is not 0: with no visitor in the period the tile shows a dash.
+  const kpis = c?.visitors === 0 ? kpiList.map((k) => (PER_VISIT.has(k.key) ? { ...k, num: undefined, value: '–', note: 'No visits in this period' } : k)) : kpiList;
 
   const g = data?.range.granularity ?? 'day';
   // The revenue strip under the line, unless revenue is hidden or the site has no payments.

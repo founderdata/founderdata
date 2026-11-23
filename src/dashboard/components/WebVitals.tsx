@@ -3,7 +3,7 @@ import { navigate } from '../App';
 import { useDash } from '../lib/context';
 import { fmtNumber } from '../lib/format';
 import { contentPageUrl } from '../lib/paths';
-import { Card, ErrorLine, Row, Table, useSiteApi } from './site/primitives';
+import { Card, ErrorLine, NotFiltered, Row, Table, useSiteApi } from './site/primitives';
 import { EmptyIcons, EmptyState } from './ui/EmptyState';
 import { Segmented } from './ui/Segmented';
 import { Skeleton } from './ui/Skeleton';
@@ -145,6 +145,7 @@ export function WebVitalsCard({ path }: { path?: string }) {
           <span className="text-xs text-stone-500">
             {fmtNumber(data.overall.page_loads)} page loads, last {data.days} days
             {data.sample_rate < 100 ? `, ${data.sample_rate}% sampled` : ''}
+            <NotFiltered what="page speed" className="ml-2" />
           </span>
         ) : undefined
       }
