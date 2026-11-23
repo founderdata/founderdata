@@ -208,8 +208,8 @@ export function FirstData({ site, already = false, compact = false, quietSince =
   }
   return (
     <div role="status" className={`flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 ${compact ? 'px-4 py-3' : 'px-4 py-4'}`}>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white ring-1 ring-inset ring-stone-200" aria-hidden="true">
-        <LiveDot on={!gaveUp} size={8} />
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ${had ? 'bg-amber-50 ring-amber-300/70' : 'bg-white ring-stone-200'}`} aria-hidden="true">
+        <LiveDot on={!gaveUp || had} tone={had ? 'warn' : 'brand'} size={8} />
       </span>
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex items-center gap-1.5 text-sm font-medium text-ink">

@@ -354,9 +354,26 @@ export function Disclosure({
 /**
  * An on/off switch with a visible state in both themes: a filled track and a knob on the right when on. `disabled` is a
  * passing state (a save under way) and dims the switch. `locked` is a switch that cannot be changed now, on or off: a pale
- * track and a grey knob, so it never reads as a live one. Say why in the row's text.
+ * track and a grey knob, so it never reads as a live one. `idle` is a switch that is on and can still be changed, but
+ * does nothing now (a channel switch with no channel behind it): the green track is faint. Say why in the row's text.
  */
-export function Switch({ checked, onChange, label, disabled, locked, className = '' }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; locked?: boolean; className?: string }) {
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled,
+  locked,
+  idle,
+  className = '',
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  disabled?: boolean;
+  locked?: boolean;
+  idle?: boolean;
+  className?: string;
+}) {
   return (
     <button
       type="button"
@@ -365,7 +382,7 @@ export function Switch({ checked, onChange, label, disabled, locked, className =
       aria-label={label}
       disabled={disabled || locked}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full ring-1 ring-inset transition-colors duration-fast disabled:pointer-events-none ${locked ? 'bg-stone-100 ring-stone-300/70' : `disabled:opacity-50 ${checked ? 'bg-emerald-500 ring-emerald-600/30' : 'bg-stone-200 ring-stone-300'}`} ${className}`}
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full ring-1 ring-inset transition-colors duration-fast disabled:pointer-events-none ${locked ? 'bg-stone-100 ring-stone-300/70' : `disabled:opacity-50 ${checked ? (idle ? 'bg-emerald-500/35 ring-emerald-600/20' : 'bg-emerald-500 ring-emerald-600/30') : 'bg-stone-200 ring-stone-300'}`} ${className}`}
     >
       <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full transition-transform duration-fast ease-out ${locked ? 'bg-stone-400' : 'bg-[#fff] shadow-[0_1px_2px_rgb(0_0_0/0.3)]'} ${checked ? 'translate-x-4' : ''}`} />
     </button>
