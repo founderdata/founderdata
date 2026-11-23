@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../App';
-import { isViewer, type Site } from '../lib/api';
+import { isViewer, qs, type BreakdownRow, type Site } from '../lib/api';
 import { isPro, proUi } from '../lib/pro';
-import { ALL_VIEWS, SECTION_LABELS, sectionState, sectionUrl } from '../lib/sections';
+import { ALL_VIEWS, carriedSearch, INNER_VIEWS, SECTION_LABELS, sectionState, sectionUrl } from '../lib/sections';
+import { contentPageUrl } from '../lib/paths';
+import { rowActions } from '../lib/rowActions';
+import { readQuery, searchWithFilter } from '../lib/useQueryState';
+import { fmtNumber } from '../lib/format';
+import { hasWebsite } from '../lib/siteKind';
 import { setThemePref } from '../lib/theme';
 import { useApi } from '../lib/useApi';
 import { SiteIcon } from './Icons';
@@ -125,6 +130,12 @@ export function CommandPalette() {
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const { data: sites } = useApi<Site[]>(open ? '/api/sites' : null);
+  // Pages and campaigns of the site in view, one small breakdown request each while the palette is open (Pro: the
+  // page detail and the campaign views live in Pro sections). Period only: a filter on the page would hide rows.
+  const viewing = open && isPro ? sites?.find((s) => window.location.pathname.startsWith(`/site/${s.id}`)) : undefined;
+  const range = viewing ? qs({ ...readQuery(), filters: {} }) : '';
+  const { data: pageRows } = useApi<BreakdownRow[]>(viewing && hasWebsite(viewing) ? `/api/sites/${viewing.id}/breakdown?${range}&dim=entry_page&limit=100` : null);
+  const { data: campaignRows } = useApi<BreakdownRow[]>(viewing ? `/api/sites/${viewing.id}/breakdown?${range}&dim=campaign&limit=50` : null);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -148,6 +159,8 @@ export function CommandPalette() {
     }
   }, [open]);
 
+  // Pages and campaigns count only once something is typed, so the opening list stays short.
+  const searching = text.trim().length >= 2;
   const items = useMemo<Item[]>(() => {
     const path = window.location.pathname;
     const current = sites?.find((s) => path.startsWith(`/site/${s.id}`));
@@ -163,6 +176,43 @@ export function CommandPalette() {
           hint: !isPro && v !== 'overview' ? 'Pro' : sectionState(current, v).muted ? 'Not set up' : undefined,
           run: () => navigate(sectionUrl(current.id, v)),
         });
+    // Pages inside a section with their own address (People retention, Content paths), and the cohorts card.
+    if (current && isPro)
+      for (const v of INNER_VIEWS)
+        out.push({
+          id: `inner-${v.label}`,
+          group: current.name,
+          label: v.label,
+          keywords: v.keywords,
+          hint: sectionState(current, v.view).muted ? 'Not set up' : undefined,
+          icon: SECTION_ICON,
+          run: () => navigate(`/site/${current.id}${v.path}${carriedSearch(window.location.search)}`),
+        });
+    // Entry pages and campaigns of the period, named as the lists name them. Only the ones with a detail to open.
+    if (current && isPro && searching) {
+      for (const r of pageRows ?? [])
+        if (r.label?.startsWith('/'))
+          out.push({
+            id: `page-${r.label}`,
+            group: `${current.name} pages`,
+            label: r.label,
+            hint: `${fmtNumber(r.visitors)} ${r.visitors === 1 ? 'visitor' : 'visitors'}`,
+            keywords: 'page content entry',
+            icon: SECTION_ICON,
+            run: () => navigate(contentPageUrl(current.id, r.label!, `?${qs({ ...readQuery(), filters: {} })}`)),
+          });
+      for (const r of campaignRows ?? [])
+        if (r.label)
+          out.push({
+            id: `campaign-${r.label}`,
+            group: `${current.name} campaigns`,
+            label: r.name ?? r.label,
+            hint: `${fmtNumber(r.visitors)} ${r.visitors === 1 ? 'visitor' : 'visitors'}`,
+            keywords: `campaign utm ${r.label}`,
+            icon: SECTION_ICON,
+            run: () => navigate(rowActions(current, 'campaign', r, `?${qs({ ...readQuery(), filters: {} })}`)[0]?.href ?? `/site/${current.id}${searchWithFilter(`?${qs({ ...readQuery(), filters: {} })}`, 'campaign', r.label!)}`),
+          });
+    }
     for (const s of sites ?? [])
       out.push({
         id: `site-${s.id}`,
@@ -197,7 +247,7 @@ export function CommandPalette() {
     for (const t of ['system', 'light', 'dark'] as const)
       out.push({ id: `t-${t}`, group: 'Theme', label: t === 'system' ? 'Follow the system' : t === 'light' ? 'Light' : 'Dark', run: () => setThemePref(t) });
     return out;
-  }, [sites, open]);
+  }, [sites, open, pageRows, campaignRows, searching]);
 
   const needle = text.trim().toLowerCase();
   // People are searched on the People tab, which has the index: a row hands the text over (Pro, on a site page).

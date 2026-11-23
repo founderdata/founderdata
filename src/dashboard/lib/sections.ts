@@ -111,7 +111,7 @@ export function sectionState(site: Site, v: View): { muted: boolean; setup: Sect
       return app ? { muted: false, setup: null } : { muted: true, setup: NEEDS_APP };
     case 'asa':
       if (!app) return { muted: true, setup: NEEDS_APP };
-      // has_asa is false when the deployment has no ASA_* secrets; the panel then shows the setup steps.
+      // has_asa is false when the deployment has no ASA_* secrets and no imported days; the panel then shows the setup steps.
       return { muted: site.has_asa === false, setup: null };
     case 'subscriptions':
       return sellsSubscriptions(site)
@@ -136,6 +136,16 @@ export const ALL_VIEWS: View[] = SECTION_GROUPS.flatMap((g) => g.views);
 export function viewsFor(site: Site): View[] {
   return ALL_VIEWS.filter((v) => !sectionState(site, v).setup);
 }
+
+/**
+ * Pages inside a section that have an address of their own, or a card the section's page opens on, so the command
+ * palette finds them by name ("retention" finds People retention). `path` follows the section's path.
+ */
+export const INNER_VIEWS: { view: View; label: string; path: string; keywords: string }[] = [
+  { view: 'people', label: 'People retention', path: '/people/retention', keywords: 'returning come back lifecycle cohort day 1 day 7' },
+  { view: 'content', label: 'Content paths', path: '/content/paths', keywords: 'journey sequence next page entry exit' },
+  { view: 'subscriptions', label: 'Subscription cohorts', path: '/subscriptions', keywords: 'retention churn signup month trial' },
+];
 
 /** The path of a section. */
 export const sectionPath = (siteId: string, v: View) => `/site/${siteId}${v === 'overview' ? '' : v === 'asa' ? '/ads/asa' : `/${v}`}`;

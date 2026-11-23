@@ -444,8 +444,8 @@ interface LegacyKey {
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
 /** "1 change, 0 better, 0 worse", plus what is still measuring or inconclusive. */
-function verdictLine(a: ActorRow | undefined) {
-  if (!a) return 'No changes on this site in 90 days';
+function verdictLine(a: ActorRow | undefined, siteName: string) {
+  if (!a) return `No changes on ${siteName} in 90 days`;
   const extra = [a.inconclusive ? `${a.inconclusive} inconclusive` : null, a.measuring ? `${a.measuring} measuring` : null].filter(Boolean);
   return `${plural(a.changes, 'change')}, ${a.better} better, ${a.worse} worse${extra.length ? `, ${extra.join(', ')}` : ''}`;
 }
@@ -463,7 +463,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 function AgentRow({ name, k, actor, site, siteName, onRevoke }: { name: string; k: ApiKey | null; actor: ActorRow | undefined; site: Site; siteName: (id: string) => string; onRevoke: () => void }) {
   const [more, setMore] = useState(false);
   const reach = !k ? null : !k.sites ? 'All sites' : k.sites.map(siteName).join(', ');
-  const verdict = verdictLine(actor);
+  const verdict = verdictLine(actor, site.name);
   return (
     <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">

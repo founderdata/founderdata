@@ -311,7 +311,7 @@ const publicSite = (s: Site) => ({
 app.get('/api/sites', async (c) => {
   const now = Date.now();
   // One round trip: the batch and the two summaries run at the same time.
-  const [[sites, stats, subs, meta, spent, newest], usage, paid] = await Promise.all([
+  const [[sites, stats, subs, meta, spent, newest, asaRows], usage, paid] = await Promise.all([
     c.env.DB.batch([
       c.env.DB.prepare('SELECT * FROM sites ORDER BY created_at'),
       c.env.DB.prepare(
@@ -328,6 +328,9 @@ app.get('/api/sites', async (c) => {
       c.env.DB.prepare('SELECT st.id AS site_id FROM sites st WHERE EXISTS (SELECT 1 FROM ad_spend a WHERE a.site_id = st.id)'),
       // The newest session per site, a seek on sessions_site_time: Settings tells a quiet site from one that never had a visit.
       c.env.DB.prepare('SELECT st.id AS site_id, (SELECT MAX(started_at) FROM sessions WHERE site_id = st.id) AS last FROM sites st'),
+      // Whether Apple Search Ads numbers were ever imported (asa_daily, one seek): the section shows them even when the
+      // ASA_* secrets are gone, instead of reading "not set up" over data.
+      c.env.DB.prepare('SELECT 1 AS x FROM asa_daily LIMIT 1'),
     ]),
     usageSummary(c.env.DB, now),
     sitesWithPayments(c.env.DB),
@@ -335,7 +338,7 @@ app.get('/api/sites', async (c) => {
   const withSubs = new Set((subs.results as { site_id: string }[]).map((r) => r.site_id));
   const withMeta = new Set((meta.results as { site_id: string }[]).map((r) => r.site_id));
   const withSpend = new Set((spent.results as { site_id: string }[]).map((r) => r.site_id));
-  const asa = !!pro?.asaConfigured?.(c.env);
+  const asa = !!pro?.asaConfigured?.(c.env) || asaRows.results.length > 0;
   const by = new Map((stats.results as any[]).map((r) => [r.site_id, r]));
   const lastSession = new Map((newest.results as { site_id: string; last: number | null }[]).map((r) => [r.site_id, r.last]));
   return c.json(
@@ -349,7 +352,7 @@ app.get('/api/sites', async (c) => {
       has_subscriptions: withSubs.has(s.id),
       // The site names a Meta ad account (meta_settings); without one the Meta ads section is muted.
       has_meta: withMeta.has(s.id),
-      // An app on a deployment with the ASA_* secrets; without them the Apple Search Ads section is muted. No I/O.
+      // An app on a deployment with the ASA_* secrets or with imported Apple Search Ads days; with neither, the Apple Search Ads section is muted.
       has_asa: !!s.app_bundle_id && asa,
       // Spend sent through POST /api/v1/spend or a CSV; with Meta or Apple Search Ads, the Paid overview is not muted.
       has_spend: withSpend.has(s.id),

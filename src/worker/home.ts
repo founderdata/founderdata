@@ -334,17 +334,23 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   // The platform tiles' visits: visitor ids belong to one site, so per-site distinct counts add up across sites.
   const productOnly = new Set(sites.filter((s) => s.product_type === 'extension' || s.product_type === 'newsletter').map((s) => s.id));
   const byPlatform = new Map<string, { cur: number; platform: string; visitors: number; sessions: number; bounces: number; duration: number }>();
+  // A site without a bundle id is a website: its row counts every visitor, so the Web tile does too. A few visits of
+  // such a site can carry an app hostname (sent before the bundle id was removed); the tiles add up to the rows only
+  // when those stay with the site (UX round 3, M1).
+  const hasApp = new Set(sites.filter((s) => s.app_bundle_id).map((s) => s.id));
   for (const r of rowsOf('kpi')) {
     if (productOnly.has(r.site_id)) continue;
+    const whole = !hasApp.has(r.site_id);
     for (const [platform, p] of [['web', 'web'], ['ios', 'app']] as const) {
-      const sessions = Number(r[`${p}_sessions`] ?? 0);
+      if (whole && platform === 'ios') continue;
+      const sessions = Number(whole ? r.sessions : (r[`${p}_sessions`] ?? 0));
       if (!sessions) continue;
       const key = `${r.cur}|${platform}`;
       const e = byPlatform.get(key) ?? { cur: r.cur, platform, visitors: 0, sessions: 0, bounces: 0, duration: 0 };
-      e.visitors += Number(r[`${p}_visitors`] ?? 0);
+      e.visitors += Number(whole ? r.visitors : (r[`${p}_visitors`] ?? 0));
       e.sessions += sessions;
-      e.bounces += Number(r[`${p}_bounces`] ?? 0);
-      e.duration += Number(r[`${p}_duration`] ?? 0);
+      e.bounces += Number(whole ? r.bounces : (r[`${p}_bounces`] ?? 0));
+      e.duration += whole ? Number(r.avg_duration ?? 0) * sessions : Number(r[`${p}_duration`] ?? 0);
       byPlatform.set(key, e);
     }
   }
@@ -356,7 +362,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     k.sessions = r.sessions;
     k.bounceRate = r.sessions ? r.bounces / r.sessions : 0;
     k.avgDuration = Math.round(r.avg_duration ?? 0);
-    if (r.cur) appVisitors.set(r.site_id, r.app_visitors);
+    if (r.cur && hasApp.has(r.site_id)) appVisitors.set(r.site_id, r.app_visitors);
   }
 
   // Per bucket of both periods (index 0 the comparison period, 1 the period): visitors, revenue, customers, trials.

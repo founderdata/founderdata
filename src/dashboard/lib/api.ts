@@ -132,7 +132,7 @@ export interface Site {
   has_subscriptions?: boolean;
   /** The site names a Meta ad account; without one the Meta ads section is muted. */
   has_meta?: boolean;
-  /** GET /api/sites only: an app on a deployment with the ASA_* secrets; without them the Apple Search Ads section is muted. */
+  /** GET /api/sites only: an app on a deployment with the ASA_* secrets or imported Apple Search Ads days; with neither, the Apple Search Ads section is muted. */
   has_asa?: boolean;
   /** GET /api/sites only: spend sent from another channel (POST /api/v1/spend or a CSV). With Meta or Apple Search Ads, the Paid overview is not muted. */
   has_spend?: boolean;
