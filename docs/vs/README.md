@@ -6,6 +6,7 @@ lists what FounderData does not do, and links the import path if you move.
 | If you use | Read |
 | --- | --- |
 | DataFast | [FounderData vs DataFast](datafast.md) |
+| Google Analytics 4 | [FounderData vs Google Analytics](google-analytics.md) |
 | Plausible, and a short note on Fathom, Umami and PostHog | [FounderData vs Plausible](plausible.md) |
 | OpenSEO | [FounderData vs OpenSEO](openseo.md) |
 | Astro or Appfigures for App Store keywords | [FounderData vs Astro](astro.md) |
