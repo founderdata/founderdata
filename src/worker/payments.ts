@@ -3,7 +3,7 @@ import { propsJson } from './lib/props';
 import type { AppEnv, Site } from './env';
 import { convertPayments } from './fx';
 import { writeSiteOf } from './keys';
-import { resolveRange } from './lib/time';
+import { hasCalendarDay, resolveRange } from './lib/time';
 import { announce, pusherOf, type Pusher } from './notify';
 import { currencyDecimals } from '../shared/currency';
 
@@ -415,6 +415,8 @@ export async function siteFromApiKey(c: Context<AppEnv>): Promise<Site | null> {
  * Sending a transaction_id again stores nothing new. A refund or an income row sent again with another amount is
  * corrected to it; a payment sent again with another amount, or as another kind, gets 409 (delete it first).
  */
+const DAY_MS = 86_400_000;
+
 /** ISO 4217 codes the runtime knows (Intl), or null where it cannot list them. */
 const ISO_CURRENCIES: Set<string> | null = (() => {
   try {
@@ -429,22 +431,30 @@ const ISO_CURRENCIES: Set<string> | null = (() => {
  * refunded (a refund is a positive amount with "refunded": true), a currency that is not an ISO 4217 code, and a
  * timestamp that is not an ISO 8601 time. Exported for tests.
  */
-export function paymentFieldError(b: Record<string, unknown>): string | null {
+export function paymentFieldError(b: Record<string, unknown>, now = Date.now()): string | null {
   if (!Number.isFinite(b.amount)) return 'amount is a number, such as 29.99';
   if ((b.amount as number) < 0 && b.refunded !== true) {
     return 'amount is negative. Send a refund as the positive amount refunded, with "refunded": true and the transaction_id of the payment';
   }
   if (b.currency !== undefined && b.currency !== null && b.currency !== '') {
     const cc = typeof b.currency === 'string' ? b.currency.trim().toUpperCase() : '';
-    if (!/^[A-Z]{3}$/.test(cc) || (ISO_CURRENCIES && !ISO_CURRENCIES.has(cc))) {
+    if (!isCurrencyCode(cc)) {
       return `currency ${typeof b.currency === 'string' ? b.currency.slice(0, 20) : String(b.currency)} is not an ISO 4217 code, such as USD or EUR. Leave it out for the site's currency`;
     }
   }
-  if (b.timestamp !== undefined && b.timestamp !== null && (typeof b.timestamp !== 'string' || !Number.isFinite(Date.parse(b.timestamp)))) {
-    return 'timestamp is an ISO 8601 time, such as 2026-11-20T14:30:00Z. Leave it out for now';
+  if (b.timestamp !== undefined && b.timestamp !== null) {
+    if (typeof b.timestamp !== 'string' || !Number.isFinite(Date.parse(b.timestamp))) {
+      return 'timestamp is an ISO 8601 time, such as 2026-11-20T14:30:00Z. Leave it out for now';
+    }
+    if (!hasCalendarDay(b.timestamp)) return `timestamp ${b.timestamp.trim().slice(0, 40)} has a day that is not in the calendar`;
+    // A payment dated later than tomorrow sits in no range until then, and a range that reaches it is refused as future.
+    if (Date.parse(b.timestamp) > now + DAY_MS) return 'timestamp is more than one day ahead of now. Send the time the payment was made';
   }
   return null;
 }
+
+/** An ISO 4217 code the runtime knows (any three capitals where it cannot list them): for payments and ad spend. */
+export const isCurrencyCode = (cc: string) => /^[A-Z]{3}$/.test(cc) && (!ISO_CURRENCIES || ISO_CURRENCIES.has(cc));
 
 export async function handlePaymentApi(c: Context<AppEnv>) {
   const auth = await writeSiteOf(c, 'payments:write');

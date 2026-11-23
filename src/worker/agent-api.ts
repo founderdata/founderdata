@@ -28,7 +28,7 @@ import { ALL_SITES, allSitesOf, cacheKey, cached, rangeOut, readKeyAnySite, read
 import { CUSTOMER_KINDS, FILTER_KEYS, funnel, nativeBreakdown, customers, type CustomerKind, makeCtx, pageOf, PROP_FILTER, type BreakdownRow, type Ctx, type FunnelStep } from './stats';
 import { isDay } from './mcp-kit';
 import { dataLocation } from './location';
-import { canRead, LEGACY_SCOPES, SCOPE_TEXT, type Scope } from './keys';
+import { canRead, LEGACY_SCOPES, noKeyText, SCOPE_TEXT, type Scope } from './keys';
 import { compactSources, siteTrust, trustForKey, type SiteTrust } from './sources';
 import { vitalsRoute, withPageScroll } from './vitals';
 import { proHooks } from './pro-hooks';
@@ -58,7 +58,7 @@ export class Refused extends Error {
  * (index.ts registers it). `custom` comes with from and to.
  */
 export async function checkPeriod(c: Context<AppEnv>, next: Next) {
-  const error = queryError(new URL(c.req.url));
+  const error = queryError(new URL(c.req.url), Date.now(), c.req.method);
   if (error) return c.json({ error }, 400);
   await next();
 }
@@ -70,28 +70,38 @@ const FILTER_LIST = `${FILTER_KEYS.join(', ')} and prop:<name>`;
 const latestDay = (now = Date.now()) => new Date(now + 14 * 3_600_000).toISOString().slice(0, 10);
 
 /**
+ * What is wrong with a range's days, or null: a day that is not YYYY-MM-DD or not in the calendar, from after to, from
+ * in the future, and (with `needsFrom`) to without from. `to` alone ended up as today's range, because a range starts at
+ * `from`. Exported for POST /api/v1/query, which takes the days in its body.
+ */
+export function rangeError(from: string | undefined, to: string | undefined, now = Date.now(), needsFrom = true): string | null {
+  for (const [k, v] of [['from', from], ['to', to]] as const) {
+    if (v === undefined || v === '') continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return `${k} is a day as YYYY-MM-DD, such as 2026-11-01`;
+    if (!isDay(v)) return `${k} ${v} is not a day in the calendar`;
+  }
+  if (from && to && from > to) return `from ${from} is after to ${to}. Send the earlier day as from`;
+  if (from && from > latestDay(now)) return `from ${from} is in the future. The newest day with data is today in the site's timezone`;
+  if (to && !from && needsFrom) return `to needs from. Send from as YYYY-MM-DD too, or a period instead of to`;
+  return null;
+}
+
+/**
  * What is wrong with a read route's range and paging parameters, or null. The routes read them leniently (a bad day
  * became the default range, an unknown filter was dropped), so an answer looked right for a question nobody asked:
  * period outside the list, a day that is not in the calendar, from after to, from in the future, filters that are not
  * a JSON object of known keys with text values, granularity, limit or offset that is not a whole number, and tz that is
  * not a timezone. Exported for the CSV export, which takes the same parameters.
  */
-export function queryError(url: URL, now = Date.now()): string | null {
+export function queryError(url: URL, now = Date.now(), method = 'GET'): string | null {
   const q = url.searchParams;
   const p = q.get('period');
   if (p !== null && !(PERIODS as readonly string[]).includes(p)) {
     return `period is one of ${PERIODS.filter((x) => x !== 'custom').join(', ')}, or send from and to as YYYY-MM-DD`;
   }
-  for (const k of ['from', 'to']) {
-    const v = q.get(k);
-    if (!v) continue;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return `${k} is a day as YYYY-MM-DD, such as 2026-11-01`;
-    if (!isDay(v)) return `${k} ${v} is not a day in the calendar`;
-  }
-  const from = q.get('from');
-  const to = q.get('to');
-  if (from && to && from > to) return `from ${from} is after to ${to}. Send the earlier day as from`;
-  if (from && from > latestDay(now)) return `from ${from} is in the future. The newest day with data is today in the site's timezone`;
+  // A read takes a range, so to without from is refused. DELETE /api/v1/spend takes to alone: every day up to it.
+  const range = rangeError(q.get('from') || undefined, q.get('to') || undefined, now, method === 'GET' || method === 'HEAD');
+  if (range) return range;
   const filters = q.get('filters');
   if (filters) {
     let obj: unknown;
@@ -366,7 +376,19 @@ async function definitions(c: Context<AppEnv>) {
   const tok = tokenOf(c);
   const showRevenue = !!tok.show_revenue;
   const head = { show_revenue: showRevenue, scopes: scopesOf(tok), data_location: dataLocation(c.env) };
-  const tail = { definitions: { ...DEFINITIONS, ...partDefinitions() }, docs: 'https://github.com/founderdata/founderdata/blob/main/docs/API.md' };
+  const all: Record<string, string> = { ...DEFINITIONS, ...partDefinitions() };
+  // ?topic=revenue,attribution answers those definitions and the list of topics: every definition is about 28,000
+  // characters, which an agent that needs one number's rule pays in every session that starts here.
+  const asked = (c.req.query('topic') ?? '').split(',').map((t) => t.trim()).filter(Boolean);
+  const unknown = asked.filter((t) => !(t in all));
+  if (unknown.length) {
+    return c.json({ error: `topic ${unknown.join(', ')} is not a definition. Topics: ${Object.keys(all).join(', ')}` }, 400);
+  }
+  const tail = {
+    definitions: asked.length ? Object.fromEntries(asked.map((t) => [t, all[t]])) : all,
+    ...(asked.length ? { topics: Object.keys(all) } : {}),
+    docs: 'https://github.com/founderdata/founderdata/blob/main/docs/API.md',
+  };
   const many = allSitesOf(c);
   if (many) {
     const trust = await siteTrust(c.env, many);
@@ -432,7 +454,7 @@ export function captureSwitches(s: Site, origin: string) {
  */
 async function whoami(c: Context<AppEnv>) {
   const tok = await readKeyOf(c);
-  if (!tok) return c.json({ error: 'Send an API key: Authorization: Bearer fdk_... (Settings, Agents). This one is unknown, expired or revoked.' }, 401);
+  if (!tok) return c.json({ error: noKeyText(c, 'an API key') }, 401);
   const scoped = tok.scopes !== undefined;
   const scopes: string[] = tok.scopes ?? (tok.show_revenue ? LEGACY_SCOPES.readKeyWithRevenue : LEGACY_SCOPES.readKey);
   // null: every site. A read key (rtr_) for one site covers its site_id.

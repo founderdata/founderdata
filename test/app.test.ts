@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { resolveAdsToken } from '../src/worker/adservices';
 import { canonicalId } from '../src/worker/appstore';
-import { clampTs, screenPath } from '../src/worker/app';
+import { batchError, clampTs, screenPath } from '../src/worker/app';
 import { setTrustedRootForTests } from '../src/worker/lib/apple-jws';
 import { makeChain, signJws, type TestChain } from './helpers/apple-chain';
 import { startWorker, type TestWorker } from './helpers/worker';
@@ -85,6 +85,24 @@ describe('POST /api/app/events: validation', () => {
     expect((await batch(uid(), [{ t: 'ping', sid: uid() }], ctx({ bundle_id: 'com.other.app' }))).status).toBe(403);
     const big = await batch(uid(), [{ t: 'goal', sid: uid(), n: 'x', p: { pad: 'x'.repeat(70_000) } }]);
     expect(big.status).toBe(413);
+  });
+  it('names the fault of a refused batch, and answers GET with 405', async () => {
+    const ok = { w: 'site-0001', vid: 'install-0001', events: [{ t: 'ping' }] };
+    expect(batchError(null)).toMatch(/^The body is a JSON object/);
+    expect(batchError({ ...ok, w: 'x' })).toMatch(/^w is the site id/);
+    expect(batchError({ ...ok, vid: undefined })).toMatch(/^vid is the install id/);
+    expect(batchError({ ...ok, events: {} })).toMatch(/^events is a list/);
+    expect(batchError({ ...ok, events: [] })).toMatch(/^events is empty/);
+    expect(batchError({ ...ok, events: Array.from({ length: 51 }, () => ({})) })).toMatch(/^events has 51 events, more than 50/);
+    expect(batchError(ok)).toBeNull();
+    const noCtx = await post({ w: site.id, vid: uid(), events: [{ t: 'ping', sid: uid() }] });
+    expect(noCtx.status).toBe(403);
+    expect(((await noCtx.json()) as any).error).toMatch(/^ctx\.bundle_id is missing/);
+    for (const path of ['/api/app/events', '/api/event']) {
+      const res = await w.fetch(path);
+      expect(res.status, path).toBe(405);
+      expect(res.headers.get('allow'), path).toBe('POST');
+    }
   });
   it('refuses app events for a site without a bundle id', async () => {
     const plain = await w.createSite();

@@ -595,6 +595,22 @@ export async function dataStarts(db: D1Database, sites: Site[]): Promise<Map<str
 }
 
 /**
+ * The sites as `period=all` reads them: `created_at` moved back to the first visit, imported day, payment or App Store
+ * day when one is older than the site, such as history imported from another tool or payments sent with their own
+ * dates. resolveRange starts `all` at `created_at`, so `all` held less than `12m` on such a site. The copy lives for
+ * one request; nothing is stored. One read (dataStarts) for all the sites.
+ */
+export async function withDataStart<T extends Site>(db: D1Database, sites: T[]): Promise<T[]> {
+  if (!sites.length) return sites;
+  const starts = await dataStarts(db, sites);
+  return sites.map((s) => {
+    const d = starts.get(s.id);
+    const first = minOf(d?.visitors, d?.revenue);
+    return first !== null && first < s.created_at ? { ...s, created_at: first } : s;
+  });
+}
+
+/**
  * Why there is no "period before" to compare with, or null when there is one: the data starts after the period before
  * began, so its zeros mean "not tracked yet", not "nothing happened". `start` is ms, or null when there is no data at
  * all: then both periods are 0 and compare as they are.

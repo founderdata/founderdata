@@ -318,6 +318,10 @@ and what to write back:
 the twelve skills, so every client that shows MCP prompts has them. A core server answers an empty list. In Claude Code they are slash commands such as
 `/mcp__founderdata__founderdata-weekly-review`. Each prompt takes an optional `site` argument.
 
+`prompts/list` leaves out a skill that needs a tool the key's `tools/list` leaves out. A key with `read` only does not
+see `founderdata-run-plan`, which writes the plan, `founderdata-log-a-change`, which needs `add_note`, or
+`founderdata-flag-mail`, which needs `mail`. `prompts/get` still answers them by name.
+
 To have Claude Code or Codex pick a skill without being asked, copy the twelve skill folders from your Pro checkout into
 `~/.claude/skills`, or into the skills folder of another agent that reads `SKILL.md` files. The Pro repository also has
 the script that rebuilds the MCP prompts after you edit a `SKILL.md`.
@@ -390,6 +394,11 @@ every site the key covers, each row with its `site_id`. Ranged tools
 take `period`, one of `today`, `yesterday`, `24h`, `48h`, `7d`, `30d`, `90d`, `12m`, `thisquarter`, `lastquarter` and
 `all`. Or they take `from` and `to` as `YYYY-MM-DD` in the site's timezone, both days included. `filters` is an
 object such as `{"country": "DE"}`; `get_definitions` lists its keys under `definitions.filters`.
+`to` without `from` is refused.
+
+An argument the tool refuses reads like a refusal from its route: the tool, `failed (400)`, what is wrong, then what to
+do. For example: `get_overview failed (400): from 2026-02-30 is not a day in the calendar. Fix the argument named above
+and call again.`
 
 `tools/list` lists the tools the key's scopes can run. A key with `read` only gets the read tools, without `mail`,
 `add_note` or the plan's writes, and a key without `read:revenue` also goes without `get_customers`,
@@ -402,7 +411,7 @@ tool, because it can write notes with the site API key ([Older setup](#older-set
 | `whoami` | Core | `/api/v1/whoami` | The key: name, scopes and what each allows, the sites it covers with their names, the expiry, and the deployed version. With `read`, each site's `tracking_since` and `sources`: the status of each integration, and the failing or stale ones with `last_error`. In Pro, `switches` says whether recordings, errors, click maps and surveys are on, with the Settings link for each. Works for every key. The server tells agents to call it first. |
 | `query` | Pro | `POST /api/v1/query` | Metrics by up to 2 dimensions, a day, week or month bucket and the site, for one site or every site the key covers. See [The query tool](#the-query-tool-pro). |
 | `dashboards` | Pro | `/api/v1/dashboards` | Custom dashboards, with an `action`: list, get, create, update and delete. Each widget is a `query` call saved with a view, and the dashboard runs it when the page opens. Reads need `read`, changes `dashboards:write`. Takes no `site`. See [Custom dashboards](#custom-dashboards-pro). |
-| `get_definitions` | Core | `/api/v1/definitions` | How each number is computed (also ROAS, CPA, MER, blended CAC, payback, hook rate, Search Console position, mention rate, the verdict rule, attribution coverage), the currency and the timezone, plus the site's `tracking_since` and `sources` in full. Without `site`, every site in short form. |
+| `get_definitions` | Core | `/api/v1/definitions` | How each number is computed (also ROAS, CPA, MER, blended CAC, payback, hook rate, Search Console position, mention rate, the verdict rule, attribution coverage), the currency and the timezone, plus the site's `tracking_since` and `sources` in full. Without `site`, every site in short form. `topic` (`money,revenue`) answers only those definitions and `topics`, the list of names; all of them come to about 28,000 characters. |
 | `get_overview` | Core | `/api/v1/stats/overview`; `/api/v1/actions` with `view` `actions` | Visitors, revenue, new customers and conversion rate, against the period before. `previous` is `null`, or a money field in it is, when the data started after the period before began; `previous_reason` says why. `view: "actions"` (Pro): the site's next actions. |
 | `get_breakdown` | Core | `/api/v1/stats/breakdown` | One panel by `dim`: sources, campaigns, ad click networks (`click_network`), countries, devices, languages, pages, goals, `heard_about` (what visitors answered to "How did you hear about us?", empty until the site asks), and in Pro `x_post` (your X posts with visitors, customers, revenue and the exact or probable split of visits, customers and revenue; a probable match is a guess, not proof). `model: "first"` credits each visitor's first visit on channel, source, campaign, referrer_domain and entry_page; `last` is the default. |
 | `get_timeseries` | Core | `/api/v1/stats/timeseries` | The chart per hour, day, week or month. |
@@ -785,16 +794,18 @@ and "signed up" join with "and".
 
 ### The tool budget
 
-A client loads `tools/list` into every turn, so the budget is its size: at most 60,000 characters without the output
-schemas, about 15,000 tokens. A test in the Pro repository fails above it. The count is a guide, 39 at most: a new report
+A client loads `tools/list` into every turn, so the budget is its size: at most 60,000 characters of the `tools/list`
+answer as JSON, with each tool's name, title, description, input schema and annotations, and without the output
+schemas. That is about 15,000 tokens. A test in the Pro repository fails above it. The count is a guide, 39 at most: a new report
 becomes a view or an argument of a tool first. Mail is one tool with sixteen actions for that reason, and so is
 `dashboards`. `get_people` is one tool for the People list and one person's story, and `get_recordings` one tool with a
 view for the patterns, the list and one recording. The plan's five tools moved the cap
 from 53,000: a plan is written in small steps, and one tool per step keeps each call short. `dashboards` added 1,500.
 Round 7 added views and arguments, not tools, and cut field lists that the output schemas and `get_definitions` already
 carry. After its critique fixes `tools/list` was 59,571 characters without the output schemas. Release 1.5 adds Today's
-`flag_thread`, `save_draft` and `waiting` to `mail`: 59,866 characters, under a target of 59,900 that the test pins. With
-the output schemas it is 110,426 characters. A client that loads the output schemas into every turn pays the larger
+`flag_thread`, `save_draft` and `waiting` to `mail`: 59,866 characters, under a target of 59,900 that the test pins.
+UX round 2 added `topic` to `get_definitions` and cut its description to pay for it: 59,890 characters. With
+the output schemas it is about 110,500 characters. A client that loads the output schemas into every turn pays the larger
 number.
 
 Round 6 folded six tools into views. The old names answer one more release with an error that names the new call:
@@ -845,7 +856,8 @@ require only what every answer has, for every key: a key without revenue gets no
 changes shape (`get_seo` views, `get_aso` reviews, each `get_app_funnel` report), and again with a key without revenue
 and on a site with no data.
 
-Each tool answer is JSON, both as text and as `structuredContent`. An answer over 60,000 characters loses rows from
+Each tool answer is JSON, both as text and as `structuredContent`, so a client that keeps both holds the data twice.
+The 60,000 characters below count the text once. An answer over 60,000 characters loses rows from
 its longest lists until it fits. A `trimmed` field then says what was cut and how to get the rest, usually a smaller
 `limit`, a shorter range or the next `offset`. A paged answer that was cut points its `next_offset` at the first row
 it left out: `get_customers` with `limit: 162` that keeps 81 rows answers `next_offset: 81`, so following

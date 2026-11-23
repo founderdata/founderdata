@@ -31,7 +31,7 @@ export const SCOPE_TEXT: Record<Scope, string> = {
   'payments:write': 'send and delete payments, goals and erasures',
   'seo:write': 'push the SEO snapshot (Search Console rows and meta) and AI answer checks you ran yourself',
   'aso:write': 'change ASO keywords, countries and competitors, and push ASO snapshots and reviews',
-  'research:write': 'add entries to the research log (findings, decisions, data bought) and track keywords',
+  'research:write': 'add entries to the research log (findings, decisions, data bought), write the site\'s plan and its sessions, and track keywords',
   'spend:write': 'send ad spend from channels without an import (Google Ads, TikTok, a newsletter), as rows or a CSV. It records spend and costs nothing',
   'spend:ai': 'add prompts and competitors to the AI visibility runner. Each prompt is billed on every engine the owner turned on: 3 checks on its first day, then one every 2 to 7 days (daily if the owner chose that)',
   'spend:seo': "spend the owner's DataForSEO money on keyword research, up to the site's monthly cap",
@@ -101,6 +101,22 @@ const keyCache = new Map<string, { key: ApiKey | null; at: number }>();
 const counted = new WeakSet<Request>();
 
 /** The fdk_ secret in `Authorization: Bearer`, or null. */
+/**
+ * The 401 text for a request without a usable key: the header is missing, holds no FounderData key (a typo, another
+ * service's token, no "Bearer"), or names a key this deployment does not have (unknown, expired or revoked). One text
+ * for all three sent people looking for a revoked key when the header was wrong. `need` names what the route takes.
+ */
+export function noKeyText(c: Context<AppEnv>, need = 'an API key with the read scope'): string {
+  const h = c.req.header('authorization')?.trim() ?? '';
+  if (!h) return `Send ${need}: Authorization: Bearer fdk_... (Settings, Agents)`;
+  if (!/^Bearer\s+(fdk_[a-z0-9]{16,64}|rtr?_[\w-]{8,})$/i.test(h)) {
+    return `The Authorization header holds no FounderData key. Send ${need} as Authorization: Bearer fdk_... (Settings, Agents)`;
+  }
+  // The site API key writes payments, goals and notes only.
+  if (/^Bearer\s+rt_/i.test(h)) return `The site API key (rt_...) can't do this. Send ${need}: Authorization: Bearer fdk_... (Settings, Agents)`;
+  return 'This API key does not exist, expired or was revoked. Create a new one in Settings, Agents.';
+}
+
 export function bearerSecret(c: Context<AppEnv>): string | null {
   const m = /^Bearer\s+(fdk_[a-z0-9]{16,64})$/i.exec(c.req.header('authorization')?.trim() ?? '');
   return m ? m[1] : null;
@@ -203,7 +219,7 @@ const WRITE_TEXT: Record<WriteScope, string> = {
   'payments:write': 'send payments, goals or erasures',
   'seo:write': 'push the SEO snapshot',
   'aso:write': 'change ASO settings or push ASO data',
-  'research:write': 'add to the research log or track keywords',
+  'research:write': 'write the research log or the plan, or track keywords',
   'spend:write': 'send ad spend',
   'spend:ai': 'add AI visibility prompts, which cost money on every enabled engine',
   'spend:seo': "spend DataForSEO money on keyword research",

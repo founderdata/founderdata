@@ -4,7 +4,7 @@ import type { AppEnv, Site } from './env';
 import { addDays, pagePath, queriesForPage, type GscPageQuery } from '../shared/seo-insights';
 import { convertPayments } from './fx';
 import { randomId } from './lib/crypto';
-import { previousRange, resolveRange, tzOffset, type Granularity } from './lib/time';
+import { hasCalendarDay, previousRange, resolveRange, tzOffset, type Granularity } from './lib/time';
 import { writeSiteOf } from './keys';
 import { currencyDecimals } from './payments';
 import { allSitesOf, cacheKey, cached, SHARE_TTL, tokenOf } from './share';
@@ -163,6 +163,7 @@ function readNote(
   if (!text) return { error: 'text is required' };
   if (text.length > NOTE_MAX) return { error: `A note has at most ${NOTE_MAX} characters` };
   const raw = b?.ts ?? b?.timestamp;
+  if (typeof raw === 'string' && !hasCalendarDay(raw)) return { error: `timestamp ${raw.trim().slice(0, 40)} has a day that is not in the calendar` };
   const ts = raw === undefined || raw === null || raw === '' ? now : parseTs(raw);
   if (ts === null) return { error: 'timestamp must be an ISO 8601 time or milliseconds' };
   // Ten years back to one day ahead: anything outside is a typo.
@@ -193,6 +194,7 @@ function readNote(
   // An outage marks a gap from its time to ends_at. It has no metric and no verdict.
   if (annotation.change_kind === 'outage') {
     if (given('metric') || given('window_days')) return { error: 'An outage has no verdict, so it takes no metric or window_days' };
+    if (typeof b?.ends_at === 'string' && !hasCalendarDay(b.ends_at)) return { error: `ends_at ${b.ends_at.trim().slice(0, 40)} has a day that is not in the calendar` };
     const end = given('ends_at') ? parseTs(b!.ends_at) : null;
     if (end === null) return { error: 'ends_at is required for kind outage: when the gap ended, as ISO 8601 or milliseconds' };
     if (end <= ts) return { error: 'ends_at must be after the timestamp' };

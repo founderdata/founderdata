@@ -46,7 +46,7 @@ import { attributionCoverage, breakdown, customers, funnel, makeCtx, overview, p
 import { erasePerson, eraseVisitor } from './erase';
 import { exportBreakdown, exportTable } from './export';
 import { refreshTrackingSince } from './sources';
-import { readKeyAnySite, registerShareRoutes } from './share';
+import { readKeyAnySite, registerShareRoutes, siteForRead } from './share';
 import { checkPeriod, registerAgentRoutes } from './agent-api';
 import { namesFile, wrongMethod } from './http-errors';
 import { keyOrLogin, registerKeyRoutes } from './keys';
@@ -133,6 +133,9 @@ app.use('/api/v1/*', (c, next) => wrongMethod(app, c, next));
 // whole number answer 400 on every /api/v1 route (agent-api.ts checkPeriod and queryError).
 app.use('/api/v1/*', checkPeriod);
 app.use('/api/event', cors({ origin: '*', allowMethods: ['POST', 'OPTIONS'], maxAge: 86400 }));
+// GET /api/event and GET /api/app/events answer 405 with Allow: POST, as /api/v1 does, instead of 404.
+app.use('/api/event', (c, next) => wrongMethod(app, c, next));
+app.use('/api/app/events', (c, next) => wrongMethod(app, c, next));
 app.post('/api/event', handleEvent);
 // An app batch for a site without a bundle id gets a 403 (app.ts). Note it, at most every 10 minutes, so the
 // dashboard can show a banner. Hono keeps the body the handler read.
@@ -244,7 +247,7 @@ app.use('/api/mail-admin/*', requireAuth, sameOriginWrites);
 const loadSite = async (c: Context<AppEnv>, next: Next) => {
   const site = await c.env.DB.prepare('SELECT * FROM sites WHERE id = ?').bind(c.req.param('id')).first<Site>();
   if (!site) return c.json({ error: 'site not found' }, 404);
-  c.set('site', site);
+  c.set('site', await siteForRead(c, site));
   await next();
 };
 // A site's overview, the first call of a site's dashboard: start the reads that need only the site id together with
@@ -269,6 +272,10 @@ const overviewPrefetch = async (c: Context<AppEnv>, next: Next) => {
 app.use('/api/sites/:id/overview', overviewPrefetch);
 app.use('/api/sites/:id', loadSite);
 app.use('/api/sites/:id/*', loadSite);
+// The owner's read routes take the range, filters and paging of /api/v1 and answer the same 400s (agent-api.ts
+// queryError): a script on the owner's login got a wrong 200 for a day not in the calendar or unknown filters. The
+// dashboard sends only valid ones.
+app.use('/api/sites/:id/*', async (c, next) => (c.req.method === 'GET' || c.req.method === 'HEAD' ? checkPeriod(c, next) : next()));
 
 // /api/home and the overview convert in their own first round trip instead (home.ts opts.convert, overviewPrefetch).
 

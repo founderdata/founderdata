@@ -86,8 +86,9 @@ export const MAX_CHARS = 60_000;
 
 const INSTRUCTIONS_HEAD =
   'FounderData is web and iOS app analytics with revenue attribution for one site (or every site, with an all-sites key). ' +
-  'Call whoami to see what this key may do and which sites it covers, then get_definitions: it gives the site currency, ' +
-  'currency_decimals and timezone, and how each number is computed. ' +
+  'Call whoami to see what this key may do and which sites it covers. get_definitions gives the site currency, ' +
+  'currency_decimals and timezone, and how a number is computed: pass topic (money, revenue, attribution, ...) for the ' +
+  'numbers you read, since all of them come to about 28,000 characters. ' +
   'Money is always an integer in minor units of the currency the answer names: 2999 with USD is $29.99. ' +
   'Rates are fractions from 0 to 1. Ranges are a period (7d, 30d, ...) or from and to as YYYY-MM-DD in the site timezone, both days included. ' +
   'Each answer compares with the period before where the route does. Analytics answers never hold names, emails or user ids. Those fields are always null. ' +
@@ -143,10 +144,10 @@ const coreTools = (pro: Pro | null): Tool[] => [
     name: 'get_definitions',
     title: 'Definitions and site settings',
     description:
-      'How each number is computed (revenue, attribution and its coverage, MRR, churn, ROAS, CPA, hook rate, Search Console position, ' +
-      'AI mention rate, the verdict rule, tracking start), plus the site\'s currency, currency_decimals, timezone and app. One site also ' +
-      'gets tracking_since and sources in full. An all-sites key may leave out site to get every site in short form. Call it first.',
-    inputSchema: schema({}),
+      'How each number is computed (revenue, attribution and its coverage, MRR, churn, ROAS, CPA, hook rate, the verdict rule, ' +
+      'tracking start), plus the site\'s currency, currency_decimals, timezone and app. One site also gets tracking_since and ' +
+      'sources in full; an all-sites key without site gets every site in short form.',
+    inputSchema: schema({ topic: { type: 'string', description: 'Such as money,revenue. Default all.' } }),
     outputSchema: out(
       {
         site_id: nstr,
@@ -165,12 +166,13 @@ const coreTools = (pro: Pro | null): Tool[] => [
         scopes: strs,
         data_location: anyObj,
         definitions: anyObj,
+        topics: strs,
         docs: str,
       },
       ['site_id', 'definitions'],
     ),
     annotations: READ,
-    route: () => ({ path: '/api/v1/definitions' }),
+    route: () => ({ path: '/api/v1/definitions', query: ['topic'] }),
   },
   {
     name: 'get_overview',
@@ -433,7 +435,16 @@ const toolList = (scopes: readonly string[] | null) =>
 // ---------- prompts: the skills in skills/*/SKILL.md (bundled by pro/scripts/sync-skills.mjs into skills.ts)
 
 const PROMPT_ARGS = [{ name: 'site', description: 'Site id to work on. Only a key for more than one site needs it; whoami lists the ids.', required: false }];
-const promptList = () => (proHooks()?.skills ?? []).map(({ name, title, description }) => ({ name, title, description, arguments: PROMPT_ARGS }));
+/**
+ * prompts/list: the skills a key can follow. A skill that needs a tool the key's tools/list leaves out (toolList) is
+ * left out too, the way tools/list leaves out the tool. prompts/get still answers it.
+ */
+const promptList = (scopes: readonly string[] | null) => {
+  const seen = new Set(toolList(scopes).map((t) => t.name));
+  return (proHooks()?.skills ?? [])
+    .filter((s) => (s.needs ?? []).every((t) => seen.has(t)))
+    .map(({ name, title, description }) => ({ name, title, description, arguments: PROMPT_ARGS }));
+};
 
 function getPrompt(name: unknown, args: unknown): Json | null {
   const skill = proHooks()?.skills?.find((s) => s.name === name);
@@ -577,13 +588,15 @@ async function callTool(app: App, c: Context<AppEnv>, tool: Tool, a: Args) {
   }
   // Every argument as its schema states it (mcp-kit.ts checkArgs): types, enums, ranges, lengths and days. from and to
   // are days wherever a tool declares them as days; FounderData Pro's mail tool takes addresses under the same names.
+  // An argument refused here reads like one the route refuses: the tool, 400, the fault, then what to do.
+  const argError = (msg: string) => toolError(`${tool.name} failed (400): ${msg}${/[.!?:]$/.test(msg) ? '' : '.'} Fix the argument named above and call again.`);
   const bad = checkArgs(tool.inputSchema, a);
-  if (bad) return toolError(`${bad}.`.replace(/\.\.$/, '.'));
+  if (bad) return argError(bad);
   let r: ReturnType<Tool['route']>;
   try {
     r = tool.route(a);
   } catch (e) {
-    if (e instanceof ArgError) return toolError(e.message);
+    if (e instanceof ArgError) return argError(e.message);
     throw e;
   }
   let auth = c.req.header('authorization') ?? '';
@@ -733,7 +746,8 @@ async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: bo
       // The list depends on the key's scopes, so it carries no shared cache hint.
       return ok({ tools: toolList(scopes) });
     case 'prompts/list':
-      return ok({ prompts: promptList() }, 'public');
+      // Like tools/list, the list depends on the key's scopes, so it carries no shared cache hint.
+      return ok({ prompts: promptList(scopes) });
     case 'prompts/get': {
       const prompt = getPrompt(params.name, params.arguments);
       if (!prompt) return { status: 200, body: rpcError(id, -32602, `Unknown prompt: ${String(params.name)}. prompts/list names the prompts.`) };

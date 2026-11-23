@@ -151,18 +151,25 @@ export function wants(ch: ChannelRow, kind: AlertKind, siteId: string | null): b
   return !siteId || !sites || sites.includes(siteId);
 }
 
+/**
+ * A webhook URL as the dashboard and the API show it: the host, then •••• and the last 4 characters of a path longer
+ * than 8, such as "hooks.slack.com/••••1234". The path is the secret. The last 4 characters of the whole URL showed
+ * part of the host again for a short path ("localhost:9/••••:9/x"). A URL that does not parse shows nothing.
+ */
+export function maskUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    const path = (u.pathname + u.search).replace(/^\//, '');
+    return `${u.host}/••••${path.length > 8 ? path.slice(-4) : ''}`;
+  } catch {
+    return '••••';
+  }
+}
+
 /** What the dashboard sees: URLs and tokens stay hidden, like the sites' webhook secrets. */
 export function publicChannel(ch: ChannelRow) {
   let target = ch.target;
-  if (ch.kind === 'slack' || ch.kind === 'discord' || ch.kind === 'webhook') {
-    let host = '';
-    try {
-      host = new URL(ch.target).host;
-    } catch {
-      // Stored before validation existed: show nothing of it.
-    }
-    target = `${host}/••••${ch.target.slice(-4)}`;
-  }
+  if (ch.kind === 'slack' || ch.kind === 'discord' || ch.kind === 'webhook') target = maskUrl(ch.target);
   return {
     id: ch.id,
     kind: ch.kind,
