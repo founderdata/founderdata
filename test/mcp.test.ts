@@ -254,7 +254,7 @@ describe('MCP server', () => {
         const res = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, {}, k);
         expect(res.status, String(k)).toBe(401);
         expect(res.headers.get('www-authenticate')).toMatch(/^Bearer/);
-        expect((await res.json<any>()).error.message).toMatch(/rtr_/);
+        expect((await res.json<any>()).error.message).toMatch(/fdk_/);  // the four /api/v1 texts (UX round 3, K N6)
       }
       // A logged-in dashboard cookie is not a key.
       const withCookie = await w.fetch('/mcp', { method: 'POST', json: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
