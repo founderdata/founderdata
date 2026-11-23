@@ -40,7 +40,7 @@ export function GoalsPanel({ totalVisitors, notes, impacts }: { totalVisitors: n
   return (
     <div className="card fd-reveal min-w-0 p-3">
       <div className="flex min-h-[32px] flex-wrap items-center justify-between gap-2 pb-2">
-        <TabRow className="min-w-0 overflow-x-auto [scrollbar-width:none]" activeKey={tab} label="Customers and goals">
+        <TabRow activeKey={tab} label="Customers and goals">
           {TABS.map((t) => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} className={`tab whitespace-nowrap ${tab === t.key ? 'tab-active' : ''}`} onClick={() => setTab(t.key)}>
               {t.label}
@@ -478,7 +478,7 @@ function Journey({ search }: { search: string }) {
         </div>
       )}
       <ScrollX sticky label="Customers">
-      <table className="fd-table w-full text-[13px] sm:min-w-[760px]">
+      <table className="fd-table w-full text-[13px] sm:min-w-[680px]">
         <thead>
           <tr className="text-left text-xs text-stone-400">
             <th className="h-9 pl-2 pr-3 font-medium">Visitor</th>
@@ -569,7 +569,7 @@ function Users({ search }: { search: string }) {
   return (
     <div>
       <ScrollX sticky label="Visitors">
-      <table className="fd-table w-full text-[13px] sm:min-w-[760px]">
+      <table className="fd-table w-full text-[13px] sm:min-w-[680px]">
         <thead>
           <tr className="text-left text-xs text-stone-400">
             <th className="h-9 pl-2 pr-3 font-medium">Visitor</th>
@@ -603,7 +603,7 @@ function Users({ search }: { search: string }) {
                     device={r.device}
                     os={r.os}
                     browser={r.browser}
-                    badge={r.spent > 0 ? <span className="rounded-md bg-revenueSoft px-1.5 py-px text-[11px] font-medium text-revenue">Customer</span> : null}
+                    badge={r.spent > 0 ? <span className="rounded-md bg-revenueSoft px-1.5 py-px text-[11px] font-medium text-revenueText">Customer</span> : null}
                     phone={
                       <>
                         <span className="flex items-center gap-1">

@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { useIndicator } from './motion';
+import { ScrollX } from './ScrollX';
 
 export interface TabItem<T extends string> {
   value: T;
@@ -39,15 +40,21 @@ export function Tabs<T extends string>({ items, value, onChange, label, classNam
   );
 }
 
-/** A `.tabs` container whose `.tab-active` child gets the sliding chip. */
+/**
+ * A `.tabs` container whose `.tab-active` child gets the sliding chip. When the tabs are wider than their box they
+ * scroll sideways, with the hidden side faded and an arrow on it (ScrollX strip). `className` styles the tab row
+ * itself; pass `flex-wrap` to wrap the tabs onto a second line instead.
+ */
 export function TabRow({ children, label, className = '', activeKey }: { children: ReactNode; label?: string; className?: string; activeKey?: unknown }) {
   const box = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   useIndicator(box, thumb, '.tab-active', activeKey);
   return (
-    <div ref={box} role="tablist" aria-label={label} className={`tabs relative ${className}`} data-indicator="">
-      <span ref={thumb} className="fd-thumb !rounded-lg" aria-hidden="true" />
-      {children}
-    </div>
+    <ScrollX focusable={false} className="min-w-0 max-w-full">
+      <div ref={box} role="tablist" aria-label={label} className={`tabs relative ${className}`} data-indicator="">
+        <span ref={thumb} className="fd-thumb !rounded-lg" aria-hidden="true" />
+        {children}
+      </div>
+    </ScrollX>
   );
 }

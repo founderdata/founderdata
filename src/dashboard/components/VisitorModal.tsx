@@ -260,7 +260,7 @@ function EventIcon({ kind }: { kind: 'page' | 'goal' | 'out' | 'pay' }) {
     out: 'M9 5h10v10M19 5 6 18',
     pay: 'M12 3.5v17M16 7.5h-5.5a2.75 2.75 0 0 0 0 5.5h3a2.75 2.75 0 0 1 0 5.5H7.5',
   }[kind];
-  const tone = kind === 'pay' ? 'bg-revenueSoft text-revenue' : kind === 'goal' ? 'bg-stone-100 text-ink' : 'text-stone-400';
+  const tone = kind === 'pay' ? 'bg-revenueSoft text-revenueText' : kind === 'goal' ? 'bg-stone-100 text-ink' : 'text-stone-400';
   return (
     <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${tone}`} aria-hidden="true">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

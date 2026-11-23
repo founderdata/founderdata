@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { Breakable } from '../ui/Breakable';
 import { InfoTip } from '../InfoTip';
 import { Spinner, StatusChip, type StatusTone } from '../ui';
 import { CardTitle } from '../ui/Heading';
@@ -55,9 +56,9 @@ export function CopyField({ value, label, mono = true }: { value: string; label?
           aria-labelledby={label ? id : undefined}
           aria-label={label ? undefined : 'Value to copy'}
           tabIndex={0}
-          className={`input min-h-9 min-w-0 select-all whitespace-pre-wrap py-1.5 text-[13px] leading-5 [overflow-wrap:anywhere] ${mono ? 'font-mono' : ''}`}
+          className={`input min-h-9 min-w-0 select-all whitespace-pre-wrap py-1.5 text-[13px] leading-5 [overflow-wrap:break-word] ${mono ? 'font-mono' : ''}`}
         >
-          {value}
+          <Breakable text={value} />
         </div>
         <CopyButton value={value} />
       </div>
@@ -366,7 +367,7 @@ export function Switch({ checked, onChange, label, disabled, locked, className =
       aria-label={label}
       disabled={disabled || locked}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full ring-1 ring-inset transition-colors duration-fast disabled:pointer-events-none ${locked ? 'bg-stone-100 ring-stone-300/70' : `disabled:opacity-50 ${checked ? 'bg-emerald-500 ring-emerald-600/30' : 'bg-stone-200 ring-stone-300'}`} ${className}`}
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full ring-1 ring-inset before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] transition-colors duration-fast disabled:pointer-events-none ${locked ? 'bg-stone-100 ring-stone-300/70' : `disabled:opacity-50 ${checked ? 'bg-emerald-500 ring-emerald-600/30' : 'bg-stone-200 ring-stone-300'}`} ${className}`}
     >
       <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full transition-transform duration-fast ease-out ${locked ? 'bg-stone-400' : 'bg-[#fff] shadow-[0_1px_2px_rgb(0_0_0/0.3)]'} ${checked ? 'translate-x-4' : ''}`} />
     </button>

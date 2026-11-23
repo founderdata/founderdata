@@ -17,7 +17,6 @@ import { Num, Row, Table } from './site/primitives';
 import { EmptyIcons, EmptyState } from './ui/EmptyState';
 import { SkeletonRows } from './ui/Skeleton';
 import { TabRow } from './ui/Tabs';
-import { ScrollX } from './ui/ScrollX';
 import { isPro } from '../lib/pro';
 import { DEFAULT_LABELS } from '../../shared/surveys';
 
@@ -242,7 +241,7 @@ const perVisitor = (r: BreakdownRow) => (r.visitors ? r.revenue / r.visitors : 0
 const conversion = (r: BreakdownRow) => (r.visitors ? (r.customers ?? 0) / r.visitors : 0);
 
 /** Column headers on the right of the panel: Visitors, Revenue and, for entry pages, revenue per visitor. Click to sort. */
-function Columns({ cols, sort, onSort, dim, earns }: { cols: Sort[]; sort: Sort; onSort?: (s: Sort) => void; dim: string; earns: boolean }) {
+function Columns({ cols, sort, onSort, dim, earns, ownLine }: { cols: Sort[]; sort: Sort; onSort?: (s: Sort) => void; dim: string; earns: boolean; ownLine: boolean }) {
   // The swatches look like the marks in the rows: a soft blue block for visitors, a thin coral line for revenue.
   const meta: Record<Sort, { label: string; swatch?: string; title: string }> = {
     visitors:
@@ -255,7 +254,9 @@ function Columns({ cols, sort, onSort, dim, earns }: { cols: Sort[]; sort: Sort;
     perVisitor: { label: 'Per visitor', title: dim === 'entry_page' ? 'Revenue divided by visitors. The page that brings the most money per visit.' : 'Revenue divided by visitors.' },
   };
   return (
-    <div className={`flex shrink-0 items-center self-end pr-2.5 text-xs font-medium text-stone-400 ${dim === 'heard_about' ? '' : 'sm:self-auto lg:self-end xl:self-auto'}`}>
+    // On a line of its own the row sits at the right edge, so each label stands over its own column of numbers (the
+    // rows end the same 10 px from the edge, at the same column widths). Beside the tabs it only centers vertically.
+    <div className={`flex shrink-0 items-center justify-end self-end pr-2.5 text-xs font-medium text-stone-400 ${ownLine ? '' : 'sm:self-auto lg:self-end xl:self-auto'}`}>
       {cols.map((c) => {
         const m = meta[c];
         // Nothing earned in this view: the money columns dim, and keep their sort button.
@@ -318,7 +319,7 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
         // The row is a group, not a button: the filter is a button laid over the whole row, and the arrow menu sits
         // beside it, so neither control is nested in the other and screen readers reach both.
         return (
-          <div key={`${r.label}-${i}`} className="group relative flex h-9 items-center rounded-lg">
+          <div key={`${r.label}-${i}`} className="group relative flex h-9 items-center rounded-lg max-sm:h-10">
             <div className="absolute inset-0 overflow-hidden rounded-lg">
               {r.visitors > 0 && <div className="h-full w-full rounded-lg bg-visitorsSoft" style={slide(vw, i)} />}
               {rw > 0 && <div className="absolute bottom-[3px] left-0 h-[2px] w-full rounded-full bg-revenue/90" style={slide(rw, i)} />}
@@ -537,16 +538,14 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
       {/* Narrow screens: the column headers on a line of their own under the tabs. */}
       {/* The Heard about tab's wider column header sits under the tabs at every width. */}
       <div className={`flex flex-col gap-2 pb-2 ${ownLine ? '' : 'sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center'}`}>
-        <ScrollX className="min-w-0 [scrollbar-width:none]" focusable={false}>
-          <TabRow activeKey={tab.dim} label="Breakdown">
-            {tabs.map((t) => (
-              <button key={t.dim} role="tab" aria-selected={t.dim === tab.dim} className={`tab whitespace-nowrap ${t.dim === tab.dim ? 'tab-active' : ''}`} onClick={() => setActive(t.dim)}>
-                {t.label}
-              </button>
-            ))}
-          </TabRow>
-        </ScrollX>
-        <Columns cols={cols} sort={sort} onSort={noPay ? undefined : setSort} dim={tab.dim} earns={earns || !data} />
+        <TabRow activeKey={tab.dim} label="Breakdown">
+          {tabs.map((t) => (
+            <button key={t.dim} role="tab" aria-selected={t.dim === tab.dim} className={`tab whitespace-nowrap ${t.dim === tab.dim ? 'tab-active' : ''}`} onClick={() => setActive(t.dim)}>
+              {t.label}
+            </button>
+          ))}
+        </TabRow>
+        <Columns cols={cols} sort={sort} onSort={noPay ? undefined : setSort} dim={tab.dim} earns={earns || !data} ownLine={ownLine} />
       </div>
       <div className={`flex-1 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''}`}>
         {error && <p className="p-3 text-sm text-red-600">{error}</p>}

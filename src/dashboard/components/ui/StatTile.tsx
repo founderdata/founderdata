@@ -1,4 +1,4 @@
-import { Children, createContext, useContext, type ReactNode } from 'react';
+import { Children, createContext, useContext, useId, type ReactNode } from 'react';
 import { ChangeBadge, NoComparison } from './ChangeBadge';
 import { NumberTicker } from './NumberTicker';
 import { Skeleton } from './Skeleton';
@@ -68,14 +68,17 @@ export function StatTile({
   sparkHeight?: number;
 }) {
   const inStrip = useContext(InStrip);
+  const labelId = useId();
   const swatch = tone === 'visitors' ? 'bg-visitors' : tone === 'revenue' ? 'bg-revenue' : tone === 'brand' ? 'bg-brand' : null;
   const none = value === null || value === undefined;
   const body = (
     <>
       <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-stone-500">
         {swatch && <span className={`h-2 w-2 shrink-0 rounded-[3px] ${swatch}`} aria-hidden="true" />}
-        <span className="truncate">{label}</span>
-        {info}
+        <span className="truncate" id={labelId}>
+          {label}
+        </span>
+        {info && <span className="relative z-[1] inline-flex">{info}</span>}
       </div>
       {loading && none && display === undefined ? (
         <>
@@ -107,16 +110,19 @@ export function StatTile({
   const cls = `flex h-full min-w-0 flex-col text-left ${inStrip ? 'px-5 py-4' : 'px-4 py-3.5'} ${className}`;
   if (!onClick) return <div className={cls}>{body}</div>;
   const mark = active ? `inset 0 -2px 0 rgb(var(${TONE_VAR[tone ?? 'muted']}))` : undefined;
+  // The tile is a box with a button laid over it, not a button around it, so its info (i) is a button of its own and
+  // never nested inside another one.
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      style={mark ? { boxShadow: mark } : undefined}
-      className={`${cls} w-full transition-colors duration-fast hover:bg-stone-50 focus-visible:-outline-offset-2 ${inStrip ? '' : 'rounded-xl'} ${active ? 'bg-stone-50' : ''}`}
-    >
+    <div style={mark ? { boxShadow: mark } : undefined} className={`${cls} relative w-full transition-colors duration-fast hover:bg-stone-50 ${inStrip ? '' : 'rounded-xl'} ${active ? 'bg-stone-50' : ''}`}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={active}
+        aria-labelledby={labelId}
+        className={`absolute inset-0 focus-visible:-outline-offset-2 ${inStrip ? '' : 'rounded-xl'}`}
+      />
       {body}
-    </button>
+    </div>
   );
 }
 
@@ -128,13 +134,19 @@ export function StatTile({
  * card, for a strip inside a card that goes on below it (a chart); the strip then keeps a hairline under itself.
  * `label` names the group for screen readers.
  */
+/** How many columns the last tile spans so the last row is full: 7 tiles in 4 columns end with a tile 2 wide. */
+export function lastSpan(n: number, cols: number): number {
+  const left = n % cols;
+  return left === 0 ? 1 : cols - left + 1;
+}
+
 export function StatStrip({ children, columns, flat = false, label, className = '' }: { children: ReactNode; columns?: number; flat?: boolean; label?: string; className?: string }) {
   const items = Children.toArray(children);
   const n = items.length;
   const cols = columns ?? (n <= 6 ? Math.max(1, n) : Math.ceil(n / 2));
   return (
     <div className={`overflow-hidden ${flat ? '' : 'card'} ${className}`}>
-      <div role={label ? 'group' : undefined} aria-label={label} data-flat={flat || undefined} className="stat-strip" style={{ ['--cols' as string]: cols }}>
+      <div role={label ? 'group' : undefined} aria-label={label} data-flat={flat || undefined} className="stat-strip" style={{ ['--cols' as string]: cols, ['--last-span' as string]: lastSpan(n, cols) }}>
         <InStrip.Provider value>{items}</InStrip.Provider>
       </div>
     </div>

@@ -30,6 +30,7 @@ export default {
         visitors: v('visitors'),
         revenue: v('revenue'),
         revenueSoft: v('revenue-soft'),
+        revenueText: v('revenue-text'),
         visitorsSoft: v('visitors-soft'),
         brand: { DEFAULT: v('brand'), text: v('brand-text'), navy: v('brand-navy'), soft: v('brand-soft') },
         focus: v('focus'),
