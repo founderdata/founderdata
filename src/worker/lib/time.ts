@@ -170,16 +170,18 @@ export function previousRange(range: Range, period: string | undefined, tz: stri
     const from = midnight(quarterOf(dayInTz(range.from, tz), -1).from, tz);
     return { from, to: period === 'lastquarter' ? range.from : Math.min(from + (range.to - range.from), range.from) };
   }
-  // A range of days (7d, 30d, 90d, 12m, all, from and to) compares with as many whole days right before it: 30d
-  // compares with the 30 days that end at its first midnight, also while its last day is still running. Both ends are
-  // midnights, so the period before does not move with the clock and leaves no gap before `from`. Taking the same
-  // length instead ended it at the current time of day on its last day: two calls a minute apart compared with
-  // different payments, and the hours from then to `from` were in neither period. today and the hour periods (24h,
-  // 48h) compare with the hours right before them: they roll on purpose.
+  // A range of days (7d, 30d, 90d, 12m, all, from and to) compares with the same days right before it, up to the same
+  // time of day: at 09:00, 7d (six whole days and today until 09:00) compares with the seven days before it until 09:00
+  // on the last of them, the way this quarter compares with the stretch of last quarter. The period before starts at a
+  // midnight, so it does not drift with the clock, and it is never longer than the range: a running last day would
+  // otherwise meet a whole one and every change would lean negative early in the day. A finished range (yesterday, or
+  // from and to in the past) ends exactly at `from`. today and the hour periods (24h, 48h) compare with the hours right
+  // before them: they roll on purpose.
   if (period !== 'today' && period !== '24h' && period !== '48h' && startOfDay(range.from, tz) === range.from) {
     const days = Math.round((startOfDay(range.to - 1, tz) - range.from) / DAY) + 1;
-    // Whole days end where the range starts, whatever a daylight saving change did to their length.
-    return { from: midnight(shiftDay(dayInTz(range.from, tz), -days), tz), to: range.from };
+    // Whole days start where they should, whatever a daylight saving change did to their length.
+    const from = midnight(shiftDay(dayInTz(range.from, tz), -days), tz);
+    return { from, to: Math.min(from + (range.to - range.from), range.from) };
   }
   return { from: range.from - (range.to - range.from), to: range.from };
 }

@@ -102,11 +102,15 @@ describe('the routes', () => {
     expect(owner.body.range.from).toBeLessThanOrEqual(at);
   });
 
-  it('compares with whole days that end where the range starts (kai F12)', async () => {
+  it('compares with the same days before, from a midnight and for the same length (kai F12)', async () => {
     resetShareCachesForTests();
     const o = await (await get(`/api/v1/stats/overview?site=${site.id}&period=30d`)).json<any>();
-    expect(o.previous_to).toBe(o.from);
     expect(Date.parse(o.from) - Date.parse(o.previous_from)).toBe(30 * DAY);
+    expect(Date.parse(o.previous_to) - Date.parse(o.previous_from)).toBe(Date.parse(o.to) - Date.parse(o.from));
+    expect(Date.parse(o.previous_to)).toBeLessThanOrEqual(Date.parse(o.from));
+    // A finished range ends its period before at its own start.
+    const y = await (await get(`/api/v1/stats/overview?site=${site.id}&period=yesterday`)).json<any>();
+    expect(y.previous_to).toBe(y.from);
   });
 
   it('refuses ISO times on a day that is not one in notes and payments (kai N4)', async () => {

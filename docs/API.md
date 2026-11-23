@@ -493,12 +493,14 @@ under `/api/sites/<site id>/`, which take the dashboard login, answer the same `
 A route called with a method it does not take answers `405` with an `Allow` header, for example `POST
 /api/v1/stats/overview`.
 
-**The period before.** A range of days compares with as many whole days right before it. `30d` compares with the 30
-days that end at its first midnight, so `previous_to` equals `from`. Both ends are midnights, so every call on one day
-compares with the same days, and no hour falls between the two periods. The range's last day is still running while
-the period before has all of its own, so early in the day the change leans negative. `today`, `24h` and `48h` compare
-with the hours right before them, because they roll by the hour. A quarter compares with the quarter before. Answers
-name the period with `previous_from` and, where they have it, `previous_to`.
+**The period before.** A range of days compares with the same number of days right before it, up to the same time of
+day. At 09:00, `7d` holds six whole days plus today until 09:00, so it compares with the seven days before it until
+09:00 on the last of them. `previous_from` is always a midnight, so calls on one day start the period before at the
+same moment, and the two periods always have the same length. While the range's last day is still running,
+`previous_to` sits that many hours before `from`. A finished range (`yesterday`, or `from` and `to` in the past) ends its
+period before exactly at `from`. `today`, `24h` and `48h` compare with the hours right before them, because they roll by
+the hour. A quarter compares with the same stretch of the quarter before. Answers name the period with `previous_from`
+and, where they have it, `previous_to`.
 
 Before this, a range through today compared with a period of the same length. `previous_to` then moved with the
 clock, and the hours between it and `from` belonged to neither period.
