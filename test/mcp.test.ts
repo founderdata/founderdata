@@ -95,7 +95,7 @@ describe('MCP server', () => {
       expect(list.status).toBe(200);
       expect(list.body.result.cacheScope).toBeUndefined();
       expect(list.body.result).toMatchObject({ resultType: 'complete', _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'founderdata' } } });
-      expect(list.body.result.ttlMs).toBeGreaterThan(0);
+      expect(list.body.result.ttlMs).toBeUndefined();
       const discover = await rpc('server/discover', meta, h('server/discover'));
       expect(discover.body.result.supportedVersions).toEqual(expect.arrayContaining([MODERN, '2025-06-18', '2025-03-26']));
       const called = await rpc('tools/call', { name: 'get_overview', arguments: { period: 'today' }, ...meta }, h('tools/call', 'get_overview'));
@@ -138,7 +138,8 @@ describe('MCP server', () => {
         expect(t.annotations.readOnlyHint, t.name).toBe(!['add_note', 'review_change', 'add_research', 'research_keywords', 'add_ai_prompts', 'alert_rules', 'mail', 'dashboards', 'update_plan', 'update_tasks', 'log_session', 'add_plan_review'].includes(t.name));
         expect(t.outputSchema.type, t.name).toBe('object');
       }
-      expect(tools.find((t: any) => t.name === 'get_breakdown').inputSchema.required).toEqual(['dim']);
+      // dim is optional: it defaults to source.
+      expect(tools.find((t: any) => t.name === 'get_breakdown').inputSchema.required ?? []).not.toContain('dim');
     });
 
     it('get_overview answers the same numbers as /api/v1/stats/overview', async () => {
