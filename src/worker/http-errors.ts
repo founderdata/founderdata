@@ -19,14 +19,22 @@ function pathPattern(path: string): RegExp {
 
 let table: { method: string; re: RegExp }[] | null = null;
 
-/** The methods with a route for `path` under /api/v1, from the app's own route list. Middleware (method ALL) is not a route. */
+/** Routes outside /api/v1 that answer 405 too: the tracker's and the SDK's. */
+const EVENT_PATHS = ['/api/event', '/api/app/events'];
+
+/**
+ * The methods with a route for `path` under /api/v1 (or an EVENT_PATHS path), from the app's own route list. Middleware
+ * (method ALL) is not a route.
+ */
 export function methodsFor(app: Hono<AppEnv>, path: string): string[] {
-  table ??= app.routes.filter((r) => METHODS.includes(r.method) && r.path.startsWith('/api/v1/')).map((r) => ({ method: r.method, re: pathPattern(r.path) }));
+  table ??= app.routes
+    .filter((r) => METHODS.includes(r.method) && (r.path.startsWith('/api/v1/') || EVENT_PATHS.includes(r.path)))
+    .map((r) => ({ method: r.method, re: pathPattern(r.path) }));
   return [...new Set(table.filter((r) => r.re.test(path)).map((r) => r.method))];
 }
 
 /**
- * /api/v1 middleware: a path that has routes, none of them for this method, answers 405 with Allow. Without it a POST
+ * /api/v1 and EVENT_PATHS middleware: a path that has routes, none of them for this method, answers 405 with Allow. Without it a POST
  * to a read route got whatever the route's middleware said first ("This key covers all sites"), or 404.
  */
 export async function wrongMethod(app: Hono<AppEnv>, c: Context<AppEnv>, next: Next) {

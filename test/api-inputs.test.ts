@@ -110,7 +110,7 @@ describe('event and payment fields', () => {
     expect(eventError({ ...ev, vid: 'abc' })).toMatch(/^vid is 8 to 64/);
     expect(eventError({ ...ev, vid: 'visitor-0001' })).toMatch(/^sid is 8 to 64/);
     expect(eventError({ ...ev, u: '/pricing' })).toMatch(/^u is the full page URL/);
-    expect(eventError({ ...ev, t: 'goal' })).toBe('n is the goal name: a goal needs one, up to 64 characters');
+    expect(eventError({ ...ev, t: 'goal' })).toBe('n is the goal name, and a goal needs one. The server keeps its first 64 characters');
     expect(eventError({ ...ev, t: 'outbound', n: ' ' })).toMatch(/^n is the link the visitor left by/);
     expect(eventError({ ...ev, t: 'goal', n: 'signup', vid: 'visitor-0001', sid: 'session-0001' })).toBeNull();
   });
@@ -214,7 +214,7 @@ describe('the routes', () => {
     };
     expect(await send('{bad')).toEqual({ status: 400, body: { error: 'The body is not JSON' } });
     const ev = { w: site.id, u: 'https://inputs.example.com/pricing', vid: 'visitor-0001', sid: 'session-0001' };
-    expect(await send(JSON.stringify({ ...ev, t: 'goal' }))).toEqual({ status: 400, body: { error: 'n is the goal name: a goal needs one, up to 64 characters' } });
+    expect(await send(JSON.stringify({ ...ev, t: 'goal' }))).toEqual({ status: 400, body: { error: 'n is the goal name, and a goal needs one. The server keeps its first 64 characters' } });
     expect((await send(JSON.stringify({ ...ev, t: 'pageview', w: 'nosuchsite1' }))).status).toBe(404);
     const other = await send(JSON.stringify({ ...ev, t: 'pageview', u: 'https://elsewhere.example/' }));
     expect(other).toEqual({ status: 403, body: { error: "u is not on this site's domain, inputs.example.com, or one of its subdomains" } });
@@ -245,9 +245,10 @@ describe('the routes', () => {
     expect(refused.content[0].text).toMatch(/read:revenue/);
 
     const text = async (name: string, args: Record<string, unknown>) => (await rpc('tools/call', { name, arguments: args })).content[0].text as string;
-    expect(await text('get_breakdown', { dim: 'source', limit: 0 })).toBe('limit is a whole number from 1 to 500.');
-    expect(await text('get_customers', { limit: 'ten' })).toBe('limit is a whole number from 1 to 1000.');
-    expect(await text('get_overview', { filters: 'source=x' })).toMatch(/^filters is an object such as/);
+    // An argument the schema refuses reads like one the route refuses (round 2, kai N9d).
+    expect(await text('get_breakdown', { dim: 'source', limit: 0 })).toBe('get_breakdown failed (400): limit is a whole number from 1 to 500. Fix the argument named above and call again.');
+    expect(await text('get_customers', { limit: 'ten' })).toBe('get_customers failed (400): limit is a whole number from 1 to 1000. Fix the argument named above and call again.');
+    expect(await text('get_overview', { filters: 'source=x' })).toMatch(/^get_overview failed \(400\): filters is an object such as/);
     expect(await text('get_overview', { from: '2026-11-30', to: '2026-11-01' })).toBe(
       'get_overview failed (400): from 2026-11-30 is after to 2026-11-01. Send the earlier day as from. Fix the argument named above and call again.',
     );

@@ -83,6 +83,21 @@ export function screenPath(name: string): string {
   return normalizePath('/' + name.replace(/^\/+/, ''));
 }
 
+/**
+ * What is wrong with a batch's frame, or null: each fault named, where one text ("expected w, vid and 1 to 50 events")
+ * stood for all of them. Exported for tests.
+ */
+export function batchError(body: unknown): string | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'The body is a JSON object with w, vid, ctx and events';
+  const b = body as Partial<AppBatch>;
+  if (!isId(b.w)) return 'w is the site id: 8 to 64 letters, digits, - or _';
+  if (!isId(b.vid)) return 'vid is the install id: 8 to 64 letters, digits, - or _';
+  if (!Array.isArray(b.events)) return `events is a list of 1 to ${MAX_EVENTS} events`;
+  if (!b.events.length) return `events is empty. Send 1 to ${MAX_EVENTS} events`;
+  if (b.events.length > MAX_EVENTS) return `events has ${b.events.length} events, more than ${MAX_EVENTS}. Send them in batches of ${MAX_EVENTS}`;
+  return null;
+}
+
 export async function handleAppEvents(c: Context<AppEnv>) {
   const buf = await c.req.arrayBuffer();
   if (buf.byteLength > MAX_BODY) return c.json({ error: 'body is over 64 KB' }, 413);
@@ -92,15 +107,19 @@ export async function handleAppEvents(c: Context<AppEnv>) {
   } catch {
     return c.json({ error: 'invalid JSON' }, 400);
   }
-  if (!body || !isId(body.w) || !isId(body.vid) || !Array.isArray(body.events) || !body.events.length || body.events.length > MAX_EVENTS) {
-    return c.json({ error: `expected w, vid and 1 to ${MAX_EVENTS} events` }, 400);
-  }
+  const fault = batchError(body);
+  if (fault) return c.json({ error: fault }, 400);
   const site = await getSite(c.env.DB, body.w);
-  if (!site) return c.json({ error: 'unknown site' }, 404);
+  if (!site) return c.json({ error: `No site has the id ${body.w}` }, 404);
   // Like the domain check for websites: only the site's own app can send data.
   const bundle = clip(obj(body.ctx).bundle_id, 200);
   if (!site.app_bundle_id || bundle !== site.app_bundle_id) {
-    return c.json({ error: site.app_bundle_id ? `bundle ${bundle} does not belong to this site` : 'set the app bundle id in the site settings first' }, 403);
+    const why = !site.app_bundle_id
+      ? 'set the app bundle id in the site settings first'
+      : bundle
+        ? `bundle ${bundle} does not belong to this site`
+        : "ctx.bundle_id is missing. Send the app's bundle id in ctx.bundle_id";
+    return c.json({ error: why }, 403);
   }
   const now = Date.now();
   // Past the site's daily write cap: 429 keeps the batch in the SDK's queue, so it arrives after the reset.

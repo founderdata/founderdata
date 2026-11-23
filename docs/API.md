@@ -191,11 +191,11 @@ curl -X POST https://founderdata.example.com/api/v1/payments \
 | Field | Type | |
 | --- | --- | --- |
 | `transaction_id` | string, required | Your id for the payment. |
-| `amount` | number, required | In major units: `29.99`. |
+| `amount` | number, required | In major units: `29.99`. It is rounded to the currency's minor unit: `29.999` USD is stored as `30.00`. `0` is stored and counts as a customer, such as an order with a 100% coupon. |
 | `currency` | string | ISO code. Default: the site's currency. |
 | `visitor_id`, `session_id` | string | From `window.founderdata.attribution()`. `rt_visitor_id` and `rt_session_id` work too, so you can pass that object through. |
 | `email`, `name`, `customer_id` | string | Used to link the payment when there is no visitor id, and to link later renewals. |
-| `timestamp` | string | ISO 8601. Default: now. |
+| `timestamp` | string | ISO 8601. Default: now. At most one day ahead. |
 | `renewal` | boolean | A repeat payment of a subscription. It adds revenue, not a new customer. |
 | `refunded` | boolean | A refund of `transaction_id`, for the amount refunded. Stored as a negative amount. |
 | `product` | string | What was sold, up to 200 characters. Shown with the payment and in alerts. |
@@ -209,6 +209,10 @@ These answer `400` with the field named, and store nothing:
 - A negative `amount` without `"refunded": true`. Send a refund as the positive amount refunded.
 - A `currency` that is not an ISO 4217 code, such as `ZZZ`. Leave it out for the site's currency.
 - A `timestamp` that is not an ISO 8601 time, such as `yesterday` or a number.
+- A `timestamp` on a day that is not in the calendar, such as `2026-02-30T10:00:00Z`. `Date.parse` reads it as March 2,
+  so earlier versions stored it there.
+- A `timestamp` more than one day ahead of now. Such a payment showed in no range until its day, and a range that
+  reached it was refused as the future, so nobody could read it back.
 
 Earlier versions stored them: a negative payment counted as a new customer and took money off revenue, and an unknown
 currency counted as a customer with no revenue.
@@ -295,7 +299,7 @@ curl -X POST https://founderdata.example.com/api/v1/notes \
 | Field | Type | |
 | --- | --- | --- |
 | `text` | string, required | 280 characters at most. Runs of spaces and line breaks become one space. |
-| `timestamp` | string or number | ISO 8601, or milliseconds since 1970. Default: now. At most one day ahead. |
+| `timestamp` | string or number | ISO 8601, or milliseconds since 1970. Default: now. At most one day ahead. A day that is not in the calendar, such as `2026-02-30T10:00:00Z`, answers `400`; earlier versions moved it to March 2. |
 | `kind` | string | The kind of change: `copy`, `pricing`, `aso`, `seo`, `ads`, `ai`, `release`, `launch`, `outage` or `other`. Anything else gets `400`. |
 | `actor` | string | Who made the change, such as `landing-agent` or `founder`. 64 characters at most. |
 | `target` | string | What changed. 200 characters at most. The targets below pick what the verdict judges. |
@@ -407,7 +411,7 @@ curl -X POST https://founderdata.example.com/api/v1/spend \
 | `day` | yes | `YYYY-MM-DD`, at most 800 days back. Send the day in the site's timezone so it lines up with visits and payments. |
 | `channel` | yes | `google_ads`, `microsoft_ads`, `tiktok_ads`, `x_ads`, `linkedin_ads`, `reddit_ads`, `snapchat_ads`, `pinterest_ads`, or a name of your own such as `newsletter`: letters, digits and `_`, up to 32. `Google Ads`, `bing` and `tiktok` are read as the slugs above. |
 | `spend` or `spend_micros` | one of them | `spend` in minor units of `currency` (`2999` is 29.99), `spend_micros` in millionths (Google's `cost_micros`). |
-| `currency` | no | 3-letter code. Default: the site currency. Other currencies convert at the ECB rate of the day. |
+| `currency` | no | ISO 4217 code, such as `USD`. Default: the site currency. Other currencies convert at the ECB rate of the day. A code that is not one, such as `ZZZ`, answers `400`. |
 | `account_id`, `campaign_id`, `adgroup_id`, `ad_id` | no | Up to 100 characters each. A row without `campaign_id` takes its `campaign_name` as the id. |
 | `campaign_name` | no | Up to 200 characters. |
 | `impressions`, `clicks`, `installs`, `conversions` | no | The platform's own numbers. |
@@ -461,14 +465,15 @@ Each read route takes the range the dashboard uses:
 
 | Parameter | |
 | --- | --- |
-| `period` | `today`, `yesterday`, `24h`, `48h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. Days start at midnight in the site's timezone. Any other value answers `400` with this list, on every `/api/v1` route. |
-| `from`, `to` | `YYYY-MM-DD` in the site's timezone, both days included. Either one replaces `period`. A `to` after today ends the range now. |
+| `period` | `today`, `yesterday`, `24h`, `48h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. Days start at midnight in the site's timezone. `all` starts on the first recorded day: the first visit, imported day, payment or App Store sales day. A site with nothing older starts on the day it was added. Any other value answers `400` with this list, on every `/api/v1` route. |
+| `from`, `to` | `YYYY-MM-DD` in the site's timezone, both days included. `from` alone, or both, replace `period`. `from` alone runs to now. `to` alone answers `400`. A `to` after today ends the range now. |
 | `filters` | JSON, the dashboard's filters: `{"country":"DE","utm_campaign":"launch"}`. Keys: `channel`, `source`, `referrer_domain`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `ref`, `country`, `region`, `city`, `browser`, `os`, `device`, `entry_page`, `exit_page`, `hostname`, `app_version`, `language` (`de`), `click_network` (`google_ads`, see below), `platform` (`Web` or `iOS`), `page`, `goal`, `prop:<name>`. An empty string matches "none". |
 
 Every `/api/v1` route answers `400` with a message that names the parameter when:
 
 - `from` or `to` is not a `YYYY-MM-DD` day in the calendar (`2026-13-45`, `2026-02-30`).
 - `from` comes after `to`, or `from` is in the future.
+- `to` comes without `from`. Earlier versions ignored it and answered today.
 - `filters` is not a JSON object, has a key outside the list above, or has a value that is not text. The message lists
   the keys.
 - `granularity` is not `hour`, `day`, `week` or `month`.
@@ -476,17 +481,27 @@ Every `/api/v1` route answers `400` with a message that names the parameter when
   takes `limit=0`. A `limit` above a route's maximum is cut to that maximum.
 - `tz` is not an IANA timezone such as `Europe/Berlin`.
 
+A query parameter a route does not take is ignored, as on most HTTP APIs. A filter belongs inside `filters`:
+`?country=US` alone answers the unfiltered number, and `?filters={"country":"US"}` the filtered one.
+
 Earlier versions read these leniently. A day that does not exist became the default range, `from` after `to` became a
 one-day range, and an unknown filter was dropped, so the answer was the unfiltered number.
+
+[`POST /api/v1/query`](#post-apiv1query-pro) checks `from` and `to` in its body the same way. The owner's read routes
+under `/api/sites/<site id>/`, which take the dashboard login, answer the same `400`s for the same parameters.
 
 A route called with a method it does not take answers `405` with an `Allow` header, for example `POST
 /api/v1/stats/overview`.
 
-**The period before.** Answers that compare take the same number of days right before the range, from their first
-midnight, for the same length. At 15:00, `30d` compares with the 30 days before, up to 15:00 of the last one, so two
-calls on one day compare with the same days. `today`, `24h` and `48h` compare with the hours right before them,
-because they roll by the hour. A quarter compares with the quarter before. Answers name the period with
-`previous_from` and, where they have it, `previous_to`.
+**The period before.** A range of days compares with as many whole days right before it. `30d` compares with the 30
+days that end at its first midnight, so `previous_to` equals `from`. Both ends are midnights, so every call on one day
+compares with the same days, and no hour falls between the two periods. The range's last day is still running while
+the period before has all of its own, so early in the day the change leans negative. `today`, `24h` and `48h` compare
+with the hours right before them, because they roll by the hour. A quarter compares with the quarter before. Answers
+name the period with `previous_from` and, where they have it, `previous_to`.
+
+Before this, a range through today compared with a period of the same length. `previous_to` then moved with the
+clock, and the hours between it and `from` belonged to neither period.
 
 Every answer has these fields first, after `dashboard_url` when the answer has one ([Dashboard links](#dashboard-links)):
 
@@ -495,8 +510,15 @@ Every answer has these fields first, after `dashboard_url` when the answer has o
   "currency": "USD", "currency_decimals": 2 }
 ```
 
-A missing, revoked or expired key gets `401`, and a scoped key without `read` gets `403`. The site's API key
-(`rt_...`) and share link tokens don't work here.
+A request without a usable key gets `401`, and a scoped key without `read` gets `403`. The site's API key (`rt_...`)
+and share link tokens don't work here. The `401` message says which of these it is:
+
+| Message starts with | Cause |
+| --- | --- |
+| `Send an API key` | No `Authorization` header. |
+| `The Authorization header holds no FounderData key` | The header is not `Bearer fdk_...` or `Bearer rtr_...`, such as another service's token. |
+| `The site API key (rt_...) can't do this` | The site's API key, which writes payments, goals and notes only. |
+| `This API key does not exist, expired or was revoked` | A key in the right form that this deployment does not have, or no longer has. |
 
 ### Dashboard links
 
@@ -659,7 +681,8 @@ curl -X POST https://founderdata.example.com/api/v1/query -H "Authorization: Bea
 ```
 
 ```json
-{ "metrics": ["customers", "revenue"], "dimensions": ["channel", "week"], "filters": {}, "compare": null, "model": "last",
+{ "period": "90d", "from": null, "to": null,
+  "metrics": ["customers", "revenue"], "dimensions": ["channel", "week"], "filters": {}, "compare": null, "model": "last",
   "sites": [ { "site_id": "SITE_ID", "name": "Acme", "timezone": "Europe/Berlin", "currency": "EUR", "currency_decimals": 2,
                "from": "2026-08-17T22:00:00.000Z", "to": "2026-11-15T09:12:00.000Z",
                "totals": { "customers": 41, "revenue": 198400 }, "previous": null, "imported": null,
@@ -697,7 +720,12 @@ share them evenly, and one statement returns at most 3 times `limit` rows. The c
 enough for the free plan's 10 ms of CPU.
 `truncated: true` says a statement was cut, and `rows_total` then counts the rows read. Ask for fewer sites, a shorter
 range or a coarser bucket to get every row.
-An unknown metric, dimension, filter or field gets `400` with the list it takes.
+An unknown metric, dimension, filter or field gets `400` with the list it takes. `from` and `to` get the checks of the
+GET routes: a day not in the calendar, `from` after `to`, `from` in the future and `to` without `from` answer `400`.
+Earlier versions answered these with `200` and the numbers of another range.
+
+The answer starts with the range you asked for: `period` (`custom` when you sent days), and `from` and `to` as you sent
+them, or `null`. Each site's `from` and `to` are the instants its range covers in that site's timezone.
 
 ### Dashboards (Pro)
 
@@ -1401,7 +1429,7 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
   for notes made 7 to 14 days before the week ended, and SEO and AI ones for notes made about a month before. A group
   is judged once, as its first note. `due` counts the notes from the last 90 days whose window closed and that nobody
   reviewed, the same rule as `GET /api/v1/notes?due=true`: a group counts once, and not at all once any of its notes
-  is reviewed. `worst` is the worse change whose metric fell the most, with its verdict reason, or `null`. At most 10
+  is reviewed. An experiment's start and stop notes are never due, so `due` equals the length of that list. `worst` is the worse change whose metric fell the most, with its verdict reason, or `null`. At most 10
   verdicts are counted, the newest first, and at most 2 of them on ads. A key without revenue gets verdicts on
   visitors only.
   `text` carries the same summary as a `Changes:` line and a `Worse:` line. Home shows it under Worth a look, for the
@@ -2123,6 +2151,10 @@ the health of each integration. An agent can call it first.
 ([PRIVACY.md](PRIVACY.md#keep-the-database-in-the-eu)). `retention_days` is how long the daily cron keeps visits and
 events (`RETENTION_MONTHS`, 730 by default). `pii_retention_days` is when it clears names and emails
 (`PII_RETENTION_MONTHS`), or `null` when it keeps them.
+
+`?topic=money,revenue` answers only those definitions, plus `topics`, the names of all of them. Every definition
+together is about 28,000 characters, which an agent pays for each time it starts here, so ask for the numbers you read.
+A name that is not a definition answers `400` with the list.
 
 `definitions` also explains `attribution_coverage`, `tracking_since`, `sources`, `roas`, `cpa`, `hook_rate`,
 `gsc_position`, `mention_rate` and `verdict`. The `attribution` entry says when a buyer's earlier visit gets the credit:
@@ -3800,14 +3832,16 @@ Three metrics have a fixed condition. For `page_decay` and `note_verdict` the bo
 { "site_id": "SITE_ID", "currency": "USD",
   "rules": [ { "id": "ar_k3j2l1m0", "name": "Revenue per visitor falls 15% in 7 days", "metric": "revenue_per_visitor",
                "path": null, "comparison": "falls_pct", "threshold": 15, "threshold_text": "15%", "window": "7d",
-               "min_volume": 50, "volume_of": "visitors", "webhook_url": "agent.example.com/••••ider", "signed": true,
+               "min_volume": 50, "volume_of": "visitors", "webhook_url": "agent.example.com/••••data", "signed": true,
                "channels": false, "push": true, "enabled": true, "crossed": [],
                "deliveries": [ { "id": "dlv_8f2k1l0p", "at": "2026-11-03T07:00:02.114Z", "kind": "alert", "to": "webhook",
                                  "ok": true, "code": 200, "attempts": 1 } ],
                "sample": { "...": "the payload below, with made-up numbers" } } ] }
 ```
 
-`webhook_url` is masked and the secret never comes back. Each rule also has `all_sites`, `check_every`, `actor` and
+`webhook_url` is masked: the host, then `••••` and the last 4 characters of a path longer than 8, such as
+`agent.example.com/••••data`. A shorter path shows nothing, so `http://localhost:9/x` reads `localhost:9/••••`. The
+secret never comes back. Each rule also has `all_sites`, `check_every`, `actor` and
 `kind`. `crossed` lists what is over the line now: `"*"` for a site metric, page paths for a page rule,
 `<site id>|*` or `<site id>|<path>` for a rule for all sites, and the judged note ids for `note_verdict`. `deliveries` holds the last 20 sends, newest first. `to` is `webhook`, `channels`
 or `push`, `code` is the last HTTP status (0 when nothing answered), `kind` is `alert` or `test`.
@@ -4186,6 +4220,9 @@ curl -X POST https://founderdata.example.com/api/event -H "Content-Type: text/pl
   -d '{"w":"SITE_ID","t":"pageview","u":"https://acme.example/pricing?utm_source=newsletter","r":"https://news.example/"}'
 ```
 
+curl and library user agents (`curl/8.4.0`, `python-requests/2.31`) count as bots and store nothing, with the same
+`202`. Send a browser user agent, as above, or your own name such as `newsletter-relay/1.0`.
+
 | Field | Type | |
 | --- | --- | --- |
 | `w` | string, required | The site id. |
@@ -4194,7 +4231,7 @@ curl -X POST https://founderdata.example.com/api/event -H "Content-Type: text/pl
 | `vid`, `sid` | string | Visitor and session id, 8 to 64 letters, digits, `-` or `_`. Send both or neither. Without them the server makes cookieless ids (a daily hash of IP address and user agent) and answers them. |
 | `r` | string | The referrer URL, on a pageview. |
 | `sw` | number | Screen width in pixels. It tells phone, tablet and desktop apart. |
-| `n` | string | `goal`: the goal name, 1 to 64 characters, required. `outbound`: the URL the visitor left for, required. `survey`: the survey's key. |
+| `n` | string | `goal`: the goal name, required. The server keeps its first 64 characters, so two longer names that start alike count as one goal. `outbound`: the URL the visitor left for, required. `survey`: the survey's key. |
 | `p` | object | `goal`: properties, up to 20 keys with text, number or true/false values. `identify`: `user_id`, `email`, `name` and up to 20 traits ([`identify()` and traits](#identify-and-traits)). `survey`: the answer ([Survey answers](#survey-answers)). |
 | `d` | number | `ping`: milliseconds the page was visible since the last ping, up to 600,000. It adds to the visit's duration. |
 
@@ -4209,10 +4246,11 @@ A `ping` only adds to a visit the server already has.
 | --- | --- | --- |
 | `202` | empty, or `{ "cfg": {...} }` | Stored. A pageview gets `cfg` when the site records visits or remembers visitors ([Tracker config](#tracker-config)). Also the answer for a bot's user agent and for a site past its daily write cap, which store nothing. |
 | `202` | `{ "vid": "...", "sid": "..." }` | Stored, without `vid` and `sid` in the event: the ids the server made, for the next events. |
-| `400` | `{ "error": "..." }` | The body is not JSON, or a field is missing or wrong. The error names the field, such as `n is the goal name: a goal needs one, up to 64 characters`. |
+| `400` | `{ "error": "..." }` | The body is not JSON, or a field is missing or wrong. The error names the field, such as `n is the goal name, and a goal needs one`. |
 | `403` | `{ "error": "..." }` | `u` is not on the site's domain. |
 | `404` | `{ "error": "..." }` | No site has the id in `w`. |
 | `413` | `{ "error": "..." }` | The body is larger than 8,192 bytes. |
+| `405` | `{ "error": "..." }` | A method other than `POST`, such as `GET`. The `Allow` header says `POST`. |
 
 The tracker reads the body of a `202` only, so the error bodies are for events you send yourself. Earlier versions
 answered a refusal with an empty body, and a goal without a name with `202`, storing nothing.

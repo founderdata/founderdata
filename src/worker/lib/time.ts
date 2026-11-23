@@ -49,6 +49,18 @@ function parseDay(s: string, tz: string): number | null {
   return utc - tzOffset(tz, utc);
 }
 
+/**
+ * False for a time whose leading YYYY-MM-DD is not a day in the calendar. Date.parse rolls such a day over:
+ * "2026-02-30T10:00:00Z" reads as 2 March, so a payment or note would land on a day nobody sent.
+ */
+export function hasCalendarDay(s: string): boolean {
+  const m = /^\s*(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (!m) return true;
+  const d = new Date(Date.UTC(2000, +m[2] - 1, +m[3]));
+  d.setUTCFullYear(+m[1]);
+  return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
 export type Granularity = 'hour' | 'day' | 'week' | 'month';
 
 export interface Range {
@@ -158,17 +170,16 @@ export function previousRange(range: Range, period: string | undefined, tz: stri
     const from = midnight(quarterOf(dayInTz(range.from, tz), -1).from, tz);
     return { from, to: period === 'lastquarter' ? range.from : Math.min(from + (range.to - range.from), range.from) };
   }
-  // A range of whole days that ends now (7d, 30d, 90d, 12m, all, from and to through today) compares with as many days
-  // before it, from their first midnight and the same length: 30d at 15:00 compares with the 30 days before, up to
-  // 15:00 of the last one. Taking the length right before instead started the comparison at 15:00 too, so it moved with
-  // the clock and two calls a minute apart compared with different visitors. today and the hour periods (24h, 48h)
-  // compare with the hours right before them: they roll on purpose.
+  // A range of days (7d, 30d, 90d, 12m, all, from and to) compares with as many whole days right before it: 30d
+  // compares with the 30 days that end at its first midnight, also while its last day is still running. Both ends are
+  // midnights, so the period before does not move with the clock and leaves no gap before `from`. Taking the same
+  // length instead ended it at the current time of day on its last day: two calls a minute apart compared with
+  // different payments, and the hours from then to `from` were in neither period. today and the hour periods (24h,
+  // 48h) compare with the hours right before them: they roll on purpose.
   if (period !== 'today' && period !== '24h' && period !== '48h' && startOfDay(range.from, tz) === range.from) {
     const days = Math.round((startOfDay(range.to - 1, tz) - range.from) / DAY) + 1;
-    const from = midnight(shiftDay(dayInTz(range.from, tz), -days), tz);
     // Whole days end where the range starts, whatever a daylight saving change did to their length.
-    if (startOfDay(range.to, tz) === range.to) return { from, to: range.from };
-    return { from, to: Math.min(from + (range.to - range.from), range.from) };
+    return { from: midnight(shiftDay(dayInTz(range.from, tz), -days), tz), to: range.from };
   }
   return { from: range.from - (range.to - range.from), to: range.from };
 }

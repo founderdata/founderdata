@@ -232,7 +232,7 @@ export function eventError(body: unknown): string | null {
     if (!isId(b.sid)) return 'sid is 8 to 64 letters, digits, - or _. Leave out vid and sid together for ids from the server';
   }
   if (!isUrl(b.u)) return 'u is the full page URL, such as https://acme.example/pricing';
-  if (b.t === 'goal' && !clip(b.n, 64)) return 'n is the goal name: a goal needs one, up to 64 characters';
+  if (b.t === 'goal' && !clip(b.n, 64)) return 'n is the goal name, and a goal needs one. The server keeps its first 64 characters';
   if (b.t === 'outbound' && !clip(b.n, 500)) return 'n is the link the visitor left by: an outbound event needs one';
   return null;
 }

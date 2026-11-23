@@ -196,7 +196,7 @@ describe('webhook channel on localhost', () => {
     try {
       const res = await w.admin('/api/alerts/channels', { method: 'POST', json: { kind: 'webhook', target: 'http://localhost:9099/hook' } });
       expect(res.status).toBe(200);
-      expect(res.body.target).toBe('localhost:9099/••••hook');
+      expect(res.body.target).toBe('localhost:9099/••••');
     } finally {
       await w.dispose();
     }

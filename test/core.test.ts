@@ -106,7 +106,7 @@ describe('time ranges', () => {
     expect(resolveRange({ period: 'lastquarter' }, 'Europe/Berlin', 0, turn).from).toBe(Date.UTC(2026, 5, 30, 22));
     expect(resolveRange({ period: 'lastquarter' }, 'UTC', 0, turn).from).toBe(Date.UTC(2026, 3, 1));
   });
-  it('compares a quarter with the quarter before, and a rolling period with the same length before', () => {
+  it('compares a quarter with the quarter before, and a range of days with as many whole days before', () => {
     const lastQ = resolveRange({ period: 'lastquarter' }, 'UTC', 0, now);
     expect(previousRange(lastQ, 'lastquarter', 'UTC')).toEqual({ from: Date.UTC(2026, 3, 1), to: Date.UTC(2026, 6, 1) });
     // Q1 (90 days) against all of Q4 (92 days).
@@ -115,12 +115,15 @@ describe('time ranges', () => {
     // This quarter so far (1 Oct to 23 Oct 12:00) against the same stretch of Q3.
     const thisQ = resolveRange({ period: 'thisquarter' }, 'UTC', 0, now);
     expect(previousRange(thisQ, 'thisquarter', 'UTC')).toEqual({ from: Date.UTC(2026, 6, 1), to: Date.UTC(2026, 6, 23, 12) });
-    // 30 days to 23 Oct 12:00 (24 Sep to 23 Oct) against the 30 days before from their first midnight, up to 12:00 of
-    // the last one: the same comparison all day long, not one that starts at the clock's time.
+    // 30 days to 23 Oct 12:00 (24 Sep to 23 Oct) against the 30 whole days that end at 24 Sep 00:00: the same
+    // comparison all day long, with no gap before the range.
     const d30 = resolveRange({ period: '30d' }, 'UTC', 0, now);
-    expect(previousRange(d30, '30d', 'UTC')).toEqual({ from: Date.UTC(2026, 7, 25), to: Date.UTC(2026, 8, 23, 12) });
+    expect(previousRange(d30, '30d', 'UTC')).toEqual({ from: Date.UTC(2026, 7, 25), to: Date.UTC(2026, 8, 24) });
     const later = resolveRange({ period: '30d' }, 'UTC', 0, now + 3 * 3_600_000);
-    expect(previousRange(later, '30d', 'UTC').from).toBe(Date.UTC(2026, 7, 25));
+    expect(previousRange(later, '30d', 'UTC')).toEqual(previousRange(d30, '30d', 'UTC'));
+    // A custom range through today is whole days too.
+    const toToday = resolveRange({ period: 'custom', from: '2026-10-20', to: '2026-10-23' }, 'UTC', 0, now);
+    expect(previousRange(toToday, 'custom', 'UTC')).toEqual({ from: Date.UTC(2026, 9, 16), to: Date.UTC(2026, 9, 20) });
     // In Berlin, across the clock change of 25 Oct: 7 days from midnight, the 7 days before from their midnight.
     const berlin = resolveRange({ period: '7d' }, 'Europe/Berlin', 0, Date.UTC(2026, 9, 27, 12));
     expect(previousRange(berlin, '7d', 'Europe/Berlin').from).toBe(Date.UTC(2026, 9, 13, 22));
