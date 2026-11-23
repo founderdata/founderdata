@@ -300,7 +300,7 @@ const publicSite = (s: Site) => ({
 app.get('/api/sites', async (c) => {
   const now = Date.now();
   // One round trip: the batch and the two summaries run at the same time.
-  const [[sites, stats, subs, meta, spent], usage, paid] = await Promise.all([
+  const [[sites, stats, subs, meta, spent, newest], usage, paid] = await Promise.all([
     c.env.DB.batch([
       c.env.DB.prepare('SELECT * FROM sites ORDER BY created_at'),
       c.env.DB.prepare(
@@ -315,6 +315,8 @@ app.get('/api/sites', async (c) => {
       c.env.DB.prepare('SELECT site_id FROM meta_settings WHERE ad_account_id IS NOT NULL'),
       // Sites with spend sent from another channel (ad_spend): the Paid overview is not muted. A seek per site.
       c.env.DB.prepare('SELECT st.id AS site_id FROM sites st WHERE EXISTS (SELECT 1 FROM ad_spend a WHERE a.site_id = st.id)'),
+      // The newest session per site, a seek on sessions_site_time: Settings tells a quiet site from one that never had a visit.
+      c.env.DB.prepare('SELECT st.id AS site_id, (SELECT MAX(started_at) FROM sessions WHERE site_id = st.id) AS last FROM sites st'),
     ]),
     usageSummary(c.env.DB, now),
     sitesWithPayments(c.env.DB),
@@ -324,11 +326,14 @@ app.get('/api/sites', async (c) => {
   const withSpend = new Set((spent.results as { site_id: string }[]).map((r) => r.site_id));
   const asa = !!pro?.asaConfigured?.(c.env);
   const by = new Map((stats.results as any[]).map((r) => [r.site_id, r]));
+  const lastSession = new Map((newest.results as { site_id: string; last: number | null }[]).map((r) => [r.site_id, r.last]));
   return c.json(
     (sites.results as unknown as Site[]).map((s) => ({
       ...publicSite(s),
       visitors24h: by.get(s.id)?.visitors ?? 0,
       online: by.get(s.id)?.online ?? 0,
+      // When the newest session started, whatever its age; null for a site that never had one.
+      last_session_at: lastSession.get(s.id) ?? null,
       // The site has subscription rows, so the dashboard shows its Subscriptions tab.
       has_subscriptions: withSubs.has(s.id),
       // The site names a Meta ad account (meta_settings); without one the Meta ads section is muted.

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, apiPage, isViewer, qs, type BreakdownRow } from '../lib/api';
 import { useDash } from '../lib/context';
-import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtNumber, fmtPct, shortId } from '../lib/format';
+import { countryName, currencyDecimals, fmtAgo, fmtDateTime, fmtDuration, fmtExact, fmtNumber, fmtPct, shortId } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { useUrlTab } from '../lib/urlState';
 import { CUSTOMER_TABS, type CustomerTab } from '../../shared/dashboard-tabs';
@@ -401,16 +401,17 @@ const MATCH_LABELS: Record<string, string> = {
 
 /** A payment's amount in the site's currency; one paid in another currency shows converted once it is. */
 export function PaymentAmount({ amount, currency, amountConv }: { amount: number; currency: string; amountConv?: number | null }) {
-  const { site, money, moneyIn } = useDash();
-  return <>{currency !== site.currency && amountConv != null ? money(amountConv) : moneyIn(amount, currency)}</>;
+  const { site, decimals } = useDash();
+  // A payment keeps its cents (fmtExact), so it reads the same here, on the person's page and in Customers.
+  return <>{currency !== site.currency && amountConv != null ? fmtExact(amountConv, site.currency, decimals) : fmtExact(amount, currency, currency === site.currency ? decimals : currencyDecimals(currency))}</>;
 }
 
 /** Under an amount: where the payment came from, what was paid in another currency, and whether it counts as revenue. */
 export function PaymentSource({ provider, currency, amount, amountConv }: { provider: string; currency: string; amount?: number; amountConv?: number | null }) {
-  const { site, moneyIn } = useDash();
+  const { site } = useDash();
   const notes = [PROVIDER_NAMES[provider] ?? provider];
   if (isGross(provider)) notes.push('gross');
-  if (currency !== site.currency && amountConv != null && amount !== undefined) notes.push(`paid ${moneyIn(amount, currency)}`);
+  if (currency !== site.currency && amountConv != null && amount !== undefined) notes.push(`paid ${fmtExact(amount, currency, currencyDecimals(currency))}`);
   if (provider === 'app_store_sandbox') notes.push('test, not revenue');
   else if (currency !== site.currency && amountConv == null) notes.push('not converted yet, not in totals');
   return (
@@ -560,7 +561,7 @@ function Journey({ search }: { search: string }) {
 }
 
 function Users({ search }: { search: string }) {
-  const { site, q, reloadKey, money, openVisitor } = useDash();
+  const { site, q, reloadKey, decimals, openVisitor } = useDash();
   const [all, setAll] = useState(false);
   const { rows: data, hasMore, more, loading } = usePaged(`/api/sites/${site.id}/visitors?${qs(q)}`, reloadKey);
   if (!data) return <PeopleSkeleton />;
@@ -621,7 +622,7 @@ function Users({ search }: { search: string }) {
                 <td className="py-2 text-right">{r.sessions}</td>
                 <td className="py-2 text-right max-sm:hidden">{r.pageviews}</td>
                 <td className="py-2 text-right max-sm:hidden">{fmtDuration(r.duration)}</td>
-                <td className="py-2 text-right font-medium text-ink max-sm:pr-2">{r.spent ? money(r.spent) : <span className="font-normal text-stone-300">–</span>}</td>
+                <td className="py-2 text-right font-medium text-ink max-sm:pr-2">{r.spent ? fmtExact(r.spent, site.currency, decimals) : <span className="font-normal text-stone-300">–</span>}</td>
                 <td className="whitespace-nowrap py-2 pl-3 pr-2 text-right text-stone-500 max-sm:hidden">{fmtAgo(Date.now() - r.last_seen)} ago</td>
               </tr>
             ))}

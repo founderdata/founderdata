@@ -7,7 +7,8 @@ export type RevenueBasis = 'net_of_refunds' | 'app_store_gross' | 'mixed';
 const CHIP: Record<RevenueBasis, { label: string; title: string }> = {
   net_of_refunds: { label: 'net', title: 'Payments net of refunds, before provider fees.' },
   app_store_gross: { label: 'gross', title: "App Store sales at the customer price, before Apple's cut." },
-  mixed: { label: 'mixed', title: "Payments net of refunds, plus App Store sales at the customer price, before Apple's cut." },
+  // Not about currencies: the total adds payments net of refunds to App Store sales that are gross.
+  mixed: { label: 'net + gross', title: "Payments are net of refunds. App Store sales are gross: the customer price before Apple's cut, minus refunds." },
 };
 
 export function BasisChip({ basis }: { basis: RevenueBasis | null | undefined }) {

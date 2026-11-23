@@ -7,6 +7,7 @@ import { WorthALook } from '../components/home/Attention';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { countLine, FirstRun, HomeError, HomeSkeleton, HowCounted } from '../components/home/HomeStates';
 import { ProSlot } from '../components/ProSlot';
+import { useCovered, withoutCovered } from '../lib/covered';
 import { isPro } from '../lib/pro';
 import { MoneyCard, PulseStrip } from '../components/home/MoneyCard';
 import { Ranking } from '../components/home/Ranking';
@@ -66,6 +67,9 @@ export function Home() {
   const refreshing = res.isRefreshing ?? (loading && !!data);
   const viewer = isViewer();
   const sites = data?.sites;
+  // "Worth a look" leaves out what Needs you already lists (Pro).
+  const cover = useCovered();
+  const attention = useMemo(() => (data ? withoutCovered(data.attention, cover) : []), [data, cover]);
   const hasApps = !!sites?.some((s) => s.hasApp);
   const hasSites = !!sites?.length;
 
@@ -174,10 +178,10 @@ export function Home() {
                 </div>
               </Reveal>
             )}
-            {(data.attention.length > 0 || data.changes || (data.actions?.length ?? 0) > 0) && (
+            {(attention.length > 0 || data.changes || (data.actions?.length ?? 0) > 0) && (
               <Reveal delay={120} className="order-3 lg:order-4 lg:col-span-12">
                 <div className={dim}>
-                  <WorthALook items={data.attention} actions={data.actions ?? []} changes={data.changes} sites={data.sites} />
+                  <WorthALook items={attention} actions={data.actions ?? []} changes={data.changes} sites={data.sites} />
                 </div>
               </Reveal>
             )}

@@ -1,7 +1,7 @@
 // The alert rules' words (src/dashboard/lib/alert-rules.ts), used by Settings and Pro's Alert rules page: where a rule
 // sends, and "Firing now" instead of "Over the line" (round 7 critique 1, errors-15).
 import { describe, expect, it } from 'vitest';
-import { channelLabel, ruleDestinations, ruleState } from '../src/dashboard/lib/alert-rules';
+import { channelLabel, channelsCovering, ruleDestinations, ruleState } from '../src/dashboard/lib/alert-rules';
 
 describe('alert rules: where a rule sends and its state', () => {
   it('names the destinations and says Firing now instead of Over the line', () => {
@@ -24,5 +24,18 @@ describe('alert rules: where a rule sends and its state', () => {
     expect(ruleState({ enabled: true, metric: 'new_error', crossed: ['11c9286a34fa:back:1795000000000'] }).text).toBe('1 returning error sent');
     expect(ruleState({ enabled: true, metric: 'visitors', crossed: [] })).toEqual({ tone: 'ok', text: 'Not firing' });
     expect(ruleState({ enabled: false, metric: 'visitors', crossed: ['*'] }).text).toBe('Paused');
+  });
+});
+
+describe('alert rules: which channels a rule reaches', () => {
+  it('counts every channel for a rule on all sites and only the covering ones otherwise', () => {
+    const channels = [
+      { kind: 'slack' as const, name: '#growth', sites: null },
+      { kind: 'email' as const, name: 'Founders', sites: ['other'] },
+    ];
+    expect(channelsCovering({ site_id: 'demo0001' }, channels)).toHaveLength(1);
+    expect(channelsCovering({ site_id: 'other' }, channels)).toHaveLength(2);
+    expect(channelsCovering({ site_id: '*', all_sites: true }, channels)).toHaveLength(2);
+    expect(channelsCovering({ site_id: 'demo0001' }, [])).toEqual([]);
   });
 });

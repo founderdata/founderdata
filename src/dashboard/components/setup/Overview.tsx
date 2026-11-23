@@ -27,7 +27,7 @@ interface Tile {
 }
 
 /** Payments as one tile: the providers that are connected, or the one that refuses deliveries. */
-function paymentsTile(site: Site, d: SetupData): Tile {
+export function paymentsTile(site: Site, d: SetupData): Tile {
   const all = PROVIDERS.map(([id, name]) => ({ id, name, s: statusFor(id, site, d)! }));
   const bad = all.find((p) => p.s.tone === 'error');
   const on = all.filter((p) => p.s.tone === 'ok');
@@ -35,7 +35,10 @@ function paymentsTile(site: Site, d: SetupData): Tile {
     ? { tone: 'error', label: 'Refused', detail: `${bad.name}: ${bad.s.detail}` }
     : on.length
       ? { tone: 'ok', label: 'Connected', detail: on.map((p) => p.name).join(', ') }
-      : { tone: 'warn', label: 'Needs setup', detail: 'No provider connected' };
+      : site.last_payments?.app_store
+        ? // Revenue that arrives from the app (the SDK, RevenueCat or Apple's notifications) has its own card below.
+          { tone: 'ok', label: 'Connected', detail: 'App Store purchases' }
+        : { tone: 'warn', label: 'Needs setup', detail: 'No provider connected' };
   return { id: bad?.id ?? on[0]?.id ?? 'payments', title: 'Payments', icon: SetupIcons.payments, status };
 }
 
@@ -84,6 +87,7 @@ function nextStep(site: Site, d: SetupData, tiles: Tile[]): { title: string; tex
   const broken = tiles.find((x) => x.status?.tone === 'error');
   if (broken) return { title: `Fix ${broken.title}`, text: broken.status!.detail ?? broken.status!.label, href: `#${broken.id}`, cta: 'Open' };
   const install = tiles.find((x) => (x.id === 'tracker' || x.id === 'ios-sdk') && x.status?.tone !== 'ok');
+  if (install?.status?.label === 'Quiet') return { title: 'Check the tracker', text: `${install.status.detail}. Check that the script or SDK still runs.`, href: '#install', cta: 'Check' };
   if (install) return { title: 'Install the tracker', text: 'Paste one tag, or let a coding agent add it.', href: '#install', cta: 'Install' };
   const pay = tiles.find((x) => x.title === 'Payments');
   if (pay && pay.status?.tone !== 'ok') return { title: 'Connect payments', text: 'Each sale then links to the visitor and source behind it.', href: '#payments', cta: 'Connect' };

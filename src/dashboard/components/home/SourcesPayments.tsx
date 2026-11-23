@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import { navigate } from '../../App';
-import { fmtAgo, fmtMoney, fmtNumber, fmtPct } from '../../lib/format';
+import { fmtAgo, fmtExact, fmtMoney, fmtNumber, fmtPct } from '../../lib/format';
 import { Favicon, Flag, SourceIcon } from '../Icons';
 import { Num, Row, Table } from '../site/primitives';
 import { CardHeader, EmptyIcons, EmptyState, MeterBar } from '../ui';
@@ -221,9 +221,9 @@ export const Payments = memo(function Payments({ payments }: { payments: HomeDat
                     {/* Amount and site on the first line; the product wraps to its own line on a phone instead of truncating. */}
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <span className={`tabular-nums ${p.amount < 0 ? 'font-semibold text-red-600' : quietRow ? 'font-medium text-stone-600' : 'font-semibold text-ink'}`}>
-                        {fmtMoney(amount.amount, amount.currency, amount.decimals)}
+                        {fmtExact(amount.amount, amount.currency, amount.decimals)}
                       </span>
-                      {p.converted && <span className="shrink-0 text-xs tabular-nums text-stone-400">paid {fmtMoney(p.amount, p.currency, p.decimals)}</span>}
+                      {p.converted && <span className="shrink-0 text-xs tabular-nums text-stone-400">paid {fmtExact(p.amount, p.currency, p.decimals)}</span>}
                       <span className="text-stone-500">{p.siteName}</span>
                       {p.product && (
                         <span className={`min-w-0 basis-full break-all text-xs sm:basis-auto sm:truncate ${quietRow ? 'text-stone-400' : 'text-stone-500'}`} title={p.product}>
