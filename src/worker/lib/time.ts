@@ -175,13 +175,15 @@ export function previousRange(range: Range, period: string | undefined, tz: stri
   // on the last of them, the way this quarter compares with the stretch of last quarter. The period before starts at a
   // midnight, so it does not drift with the clock, and it is never longer than the range: a running last day would
   // otherwise meet a whole one and every change would lean negative early in the day. A finished range (yesterday, or
-  // from and to in the past) ends exactly at `from`. today and the hour periods (24h, 48h) compare with the hours right
-  // before them: they roll on purpose.
+  // from and to in the past) ends exactly at `from`: it counts local days, so a clock change inside the period before
+  // makes it an hour longer or shorter than the range instead of ending an hour away from `from`. today and the hour
+  // periods (24h, 48h) compare with the hours right before them: they roll on purpose.
   if (period !== 'today' && period !== '24h' && period !== '48h' && startOfDay(range.from, tz) === range.from) {
     const days = Math.round((startOfDay(range.to - 1, tz) - range.from) / DAY) + 1;
     // Whole days start where they should, whatever a daylight saving change did to their length.
     const from = midnight(shiftDay(dayInTz(range.from, tz), -days), tz);
-    return { from, to: Math.min(from + (range.to - range.from), range.from) };
+    const finished = startOfDay(range.to, tz) === range.to;
+    return { from, to: finished ? range.from : Math.min(from + (range.to - range.from), range.from) };
   }
   return { from: range.from - (range.to - range.from), to: range.from };
 }

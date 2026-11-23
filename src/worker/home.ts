@@ -18,6 +18,7 @@ import { searchDropText } from './search-drop-text';
 import type { SearchDrop } from '../shared/seo-insights';
 // Last, so every module this file needs has loaded before Pro's tree (which imports them back) does.
 import { proHooks } from './pro-hooks';
+import { withDataStart } from './sources';
 
 /**
  * The home page: every site side by side for one period, plus totals, a combined chart, where visitors and money
@@ -127,7 +128,10 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   const tz = zone.timezone;
   const reporting = pickTimezone(null, saved, sites.map((s) => s.timezone));
   const tzInfo = { tzSource: zone.source as TimezoneSource, reportingTz: reporting.timezone };
-  const firstCreated = sites.length ? Math.min(...sites.map((s) => s.created_at)) : now;
+  // `all` starts on the first recorded day of any site (sources.ts withDataStart), which can be older than the oldest
+  // site: imported history, payments sent with their own dates. One more read, for `all` only.
+  const starts = period === 'all' ? await withDataStart(db, sites) : sites;
+  const firstCreated = starts.length ? Math.min(...starts.map((s) => s.created_at)) : now;
   const range = resolveRange({ period }, tz, firstCreated, now);
   // The comparison period ends at or before range.from; a quarter's can stop short of it (this quarter so far), and
   // so does yesterday up to the same time.

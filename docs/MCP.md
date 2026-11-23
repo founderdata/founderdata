@@ -398,7 +398,8 @@ object such as `{"country": "DE"}`; `get_definitions` lists its keys under `defi
 
 An argument the tool refuses reads like a refusal from its route: the tool, `failed (400)`, what is wrong, then what to
 do. For example: `get_overview failed (400): from 2026-02-30 is not a day in the calendar. Fix the argument named above
-and call again.`
+and call again.` A `400` about the deployment, such as DataForSEO without its secrets, ends instead with "The owner has
+to set this up", since no argument changes it.
 
 `tools/list` lists the tools the key's scopes can run. A key with `read` only gets the read tools, without `mail`,
 `add_note` or the plan's writes, and a key without `read:revenue` also goes without `get_customers`,
@@ -829,7 +830,7 @@ in the future and `filters` that is text or has an unknown key. The REST routes 
 
 Every tool refuses an argument it does not have. That includes the write tools `add_note`, `alert_rules`, `dashboards`
 and `mail`, in every action. The error names the argument and lists the ones the tool takes, as in "Unknown argument
-key. get_overview takes period, from, to, site." The plan's four write tools, `update_plan`, `update_tasks`,
+key. get_overview takes period, from, to, site." A tool without arguments, such as `whoami`, says it takes none. The plan's four write tools, `update_plan`, `update_tasks`,
 `log_session` and `add_plan_review`, save the fields they know and name an unknown one in `ignored`. An argument that belongs to another view, report or action of the tool is
 refused with the one it belongs to. Nothing is dropped, so a call never answers a wider question than the one asked.
 Some REST parameters have no MCP argument. For these, call the REST route: `funnel` and `step` of
@@ -909,7 +910,8 @@ stream. `GET` gets `405`.
   counts as `2025-03-26`, and a batch follows that version's rules.
 - **Methods.** `initialize`, `server/discover`, `ping`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`.
   Notifications get `202`.
-- **Errors.** No key, a wrong key or the API key in place of a read key gets HTTP `401`. A body that isn't JSON gets
+- **Errors.** No key, a wrong key or the API key in place of a read key gets HTTP `401`, with the message of
+  `/api/v1` that says which of these it is ([API.md](API.md#read)). A body that isn't JSON gets
   `400` with `-32700`, an unknown method `-32601`, and an unknown tool or prompt `-32602`. When a route refuses, for example
   `403` for a key without revenue or `429` over the limit, the tool answers `isError: true` with the reason, so the
   agent can read it and adjust.
