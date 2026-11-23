@@ -18,7 +18,7 @@ import { searchDropText } from './search-drop-text';
 import type { SearchDrop } from '../shared/seo-insights';
 // Last, so every module this file needs has loaded before Pro's tree (which imports them back) does.
 import { proHooks } from './pro-hooks';
-import { withDataStart } from './sources';
+import { allDataStartRows, applyDataStart } from './sources';
 
 /**
  * The home page: every site side by side for one period, plus totals, a combined chart, where visitors and money
@@ -110,7 +110,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   // On a GET route the binding sends these as one batch (lib/d1-trace.ts batchingDb).
   const span = ascPrefetchSpan(period, now, TREND_RULES.weeks);
   const wantsYesterday = !pulse && opts.sinceYesterday !== false;
-  const [siteRes, saved, , pre, refusedRows, stoppedRows, paidIds0, asa, proEarly] = await Promise.all([
+  const [siteRes, saved, , pre, refusedRows, stoppedRows, paidIds0, asa, proEarly, startRows] = await Promise.all([
     db.prepare('SELECT * FROM sites ORDER BY created_at').all<Site>(),
     savedTimezone(db),
     opts.convert ? convertPayments(db, fetch, { reads: true }).catch(() => 0) : null,
@@ -121,6 +121,8 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     wantsYesterday ? asaPrefetch(db, now) : null,
     // Pro's reads (changes, Apple's currencies, search drops, next actions), started in the same batch.
     proHooks()?.home?.start(db, { pulse, changes: opts.changes !== false, now, span }) ?? null,
+    // `all` starts on the first recorded day of any site (sources.ts withDataStart), in this round trip.
+    period === 'all' ? allDataStartRows(db) : null,
   ]);
   const sites = siteRes.results;
   // The reporting timezone, or the caller's ?tz= (src/worker/reporting.ts). `reportingTz` is the deployment's either way.
@@ -128,9 +130,9 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   const tz = zone.timezone;
   const reporting = pickTimezone(null, saved, sites.map((s) => s.timezone));
   const tzInfo = { tzSource: zone.source as TimezoneSource, reportingTz: reporting.timezone };
-  // `all` starts on the first recorded day of any site (sources.ts withDataStart), which can be older than the oldest
-  // site: imported history, payments sent with their own dates. One more read, for `all` only.
-  const starts = period === 'all' ? await withDataStart(db, sites) : sites;
+  // `all` starts on the first recorded day of any site, which can be older than the oldest site: imported history,
+  // payments sent with their own dates. Read in round trip 1, for `all` only.
+  const starts = startRows ? applyDataStart(sites, startRows.results) : sites;
   const firstCreated = starts.length ? Math.min(...starts.map((s) => s.created_at)) : now;
   const range = resolveRange({ period }, tz, firstCreated, now);
   // The comparison period ends at or before range.from; a quarter's can stop short of it (this quarter so far), and
