@@ -13,6 +13,9 @@ import { ReportingTimezoneSection } from '../components/ReportingTimezone';
 import { ShareSection } from '../components/ShareSection';
 import { SupportButton } from '../components/Support';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { AccountMenu } from '../components/AccountMenu';
+import { CardLevel } from '../components/ui/Heading';
+import { SearchButton } from '../components/Toolbar';
 import { AlertsCard } from '../components/setup/Alerts';
 import { AppStoreGroup } from '../components/setup/AppStore';
 import { SetupIcons } from '../components/setup/icons';
@@ -28,6 +31,7 @@ import { EmptyState, EmptyIcons, SkeletonText, StickyBar, toast } from '../compo
 import { api, isViewer, type Site } from '../lib/api';
 import { isPro } from '../lib/pro';
 import { hasWebsite, isAppOnly } from '../lib/siteKind';
+import { useTitle } from '../lib/title';
 
 /**
  * A site's settings as a place to navigate: a rail of groups on wide screens and a jump menu on phones, one group at
@@ -37,6 +41,7 @@ import { hasWebsite, isAppOnly } from '../lib/siteKind';
 export function Settings({ siteId }: { siteId: string }) {
   const [site, setSite] = useState<Site | null>(null);
   const [loadError, setLoadError] = useState('');
+  useTitle('Settings', site?.name);
   const origin = window.location.origin;
 
   const load = useCallback(() => {
@@ -92,8 +97,12 @@ export function Settings({ siteId }: { siteId: string }) {
                 Dashboard
               </button>
             )}
+            <SearchButton />
             <ThemeToggle />
-            <SupportButton compact />
+            <span className="hidden sm:contents">
+              <SupportButton compact />
+            </span>
+            <AccountMenu />
           </div>
         </div>
       </StickyBar>
@@ -270,6 +279,8 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
             <p className="mt-1 text-[13px] text-stone-500">{group.desc}</p>
           </div>
 
+          {/* The cards sit under the group's h2, so their titles are h3. */}
+          <CardLevel value={3}>
           <div key={group.id} className="space-y-4 animate-fade">
             {group.id === 'overview' && <OverviewGroup site={site} />}
             {group.id === 'install' && (
@@ -373,6 +384,7 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
             )}
             {group.id === 'danger' && <DeleteSiteCard site={site} />}
           </div>
+          </CardLevel>
         </div>
       </div>
     </OpenCtx.Provider>

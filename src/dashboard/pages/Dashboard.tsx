@@ -9,7 +9,7 @@ import { RouteFallback } from '../components/ui/RouteFallback';
 import { ProSlot } from '../components/ProSlot';
 import { useChartNotes, useNoteImpacts } from '../components/ChartNotes';
 import { VisitorModal } from '../components/VisitorModal';
-import { isViewer, qs, type Overview, type Site } from '../lib/api';
+import { isViewer, qs, type Overview, type Query, type Site } from '../lib/api';
 import { DashContext, useDash, type Dash } from '../lib/context';
 import { currencyDecimals, fmtDateTime, fmtMoney } from '../lib/format';
 import { Views } from '../lib/pages';
@@ -19,6 +19,7 @@ import { isAppOnly } from '../lib/siteKind';
 import { SiteTimezoneNote } from '../components/ReportingTimezone';
 import { SECTION_LABELS, sectionState, viewsFor, type SectionSetup, type View } from '../lib/sections';
 import { SITE_PAGE } from '../lib/layout';
+import { useTitle } from '../lib/title';
 import { overviewViews } from '../lib/routes';
 import { closeVisitor as closeVisitorUrl, openVisitor as openVisitorUrl, useSearchParam } from '../lib/urlState';
 import { EmptyIcons, EmptyState } from '../components/ui/EmptyState';
@@ -77,7 +78,11 @@ function PlatformSwitch({ value, onChange }: { value: string | undefined; onChan
   );
 }
 
-export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
+/**
+ * A site's page: the header with the section row, then the open section. `view` null is an address under the site that
+ * no section has; the header and section row stay, so the way back is one click, and the page says what went wrong.
+ */
+export function Dashboard({ siteId, view }: { siteId: string; view: View | null }) {
   const [q, update] = useQueryState();
   const [reloadKey, setReloadKey] = useState(0);
   // The open visitor lives in ?visitor=, so Back closes the profile and a link can open it.
@@ -88,7 +93,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
   const site = sites?.find((s) => s.id === siteId);
   // Only the sections that draw the overview's numbers ask for it (lib/routes.ts overviewViews); the toolbar works out
   // the period without it. Another section's useApi keeps the last answer, so the null below hides it here too.
-  const wantsOverview = overviewViews.includes(view);
+  const wantsOverview = view !== null && overviewViews.includes(view);
   const overviewRes = useApi<Overview>(site && wantsOverview ? `/api/sites/${siteId}/overview?${qs(q)}` : null, reloadKey);
   const overview = wantsOverview ? overviewRes.data : null;
   // Fresh numbers when you come back to the tab after a minute or more; there is no refresh button.
@@ -135,6 +140,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
       openVisitor,
     };
   }, [site, q, reloadKey, overview?.decimals, addFilter, openVisitor]);
+  useTitle(site && (view ? SECTION_LABELS[view] : 'Page not found'), site?.name);
 
   // A list from before a write (a site was just added) may not hold this site yet: wait for the fresh one.
   if (sites && !site && !sitesOutdated) {
@@ -161,6 +167,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
   // A site with a web and an app side switches between them in the Overview's chart header, which also shows the state: no chip for it.
   // An app with no web visits has nothing to switch to.
   const platformSwitch = view === 'overview' && !!site.app_bundle_id && !appOnly;
+  if (view === null) return <MissingPage site={site} sites={sites!} q={q} update={update} />;
   const shownFilters = platformSwitch ? filters.filter(([k]) => k !== 'platform') : filters;
   // A section this site cannot use yet (no app, no website, no subscription provider) shows its setup step instead.
   const setup = sectionState(site, view).setup;
@@ -345,5 +352,33 @@ function OverviewView({ overview, platformTabs, controls }: { overview: Overview
       {/* Resend delivery numbers (pro/worker/email.ts), or one line that opens the setup steps (none for a viewer). */}
       <ProSlot name="email" />
     </>
+  );
+}
+
+/** An address under /site/<id>/ that no section has: a typo or an old link. The header and section row stay. */
+function MissingPage({ site, sites, q, update }: { site: Site; sites: Site[]; q: Query; update: (p: Partial<Query>) => void }) {
+  return (
+    <div className={SITE_PAGE}>
+      <Toolbar site={site} sites={sites} q={q} update={update} overview={null} view={null} hidePeriod />
+      <h1 className="sr-only">Page not found</h1>
+      <div className="card mt-4">
+        <EmptyState
+          icon={EmptyIcons.search}
+          title="There is no page at this address"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <button className="btn-dark" onClick={() => navigate(`/site/${site.id}`)}>
+                Open the overview
+              </button>
+              <button className="btn" onClick={() => navigate('/')}>
+                All sites and apps
+              </button>
+            </div>
+          }
+        >
+          <span className="break-all">{window.location.pathname}</span> is not a page of {site.name}. The link may have a typo, or the page moved.
+        </EmptyState>
+      </div>
+    </div>
   );
 }

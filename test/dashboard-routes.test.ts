@@ -47,9 +47,16 @@ describe('dashboard routes', () => {
     expect(m('/site/s1/drop-off')).toEqual({ page: 'dashboard', siteId: 's1', view: 'dropoff' });
     expect(m('/site/s1/drop-off/')).toEqual({ page: 'dashboard', siteId: 's1', view: 'dropoff' });
     expect(m('/site/s1/nonsense')).toEqual({ page: 'notFound', siteId: 's1' });
-    expect(routes.kindOf(m('/site/s1/nonsense'))).toBe('plain');
     expect(routes.isAppPath('/site/s1/nonsense')).toBe(true);
-    expect(routes.dataOf(m('/site/s1/nonsense'), '')).toEqual([]);
+  });
+
+  it('keeps the site header on an unknown address, and opens the Overview at /overview (UX round 2, P8)', () => {
+    // The not-found page is the site page without a section: the site skeleton, and the site list for the header.
+    expect(routes.kindOf(m('/site/s1/nonsense'))).toBe('site');
+    expect(routes.dataOf(m('/site/s1/nonsense'), '')).toEqual(['/api/sites']);
+    expect(m('/site/s1/overview')).toEqual({ page: 'dashboard', siteId: 's1', view: 'overview' });
+    expect(m('/site/s1/overview/')).toEqual({ page: 'dashboard', siteId: 's1', view: 'overview' });
+    expect(m('/site/s1/overview/x')).toEqual({ page: 'notFound', siteId: 's1' });
   });
 
   it('asks for the overview only on the sections that draw it (UX round 1, J6)', () => {

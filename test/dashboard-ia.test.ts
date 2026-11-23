@@ -167,7 +167,7 @@ describe('section row on the page', () => {
         const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)];
         expect(links.map((l) => l[1]), `${s.domain} ${view}`).toEqual(ALL_VIEWS.map((v) => sectionUrl(s.id, v, '?period=7d')));
         expect(links.filter((l) => l[0].includes('aria-current="page"')).map((l) => l[1])).toEqual([sectionUrl(s.id, view, '?period=7d')]);
-        const muted = links.filter((l) => l[2].includes('(not set up)')).length;
+        const muted = links.filter((l) => /\((not set up|needs a website|needs an app)\)/.test(l[2])).length;
         expect(muted).toBe(ALL_VIEWS.filter((v) => sectionState(s, v).muted).length);
       }
     }
@@ -175,7 +175,7 @@ describe('section row on the page', () => {
 
   it('puts the section row on every site page, whatever the section', () => {
     const toolbar = fs.readFileSync(path.join(ROOT, 'src/dashboard/components/Toolbar.tsx'), 'utf8');
-    expect(toolbar).toMatch(/<SectionNav site=\{site\} view=\{view\} \/>\s*<\/StickyBar>/);
+    expect(toolbar).toMatch(/<StickyBar frame=\{SITE_FRAME\} sub=\{<SectionNav site=\{site\} view=\{view\} \/>\}>/);
     const page = fs.readFileSync(path.join(ROOT, 'src/dashboard/pages/Dashboard.tsx'), 'utf8');
     // The Toolbar is the first thing inside the page, with no condition on the view.
     expect(page).toMatch(/<div className=\{SITE_PAGE\}>\s*<Toolbar\b/);

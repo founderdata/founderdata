@@ -9,6 +9,7 @@ import { Modal } from './Modal';
 import { Skeleton } from './ui/Skeleton';
 import { StatusChip, type StatusTone } from './ui/StatusChip';
 import { EmptyState } from './ui/EmptyState';
+import { CardTitle } from './ui/Heading';
 
 /**
  * Chart notes on the overview chart (src/worker/notes.ts, docs/GUIDE.md "Chart notes"): a marker per bucket that has
@@ -733,7 +734,7 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
       ) : (
         <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-3">
           <div className="flex items-baseline gap-2">
-            <h3 className="text-sm font-semibold text-ink">Changes</h3>
+            <CardTitle className="text-sm font-semibold text-ink">Changes</CardTitle>
             <span className="text-xs text-stone-400">
               {n ? `${n} in this period` : 'None in this period'}
               {n > 0 && <span className="hidden sm:inline">. SEO and AI changes get 28 days, the rest 7.</span>}

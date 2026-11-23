@@ -4,6 +4,7 @@ import { fmtAgo } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { CheckResult, CopyButton, Disclosure, InlineError } from './setup/kit';
 import { Note, SkeletonRows, Spinner, StatusChip, type StatusTone } from './ui';
+import { CardSubtitle } from './ui/Heading';
 
 // The setup checklist (src/worker/setup-checklist.ts, docs/GUIDE.md "Setup checklist"): one row per integration with its
 // live status and the next step. Loading the rows calls nobody. A test runs only when its button is pressed. Only the
@@ -158,7 +159,7 @@ export function SetupChecklist() {
 
       {look.length > 0 && (
         <section aria-label="Needs a look">
-          <h4 className="mb-2 text-micro uppercase text-stone-400">Needs a look</h4>
+          <CardSubtitle className="mb-2 text-micro uppercase text-stone-400">Needs a look</CardSubtitle>
           <ul className="space-y-2">
             {look.map((r, i) => (
               <RowView key={r.id} row={r} reload={again} lead={i === 0} />
@@ -168,7 +169,7 @@ export function SetupChecklist() {
       )}
       {ok.length > 0 && (
         <section aria-label="Working">
-          <h4 className="mb-1 text-micro uppercase text-stone-400">Working</h4>
+          <CardSubtitle className="mb-1 text-micro uppercase text-stone-400">Working</CardSubtitle>
           <ul className="divide-y divide-stone-200/60">
             {ok.map((r) => (
               <RowView key={r.id} row={r} reload={again} />

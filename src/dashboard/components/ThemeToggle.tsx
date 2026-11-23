@@ -26,8 +26,8 @@ const OPTIONS: { value: ThemePref; label: string; icon: typeof Sun }[] = [
 ];
 
 /**
- * A square header button that picks the theme: follow the system, or pin light or dark. `small` matches a plain `.btn`
- * (38 px); the default matches the 44 px site toolbar.
+ * A square header button that picks the theme: follow the system, or pin light or dark. 40 px on a phone, like every
+ * header button there; from sm up 36 px, or 32 px when `small`.
  */
 export function ThemeToggle({ align = 'right', small = false }: { align?: 'left' | 'right'; small?: boolean }) {
   const [pref, setPref] = useThemePref();
@@ -58,7 +58,7 @@ export function ThemeToggle({ align = 'right', small = false }: { align?: 'left'
   return (
     <div className="relative flex" ref={ref}>
       <button
-        className={`btn px-0 text-stone-600 hover:text-ink ${small ? 'h-8 w-8' : 'h-9 w-9'}`}
+        className={`btn px-0 text-stone-600 hover:text-ink ${small ? 'h-10 w-10 sm:h-8 sm:w-8' : 'h-10 w-10 sm:h-9 sm:w-9'}`}
         onClick={() => setOpen((o) => !o)}
         aria-label="Theme"
         aria-haspopup="menu"

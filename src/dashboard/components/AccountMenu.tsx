@@ -25,10 +25,12 @@ export async function logout() {
 
 /**
  * The person button at the right of every header: the deployment-wide pages (All sites, All apps, Dashboards, Mail,
- * Notifications), Support and Log out. Home draws those pages in its header from md up, so there `pagesFrom="md"` hides
- * them from the menu on wide screens; a site page has no other way to them, so it lists them at every width.
+ * Notifications), Support and Log out. A header that draws those pages itself from some width on passes that width as
+ * `pagesFrom` (Home from md, the page bar from sm), so the menu leaves them out there; a site page and Settings have no
+ * other way to them, so they list them at every width. `home` leaves out "All sites and apps" for a header that shows
+ * that link at every width.
  */
-export function AccountMenu({ hasApps = true, pagesFrom, onLogout = logout, home = false }: { hasApps?: boolean; pagesFrom?: 'md'; onLogout?: () => void; home?: boolean }) {
+export function AccountMenu({ hasApps = true, pagesFrom, onLogout = logout, home = false }: { hasApps?: boolean; pagesFrom?: 'sm' | 'md'; onLogout?: () => void; home?: boolean }) {
   const [open, setOpen] = useState(false);
   const [support, setSupport] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -45,7 +47,8 @@ export function AccountMenu({ hasApps = true, pagesFrom, onLogout = logout, home
     };
   }, [open]);
   const item = itemCls(false);
-  const page = `${item} ${pagesFrom === 'md' ? 'md:hidden' : ''}`;
+  const hideFrom = pagesFrom === 'md' ? 'md:hidden' : pagesFrom === 'sm' ? 'sm:hidden' : '';
+  const page = `${item} ${hideFrom}`;
   const pick = (fn: () => void) => () => {
     setOpen(false);
     fn();
@@ -59,7 +62,7 @@ export function AccountMenu({ hasApps = true, pagesFrom, onLogout = logout, home
   ];
   return (
     <div className="relative" ref={ref}>
-      <button className="btn w-9 rounded-full px-0 text-stone-500 hover:text-ink" aria-label="Menu: pages and account" aria-haspopup="menu" aria-expanded={open} title="Pages and account" onClick={() => setOpen((o) => !o)}>
+      <button className="btn h-10 w-10 rounded-full px-0 text-stone-500 hover:text-ink sm:h-9 sm:w-9" aria-label="Menu: pages and account" aria-haspopup="menu" aria-expanded={open} title="Pages and account" onClick={() => setOpen((o) => !o)}>
         <PersonIcon />
       </button>
       {open && (
@@ -78,7 +81,7 @@ export function AccountMenu({ hasApps = true, pagesFrom, onLogout = logout, home
               Support FounderData
             </button>
           )}
-          {(pages.length > 0 || showSupport) && <div className={`my-1 border-t border-stone-200/70 ${pagesFrom === 'md' && !showSupport ? 'md:hidden' : ''}`} role="separator" />}
+          {(pages.length > 0 || showSupport) && <div className={`my-1 border-t border-stone-200/70 ${pagesFrom && !showSupport ? hideFrom : ''}`} role="separator" />}
           <button role="menuitem" className={item} onClick={pick(onLogout)}>
             Log out
           </button>

@@ -7,6 +7,7 @@ import { matchRoute } from '../lib/routes';
 import { PageBar } from './home/PageBar';
 import { AFTER_PAYING, BuyLink, eur, InstallPrompt, priceOf, stepText } from './ProUpsell';
 import './ProPaywall.css';
+import { CardTitle } from './ui/Heading';
 
 type Card = (typeof PRO_CARDS)[number][number];
 const ALL_CARDS = [...PRO_CARDS[0], ...PRO_CARDS[1]];
@@ -17,7 +18,7 @@ function FeatureCard({ card: [group, name, line] }: { card: Card }) {
   return (
     <div className="fd-pw-card">
       <small>{group}</small>
-      <h3>{name}</h3>
+      <CardTitle>{name}</CardTitle>
       <p>{line}</p>
     </div>
   );

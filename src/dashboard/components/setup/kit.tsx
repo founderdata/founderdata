@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { InfoTip } from '../InfoTip';
 import { Spinner, StatusChip, type StatusTone } from '../ui';
+import { CardTitle } from '../ui/Heading';
 
 /**
  * Small pieces every setup card shares: a copy button, a secret field with a reveal toggle, numbered steps for work a
@@ -303,9 +304,9 @@ export function SettingsCard({
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 pb-4 pt-4">
         <div className="min-w-0 flex-1">
           <div className="flex min-h-6 flex-wrap items-center gap-2">
-            <h3 id={id ? `${id}-title` : undefined} className="text-[15px] font-semibold leading-6 text-ink">
+            <CardTitle id={id ? `${id}-title` : undefined} className="text-[15px] font-semibold leading-6 text-ink">
               {title}
-            </h3>
+            </CardTitle>
             {status && <StatusChip tone={status.tone}>{status.label}</StatusChip>}
             {more && (
               <InfoTip label={`More about ${typeof title === 'string' ? title.toLowerCase() : 'this card'}`} className="text-stone-400">
@@ -423,7 +424,7 @@ export function IntegrationCard({
   const body = `${id}-body`;
   return (
     <section id={id} className={`card scroll-mt-24 transition-[box-shadow,border-color] duration-base ${open ? 'shadow-raised' : 'card-hover'}`}>
-      <h3 className="m-0">
+      <CardTitle className="m-0">
         <button
           type="button"
           id={`${id}-toggle`}
@@ -460,7 +461,7 @@ export function IntegrationCard({
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
-      </h3>
+      </CardTitle>
       {open && (
         <div id={body} role="region" aria-labelledby={`${id}-toggle`} className="border-t border-stone-200/60 px-5 pb-5 pt-4 animate-fade">
           {status?.detail && <p className="mb-4 text-[13px] text-stone-500">{splitDesc(desc).line}</p>}

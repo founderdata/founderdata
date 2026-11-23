@@ -4,6 +4,7 @@ import { Favicon, Flag } from '../components/Icons';
 import { HomeLink } from '../components/Logo';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { Segmented } from '../components/ui/Segmented';
+import { CONTENT_ID } from '../components/ui/StickyBar';
 import { LiveGlobe } from '../components/live/Globe';
 import {
   ACCENT,
@@ -87,6 +88,8 @@ export function Live() {
     <div ref={root} className="flex min-h-screen flex-col bg-paper text-ink lg:h-screen lg:min-h-[640px] lg:overflow-hidden">
       <LiveStyles />
       <Header live={live} root={root} span={span} setSpan={setSpan} />
+      {/* Where "Skip to content" (App.tsx) moves focus: this page has no StickyBar to draw it. */}
+      <div id={CONTENT_ID} tabIndex={-1} className="outline-none" />
       {live.status === 'unsupported' ? (
         <Notice title="Live view needs a newer server" body="This server has no live endpoint yet. Deploy the latest FounderData, then come back here." demo />
       ) : live.status === 'error' && !data ? (

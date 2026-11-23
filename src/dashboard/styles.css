@@ -435,3 +435,16 @@ html.fd-theme-vt::view-transition-new(root) { animation-duration: var(--dur-slow
   }
   .fd-skeleton::after { display: none; }
 }
+
+/*
+ * A header's second row (ui/StickyBar `sub`, the site's section row). It pins under the header only on a screen at
+ * least 800 px tall; on a 720 px laptop it scrolls away and the header alone stays (60 px pinned instead of 113). When
+ * both rows are pinned, the hairline and shadow move from the header to the second row, and the row's own border
+ * hides, so the pinned bar has one line at its bottom.
+ */
+@media (min-width: 640px) and (min-height: 800px) {
+  .fd-subbar { position: sticky; top: var(--fd-bar-h, 60px); }
+  header[data-split][data-stuck] > .fd-bar-backing { border-bottom-color: transparent; box-shadow: none; }
+  .fd-subbar[data-stuck] > .fd-subbar-backing { border-bottom-color: rgb(var(--stone-200) / 0.8); box-shadow: 0 1px 8px rgb(20 20 19 / 0.04); }
+  .fd-subbar[data-stuck] .fd-subnav { border-bottom-color: transparent; }
+}

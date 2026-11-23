@@ -1,8 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { RouteFallback, type FallbackKind } from './components/ui/RouteFallback';
 import { CONTENT_ID } from './components/ui/StickyBar';
-import { EmptyIcons, EmptyState } from './components/ui/EmptyState';
-import { HomeLink } from './components/Logo';
 import { api, setRole } from './lib/api';
 import { clearCache } from './lib/cache';
 import { checkSession, isPublicPath } from './lib/boot';
@@ -10,7 +8,8 @@ import { afterRoute, navigate } from './lib/nav';
 import { Pages, Palette } from './lib/pages';
 import { warmWhenIdle } from './lib/prefetch';
 import { RouteBoundary } from './lib/RouteBoundary';
-import { kindOf, matchRoute } from './lib/routes';
+import { kindOf, matchRoute, type Route } from './lib/routes';
+import { pageTitle } from './lib/title';
 
 // Pages import navigate from here, so it stays exported from App; it lives in lib/nav.ts.
 export { navigate };
@@ -62,10 +61,18 @@ export function App() {
     return () => window.removeEventListener('ml:logout', out);
   }, []);
 
+  // The tab's title for pages that are not about one site; a site page sets its own once it knows the site's name
+  // (useTitle). A layout effect, so it runs before the page's own title effect and never overwrites it.
+  const title = shellTitle(matchRoute(path), auth, path);
+  useLayoutEffect(() => {
+    if (title) document.title = title;
+  }, [title]);
+
   // A new page starts at the top; back and forward return to where you were.
   useLayoutEffect(() => {
-    // /drop-off opens Drop-off (lib/routes.ts); the address bar then shows the page's own address.
+    // /drop-off opens Drop-off and /overview the Overview (lib/routes.ts); the address bar then shows the page's own address.
     if (/^\/site\/[\w-]+\/drop-off\/?$/.test(path)) window.history.replaceState(window.history.state, '', `${path.replace(/drop-off\/?$/, 'dropoff')}${window.location.search}`);
+    if (/^\/site\/[\w-]+\/overview\/?$/.test(path)) window.history.replaceState(window.history.state, '', `${path.replace(/\/overview\/?$/, '')}${window.location.search}`);
     afterRoute();
   }, [path]);
   useEffect(() => {
@@ -141,34 +148,6 @@ function Page({ kind, children }: { kind: FallbackKind; children: ReactNode }) {
   );
 }
 
-/** An address under /site/<id>/ that no section has. */
-function NotFound({ siteId }: { siteId: string }) {
-  return (
-    <div className="mx-auto max-w-xl px-4 py-5 sm:py-10">
-      <HomeLink />
-      <h1 className="sr-only">Page not found</h1>
-      <div className="card mt-10">
-        <EmptyState
-          icon={EmptyIcons.search}
-          title="There is no page at this address"
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <button className="btn-dark" onClick={() => navigate(`/site/${siteId}`)}>
-                Open the overview
-              </button>
-              <button className="btn" onClick={() => navigate('/')}>
-                All sites and apps
-              </button>
-            </div>
-          }
-        >
-          <span className="break-all">{window.location.pathname}</span> is not a page of this site. The link may have a typo, or the page moved.
-        </EmptyState>
-      </div>
-    </div>
-  );
-}
-
 function Routes({ path }: { path: string }) {
   const route = matchRoute(path);
   switch (route.page) {
@@ -190,8 +169,9 @@ function Routes({ path }: { path: string }) {
       return <Pages.Settings key={route.siteId} siteId={route.siteId} />;
     case 'dashboard':
       return <Pages.Dashboard key={route.siteId} siteId={route.siteId} view={route.view} />;
+    // An address under a site that no section has: the site's header and section row stay, the page says so.
     case 'notFound':
-      return <NotFound siteId={route.siteId} />;
+      return <Pages.Dashboard key={route.siteId} siteId={route.siteId} view={null} />;
     default:
       return <Pages.Home />;
   }
@@ -237,4 +217,29 @@ function PaletteHost() {
       <PaletteOpened />
     </Suspense>
   );
+}
+
+/** The tab title of a page the shell can name by itself, or null when the page names itself (a site page, a share link). */
+function shellTitle(route: Route, auth: boolean | null, path: string): string | null {
+  if (/^\/share\//.test(path)) return null;
+  if (/^\/join\//.test(path)) return pageTitle('Join');
+  if (auth === false) return pageTitle('Log in');
+  switch (route.page) {
+    case 'home':
+      return pageTitle('All sites and apps');
+    case 'apps':
+      return pageTitle('All apps');
+    case 'mail':
+      return pageTitle('Mail');
+    case 'needsYou':
+      return pageTitle('Needs you');
+    case 'dashboards':
+      return pageTitle('Dashboards');
+    case 'notifications':
+      return pageTitle('Notifications');
+    case 'live':
+      return pageTitle('Live');
+    default:
+      return null;
+  }
 }

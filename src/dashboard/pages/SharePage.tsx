@@ -29,6 +29,7 @@ import {
 import { api, type BreakdownRow, type Overview } from '../lib/api';
 import { bucketLabel, fmtDuration, fmtMoney, fmtNumber, fmtPct } from '../lib/format';
 import { useApi } from '../lib/useApi';
+import { useTitle } from '../lib/title';
 
 /** GET /api/share/:token (src/worker/share.ts). */
 interface ShareInfo {
@@ -212,6 +213,7 @@ function ShareOverview({ data, money }: { data: ShareOverviewData | null; money:
 /** /share/:token: a read-only dashboard for anyone with the link (src/worker/share.ts). No login. */
 export function SharePage({ token }: { token: string }) {
   const [info, setInfo] = useState<ShareInfo | null>(null);
+  useTitle(info?.site.name);
   const [missing, setMissing] = useState(false);
   const [period, setPeriod] = useState(() => {
     const p = new URLSearchParams(window.location.search).get('period');

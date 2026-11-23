@@ -16,6 +16,8 @@ interface Item {
   hint?: string;
   /** More words the row answers to, beyond its label: "api key" finds Agents and API. */
   keywords?: string;
+  /** The cards of a Settings group. A row found by a card's name shows that name, so "subs" finding Imports says why. */
+  cards?: string[];
   icon?: ReactNode;
   run: () => void;
 }
@@ -54,6 +56,18 @@ export function rankItem(i: Pick<Item, 'label' | 'hint' | 'keywords' | 'group'>,
   if (parts.every((p) => more.some((w) => w.startsWith(p)))) return 3;
   if (needle.length >= 3 && i.group.toLowerCase().includes(needle)) return 4;
   return -1;
+}
+
+/**
+ * The card name that made a row match, when the row's own label did not: "Import subscription history" for "subs" on
+ * Imports. Null when the label matches or no card does. Exported for the tests.
+ */
+export function matchedCard(i: Pick<Item, 'label' | 'cards'>, needle: string): string | null {
+  const parts = words(needle);
+  if (!parts.length || !i.cards) return null;
+  const own = words(i.label);
+  if (parts.every((p) => own.some((w) => w.startsWith(p)))) return null;
+  return i.cards.find((c) => parts.every((p) => words(c).some((w) => w.startsWith(p)))) ?? null;
 }
 
 /** Opens a Settings group; the Settings page reads the hash when it opens, and listens for it while it is open. */
@@ -171,6 +185,7 @@ export function CommandPalette() {
           label: g.label,
           hint: current ? undefined : target.name,
           keywords: `settings ${CARDS.filter((c) => c.group === g.id).map((c) => c.title).join(' ')} ${SETTINGS_WORDS[g.id] ?? ''}`,
+          cards: CARDS.filter((c) => c.group === g.id).map((c) => c.title),
           icon: SETTINGS_ICON,
           run: () => openSettings(target.id, g.id),
         });
@@ -193,7 +208,7 @@ export function CommandPalette() {
       .map((i, n) => ({ i, n, r: rankItem(i, needle) }))
       .filter((x) => x.r >= 0)
       .sort((a, b) => a.r - b.r || a.n - b.n)
-      .map((x) => ({ ...x.i, group: 'Results' }));
+      .map((x): Item => ({ ...x.i, hint: matchedCard(x.i, needle) ?? x.i.hint, group: 'Results' }));
     if (peopleSite && needle.length >= 2)
       found.push({
         id: 'people-find',
@@ -266,7 +281,11 @@ export function CommandPalette() {
               else if (e.key === 'Escape') setOpen(false);
             }}
           />
-          <span className="kbd">Esc</span>
+          {/* Closes the palette; a phone has no Escape key, so there it reads "Close". */}
+          <button type="button" className="kbd cursor-pointer max-sm:h-8 max-sm:px-2.5" onClick={() => setOpen(false)} aria-label="Close search">
+            <span className="max-sm:hidden">Esc</span>
+            <span className="sm:hidden">Close</span>
+          </button>
         </div>
         <div ref={list} id="fd-palette-list" role="listbox" aria-label="Results" className="relative max-h-[min(52vh,440px)] overflow-y-auto overscroll-contain p-1.5">
           {shown.length === 0 && (
@@ -296,14 +315,14 @@ export function CommandPalette() {
                     <Marked text={i.label} needle={needle} />
                   </span>
                   {i.hint && <span className="ml-auto truncate pl-3 text-xs text-stone-400">{i.hint}</span>}
-                  <span className={`kbd shrink-0 ${i.hint ? 'ml-2' : 'ml-auto'} opacity-0 group-data-[active=true]/item:opacity-100`} aria-hidden="true">↵</span>
+                  <span className={`kbd shrink-0 ${i.hint ? 'ml-2' : 'ml-auto'} opacity-0 group-data-[active=true]/item:opacity-100 max-sm:hidden [@media(pointer:coarse)]:hidden`} aria-hidden="true">↵</span>
                 </button>
               </div>
             );
           })}
         </div>
         {/* Keyboard hints, so not on a touch screen. */}
-        <div className="flex items-center gap-4 border-t border-stone-200/70 bg-stone-50/60 px-4 py-2 text-xs text-stone-400 [@media(pointer:coarse)]:hidden">
+        <div className="flex items-center gap-4 border-t border-stone-200/70 bg-stone-50/60 px-4 py-2 text-xs text-stone-400 max-sm:hidden [@media(pointer:coarse)]:hidden">
           <span className="flex items-center gap-1.5"><span className="kbd">↑</span><span className="kbd">↓</span> to move</span>
           <span className="flex items-center gap-1.5"><span className="kbd">↵</span> to open</span>
           <span className="ml-auto hidden items-center gap-1.5 sm:flex"><span className="kbd">{mac ? '⌘' : 'Ctrl'}</span><span className="kbd">K</span> to close</span>

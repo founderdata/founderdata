@@ -58,8 +58,8 @@ export function demoRequested(search = typeof window === 'undefined' ? '' : wind
  * Polls GET /api/live?places=0 every 12 s while the tab is visible. With `placesMinutes` it also asks for the places
  * and the recent visitors of that window on the first call and every 5 minutes after (every minute for windows under
  * an hour), keeping the last ones in between; without it (null, the default) it never asks for them and
- * `data.places` and `data.recent` stay empty. It stops while the tab is hidden and asks again
- * the moment the tab comes back. A failed poll keeps the last answer (marked stale) and waits longer each time, up to two minutes.
+ * `data.places` and `data.recent` stay empty. It stops while the tab is hidden (after its first answer, which a page
+ * opened in a background tab still gets) and asks again the moment the tab comes back. A failed poll keeps the last answer (marked stale) and waits longer each time, up to two minutes.
  * A 404 means the server is older than this dashboard: polling stops and the view says so.
  * With `demo` (default: ?demo=1 in the URL) it plays the built-in fixture and makes no request at all.
  */
@@ -82,7 +82,9 @@ export function useLive(opts: { demo?: boolean; url?: string; placesMinutes?: nu
     let kept: Pick<LiveData, 'recent' | 'recentCount' | 'recentSites' | 'recentRevenue' | 'recentEvents' | 'recentAt'> | null = null;
     let placesAt = -Infinity;
 
+    let answered = false;
     const accept = (data: LiveData) => {
+      answered = true;
       failures = 0;
       setState({ status: 'ready', data, stale: false, updatedAt: Date.now() });
     };
@@ -96,8 +98,9 @@ export function useLive(opts: { demo?: boolean; url?: string; placesMinutes?: nu
     async function tick() {
       clearTimeout(timer);
       if (!alive || stopped) return;
-      // A hidden tab does not poll; the visibility listener restarts it.
-      if (document.hidden) return;
+      // A hidden tab does not poll; the visibility listener restarts it. The first answer is fetched all the same, so a
+      // page opened in a background tab has something to show (and not a skeleton) when you switch to it.
+      if (document.hidden && answered) return;
       if (demo) {
         if (!snapshot) snapshot = (await import('./demo')).createDemo();
         if (!alive) return;

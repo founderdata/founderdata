@@ -303,11 +303,13 @@ function EraseButton({ visitorId, visitor, onDone }: { visitorId: string; visito
   const { site } = useDash();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const who = visitor?.email || visitor?.user_id ? 'everyone with this email or user id' : 'this visitor';
+  const shared = !!(visitor?.email || visitor?.user_id);
+  const id = visitor?.email || visitor?.user_id;
+  const who = visitor?.name && id ? `${visitor.name} (${id})` : visitor?.name || id || 'this visitor';
   const run = async () => {
     const ok = await confirmDialog(
-      `Erase ${who}? Their visits, pages, clicks and identity are deleted and can't be restored. Payments stay for your books, without their name, email or source.`,
-      { action: 'Erase' },
+      `${shared ? 'Every device with the same email or user id is erased with it. ' : ''}Visits, pages, clicks and identity are deleted and can't be restored. Payments stay for your books, without their name, email or source.`,
+      { title: `Erase ${who}?`, action: 'Erase' },
     );
     if (!ok) return;
     setBusy(true);

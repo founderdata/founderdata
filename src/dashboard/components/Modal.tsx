@@ -13,12 +13,18 @@ export function Modal({
   children,
   width = 'max-w-2xl',
   title,
+  center = false,
+  labelledBy,
 }: {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   width?: string;
   title?: ReactNode;
+  /** In the middle of the window, for a short dialog (a yes-or-no question). By default a dialog opens near the top. */
+  center?: boolean;
+  /** The id of a heading inside `children` that names the dialog, when it has no `title`. */
+  labelledBy?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -71,7 +77,7 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-stone-900/25 p-4 backdrop-blur-[6px] dark:bg-black/60 sm:p-10"
+      className={`fixed inset-0 z-50 flex justify-center overflow-y-auto bg-stone-900/25 p-4 backdrop-blur-[6px] dark:bg-black/60 sm:p-10 ${center ? 'items-center' : 'items-start'}`}
       style={{ animation: 'fd-fade var(--dur-base) var(--ease-out) both' }}
       onMouseDown={onClose}
     >
@@ -79,9 +85,9 @@ export function Modal({
         ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
+        aria-labelledby={title ? titleId : labelledBy}
         tabIndex={-1}
-        className={`card w-full ${width} p-0 shadow-overlay outline-none sm:mt-[4vh]`}
+        className={`card w-full ${width} p-0 shadow-overlay outline-none ${center ? '' : 'sm:mt-[4vh]'}`}
         style={{ animation: 'fd-dialog-in var(--dur-slower) var(--ease-spring) both' }}
         onMouseDown={(e) => e.stopPropagation()}
       >

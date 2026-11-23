@@ -326,7 +326,7 @@ toast('Copied the summary', 'ok');
 <LiveDot on={online > 0} />
 ```
 
-**Spinner** for a busy button. **StickyBar** a page header that stays on top with a translucent backing and a hairline after scrolling (in the flow on phones).
+**Spinner** for a busy button. **StickyBar** a page header that stays on top with an opaque backing and a hairline after scrolling (in the flow on phones). Its `sub` row (a site's section row) stays pinned under it on screens 800 px tall or more and scrolls away on shorter ones. **CardTitle** a card's title: an h2 under the page's h1, or an h3 inside `<CardLevel value={3}>` where the cards sit under h2 sections (Settings). `CardHeader` uses it.
 
 ```tsx
 <button className="btn-dark" disabled={busy}>{busy ? <><Spinner /> Saving</> : 'Save'}</button>

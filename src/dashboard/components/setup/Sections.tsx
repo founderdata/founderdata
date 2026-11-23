@@ -10,6 +10,7 @@ import { CopyField, InlineError, SettingRow, SettingsCard, Switch } from './kit'
 import { useCardStatus, useSetup } from './status';
 import type { Save } from './Payments';
 import { confirmDialog } from '../ui/Confirm';
+import { CardTitle } from '../ui/Heading';
 
 /** Name, domain, timezone, currency and bundle id, saved together. */
 export function GeneralCard({ site, save }: { site: Site; save: Save }) {
@@ -610,9 +611,9 @@ export function DeleteSiteCard({ site }: { site: Site }) {
   const [error, setError] = useState('');
   return (
     <section id="delete-site" className="card scroll-mt-24 border-red-200/80 bg-red-50/40 p-5" aria-labelledby="delete-site-title">
-      <h3 id="delete-site-title" className="text-[15px] font-semibold leading-6 text-red-700">
+      <CardTitle id="delete-site-title" className="text-[15px] font-semibold leading-6 text-red-700">
         Delete this {appOnly ? 'app' : 'site'}
-      </h3>
+      </CardTitle>
       <p className="mt-0.5 text-[13px] text-stone-500">Deletes every visit, event, payment and setting of {site.name}. The erase log stays. No undo.</p>
       <form
         className="mt-4 flex max-w-lg flex-wrap items-end gap-2"

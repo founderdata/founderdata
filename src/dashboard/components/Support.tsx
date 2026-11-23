@@ -50,7 +50,7 @@ export function SupportButton({ compact = false }: { compact?: boolean }) {
   return (
     <>
       <button
-        className={`btn group text-stone-600 hover:border-revenue/40 hover:bg-revenueSoft/40 hover:text-ink ${compact ? 'h-9 w-9 px-0' : ''}`}
+        className={`btn group text-stone-600 hover:border-revenue/40 hover:bg-revenueSoft/40 hover:text-ink ${compact ? 'h-10 w-10 px-0 sm:h-9 sm:w-9' : ''}`}
         onClick={() => setOpen(true)}
         aria-label="Support FounderData"
         title="Support FounderData"

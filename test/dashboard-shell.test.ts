@@ -84,3 +84,63 @@ describe('page landmarks', () => {
     for (const f of pages) expect(fs.readFileSync(f, 'utf8'), f).not.toMatch(/<main\b/);
   });
 });
+
+// UX round 2, lane A: finishing the shell.
+describe('round 2 shell', () => {
+  it('names the Paid overview in full, so the row never has two "Overview" tabs (M2, P13)', async () => {
+    const { SECTION_SHORT_LABELS } = await import('../src/dashboard/lib/sections');
+    const shown = Object.values(SECTION_SHORT_LABELS);
+    expect(shown.filter((l) => l === 'Overview')).toHaveLength(1);
+    expect(SECTION_SHORT_LABELS.paid).toBe('Paid overview');
+  });
+
+  it('says why a web section is off on an app-only site, and an app section on a website (J9)', () => {
+    if (!isPro) return;
+    const app = site({ domain: 'app.invalid', app_bundle_id: 'com.example.app' });
+    for (const v of ['recordings', 'errors', 'content', 'seo', 'ai'] as View[]) expect(sectionState(app, v).setup?.short).toBe('Needs a website');
+    for (const v of ['app', 'aso', 'appstore', 'asa'] as View[]) expect(sectionState(webOnly, v).setup?.short).toBe('Needs an app');
+  });
+
+  it('fits the row without an open section, for an address no section has (P8)', () => {
+    expect(fitSections(webOnly, null, 100, tabs, names, 60, true).shown).toEqual([]);
+    expect(fitSections(webOnly, null, 2000, tabs, names, 60, true)).toEqual({ shown: null, labels: true });
+  });
+
+  it('gives every page its own tab title (P6)', async () => {
+    const { pageTitle } = await import('../src/dashboard/lib/title');
+    expect(pageTitle('Content', 'ShipKit')).toBe('Content, ShipKit · FounderData');
+    expect(pageTitle('Settings', undefined)).toBe('Settings · FounderData');
+    expect(pageTitle()).toBe('FounderData');
+  });
+
+  it('titles a confirm dialog with its question (P16)', async () => {
+    const { splitQuestion } = await import('../src/dashboard/components/ui/Confirm');
+    expect(splitQuestion('Delete Pricing test? The visits keep their version.')).toEqual({ title: 'Delete Pricing test?', body: 'The visits keep their version.' });
+    expect(splitQuestion('Discard this reply?')).toEqual({ title: 'Discard this reply?', body: '' });
+    expect(splitQuestion('Hero runs on the same pages. Visitors will be in both. Start Pricing anyway?')).toEqual({
+      title: 'Start Pricing anyway?',
+      body: 'Hero runs on the same pages. Visitors will be in both.',
+    });
+    expect(splitQuestion('Nothing to ask here.')).toEqual({ title: null, body: 'Nothing to ask here.' });
+  });
+
+  it('says which Settings card a search found when the group name does not match (J11: "subs" found Imports)', async () => {
+    const { matchedCard } = await import('../src/dashboard/components/CommandPalette');
+    const imports = { label: 'Imports', cards: ['Import web traffic', 'Import subscription history', 'Import past Stripe payments'] };
+    expect(matchedCard(imports, 'subs')).toBe('Import subscription history');
+    expect(matchedCard(imports, 'imp')).toBeNull();
+    expect(matchedCard(imports, 'zzz')).toBeNull();
+  });
+
+  it('labels the two More buttons apart (P7)', () => {
+    const toolbar = fs.readFileSync(path.join(ROOT, 'src/dashboard/components/Toolbar.tsx'), 'utf8');
+    expect(toolbar).toContain("aria-label={quick ? 'More periods' : undefined}");
+    expect(toolbar).toContain('aria-label="More sections"');
+  });
+
+  it('skips the page cross-fade in a hidden tab and handles a dropped one (P9)', () => {
+    const nav = fs.readFileSync(path.join(ROOT, 'src/dashboard/lib/nav.ts'), 'utf8');
+    expect(nav).toMatch(/document\.hidden\) return send\(\)/);
+    expect(nav).toContain('t?.ready?.catch(ignore)');
+  });
+});

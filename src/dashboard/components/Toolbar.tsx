@@ -104,13 +104,16 @@ const QUICK = [
   { value: '12m', label: '12M' },
 ];
 
+/** A square icon button in a page header: 40 px on a phone, where a finger taps it, and 36 px from sm up. */
+export const HEADER_ICON = 'h-10 w-10 sm:h-9 sm:w-9';
+
 /** Opens the command palette (CommandPalette.tsx listens for it). */
 export const openPalette = () => window.dispatchEvent(new Event('fd:palette'));
 
 export function SearchButton() {
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
   return (
-    <button className="btn w-9 px-0 text-stone-400 hover:text-ink md:w-auto md:min-w-[150px] md:justify-between md:gap-6 md:px-3" onClick={openPalette} aria-label="Search" aria-keyshortcuts="Meta+K Control+K">
+    <button className={`btn ${HEADER_ICON} px-0 text-stone-400 hover:text-ink md:w-auto md:min-w-[150px] md:justify-between md:gap-6 md:px-3`} onClick={openPalette} aria-label="Search" aria-keyshortcuts="Meta+K Control+K">
       <span className="flex items-center gap-2">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
@@ -148,7 +151,8 @@ export function Toolbar({
   q: Query;
   update: (p: Partial<Query>) => void;
   overview: Overview | null;
-  view: View;
+  /** The open section, or null on a page no section owns (an address under /site/<id>/ that has no page). */
+  view: View | null;
   /** The SEO tab has its own window (Search Console runs two days behind), so the period and step controls go. */
   hidePeriod?: boolean;
 }) {
@@ -189,28 +193,37 @@ export function Toolbar({
     update({ period: 'custom', from: dayInTz(nf, site.timezone), to: dayInTz(Math.min(nt, Date.now()), site.timezone) });
   }
   const canForward = range.to < Date.now() - 60_000;
-  const arrow = (dir: -1 | 1) => (
+  // The steppers name the period they open. The forward one stays focusable when there is nothing after today, so its
+  // tooltip can say why it does nothing (a disabled button shows no tooltip).
+  const unit = quarter ? 'quarter' : 'period';
+  const arrow = (dir: -1 | 1) => {
+    const off = dir === 1 && !canForward;
+    const name = off ? `Next ${unit}: this one ends today` : dir === 1 ? `Next ${unit}` : `Previous ${unit}`;
+    return (
     <button
-      className="btn-ghost hidden w-8 px-0 disabled:opacity-30 sm:inline-flex"
-      onClick={() => shift(dir)}
-      disabled={dir === 1 && !canForward}
-      aria-label={dir === 1 ? 'Next period' : 'Previous period'}
-      title={dir === 1 ? 'Next period' : 'Previous period'}
+      className="btn-ghost hidden w-8 px-0 aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent sm:inline-flex"
+      onClick={() => !off && shift(dir)}
+      aria-disabled={off || undefined}
+      aria-label={name}
+      title={name}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={dir === 1 ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} />
       </svg>
     </button>
-  );
+    );
+  };
 
   return (
-    <StickyBar frame={SITE_FRAME}>
+    <StickyBar frame={SITE_FRAME} sub={<SectionNav site={site} view={view} />}>
+      {/* Up to lg the row is two lines: logo, site and the header buttons, then the period on a line of its own that
+          starts at the logo's edge. From lg everything sits on one line. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
       <HomeLink compact />
       <Dropdown
         width="min-w-[240px]"
         button={
-          <button className="btn gap-2 pl-2 pr-2.5">
+          <button className="btn h-10 gap-2 pl-2 pr-2.5 sm:h-9">
             <SiteIcon domain={site.domain} app={!!site.app_bundle_id} size={18} />
             <span className="max-w-[130px] truncate font-semibold sm:max-w-[200px]">{site.name}</span>
             <Chevron />
@@ -244,14 +257,20 @@ export function Toolbar({
           </>
         )}
       </Dropdown>
-      <div className="ml-auto flex items-center gap-1.5 sm:hidden">
+      <div className="ml-auto flex items-center gap-1.5 lg:hidden">
+        <OnlineChip count={overview?.online ?? null} />
         <SearchButton />
         <ThemeToggle />
+        <span className="hidden sm:contents">
+          <SupportButton compact />
+        </span>
         <AccountMenu />
       </div>
 
-      <div className="flex w-full min-w-0 items-center gap-1.5 sm:ml-auto sm:w-auto">
-        <OnlineChip count={overview?.online ?? null} />
+      <div className={`w-full min-w-0 items-center gap-1.5 lg:ml-auto lg:flex lg:w-auto ${hidePeriod ? 'hidden' : 'flex'}`}>
+        <span className="hidden lg:contents">
+          <OnlineChip count={overview?.online ?? null} />
+        </span>
         {!hidePeriod && (
           <>
             {arrow(-1)}
@@ -265,7 +284,7 @@ export function Toolbar({
                 align="right"
                 width="w-[240px]"
                 button={
-                  <button aria-pressed={!quick} className="flex h-full items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink aria-pressed:text-ink">
+                  <button aria-pressed={!quick} aria-label={quick ? 'More periods' : undefined} className="flex h-full items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink aria-pressed:text-ink">
                     {quick ? 'More' : label}
                     <Chevron />
                   </button>
@@ -323,7 +342,7 @@ export function Toolbar({
             {arrow(1)}
           </>
         )}
-        <div className="hidden items-center gap-1.5 sm:flex">
+        <div className="hidden items-center gap-1.5 lg:flex">
           <SearchButton />
           <ThemeToggle />
           <SupportButton compact />
@@ -331,7 +350,6 @@ export function Toolbar({
         </div>
       </div>
       </div>
-      <SectionNav site={site} view={view} />
     </StickyBar>
   );
 }
@@ -373,7 +391,8 @@ function RangeForm({ from, to, today, setFrom, setTo, onApply }: { from: string;
 
 /** A section's tab in the row: its short label, a hollow dot when it is not set up, and the Pro mark in core. */
 function SectionTab({ v, site, on, className = '' }: { v: View; site: Site; on: boolean; className?: string }) {
-  const muted = sectionState(site, v).muted;
+  const { muted, setup } = sectionState(site, v);
+  const why = (setup?.short ?? 'Not set up').toLowerCase();
   const href = sectionUrl(site.id, v);
   const full = SECTION_LABELS[v];
   const short = SECTION_SHORT_LABELS[v];
@@ -382,7 +401,7 @@ function SectionTab({ v, site, on, className = '' }: { v: View; site: Site; on: 
       href={href}
       data-v={v}
       aria-current={on ? 'page' : undefined}
-      title={muted ? `${full} is not set up yet. Click for the setup step.` : short !== full ? full : undefined}
+      title={muted ? `${full}: ${why}. Click for the setup step.` : short !== full ? full : undefined}
       className={`tab flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2 sm:min-h-[32px] ${on ? 'tab-active' : muted ? 'text-stone-400' : 'text-stone-500'} ${className}`}
       onClick={(e) => {
         // A new tab or window keeps the browser's own behavior.
@@ -401,7 +420,7 @@ function SectionTab({ v, site, on, className = '' }: { v: View; site: Site; on: 
         </>
       )}
       {!isPro && v !== 'overview' && <ProMark />}
-      {muted && <span className="sr-only"> (not set up)</span>}
+      {muted && <span className="sr-only"> ({why})</span>}
     </a>
   );
 }
@@ -425,7 +444,7 @@ interface NavFit {
  * until the next one would not fit next to the More button; the rest go into More. `w` holds each tab's width, `labels`
  * each group name's, `more` the More button's, all measured.
  */
-export function fitSections(site: Site, view: View, room: number, w: Record<string, number>, labels: Record<string, number>, more: number, withLabels: boolean): NavFit {
+export function fitSections(site: Site, view: View | null, room: number, w: Record<string, number>, labels: Record<string, number>, more: number, withLabels: boolean): NavFit {
   const groups = SECTION_GROUPS.map((g) => ({ id: g.id, views: g.views }));
   const width = (set: Set<View>, named: boolean, menu: boolean) => {
     let total = 0;
@@ -442,9 +461,10 @@ export function fitSections(site: Site, view: View, room: number, w: Record<stri
   const all = new Set(groups.flatMap((g) => g.views));
   if (withLabels && width(all, true, false) <= room) return { shown: null, labels: true };
   if (width(all, false, false) <= room) return { shown: null, labels: false };
-  const order: View[] = [view, ...[...all].filter((v) => v !== view && !sectionState(site, v).muted), ...[...all].filter((v) => v !== view && sectionState(site, v).muted)];
-  const set = new Set<View>([view]);
-  for (const v of order.slice(1)) {
+  const rest = [...all].filter((v) => v !== view);
+  const order: View[] = [...rest.filter((v) => !sectionState(site, v).muted), ...rest.filter((v) => sectionState(site, v).muted)];
+  const set = new Set<View>(view ? [view] : []);
+  for (const v of order) {
     const next = new Set(set).add(v);
     if (width(next, false, true) > room) break;
     set.add(v);
@@ -460,7 +480,7 @@ export function fitSections(site: Site, view: View, room: number, w: Record<stri
  * is muted with a hollow dot, opens its setup step, and is the first to move into More. In core every section after
  * the Overview is the Pro card: those tabs carry a small Pro mark.
  */
-export function SectionNav({ site, view }: { site: Site; view: View }) {
+export function SectionNav({ site, view }: { site: Site; view: View | null }) {
   const box = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<NavFit>({ shown: null, labels: false });
@@ -497,7 +517,7 @@ export function SectionNav({ site, view }: { site: Site; view: View }) {
   const hidden = shown ? SECTION_GROUPS.map((g) => ({ ...g, views: g.views.filter((v) => !shown.has(v)) })).filter((g) => g.views.length) : [];
   const groups = SECTION_GROUPS.map((g) => ({ ...g, views: shown ? g.views.filter((v) => shown.has(v)) : g.views })).filter((g) => g.views.length);
   return (
-    <nav aria-label="Sections" className="relative mt-3 border-b border-stone-200/80 pb-2 transition-[border-color] duration-base sm:group-data-[stuck]/bar:border-transparent">
+    <nav aria-label="Sections" className="fd-subnav relative border-b border-stone-200/80 pb-2 transition-[border-color] duration-base">
       <div ref={box} className="flex min-w-0 items-center">
         {groups.map((g, i) => (
           <div key={g.id} role="group" aria-label={g.label} className={`flex shrink-0 items-center gap-px ${i ? GROUP_GAP : ''}`}>
@@ -517,7 +537,7 @@ export function SectionNav({ site, view }: { site: Site; view: View }) {
               align="right"
               width="w-[240px]"
               button={
-                <button type="button" className="tab flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2 text-stone-500 sm:min-h-[32px]" aria-haspopup="menu" title={`${hidden.reduce((n, g) => n + g.views.length, 0)} more sections`}>
+                <button type="button" className="tab flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2 text-stone-500 sm:min-h-[32px]" aria-haspopup="menu" aria-label="More sections" title={`${hidden.reduce((n, g) => n + g.views.length, 0)} more sections`}>
                   More
                   <Chevron />
                 </button>
@@ -529,7 +549,7 @@ export function SectionNav({ site, view }: { site: Site; view: View }) {
                     <div key={g.id} role="group" aria-label={g.label}>
                       <MenuLabel>{g.label}</MenuLabel>
                       {g.views.map((v) => {
-                        const muted = sectionState(site, v).muted;
+                        const { muted, setup } = sectionState(site, v);
                         const href = sectionUrl(site.id, v);
                         return (
                           <a
@@ -547,7 +567,7 @@ export function SectionNav({ site, view }: { site: Site; view: View }) {
                             {muted && <span className="h-1.5 w-1.5 shrink-0 rounded-full border border-stone-400" aria-hidden="true" />}
                             {SECTION_LABELS[v]}
                             {!isPro && v !== 'overview' && <ProMark />}
-                            {muted && <span className="ml-auto text-[12px] text-stone-400">Not set up</span>}
+                            {muted && <span className="ml-auto whitespace-nowrap pl-2 text-[12px] text-stone-400">{setup?.short ?? 'Not set up'}</span>}
                           </a>
                         );
                       })}

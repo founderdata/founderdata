@@ -7,6 +7,7 @@ import { Skeleton, StatusChip, Stagger } from '../ui';
 import { SetupIcons } from './icons';
 import { SettingsCard, type CardStatus } from './kit';
 import { statusFor, useSetup, type SetupData } from './status';
+import { CardTitle } from '../ui/Heading';
 
 const PROVIDERS: [string, string][] = [
   ['stripe', 'Stripe'],
@@ -149,7 +150,7 @@ export function OverviewGroup({ site }: { site: Site }) {
 
       {groups.map((g) => (
         <section key={g.label} aria-label={g.label}>
-          <h3 className="mb-2 mt-2 px-1 text-micro uppercase text-stone-400">{g.label}</h3>
+          <CardTitle className="mb-2 mt-2 px-1 text-micro uppercase text-stone-400">{g.label}</CardTitle>
           <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {g.tiles.map((x) => (
               <a key={x.id + x.title} href={`#${x.id}`} className="card card-hover group flex min-w-0 flex-col p-4">

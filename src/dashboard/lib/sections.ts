@@ -25,11 +25,11 @@ export const SECTION_LABELS = {
 export type View = keyof typeof SECTION_LABELS;
 
 /**
- * What the section row shows. The group label above a tab already says "Paid", so Paid overview, Meta ads and Apple
- * Search Ads read "Overview", "Meta" and "Apple" there; a screen reader and the command palette keep the full name
- * (SECTION_LABELS).
+ * What the section row shows. Meta ads and Apple Search Ads read "Meta" and "Apple" there, next to each other in the
+ * Paid group; a screen reader and the command palette keep the full name (SECTION_LABELS). Paid overview keeps its
+ * full name, so the row never shows two tabs called "Overview".
  */
-export const SECTION_SHORT_LABELS: Record<View, string> = { ...SECTION_LABELS, paid: 'Overview', ads: 'Meta', asa: 'Apple' };
+export const SECTION_SHORT_LABELS: Record<View, string> = { ...SECTION_LABELS, ads: 'Meta', asa: 'Apple' };
 
 /** The section row's groups, left to right. Every section sits in exactly one. */
 export const SECTION_GROUPS: { id: 'agent' | 'analytics' | 'organic' | 'paid' | 'revenue'; label: string; views: View[] }[] = [
@@ -47,6 +47,8 @@ export const sellsSubscriptions = (s: Site) =>
 
 /** What a section needs before it can show anything, and where in Settings that step is. */
 export interface SectionSetup {
+  /** What the section row's More menu says next to the section: "Needs a website". */
+  short: string;
   title: string;
   body: string;
   action: string;
@@ -55,12 +57,14 @@ export interface SectionSetup {
 }
 
 const NEEDS_WEBSITE: SectionSetup = {
+  short: 'Needs a website',
   title: 'This section needs a website',
   body: "This site tracks an app only. Add the website's domain in Settings, then install the tracker on it.",
   action: 'Add the domain',
   settings: 'general',
 };
 const NEEDS_APP: SectionSetup = {
+  short: 'Needs an app',
   title: 'This section needs an iOS app',
   body: "Add the app's bundle id in Settings. The section fills once FounderDataKit sends events.",
   action: 'Add the bundle id',
@@ -115,6 +119,7 @@ export function sectionState(site: Site, v: View): { muted: boolean; setup: Sect
         : {
             muted: true,
             setup: {
+              short: 'Not set up',
               title: 'Connect a provider that sells subscriptions',
               body: 'MRR, churn, trials and retention appear once Stripe, Dodo, Paddle, Polar, Lemon Squeezy, RevenueCat or the App Store sends its first subscription.',
               action: 'Connect payments',
