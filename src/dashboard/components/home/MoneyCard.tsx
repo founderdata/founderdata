@@ -29,7 +29,7 @@ function Tip({ detail, pos = 'left-0', className = '', children }: { detail?: Re
   const id = useId();
   if (!detail) return <div className={className}>{children}</div>;
   return (
-    <div tabIndex={0} aria-describedby={id} className={`group/tip relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-focus ${className}`}>
+    <div tabIndex={0} aria-describedby={id} className={`group/tip relative rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-focus ${className}`}>
       {children}
       <div
         id={id}
@@ -197,7 +197,7 @@ export function MoneyCard({ data }: { data: HomeData }) {
               Revenue
               <BasisChip basis={data.totals.basis} />
             </Label>
-            <div className="mt-2 text-[40px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[48px]">
+            <div className="mt-2 text-[40px] font-[520] leading-[1.05] tracking-[-0.045em] text-ink sm:text-hero">
               <NumberTicker value={revenue[0]?.[1] ?? 0} format={fmtMain} countUp />
             </div>
             <OtherCurrencies list={revenue} />
@@ -223,7 +223,7 @@ export function MoneyCard({ data }: { data: HomeData }) {
             >
               <Label info>MRR</Label>
               <div className="mt-2 flex items-end gap-4 sm:mt-3">
-                <div className="text-[30px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink">
+                <div className="text-stat text-ink">
                   <NumberTicker value={mrrList[0]?.[1] ?? 0} format={fmtMrr} countUp />
                 </div>
                 {mrrSpark.length > 1 && mrrSpark.some((v) => v) && (

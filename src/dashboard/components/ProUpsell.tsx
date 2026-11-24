@@ -56,7 +56,7 @@ export function BuyLink({ offer, className, children }: { offer: Offer | null; c
 /** The live price in one line, for the compact cards. */
 function PriceLine({ offer }: { offer: Offer | null }) {
   // While the offer loads, the line keeps its height and shows no number, so no wrong price flashes.
-  if (!offer) return <span className="inline-block h-5 w-56 max-w-full animate-pulse rounded bg-stone-100" aria-hidden="true" />;
+  if (!offer) return <span className="inline-block h-5 w-56 max-w-full animate-pulse rounded-full bg-stone-100" aria-hidden="true" />;
   if (offer.kind === 'regular') return <>{eur(offer.regular)} or ${amount(offer.regular)} incl. VAT, paid once.</>;
   const last = offer.next === offer.regular;
   return (

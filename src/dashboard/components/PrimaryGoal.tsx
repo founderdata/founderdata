@@ -79,14 +79,14 @@ export function PrimaryGoalSection({ site, onSaved }: { site: Site; onSaved?: (n
           {[0, 1].map((i) => (
             <div key={i}>
               <Skeleton className="mb-2 h-3.5 w-16" />
-              <Skeleton className="h-[42px] w-full rounded-[10px]" />
+              <Skeleton className="h-[42px] w-full rounded-field" />
             </div>
           ))}
-          <Skeleton className="h-[42px] w-20 rounded-[10px]" />
+          <Skeleton className="h-[42px] w-20 rounded-field" />
         </div>
       ) : listed.length === 0 ? (
         <SetupRow icon={<GoalIcon size={18} />} title={`No goals in the last ${data.days} days`}>
-          Put <code className="rounded bg-stone-100 px-1 text-[12px]">data-rt-goal="signup"</code> on a button, then pick it here.
+          Put <code className="rounded-md bg-ink/[0.055] px-1 text-[12px]">data-rt-goal="signup"</code> on a button, then pick it here.
         </SetupRow>
       ) : (
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">

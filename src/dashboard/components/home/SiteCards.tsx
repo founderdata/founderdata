@@ -39,7 +39,7 @@ function Metric({ label, dot, value, under, title, muted, zero = false }: { labe
         {dot && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />}
         {label}
       </div>
-      <div className={`mt-0.5 text-[17px] font-semibold leading-6 tracking-[-0.01em] tabular-nums ${zero ? 'text-stone-400' : muted ? 'text-stone-500' : 'text-ink'}`}>{value}</div>
+      <div className={`mt-0.5 text-title tabular-nums ${zero ? 'text-stone-400' : muted ? 'text-stone-500' : 'text-ink'}`}>{value}</div>
       <div className="mt-0.5 min-h-[18px]">{under}</div>
     </div>
   );
@@ -220,7 +220,7 @@ const SiteCard = memo(function SiteCard({ site: s, period, minBase, granularity 
       </div>
 
       {(s.subscriptions || (paid && s.goal)) && (
-        <div className="mt-3 w-full space-y-1.5 rounded-xl bg-stone-50 px-3 py-2">
+        <div className="mt-3 w-full space-y-1.5 rounded-inset bg-stone-50 px-3 py-2">
           {s.subscriptions && (
             <div className="flex items-baseline justify-between gap-2 text-xs text-stone-500" title={MRR_NOTE}>
               <span>

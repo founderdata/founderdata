@@ -85,7 +85,7 @@ function Goals({ totalVisitors }: { totalVisitors: number }) {
   if (!data.length)
     return (
       <EmptyState compact icon={<GoalIcon size={18} />} title="No goals yet" className="!py-6">
-        Add <code className="rounded bg-stone-100 px-1 text-[12px]">data-rt-goal="signup"</code> to a button to count it.
+        Add <code className="rounded-md bg-ink/[0.055] px-1 text-[12px]">data-rt-goal="signup"</code> to a button to count it.
       </EmptyState>
     );
   const top = Math.max(1, ...data.map((g) => g.visitors));

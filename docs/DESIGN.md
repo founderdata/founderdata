@@ -58,13 +58,19 @@ nothing). Figures are tabular everywhere; add `normal-nums` to prose where tabul
 | Use | Class |
 |---|---|
 | Page title | `text-display` (32/38, 540, -0.035em) |
+| Heading inside a page | `text-h2` (22/28, 540, -0.03em): a Settings group, a notice before sign-in |
 | Section title | `text-title` (17/24, 560, -0.02em) |
 | Card title | `CardHeader` (14/24, 560, -0.01em) |
+| The one large number of a card | `text-hero` (48/52, 520, -0.045em): Home's revenue (40 px below sm), Live's online count |
 | Headline number | `text-stat` (30/36, 520, -0.04em) |
+| A strong line | `text-[15px]`: a site name, a card's own heading, a field on a phone |
 | Body | `text-sm` (14) |
 | Controls, table cells | `text-[13px]` |
 | Fine print, axis labels | `text-xs` (12), `text-[11px]` |
 | Group labels | `text-micro uppercase text-stone-400` |
+
+These are the only sizes: 11, 12, 13, 14, 15, 17, 22, 30, 32, 48. Nothing is smaller than 11 except the 9 px Pro mark in
+the section row. The word marks keep their own sizes (16 in the bar, 17 on the logo link).
 
 Sentence case everywhere. Titles and headline numbers are lighter and tighter than body text; labels stay small and
 quiet; body (14) and table (13) sizes keep the density. A muted second line in a title takes `text-stone-400`.
@@ -82,8 +88,11 @@ emoji in `src/dashboard`.
 ## Space, radius, elevation
 
 - Spacing follows Tailwind's 4 px scale. Cards pad `p-5` (20) or `p-3` for a breakdown list; gaps between cards are `gap-4`.
-- Radii: panel `rounded-card` (22), well `rounded-inset` (14), menu 16, input 12, and `rounded-full` for every button,
-  tab, segmented control, chip and nav entry.
+- Radii, the only ones: panel `rounded-card` (22; dialogs and the palette too), menu `rounded-menu` (16), well
+  `rounded-inset` (14), field and 36 px icon tile `rounded-field` (12), a row inside a menu `rounded-[10px]` (concentric
+  with the menu's padding), a list row's hover or a bar `rounded-lg` (8), inline code and kbd `rounded-md` (6), a legend
+  swatch or a favicon `rounded-[3px]`, and `rounded-full` for every button, tab, segmented control, chip, badge and nav
+  entry. No `rounded-xl` or `rounded-2xl`.
 - Elevation: panels and buttons rest flat (`shadow-card` is `none`). Shadows are for what floats: `shadow-raised`
   (a dragged or lifted item), `shadow-pop` (menus, tooltips, `.pop`), `shadow-overlay` (dialogs).
 - Surfaces nest one step at a time: page, panel (`bg-white`), well (`bg-stone-50`). A `.card` inside a `.card` drops to

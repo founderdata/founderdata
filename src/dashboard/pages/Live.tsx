@@ -182,7 +182,7 @@ function Notice({ title, body, retry, demo }: { title: string; body: string; ret
     <div className="grid flex-1 place-items-center px-6 pb-16">
       <div className="max-w-md text-center">
         <div className="text-display text-ink">{title}</div>
-        <p className="mt-2 text-[14px] leading-relaxed text-stone-500">{body}</p>
+        <p className="mt-2 text-sm leading-relaxed text-stone-500">{body}</p>
         <div className="mt-5 flex justify-center gap-2">
           {retry && (
             <button className="btn-dark" onClick={retry}>
@@ -208,7 +208,7 @@ function Hero({ data, loading, span, visitors, count }: { data: LiveData | null;
     return (
       <div role="status" aria-busy="true">
         <span className="sr-only">Loading</span>
-        <Skeleton className="h-[clamp(56px,7vw,140px)] w-40 rounded-2xl" />
+        <Skeleton className="h-[clamp(56px,7vw,140px)] w-40 rounded-inset" />
         <Skeleton className="mt-3 h-4 w-48" />
         <Skeleton className="mt-2 h-3.5 w-56" />
       </div>
@@ -237,10 +237,10 @@ function Hero({ data, loading, span, visitors, count }: { data: LiveData | null;
           <TickingNumber value={count} />
         </span>
       </div>
-      <div className="mt-3 text-[15px] font-medium text-stone-600 lg:text-[17px] 2xl:text-[20px]">{label}</div>
+      <div className="mt-3 text-[15px] font-medium text-stone-600 lg:text-[17px] 2xl:text-h2">{label}</div>
       <div className="mt-1 text-[13px] text-stone-400 2xl:text-[15px]">{sub}</div>
       {(appOn > 0 || customers > 0) && (
-        <div className="mt-3 flex flex-wrap gap-1.5 text-[12px] 2xl:text-[14px]">
+        <div className="mt-3 flex flex-wrap gap-1.5 text-[12px] 2xl:text-sm">
           {appOn > 0 && <span className="chip chip-sm">{appOn} in an app</span>}
           {customers > 0 && (
             <span className="chip chip-sm bg-revenueSoft text-revenueText">{customers === 1 ? '1 customer' : `${customers} customers`}</span>
@@ -294,8 +294,8 @@ function SiteRow({ site, max }: { site: LiveSite; max: number }) {
     <li className={`transition-opacity duration-500 ${idle ? 'opacity-45' : ''}`}>
       <div className="flex items-center gap-2.5">
         <Favicon domain={site.domain} size={18} />
-        <span className="min-w-0 flex-1 truncate text-[14px] font-medium 2xl:text-[16px]">{site.name}</span>
-        <span className="text-[16px] font-semibold tabular-nums 2xl:text-[19px]">
+        <span className="min-w-0 flex-1 truncate text-sm font-medium 2xl:text-[15px]">{site.name}</span>
+        <span className="text-[15px] font-semibold tabular-nums 2xl:text-title">
           <TickingNumber value={site.online} />
         </span>
       </div>
@@ -330,7 +330,7 @@ function Activity({ data, span, hover, setHover }: { data: LiveData | null; span
         {count > 0 && <div className="text-[12px] text-stone-400">{count === 1 ? '1 payment' : `${count} payments`}</div>}
       </div>
       {totals.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-x-3 text-[28px] font-[520] tracking-[-0.03em] text-revenue 2xl:text-[36px]">
+        <div className="mt-2 flex flex-wrap gap-x-3 text-stat text-revenue 2xl:text-display">
           {totals.map((t) => (
             <span key={t.currency} className="tabular-nums">
               <TickingNumber value={t.amount} format={(n) => fmtMoney(n, t.currency, currencyDecimals(t.currency))} />
@@ -437,12 +437,12 @@ function VisitorRow({ v, sites, now, leaving, online, dot, lit, setHover }: { v:
               <LiveDot size={6} />
             </span>
           )}
-          <span className="truncate text-[13.5px] font-medium 2xl:text-[15px]">{placeLabel(v)}</span>
+          <span className="truncate text-[13px] font-medium 2xl:text-[15px]">{placeLabel(v)}</span>
           {v.customer && <Badge tone="revenue">Customer</Badge>}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-stone-400 2xl:text-[13px]">
           {site && <Favicon domain={site.domain} size={12} />}
-          <span className="max-w-[62%] shrink-0 truncate font-mono text-[11.5px] text-stone-600 2xl:text-[12.5px]">{pageLabel(v)}</span>
+          <span className="max-w-[62%] shrink-0 truncate font-mono text-[11px] text-stone-600 2xl:text-[13px]">{pageLabel(v)}</span>
           <span className="shrink-0">·</span>
           <span className="min-w-0 truncate">{meta}</span>
         </div>

@@ -15,7 +15,7 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
       <div className="relative w-full max-w-[400px] normal-nums">
         <AuthBrand />
         <div
-          className="fd-reveal rounded-[24px] bg-white p-6 shadow-[0_1px_2px_rgb(20_20_19/0.04),0_24px_56px_-20px_rgb(20_20_19/0.18)] ring-1 ring-ink/[0.05] sm:p-8 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_28px_72px_-16px_rgb(0_0_0/0.8)] dark:ring-white/[0.06]"
+          className="fd-reveal rounded-card bg-white p-6 shadow-[0_1px_2px_rgb(20_20_19/0.04),0_24px_56px_-20px_rgb(20_20_19/0.18)] ring-1 ring-ink/[0.05] sm:p-8 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_28px_72px_-16px_rgb(0_0_0/0.8)] dark:ring-white/[0.06]"
           style={{ ['--fd-delay' as string]: '120ms' }}
         >
           {children}
@@ -187,7 +187,7 @@ export function AuthNotice({ icon, title, children, action }: { icon: ReactNode;
       <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-ink/[0.055] text-stone-500" aria-hidden="true">
         {icon}
       </div>
-      <h1 className="text-[22px] font-[540] leading-7 tracking-[-0.03em] text-ink">{title}</h1>
+      <h1 className="text-h2 text-ink">{title}</h1>
       {children && <div className="mt-2 max-w-[300px] text-pretty text-sm text-stone-500">{children}</div>}
       {action && <div className="mt-6 flex w-full flex-col gap-2">{action}</div>}
     </div>

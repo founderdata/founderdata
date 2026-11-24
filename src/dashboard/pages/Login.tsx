@@ -37,7 +37,7 @@ export function Login({ onLogin, team }: { onLogin: () => void | Promise<unknown
   return (
     <AuthShell footer="Self-hosted analytics for your websites, apps and revenue.">
       <form onSubmit={submit} noValidate>
-        <h1 className="text-[28px] font-[540] leading-[34px] tracking-[-0.035em] text-ink">Welcome back</h1>
+        <h1 className="text-display text-ink">Welcome back</h1>
         <p className="mt-1.5 text-sm text-stone-500">Sign in to see which visits brought in revenue.</p>
         {team && (
           <>

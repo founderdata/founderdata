@@ -588,7 +588,7 @@ export function NoteLegend({ notes }: { notes: ChartNote[] }) {
 function Actor({ name }: { name: string }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-stone-600" title={name}>
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[10px] font-semibold uppercase text-stone-500" aria-hidden="true">
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink/[0.055] text-[11px] font-semibold uppercase text-stone-500" aria-hidden="true">
         {name.slice(0, 1)}
       </span>
       <span className="truncate">{name}</span>

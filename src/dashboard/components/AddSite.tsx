@@ -120,13 +120,13 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
                 type="button"
                 role="radio"
                 aria-checked={kind === k.value}
-                className={`flex items-start gap-3 rounded-xl border bg-white p-3.5 text-left transition-[border-color,box-shadow,transform] duration-fast active:scale-[0.99] ${
+                className={`flex items-start gap-3 rounded-inset border bg-white p-3.5 text-left transition-[border-color,box-shadow,transform] duration-fast active:scale-[0.99] ${
                   kind === k.value ? 'border-focus/60 ring-[3px] ring-focus/15' : 'border-stone-200/80 hover:border-stone-300'
                 } ${k.value === 'both' ? 'sm:col-span-2' : ''}`}
                 onClick={() => setKind(k.value)}
                 onDoubleClick={() => (setKind(k.value), setStep('details'))}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-stone-50 text-stone-600 ring-1 ring-inset ring-stone-200/80">{k.icon}</span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field bg-stone-50 text-stone-600 ring-1 ring-inset ring-stone-200/80">{k.icon}</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-ink">{k.label}</span>
                   <span className="mt-0.5 block text-[13px] text-stone-500">{k.text}</span>

@@ -122,13 +122,13 @@ export function StatTile({
   // The tile is a box with a button laid over it, not a button around it, so its info (i) is a button of its own and
   // never nested inside another one.
   return (
-    <div style={mark ? { boxShadow: mark } : undefined} className={`${cls} relative w-full transition-colors duration-fast hover:bg-stone-50 ${inStrip ? '' : 'rounded-xl'} ${active ? 'bg-stone-50' : ''}`}>
+    <div style={mark ? { boxShadow: mark } : undefined} className={`${cls} relative w-full transition-colors duration-fast hover:bg-stone-50 ${inStrip ? '' : 'rounded-inset'} ${active ? 'bg-stone-50' : ''}`}>
       <button
         type="button"
         onClick={onClick}
         aria-pressed={active}
         aria-labelledby={labelId}
-        className={`absolute inset-0 focus-visible:-outline-offset-2 ${inStrip ? '' : 'rounded-xl'}`}
+        className={`absolute inset-0 focus-visible:-outline-offset-2 ${inStrip ? '' : 'rounded-inset'}`}
       />
       {body}
     </div>

@@ -26,9 +26,9 @@ export function AiPromptPanel({ site, origin }: { site: Site; origin: string }) 
   const [open, setOpen] = useState(false);
   const prompt = buildAiPrompt(site, origin);
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-brand/25 bg-brand-soft/60 p-4">
+    <div className="relative overflow-hidden rounded-inset border border-brand/25 bg-brand-soft/60 p-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white text-brand-text shadow-card ring-1 ring-inset ring-brand/20" aria-hidden="true">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field bg-white text-brand-text shadow-card ring-1 ring-inset ring-brand/20" aria-hidden="true">
           {SetupIcons.sparkle}
         </span>
         <div className="min-w-0 flex-1 basis-56">
@@ -190,7 +190,7 @@ export function FirstData({ site, already = false, compact = false, quietSince =
 
   if (arrived) {
     return (
-      <div ref={announce} role="status" className={`flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-50 ring-1 ring-inset ring-emerald-200/60 ${compact ? 'px-4 py-3' : 'px-4 py-4'}`}>
+      <div ref={announce} role="status" className={`flex flex-wrap items-center gap-3 rounded-inset bg-emerald-50 ring-1 ring-inset ring-emerald-200/60 ${compact ? 'px-4 py-3' : 'px-4 py-4'}`}>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[#fff] animate-pop-in" aria-hidden="true">
           <svg width="16" height="16" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="m2.5 6.5 2.5 2.5 4.5-6" />
@@ -207,7 +207,7 @@ export function FirstData({ site, already = false, compact = false, quietSince =
     );
   }
   return (
-    <div role="status" className={`flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 ${compact ? 'px-4 py-3' : 'px-4 py-4'}`}>
+    <div role="status" className={`flex flex-wrap items-center gap-3 rounded-inset border border-dashed border-stone-300 bg-stone-50/60 ${compact ? 'px-4 py-3' : 'px-4 py-4'}`}>
       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ${had ? 'bg-amber-50 ring-amber-300/70' : 'bg-white ring-stone-200'}`} aria-hidden="true">
         <LiveDot on={!gaveUp || had} tone={had ? 'warn' : 'brand'} size={8} />
       </span>
@@ -252,7 +252,7 @@ export function InstallGroup({ site, origin }: { site: Site; origin: string }) {
     <div className="space-y-4">
       <AiPromptPanel site={site} origin={origin} />
       {/* Wait for the site's row, so a site that already has data never plays the arrival. */}
-      {row ? <FirstData site={site} already={(row.visitors24h ?? 0) > 0} quietSince={row.last_session_at ?? null} compact /> : <Skeleton className="h-[64px] w-full rounded-2xl" />}
+      {row ? <FirstData site={site} already={(row.visitors24h ?? 0) > 0} quietSince={row.last_session_at ?? null} compact /> : <Skeleton className="h-[64px] w-full rounded-inset" />}
       {web && (
         <Integration
           id="tracker"

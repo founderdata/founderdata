@@ -57,7 +57,7 @@ function Toaster() {
           style={{ animation: 'fd-dialog-in var(--dur-slower) var(--ease-spring) both' }}
         >
           {t.tone !== 'neutral' && (
-            <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${t.tone === 'ok' ? 'bg-emerald-500' : 'bg-red-500'} text-[10px] text-[#fff]`} aria-hidden="true">
+            <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${t.tone === 'ok' ? 'bg-emerald-500' : 'bg-red-500'} text-[11px] text-[#fff]`} aria-hidden="true">
               <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 {t.tone === 'ok' ? <path d="m2.5 6.5 2.5 2.5 4.5-6" /> : <path d="M3 3l6 6M9 3l-6 6" />}
               </svg>

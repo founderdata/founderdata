@@ -566,7 +566,7 @@ function SectionRow({ site, view }: { site: Site; view: View | null }) {
         {groups.map((g, i) => (
           <div key={g.id} role="group" aria-label={g.label} className={`flex shrink-0 items-center gap-px ${i ? GROUP_GAP : ''}`}>
             {fit.labels && (
-              <span className="px-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-stone-400" aria-hidden="true">
+              <span className="px-1.5 text-micro uppercase text-stone-400" aria-hidden="true">
                 {g.label}
               </span>
             )}
@@ -627,7 +627,7 @@ function SectionRow({ site, view }: { site: Site; view: View | null }) {
       <div aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden">
       <div ref={ruler} className="flex w-max">
         {SECTION_GROUPS.flatMap((g) => [
-          <span key={`l-${g.id}`} data-label={g.id} className="shrink-0 px-1.5 text-[10px] font-medium uppercase tracking-[0.06em]">
+          <span key={`l-${g.id}`} data-label={g.id} className="shrink-0 px-1.5 text-micro uppercase">
             {g.label}
           </span>,
           ...g.views.map((v) => <RulerTab key={v} v={v} site={site} on={v === view} />),

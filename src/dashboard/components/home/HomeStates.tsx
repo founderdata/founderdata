@@ -62,7 +62,7 @@ export function HomeError({ message, onRetry, inline }: { message: string; onRet
   // Older numbers stay on screen under the inline line; with nothing to show, the card is the shared ErrorState.
   if (inline) return <ErrorLine error={`These numbers did not update. ${message}`} retry={onRetry} />;
   return (
-    <div className="card">
+    <div className="card flex min-h-[360px] items-center justify-center">
       <ErrorState title="Home did not load" message={message} retry={onRetry} />
     </div>
   );

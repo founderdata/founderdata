@@ -300,7 +300,7 @@ export function CommandPalette() {
       onMouseDown={() => setOpen(false)}
     >
       <div
-        className="pop w-full max-w-[600px] overflow-hidden !rounded-[20px] shadow-overlay"
+        className="pop w-full max-w-[600px] overflow-hidden !rounded-card shadow-overlay"
         style={{ animation: 'fd-dialog-in var(--dur-slow) var(--ease-spring) both' }}
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"

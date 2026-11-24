@@ -105,7 +105,7 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
               value={null}
               display={
                 firstSession ? (
-                  <span className="flex min-w-0 items-center gap-1.5 text-[17px] leading-7">
+                  <span className="flex min-w-0 items-center gap-1.5 text-title leading-7">
                     <SourceIcon source={firstSession.source} domain={firstSession.referrer_domain} size={16} />
                     <span className="truncate">{sourceText(firstSession.source)}</span>
                   </span>
@@ -283,7 +283,7 @@ function ProfileSkeleton() {
           <Skeleton className="h-3 w-64" />
         </div>
       </div>
-      <Skeleton className="mt-6 h-[92px] w-full rounded-2xl" />
+      <Skeleton className="mt-6 h-[92px] w-full rounded-inset" />
       <div className="mt-7 space-y-5">
         {[0, 1, 2].map((i) => (
           <div key={i} className="space-y-2 pl-7">

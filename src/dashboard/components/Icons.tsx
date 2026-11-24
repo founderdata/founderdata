@@ -39,7 +39,7 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
   // icon to fetch, so they ask nothing and leave no 404 in the console.
   if (!host || broken || host.endsWith('.invalid') || /(^|\.)example\.(com|net|org)$/.test(host)) {
     return (
-      <span className="inline-flex shrink-0 items-center justify-center rounded text-stone-400" style={{ width: size, height: size }}>
+      <span className="inline-flex shrink-0 items-center justify-center rounded-[3px] text-stone-400" style={{ width: size, height: size }}>
         {fallback ?? <LinkIcon size={Math.round(size * 0.85)} />}
       </span>
     );
@@ -49,7 +49,7 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
       src={`/api/favicon/${encodeURIComponent(host)}`}
       width={size}
       height={size}
-      className={`shrink-0 rounded transition-opacity duration-fast ${loaded ? '' : 'opacity-0'}`}
+      className={`shrink-0 rounded-[3px] transition-opacity duration-fast ${loaded ? '' : 'opacity-0'}`}
       alt=""
       key={fails}
       loading="lazy"

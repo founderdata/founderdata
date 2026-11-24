@@ -21,10 +21,14 @@ export default {
         title: ['17px', { lineHeight: '24px', letterSpacing: '-0.02em', fontWeight: '560' }],
         stat: ['30px', { lineHeight: '36px', letterSpacing: '-0.04em', fontWeight: '520' }],
         micro: ['11px', { lineHeight: '16px', letterSpacing: '0.04em', fontWeight: '500' }],
+        // A heading inside a page (a Settings group, a notice before sign-in) and the one large number of a card (Home's
+        // revenue, Live's online count). docs/DESIGN.md, Type.
+        h2: ['22px', { lineHeight: '28px', letterSpacing: '-0.03em', fontWeight: '540' }],
+        hero: ['48px', { lineHeight: '52px', letterSpacing: '-0.045em', fontWeight: '520' }],
       },
       borderColor: { DEFAULT: v('border-default') },
-      // A panel's radius and a well's (docs/DESIGN.md, Space, radius, elevation). Controls are pills (rounded-full).
-      borderRadius: { card: '22px', inset: '14px' },
+      // A panel, a well, a menu and a field or icon tile (docs/DESIGN.md, Space, radius, elevation). Controls are pills.
+      borderRadius: { card: '22px', inset: '14px', menu: '16px', field: '12px' },
       // Text in a series colour takes its darker text shade, so `text-revenue` and `text-visitors` stay AA in both
       // themes while bg-, fill- and stroke- keep the bright series tone.
       textColor: { revenue: v('revenue-text'), visitors: v('visitors-text') },

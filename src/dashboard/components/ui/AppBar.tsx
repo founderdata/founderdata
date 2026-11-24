@@ -166,7 +166,7 @@ function NavMenu({ current }: { current: NavKey | null }) {
               role="menuitem"
               href={n.to}
               aria-current={n.key === current ? 'page' : undefined}
-              className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-[15px] font-medium text-stone-600 outline-none transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink focus-visible:bg-ink/[0.05] aria-[current=page]:bg-ink/[0.06] aria-[current=page]:text-ink"
+              className="flex min-h-[44px] items-center gap-2.5 rounded-[10px] px-3 text-[15px] font-medium text-stone-600 outline-none transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink focus-visible:bg-ink/[0.05] aria-[current=page]:bg-ink/[0.06] aria-[current=page]:text-ink"
               onClick={(e) => {
                 setOpen(false);
                 go(n.to)(e);
@@ -190,7 +190,7 @@ function BarLogo({ link }: { link: boolean }) {
       <span className="hidden text-[16px] font-[560] tracking-[-0.02em] xl:inline">FounderData</span>
     </>
   );
-  const cls = 'fd-hit group/home flex h-10 shrink-0 items-center gap-2 rounded-xl';
+  const cls = 'fd-hit group/home flex h-10 shrink-0 items-center gap-2 rounded-field';
   if (!link)
     return (
       <span data-header="logo" className={cls}>

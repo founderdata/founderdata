@@ -283,7 +283,7 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
           </div>
 
           <div className="mb-4 mt-6 lg:mt-1">
-            <h2 ref={heading} tabIndex={-1} id={`group-${group.id}`} className="text-[22px] font-semibold leading-7 tracking-tight text-ink outline-none">
+            <h2 ref={heading} tabIndex={-1} id={`group-${group.id}`} className="text-h2 text-ink outline-none">
               {group.label}
             </h2>
             <p className="mt-1 text-[13px] text-stone-500">{group.desc}</p>

@@ -128,12 +128,12 @@ function AttentionRow({
   const list = useId();
   const group = places.length > 1;
   return (
-    <li className="group relative rounded-xl transition-colors duration-fast hover:bg-stone-50">
+    <li className="group relative rounded-lg transition-colors duration-fast hover:bg-stone-50">
       <div className="flex min-h-10 items-start gap-3 px-3 py-2">
         <span className="mt-px">{glyph}</span>
         <span className="mt-1 shrink-0">{places[0].app ? <PhoneGlyph size={16} /> : <Favicon domain={places[0].domain} size={16} />}</span>
         <div className="min-w-0 flex-1">
-          <button type="button" className="block w-full text-left text-[13px] leading-6 text-ink after:absolute after:inset-0 after:rounded-xl max-sm:line-clamp-2 sm:truncate" onClick={() => navigate(href)} title={title ?? full}>
+          <button type="button" className="block w-full text-left text-[13px] leading-6 text-ink after:absolute after:inset-0 after:rounded-lg max-sm:line-clamp-2 sm:truncate" onClick={() => navigate(href)} title={title ?? full}>
             {headline}
           </button>
           {rest && (
@@ -141,7 +141,7 @@ function AttentionRow({
               type="button"
               aria-expanded={more}
               onClick={() => setMore((o) => !o)}
-              className={`relative z-10 -mt-0.5 block w-full rounded text-left text-xs leading-5 text-stone-400 transition-colors duration-fast hover:text-stone-500 ${more ? '' : 'truncate'}`}
+              className={`relative z-10 -mt-0.5 block w-full rounded-md text-left text-xs leading-5 text-stone-400 transition-colors duration-fast hover:text-stone-500 ${more ? '' : 'truncate'}`}
               title={more ? undefined : full}
             >
               {rest}
@@ -209,7 +209,7 @@ function ShownList({ rows, label }: { rows: ReactNode[]; label: string }) {
       </ul>
       {rows.length > SHOWN && (
         <div className="px-5 pb-2 pt-1">
-          <button type="button" className="fd-hit rounded text-xs font-medium text-stone-500 transition-colors duration-fast hover:text-ink" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+          <button type="button" className="fd-hit rounded-md text-xs font-medium text-stone-500 transition-colors duration-fast hover:text-ink" aria-expanded={all} onClick={() => setAll((a) => !a)}>
             {all ? 'Show fewer' : `Show all ${rows.length}`}
           </button>
         </div>

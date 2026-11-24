@@ -66,13 +66,13 @@ export function Join({ token, onDone }: { token: string; onDone: () => void }) {
             <Skeleton className="mt-2.5 h-4 w-full rounded-full" />
             <Skeleton className="mt-2 h-4 w-3/4 rounded-full" />
             <Skeleton className="mt-8 h-4 w-20 rounded-full" />
-            <Skeleton className="mt-2 h-11 w-full rounded-[12px]" />
+            <Skeleton className="mt-2 h-11 w-full rounded-field" />
             <Skeleton className="mt-3.5 h-3 w-28 rounded-full" />
             <Skeleton className="mt-6 h-11 w-full rounded-full" />
           </div>
         ) : (
           <div className="animate-fade">
-            <h1 className="text-[28px] font-[540] leading-[34px] tracking-[-0.035em] text-ink">Hi {invite.name}</h1>
+            <h1 className="text-display text-ink">Hi {invite.name}</h1>
             <p className="mt-1.5 text-sm text-stone-500">
               Choose a password to join as {invite.role === 'owner' ? 'an owner' : 'a viewer'}. Next time, sign in with your name or email.
             </p>

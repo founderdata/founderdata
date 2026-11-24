@@ -173,7 +173,7 @@ export function TypeSetup({ site, type, origin }: { site: Site; type: ProductTyp
       <ul className="space-y-1 text-[13px] text-stone-500">
         {TYPE_EVENTS[type].map((e) => (
           <li key={e.name}>
-            <code className="rounded bg-stone-100 px-1">{e.name}</code> {e.when}
+            <code className="rounded-md bg-ink/[0.055] px-1">{e.name}</code> {e.when}
           </li>
         ))}
       </ul>
@@ -182,11 +182,11 @@ export function TypeSetup({ site, type, origin }: { site: Site; type: ProductTyp
       <Note
         more={
           <p>
-            The URL in <code className="rounded bg-stone-100 px-1">u</code> must be on {site.domain}. docs/GUIDE.md, Product types, has the details.
+            The URL in <code className="rounded-md bg-ink/[0.055] px-1">u</code> must be on {site.domain}. docs/GUIDE.md, Product types, has the details.
           </p>
         }
       >
-        The URL in <code className="rounded bg-stone-100 px-1">u</code> must be on {site.domain}.
+        The URL in <code className="rounded-md bg-ink/[0.055] px-1">u</code> must be on {site.domain}.
       </Note>
     </div>
   );

@@ -113,7 +113,7 @@ export function SecretInput({
       />
       <button
         type="button"
-        className="absolute right-1 top-1/2 flex h-7 w-8 -translate-y-1/2 items-center justify-center rounded-[7px] text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink"
+        className="absolute right-1 top-1/2 flex h-7 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink"
         aria-label={shown ? 'Hide the value' : 'Show the value'}
         aria-pressed={shown}
         onClick={() => setShown((s) => !s)}
@@ -206,7 +206,7 @@ export function Step({ n, title, children, done }: { n: number; title?: ReactNod
       </span>
       <div className="min-w-0 pt-1">
         {title && <div className="font-medium text-ink">{title}</div>}
-        {children && <div className={`${title ? 'mt-1' : ''} text-stone-600 [&_code:not(.code)]:rounded [&_code:not(.code)]:bg-stone-100 [&_code:not(.code)]:px-1 [&_code:not(.code)]:text-[12.5px]`}>{children}</div>}
+        {children && <div className={`${title ? 'mt-1' : ''} text-stone-600 [&_code:not(.code)]:rounded-md [&_code:not(.code)]:bg-stone-100 [&_code:not(.code)]:px-1 [&_code:not(.code)]:text-[13px]`}>{children}</div>}
       </div>
     </li>
   );
@@ -217,7 +217,7 @@ export function CheckResult({ ok, title, children, onRetry }: { ok: boolean; tit
   return (
     <div
       role="status"
-      className={`flex items-start gap-3 rounded-xl px-3.5 py-3 text-sm ring-1 ring-inset animate-fade ${
+      className={`flex items-start gap-3 rounded-inset px-3.5 py-3 text-sm ring-1 ring-inset animate-fade ${
         ok ? 'bg-emerald-50 text-emerald-700 ring-emerald-200/60' : 'bg-red-50 text-red-800 ring-red-200/60'
       }`}
     >
@@ -287,7 +287,7 @@ export function Callout({ tone = 'neutral', children }: { tone?: 'neutral' | 'wa
     error: 'bg-red-50 text-red-800 ring-red-200/60',
     info: 'bg-sky-50 text-sky-800 ring-sky-200/60',
   }[tone];
-  return <div className={`rounded-xl px-3.5 py-3 text-sm ring-1 ring-inset ${cls}`}>{children}</div>;
+  return <div className={`rounded-inset px-3.5 py-3 text-sm ring-1 ring-inset ${cls}`}>{children}</div>;
 }
 
 export interface CardStatus {
@@ -473,7 +473,7 @@ export function IntegrationCard({
         <button
           type="button"
           id={`${id}-toggle`}
-          className="flex w-full items-center gap-3.5 rounded-2xl px-5 py-4 text-left"
+          className="flex w-full items-center gap-3.5 rounded-card px-5 py-4 text-left"
           aria-expanded={open}
           aria-controls={body}
           onClick={onToggle}
@@ -521,7 +521,7 @@ export function IntegrationCard({
 export function Mark({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'brand' }) {
   return (
     <span
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[13px] font-semibold ring-1 ring-inset ${
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-field text-[13px] font-semibold ring-1 ring-inset ${
         tone === 'brand' ? 'bg-brand-soft text-brand-text ring-brand/20' : 'bg-stone-50 text-stone-600 ring-stone-200/80'
       }`}
       aria-hidden="true"

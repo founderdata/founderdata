@@ -91,10 +91,10 @@ function ConfirmHost() {
               <h2 id={`fd-confirm-${ask.id}`} className="text-title text-ink [overflow-wrap:anywhere]">
                 {ask.title}
               </h2>
-              {ask.message && <p className="mt-2 whitespace-pre-line text-[14px] leading-6 text-stone-600">{ask.message}</p>}
+              {ask.message && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-stone-600">{ask.message}</p>}
             </>
           ) : (
-            <p id={`fd-confirm-${ask.id}`} className="whitespace-pre-line text-[14px] leading-6 text-ink">
+            <p id={`fd-confirm-${ask.id}`} className="whitespace-pre-line text-sm leading-6 text-ink">
               {ask.message}
             </p>
           )}

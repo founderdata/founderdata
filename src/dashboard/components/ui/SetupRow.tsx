@@ -10,7 +10,7 @@ export function SetupRow({ icon, title, children, action, className = '' }: { ic
   return (
     <div className={`card-inset flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 ${className}`}>
       {icon && (
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-stone-200/80 bg-white text-stone-400" aria-hidden="true">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field border border-stone-200/80 bg-white text-stone-400" aria-hidden="true">
           {icon}
         </span>
       )}

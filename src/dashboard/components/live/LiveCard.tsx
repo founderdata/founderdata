@@ -156,7 +156,7 @@ function CardBody({ live }: { live: ReturnType<typeof useLive> }) {
   if (live.status === 'unsupported') {
     return (
       <div className="mt-4 max-w-xs">
-        <div className="text-[17px] font-semibold text-ink">Live view needs a newer server</div>
+        <div className="text-title text-ink">Live view needs a newer server</div>
         <p className="mt-1.5 text-[13px] leading-relaxed text-stone-500">This server has no live endpoint yet. Deploy the latest FounderData to see who is on your sites right now.</p>
       </div>
     );
@@ -181,17 +181,17 @@ function CardBody({ live }: { live: ReturnType<typeof useLive> }) {
       {data.online > 0 ? (
         <div className="mt-3">
           <div className="flex items-baseline gap-2">
-            <span className="text-[48px] font-[520] leading-none tracking-[-0.045em] text-ink">
+            <span className="text-hero leading-none text-ink">
               <TickingNumber value={data.online} />
             </span>
             <span className="text-[15px] font-medium text-stone-500">online</span>
           </div>
-          <div className="mt-1.5 text-[12.5px] text-stone-400">Active in the last {data.windowMinutes} minutes</div>
+          <div className="mt-1.5 text-[13px] text-stone-400">Active in the last {data.windowMinutes} minutes</div>
         </div>
       ) : (
         <div className="mt-3">
-          <div className="text-[24px] font-[520] leading-tight tracking-[-0.03em] text-ink">Nobody online right now</div>
-          <div className="mt-1.5 max-w-[17rem] text-[12.5px] leading-relaxed text-stone-400">
+          <div className="text-h2 text-ink">Nobody online right now</div>
+          <div className="mt-1.5 max-w-[17rem] text-[13px] leading-relaxed text-stone-400">
             A visitor shows up here about 15 seconds after opening a page.
           </div>
         </div>
@@ -213,9 +213,9 @@ function CardBody({ live }: { live: ReturnType<typeof useLive> }) {
       )}
 
       <ul className="mt-auto space-y-1 pt-3" aria-label="Latest arrivals and payments">
-        {rows.length === 0 && <li className="text-[12.5px] text-stone-400">No arrivals in the last {data.windowMinutes} minutes</li>}
+        {rows.length === 0 && <li className="text-[13px] text-stone-400">No arrivals in the last {data.windowMinutes} minutes</li>}
         {rows.map(({ item, key, leaving }) => (
-          <li key={key} className={`flex h-[22px] items-center gap-2 text-[12.5px] ${leaving ? 'fd-live-out' : 'fd-live-in'}`}>
+          <li key={key} className={`flex h-[22px] items-center gap-2 text-[13px] ${leaving ? 'fd-live-out' : 'fd-live-in'}`}>
             {item.event ? (
               <>
                 <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-revenue" />

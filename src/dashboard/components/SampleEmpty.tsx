@@ -36,7 +36,7 @@ export function SampleEmpty({ title, intro, features, preview, children }: { tit
 /** A tile of the sample: label and a made-up number. */
 export function SampleTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-stone-200/60 px-4 py-3">
+    <div className="rounded-inset border border-stone-200/60 px-4 py-3">
       <div className="text-[13px] font-medium text-stone-500">{label}</div>
       <div className="mt-0.5 text-stat text-ink">{value}</div>
     </div>

@@ -206,7 +206,7 @@ export function Home() {
             {(attention.length > 0 || data.changes || (data.actions?.length ?? 0) > 0) && (
               <Reveal delay={120} className="order-3 lg:order-4 lg:col-span-12">
                 <div className={dim}>
-                  {waitForCover ? <Skeleton className="h-40 w-full rounded-2xl" /> : <WorthALook items={attention} actions={data.actions ?? []} changes={data.changes} sites={data.sites} />}
+                  {waitForCover ? <Skeleton className="h-40 w-full rounded-card" /> : <WorthALook items={attention} actions={data.actions ?? []} changes={data.changes} sites={data.sites} />}
                 </div>
               </Reveal>
             )}

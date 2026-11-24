@@ -29,7 +29,7 @@ export function AuthBrand({ animated = true }: { animated?: boolean }) {
         />
         <LogoMark size={40} animated={animated} className="relative rounded-[22%] shadow-[0_6px_20px_-6px_rgb(10_16_34/0.55),0_0_0_1px_rgb(255_255_255/0.08)] dark:shadow-[0_6px_20px_-6px_rgb(0_0_0/0.8),0_0_0_1px_rgb(255_255_255/0.14)]" />
       </div>
-      <span className="text-[19px] font-[560] tracking-[-0.025em] text-ink" style={animated ? { animation: 'fd-fade 480ms var(--ease-out) 200ms both' } : undefined}>
+      <span className="text-title text-ink" style={animated ? { animation: 'fd-fade 480ms var(--ease-out) 200ms both' } : undefined}>
         FounderData
       </span>
     </div>
