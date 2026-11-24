@@ -450,7 +450,7 @@
 
   /* Tabs: pills of quiet text, the active one on a light ink tint. ui/Tabs slides the tint between tabs. */
   .tabs { @apply inline-flex items-center gap-0.5; }
-  .tab { @apply relative rounded-full px-3 py-1 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink active:text-ink; }
+  .tab { @apply relative whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink active:text-ink; }
   .tab-active { @apply bg-ink/[0.06] text-ink hover:text-ink; }
   /* On a phone and a tablet a tab is a 40 px tap target; with a mouse (lg up) its hit area does the job. */
   @media (max-width: 1023px) { .tab { min-height: 40px; } }
@@ -460,7 +460,7 @@
      ui/SegTrack slide a thumb under the pressed button; without them the pressed button gets the chip itself. */
   /* A pill tray of translucent ink; the pressed option sits on a white (in dark, a lit) thumb, like the site's tabs. */
   .seg { @apply relative inline-flex h-9 items-center gap-0.5 rounded-full border border-transparent bg-ink/[0.055] p-[3px]; }
-  .seg > button { @apply relative z-[1] h-full rounded-full px-3 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink; }
+  .seg > button { @apply relative z-[1] h-full whitespace-nowrap rounded-full px-3 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink; }
   .seg > button[aria-pressed='true'] { @apply bg-raised text-ink; }
   .seg[data-thumb] [aria-pressed='true'] { background: transparent; }
   .seg[data-thumb] > :not(.fd-thumb) { position: relative; z-index: 1; }
