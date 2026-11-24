@@ -9,6 +9,7 @@ import {
   ChartTooltip,
   EmptyIcons,
   EmptyState,
+  ErrorState,
   SERIES,
   SkeletonChart,
   SkeletonRows,
@@ -25,7 +26,8 @@ import {
   chartXAxis,
   chartYAxis,
 } from '../components/ui';
-import { api, type BreakdownRow, type Overview } from '../lib/api';
+import { ApiError, api, type BreakdownRow, type Overview } from '../lib/api';
+import { AuthNotice, AuthShell, BrokenLinkGlyph } from '../components/ui/AuthShell';
 import { bucketLabel, fmtDuration, fmtMoney, fmtNumber, fmtPct } from '../lib/format';
 import { useApi, useViewApi } from '../lib/useApi';
 import { useTitle } from '../lib/title';
@@ -85,7 +87,8 @@ function SharePanel({ token, period, tabs, money }: { token: string; period: str
   const [dim, setDim] = useState(tabs[0].dim);
   const [all, setAll] = useState(false);
   // A tab switch shows skeleton rows until its answer lands, never the previous tab's rows.
-  const { data, error, loading } = useViewApi<BreakdownRow[]>(`/api/share/${token}/breakdown?dim=${dim}&period=${period}`, dim);
+  const [reload, setReload] = useState(0);
+  const { data, error, loading } = useViewApi<BreakdownRow[]>(`/api/share/${token}/breakdown?dim=${dim}&period=${period}`, dim, reload);
   const rows = useMemo(() => [...(data ?? [])].sort((a, b) => b.visitors - a.visitors), [data]);
   const max = Math.max(1, ...rows.map((r) => r.visitors));
   // A view where no row earned anything shows no revenue column.
@@ -110,7 +113,7 @@ function SharePanel({ token, period, tabs, money }: { token: string; period: str
         </div>
       </div>
       <div className={`flex-1 space-y-0.5 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''}`}>
-        {error && <p className="p-3 text-sm text-red-600">{error}</p>}
+        {error && !data && <ErrorState compact message={error} retry={() => setReload((n) => n + 1)} />}
         {!data && !error && <SkeletonRows rows={6} />}
         {data && rows.length === 0 && <EmptyState compact icon={EmptyIcons.chart} title="No visits in this period" />}
         {rows.slice(0, all ? undefined : 10).map((r, i) => (
@@ -144,7 +147,7 @@ function mrrNote(m: { mrr: number; mrrStart: number }, money: Money) {
   return d === 0 ? '' : `${d > 0 ? '+' : '-'}${money(Math.abs(d), true)} in this period`;
 }
 
-function ShareOverview({ data, money }: { data: ShareOverviewData | null; money: Money | null }) {
+function ShareOverview({ data, money, error, retry }: { data: ShareOverviewData | null; money: Money | null; error?: string | null; retry?: () => void }) {
   const c = data?.current;
   const p = data?.previous;
   const g = data?.range.granularity ?? 'day';
@@ -170,6 +173,13 @@ function ShareOverview({ data, money }: { data: ShareOverviewData | null; money:
     <StatTile key="b" label="Bounce rate" value={c?.bounceRate} format={(n) => fmtPct(n)} change={c ? change(c.bounceRate, p?.bounceRate) : null} invertChange loading={loading} />,
     <StatTile key="s" label="Session time" value={c?.avgDuration} format={fmtDuration} change={c ? change(c.avgDuration, p?.avgDuration) : null} loading={loading} />,
   ];
+  // A failed load takes the card's loaded height, so nothing under it moves when Try again succeeds.
+  if (error && !data)
+    return (
+      <div className="card flex min-h-[420px] items-center justify-center">
+        <ErrorState message={error} retry={retry} />
+      </div>
+    );
   return (
     <div className="card overflow-hidden">
       <StatStrip flat label="Headline numbers">
@@ -218,15 +228,19 @@ export function SharePage({ token }: { token: string }) {
   const [info, setInfo] = useState<ShareInfo | null>(null);
   useTitle(info?.site.name);
   const [missing, setMissing] = useState(false);
+  const [infoError, setInfoError] = useState('');
+  const [reload, setReload] = useState(0);
   const [period, setPeriod] = useState(() => {
     const p = new URLSearchParams(window.location.search).get('period');
     return PERIODS.some((x) => x.value === p) ? p! : '30d';
   });
-  const { data: overview } = useApi<ShareOverviewData>(info ? `/api/share/${token}/overview?period=${period}` : null);
+  const { data: overview, error: overviewError } = useApi<ShareOverviewData>(info ? `/api/share/${token}/overview?period=${period}` : null, reload);
 
   useEffect(() => {
-    api<ShareInfo>(`/api/share/${token}`).then(setInfo, () => setMissing(true));
-  }, [token]);
+    setInfoError('');
+    // Only a link the server does not know is "not working"; a server failure says so and offers a retry.
+    api<ShareInfo>(`/api/share/${token}`).then(setInfo, (e) => (e instanceof ApiError && e.status < 500 ? setMissing(true) : setInfoError((e as Error).message || 'The server did not answer.')));
+  }, [token, reload]);
   // Search engines skip share pages (the server sends X-Robots-Tag too).
   useEffect(() => {
     const meta = document.createElement('meta');
@@ -243,13 +257,11 @@ export function SharePage({ token }: { token: string }) {
 
   if (missing) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-24">
-        <div className="card">
-          <EmptyState icon={EmptyIcons.chart} heading="h1" title="This share link does not work">
-            It was revoked, it expired, or the address is not complete. Ask the person who sent it for a new one.
-          </EmptyState>
-        </div>
-      </div>
+      <AuthShell>
+        <AuthNotice icon={BrokenLinkGlyph} title="This share link does not work">
+          It was revoked, it expired, or the address is not complete. Ask the person who sent it for a new one.
+        </AuthNotice>
+      </AuthShell>
     );
   }
   const money: Money | null = info?.showRevenue ? (minor, compact) => fmtMoney(minor, info.site.currency, info.decimals, compact) : null;
@@ -284,7 +296,13 @@ export function SharePage({ token }: { token: string }) {
       />
 
       <div className="mt-4">
-        <ShareOverview data={info ? overview : null} money={money} />
+        {infoError && !info ? (
+          <div className="card flex min-h-[420px] items-center justify-center">
+            <ErrorState message={infoError} retry={() => setReload((n) => n + 1)} />
+          </div>
+        ) : (
+          <ShareOverview data={info ? overview : null} money={money} error={overviewError} retry={() => setReload((n) => n + 1)} />
+        )}
       </div>
       {info && (
         <Stagger className="mt-4 grid gap-4 lg:grid-cols-2">

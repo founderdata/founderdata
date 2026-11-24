@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ACCOUNT_PAGE, SITE_PAGE } from '../../lib/layout';
 import { AppBar, BAR_ICON, RightSkeleton } from './AppBar';
+import { AuthFrame } from './AuthFrame';
 
 /**
  * What shows while a page chunk loads or the session check runs: the page's own outline in neutral tokens, so
@@ -139,17 +140,9 @@ function Body({ kind }: { kind: FallbackKind }): ReactNode {
 }
 
 export function RouteFallback({ kind = 'home' }: { kind?: FallbackKind }) {
-  if (kind === 'login' || kind === 'plain') {
-    return (
-      <div className="flex min-h-screen items-center justify-center px-4" role="status" aria-label="Loading">
-        <div className={`${card} h-[300px] w-full max-w-sm p-8`}>
-          <div className={`${bar} h-7 w-28`} />
-          <div className={`${bar} mt-6 h-6 w-40`} />
-          <div className={`${bar} mt-6 h-9 w-full`} />
-        </div>
-      </div>
-    );
-  }
+  // Sign-in and an invite: the same backdrop the page draws (AuthFrame), with nothing on it yet, so the mark and the
+  // card arrive once, on the page itself, instead of a grey card that the real one replaces.
+  if (kind === 'login' || kind === 'plain') return <AuthFrame label="Loading" />;
   // A section sits inside the Dashboard, which already has its header and toolbar.
   if (kind === 'section') return <div role="status" aria-label="Loading"><Body kind={kind} /></div>;
   const wide = kind === 'site' || kind === 'share' ? SITE_PAGE : ACCOUNT_PAGE;

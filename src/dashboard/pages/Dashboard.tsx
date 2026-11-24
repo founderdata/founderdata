@@ -4,6 +4,7 @@ import { GoalsPanel } from '../components/GoalsPanel';
 import { OverviewCard } from '../components/OverviewCard';
 import { Panel, renderLabel } from '../components/Panel';
 import { RevenuePanel } from '../components/RevenuePanel';
+import { Header } from '../components/Header';
 import { Toolbar } from '../components/Toolbar';
 import { RouteFallback } from '../components/ui/RouteFallback';
 import { ProSlot } from '../components/ProSlot';
@@ -82,7 +83,8 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
   const visitor = useSearchParam('visitor');
   const openVisitor = useCallback((id: string) => openVisitorUrl(id), []);
   const closeVisitor = () => closeVisitorUrl();
-  const { data: sites, outdated: sitesOutdated } = useApi<Site[]>('/api/sites');
+  const [sitesReload, setSitesReload] = useState(0);
+  const { data: sites, outdated: sitesOutdated, error: sitesError } = useApi<Site[]>('/api/sites', sitesReload);
   const site = sites?.find((s) => s.id === siteId);
   // Notifications and other pages outside a site start their site pickers on the one opened last (lib/lastSite.ts).
   useEffect(() => {
@@ -147,12 +149,29 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
   // A list from before a write (a site was just added) may not hold this site yet: wait for the fresh one.
   if (sites && !site && !sitesOutdated) {
     return (
-      <div className="p-10 text-center">
-        Site not found.{' '}
-        <button className="underline" onClick={() => navigate('/')}>
-          Back to websites
-        </button>
-      </div>
+      <SiteProblem>
+        <EmptyState
+          icon={EmptyIcons.search}
+          heading="h1"
+          title="There is no site with this address"
+          action={
+            <button className="btn-dark" onClick={() => navigate('/')}>
+              All sites and apps
+            </button>
+          }
+        >
+          No site or app here has the id <span className="break-all rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[12px] text-ink">{siteId}</span>. It may have been deleted, or the link has a typo.
+        </EmptyState>
+      </SiteProblem>
+    );
+  }
+  // The list of sites did not load, so the page cannot say which site this is: say so where the page would be.
+  if (!sites && sitesError) {
+    return (
+      <SiteProblem>
+        <h1 className="sr-only">Site</h1>
+        <ErrorState message={sitesError} retry={() => setSitesReload((n) => n + 1)} />
+      </SiteProblem>
     );
   }
   // The sites list is not here yet (a cached one makes this a single frame): hold the page's shape.
@@ -392,13 +411,23 @@ function OverviewView({
   );
 }
 
+/** A site page that cannot draw the site: the shared header, and one panel saying why. */
+function SiteProblem({ children }: { children: ReactNode }) {
+  return (
+    <div className={SITE_PAGE}>
+      <Header current="sites" />
+      <div className="card mt-6 flex min-h-[360px] items-center justify-center">{children}</div>
+    </div>
+  );
+}
+
 /** An address under /site/<id>/ that no section has: a typo or an old link. The header and section row stay. */
 function MissingPage({ site, sites, q, update }: { site: Site; sites: Site[]; q: Query; update: (p: Partial<Query>) => void }) {
   return (
     <div className={SITE_PAGE}>
       <Toolbar site={site} sites={sites} q={q} update={update} overview={null} view={null} hidePeriod />
       <h1 className="sr-only">Page not found</h1>
-      <div className="card mt-4">
+      <div className="card mt-4 flex min-h-[360px] items-center justify-center">
         <EmptyState
           icon={EmptyIcons.search}
           title="There is no page at this address"
@@ -413,7 +442,7 @@ function MissingPage({ site, sites, q, update }: { site: Site; sites: Site[]; q:
             </div>
           }
         >
-          <span className="break-all">{window.location.pathname}</span> is not a page of {site.name}. The link may have a typo, or the page moved.
+          <span className="break-all rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[12px] text-ink">{window.location.pathname}</span> is not a page of {site.name}. The link may have a typo, or the page moved.
         </EmptyState>
       </div>
     </div>

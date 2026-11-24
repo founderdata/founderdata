@@ -396,7 +396,14 @@ toast('Copied the summary', 'ok');
 <Header controls={<PeriodControl period={p} onChange={setP} />} />
 ```
 
-**AuthShell, FormError** the frame of the screens before sign-in (`pages/Login.tsx`, `pages/Join.tsx`).
+**AuthShell, FormError, PasswordField, AuthSubmit, AuthNotice** the screens before sign-in (`pages/Login.tsx`,
+`pages/Join.tsx`, a share link that no longer works). `AuthFrame` draws the backdrop (one drifting mint glow and the
+logo's trail) and the loading fallback paints the same one, so nothing jumps. The brand line (mark drawn in once, word
+mark) sits over one raised card. Fields are 44 px; `PasswordField` has Show and Hide and says when Caps Lock is on.
+`AuthSubmit` walks idle, busy ("Signing in") and done (a check, "Signed in") and keeps the primary fill while it works;
+only an empty form looks disabled. `authErrorMessage` keeps the server's words for a wrong password or a lockout and
+says "The server did not answer" for a 5xx or a lost connection. `AuthNotice` is a link that cannot go on: an icon, the
+title as the h1, why, one way on.
 
 **Charts** `chartDefs`, `chartGrid`, `chartXAxis`, `chartYAxis`, `chartTooltip`, `chartLineCursor`, `chartAnim`, `chartLine`, `ChartTooltip`, `SERIES`: see Charts above.
 

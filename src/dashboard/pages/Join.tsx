@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { AuthShell, FormError } from '../components/ui/AuthShell';
+import { navigate } from '../lib/nav';
+import { AuthNotice, AuthShell, AuthSubmit, BrokenLinkGlyph, FormError, PasswordField, authErrorMessage } from '../components/ui/AuthShell';
 import { Skeleton } from '../components/ui/Skeleton';
-import { Spinner } from '../components/ui/Spinner';
 
 const MIN = 12;
 
@@ -13,91 +13,94 @@ export function Join({ token, onDone }: { token: string; onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [tries, setTries] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
 
   useEffect(() => {
-    api<{ name: string; role: string }>(`/api/auth/invite/${token}`).then(setInvite, (e) => setGone((e as Error).message));
+    api<{ name: string; role: string }>(`/api/auth/invite/${token}`).then(setInvite, (e) => setGone(e instanceof Error && e.message ? e.message : 'This invite was not found.'));
   }, [token]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    if (password.length < MIN || state !== 'idle') return;
+    setState('busy');
     setError('');
     try {
       await api(`/api/auth/invite/${token}`, { method: 'POST', json: { password } });
-      onDone();
     } catch (err) {
-      setError((err as Error).message);
+      setError(authErrorMessage(err));
       setTries((t) => t + 1);
-    } finally {
-      setBusy(false);
+      setState('idle');
+      return;
     }
+    setState('done');
+    onDone();
   }
 
   const left = MIN - password.length;
+  if (gone) {
+    return (
+      <AuthShell>
+        <AuthNotice
+          icon={BrokenLinkGlyph}
+          title="This invite no longer works"
+          action={
+            <button type="button" className="btn h-11 w-full text-sm" onClick={() => navigate('/')}>
+              Go to sign in
+            </button>
+          }
+        >
+          <p>{gone}</p>
+          <p className="mt-1">Ask the person who invited you for a new link.</p>
+        </AuthNotice>
+      </AuthShell>
+    );
+  }
   return (
     <AuthShell>
       <form onSubmit={submit} noValidate>
-        {gone ? (
-          <>
-            <h1 className="text-display">This link no longer works</h1>
-            <p className="mt-1.5 text-sm text-stone-500">{gone}</p>
-            <p className="mt-4 text-sm text-stone-500">Ask the person who invited you for a new link.</p>
-          </>
-        ) : !invite ? (
+        {!invite ? (
+          // The loaded form's shape: title, two lines, label, field, hint, button.
           <div role="status" aria-busy="true">
             <span className="sr-only">Loading your invite</span>
-            <Skeleton className="h-8 w-40" />
-            <Skeleton className="mt-3 h-4 w-full" />
-            <Skeleton className="mt-2 h-4 w-3/4" />
-            <Skeleton className="mt-8 h-4 w-20" />
-            <Skeleton className="mt-2 h-10 w-full rounded-[10px]" />
-            <Skeleton className="mt-6 h-10 w-full rounded-[10px]" />
+            <Skeleton className="h-[34px] w-36 rounded-full" />
+            <Skeleton className="mt-2.5 h-4 w-full rounded-full" />
+            <Skeleton className="mt-2 h-4 w-3/4 rounded-full" />
+            <Skeleton className="mt-8 h-4 w-20 rounded-full" />
+            <Skeleton className="mt-2 h-11 w-full rounded-[12px]" />
+            <Skeleton className="mt-3.5 h-3 w-28 rounded-full" />
+            <Skeleton className="mt-6 h-11 w-full rounded-full" />
           </div>
         ) : (
-          <div className="fd-reveal">
-            <h1 className="text-display">Hi {invite.name}</h1>
+          <div className="animate-fade">
+            <h1 className="text-[28px] font-[540] leading-[34px] tracking-[-0.035em] text-ink">Hi {invite.name}</h1>
             <p className="mt-1.5 text-sm text-stone-500">
               Choose a password to join as {invite.role === 'owner' ? 'an owner' : 'a viewer'}. Next time, sign in with your name or email.
             </p>
             <label className="label mt-7" htmlFor="new-pw">
               Password
             </label>
-            <input
+            <PasswordField
               id="new-pw"
-              type="password"
-              className="input h-10"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={setPassword}
               autoComplete="new-password"
               autoFocus
-              aria-invalid={!!error || undefined}
-              aria-describedby="new-pw-hint"
+              invalid={!!error}
+              describedBy={error ? 'new-pw-hint join-error' : 'new-pw-hint'}
+              disabled={state === 'done'}
             />
             {/* A bar that fills toward the 12-character minimum. */}
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
+            <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-ink/[0.07]" aria-hidden="true">
               <div
-                className={`h-full w-full rounded-full ${left <= 0 ? 'bg-emerald-500' : 'bg-stone-400'}`}
-                style={{ transform: `translateX(${Math.min(0, -left / MIN) * 100}%)`, transition: 'transform var(--dur-base) var(--ease-out)' }}
+                className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-base ease-out ${left <= 0 ? 'bg-emerald-500' : 'bg-stone-400'}`}
+                style={{ transform: `scaleX(${Math.min(1, password.length / MIN)})` }}
               />
             </div>
-            <p id="new-pw-hint" className={`mt-1.5 text-xs ${left <= 0 ? 'text-emerald-700' : 'text-stone-500'}`}>
+            <p id="new-pw-hint" className={`mt-1.5 text-xs ${left <= 0 ? 'text-emerald-700' : 'text-stone-500'}`} aria-live="polite">
               {password.length === 0 ? `At least ${MIN} characters.` : left > 0 ? `${left} more ${left === 1 ? 'character' : 'characters'}.` : 'Long enough.'}
             </p>
-            {error && (
-              <div key={tries}>
-                <FormError>{error}</FormError>
-              </div>
-            )}
-            <button className="btn-dark mt-6 h-10 w-full" disabled={busy || password.length < MIN}>
-              {busy ? (
-                <>
-                  <Spinner /> Joining
-                </>
-              ) : (
-                'Join'
-              )}
-            </button>
+            {error && <FormError key={tries} id="join-error">{error}</FormError>}
+            <AuthSubmit state={state} disabled={password.length < MIN} idle="Join" busy="Joining" done="Joined" />
           </div>
         )}
       </form>

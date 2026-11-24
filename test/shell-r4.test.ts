@@ -4,6 +4,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BreakableWords } from '../src/dashboard/components/ui/Breakable';
+import { AuthNotice } from '../src/dashboard/components/ui/AuthShell';
 import { EmptyState } from '../src/dashboard/components/ui/EmptyState';
 import { NameCount, SITE_NAME_MAX } from '../src/dashboard/components/setup/kit';
 
@@ -51,8 +52,10 @@ describe('round 4 dialogs, forms and shell', () => {
   });
 
   it('gives the revoked share page an h1 (P10)', () => {
+    // The revoked page uses the sign-in frame's notice, whose title is the page's h1.
     expect(renderToStaticMarkup(h(EmptyState, { title: 'This share link does not work', heading: 'h1' }))).toContain('<h1');
-    expect(read('src/dashboard/pages/SharePage.tsx')).toContain('heading="h1" title="This share link does not work"');
+    expect(renderToStaticMarkup(h(AuthNotice, { icon: null, title: 'This share link does not work' }))).toContain('<h1');
+    expect(read('src/dashboard/pages/SharePage.tsx')).toContain('<AuthNotice icon={BrokenLinkGlyph} title="This share link does not work">');
   });
 
   it('names every Revoke button after what it revokes (M14)', () => {
