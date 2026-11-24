@@ -300,7 +300,7 @@ export function CommandPalette() {
       onMouseDown={() => setOpen(false)}
     >
       <div
-        className="pop w-full max-w-[600px] overflow-hidden !rounded-2xl shadow-overlay"
+        className="pop w-full max-w-[600px] overflow-hidden !rounded-[20px] shadow-overlay"
         style={{ animation: 'fd-dialog-in var(--dur-slow) var(--ease-spring) both' }}
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
@@ -360,7 +360,7 @@ export function CommandPalette() {
                   aria-selected={active}
                   tabIndex={-1}
                   data-active={active}
-                  className="group/item relative flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm text-stone-600 data-[active=true]:bg-stone-100 data-[active=true]:text-ink dark:data-[active=true]:bg-stone-200/70"
+                  className="group/item relative flex h-10 w-full items-center gap-3 rounded-[10px] px-2.5 text-left text-sm text-stone-600 transition-colors duration-fast data-[active=true]:bg-ink/[0.06] data-[active=true]:text-ink"
                   onMouseMove={() => n !== pick && setAt(n)}
                   onClick={() => run(i)}
                 >
