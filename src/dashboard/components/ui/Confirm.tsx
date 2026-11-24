@@ -108,7 +108,7 @@ function ConfirmHost() {
               autoFocus={ask.tone !== 'danger'}
               className={
                 ask.tone === 'danger'
-                  ? 'btn h-10 border-red-600 bg-red-600 text-[#fff] hover:border-red-700 hover:bg-red-700 dark:border-red-600 dark:bg-red-600 dark:hover:bg-red-700 sm:h-9'
+                  ? 'btn-danger-fill h-10 sm:h-9'
                   : 'btn-dark h-10 sm:h-9'
               }
               onClick={() => settle(true)}

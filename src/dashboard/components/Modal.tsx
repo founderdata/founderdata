@@ -120,7 +120,11 @@ export function Modal({
             </button>
           </div>
         )}
-        <div className={title ? 'px-6 pb-6 pt-3' : 'p-6'}>{children}</div>
+        {/* A dialog is 80 px narrower than the phone screen: a table label inside it may take 40 % of the screen, not 60 %
+            (site/primitives Row), so a label and two number columns fit without scrolling sideways. */}
+        <div className={title ? 'px-6 pb-6 pt-3' : 'p-6'} style={{ ['--fd-label-max' as string]: '40vw' }}>
+          {children}
+        </div>
       </div>
     </div>,
     document.body,

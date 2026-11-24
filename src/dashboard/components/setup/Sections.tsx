@@ -688,7 +688,7 @@ export function DeleteSiteCard({ site }: { site: Site }) {
           </label>
           <input id="delete-confirm" className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
         </div>
-        <button className="btn border-red-300 bg-red-600 text-[#fff] hover:border-red-400 hover:bg-red-700" disabled={typed !== word || busy}>
+        <button className="btn-danger-fill" disabled={typed !== word || busy}>
           {busy ? (
             <>
               <Spinner /> Deleting

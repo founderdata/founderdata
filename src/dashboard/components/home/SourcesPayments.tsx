@@ -54,6 +54,7 @@ export const Sources = memo(function Sources({ sources }: { sources: HomeData['s
       {sources.length ? (
         <div className="px-5 pb-5">
           <Table
+            stack={[2]}
             head={[
               'Source',
               'Visitors',

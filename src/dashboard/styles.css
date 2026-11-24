@@ -385,6 +385,16 @@
       transition-[background-color,color,transform] duration-fast ease-out hover:bg-red-50 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-danger { position: relative; }
+  /* The confirming button of a destructive dialog ("Delete note"): white on a deep red that is the same in both
+     themes, 5.6:1 at rest and 6.6:1 on hover. The theme's red tokens lighten in dark, where white on them is 2.6:1. */
+  .btn-danger-fill {
+    @apply inline-flex h-9 select-none items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium text-[#fff]
+      transition-[background-color,transform] duration-fast ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
+    background-color: rgb(196 46 42);
+  }
+  .btn-danger-fill:hover { background-color: rgb(172 34 31); }
+  .btn-danger-fill { position: relative; }
+  .btn-danger-fill::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
   .btn-danger::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
   /* Sizes and shapes on any button: 40 px (.btn-lg), a round icon-only button (.btn-icon, 36 or 32 px with .btn-sm). */
   .btn-lg { @apply h-10 px-5 text-sm; }

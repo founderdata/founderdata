@@ -827,7 +827,7 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
                   </div>
                 </div>
                 <button
-                  className="btn-danger btn-sm"
+                  className="btn-ghost btn-sm text-stone-500 hover:bg-red-50 hover:text-red-700"
                   aria-label={`Delete the note ${note.text}`}
                   onClick={() => remove(note)}
                 >

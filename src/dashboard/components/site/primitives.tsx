@@ -242,7 +242,7 @@ export function Row({ cells, onClick, title, className = '', opens }: { cells: R
           // after "/" or "_" (ui/Breakable), so a long step or source name stays readable and never splits a word.
           return (
             <td key={i} className={`h-10 py-1.5 pl-2 ${zero ? 'text-stone-400' : ''}`}>
-              <div className="max-w-[280px] max-sm:max-w-[60vw] max-sm:[overflow-wrap:break-word] sm:truncate">{empty ? <NoValue /> : typeof c === 'string' ? <Breakable text={c} /> : c}</div>
+              <div className="max-w-[280px] max-sm:max-w-[var(--fd-label-max,60vw)] max-sm:[overflow-wrap:break-word] sm:truncate">{empty ? <NoValue /> : typeof c === 'string' ? <Breakable text={c} /> : c}</div>
               {shape && <StackedCells head={shape.head} cells={cells} stack={stack} />}
               {shape && <StackedCells head={shape.head} cells={cells} stack={stackTablet} tablet />}
             </td>

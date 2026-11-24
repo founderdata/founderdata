@@ -609,7 +609,7 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
         <input className="input mb-4" placeholder="Search" aria-label={`Search ${tab.label.toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
         <Table
           label={tab.label}
-          stack={noPay ? [] : [2, 4]}
+          stack={noPay ? [] : [2, 3, 5]}
           head={[tab.label, tab.dim === 'heard_about' ? 'People who answered' : 'Visitors', ...(noPay ? [] : ['Customers', 'Conversion', 'Revenue', 'Per visitor'])]}
         >
           {filtered.map((r, i) => (
