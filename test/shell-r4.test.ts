@@ -44,7 +44,10 @@ describe('round 4 dialogs, forms and shell', () => {
   });
 
   it('keeps the site header buttons on the first row with a long site name (J8)', () => {
-    expect(read('src/dashboard/components/Toolbar.tsx')).toContain('<div className="flex min-w-0 grow basis-0 self-stretch">');
+    // The switcher takes the room that is left (a zero basis) and truncates the name instead of growing.
+    const toolbar = read('src/dashboard/components/Toolbar.tsx');
+    expect(toolbar).toContain('<div className="flex min-w-0 grow basis-0 self-stretch');
+    expect(toolbar).toContain('min-w-0 max-w-[200px] truncate font-semibold');
   });
 
   it('gives the revoked share page an h1 (P10)', () => {

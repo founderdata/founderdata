@@ -172,7 +172,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
   const shownFilters = platformSwitch ? filters.filter(([k]) => k !== 'platform') : filters;
   // A section this site cannot use yet (no app, no website, no subscription provider) shows its setup step instead.
   const setup = sectionState(site, view).setup;
-  const banner = 'mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-200/60 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900';
+  const banner = 'mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-inset bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900';
   return (
     <DashContext.Provider value={dash}>
       <div className={SITE_PAGE}>
@@ -218,16 +218,16 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
         {shownFilters.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {shownFilters.map(([k, v]) => (
-              <span key={k} className="flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-200/80 bg-white pl-3 pr-1 text-[13px] shadow-card">
-                <span className="text-stone-400">{FILTER_LABELS[k]?.label ?? propLabel(k) ?? k}</span>
-                <span className="flex items-center gap-1.5 font-medium">{renderLabel(FILTER_LABELS[k]?.dim ?? k, { label: v || null })}</span>
-                <button className="flex h-6 w-6 items-center justify-center rounded-md text-stone-400 hover:bg-stone-100 hover:text-ink" onClick={() => removeFilter(k)} aria-label="Remove filter">
+              <span key={k} className="chip h-8 pl-3 pr-1 text-[13px] font-normal">
+                <span className="text-stone-500">{FILTER_LABELS[k]?.label ?? propLabel(k) ?? k}</span>
+                <span className="flex items-center gap-1.5 font-medium text-ink">{renderLabel(FILTER_LABELS[k]?.dim ?? k, { label: v || null })}</span>
+                <button className="fd-hit flex h-6 w-6 items-center justify-center rounded-full text-stone-500 hover:bg-ink/[0.08] hover:text-ink" onClick={() => removeFilter(k)} aria-label="Remove filter">
                   ✕
                 </button>
               </span>
             ))}
             {shownFilters.length > 1 && (
-              <button className="btn-ghost h-8 px-2" onClick={() => update({ filters: {} })}>
+              <button className="btn-ghost btn-sm" onClick={() => update({ filters: {} })}>
                 Clear all
               </button>
             )}
@@ -254,6 +254,8 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
           ) : view === 'overview' ? (
             <OverviewView
               overview={overview}
+              error={wantsOverview && !overview ? overviewRes.error : null}
+              retry={() => setReloadKey((k) => k + 1)}
               platformTabs={platformTabs}
               controls={platformSwitch ? <PlatformSwitch value={q.filters.platform} onChange={(p) => (p ? addFilter('platform', p) : removeFilter('platform'))} /> : undefined}
             />
@@ -334,7 +336,20 @@ function SectionSetupState({ setup, siteId }: { setup: SectionSetup; siteId: str
 }
 
 /** The Overview: KPI row and chart, four breakdowns, revenue by provider, the customers, goals and changes, and email. */
-function OverviewView({ overview, platformTabs, controls }: { overview: Overview | null; platformTabs: BreakdownTab[]; controls?: ReactNode }) {
+function OverviewView({
+  overview,
+  platformTabs,
+  controls,
+  error,
+  retry,
+}: {
+  overview: Overview | null;
+  platformTabs: BreakdownTab[];
+  controls?: ReactNode;
+  /** The overview request failed and nothing is on screen: the KPI card says so in place, with the server's words. */
+  error?: string | null;
+  retry?: () => void;
+}) {
   const { site } = useDash();
   // Chart notes (ChartNotes.tsx): markers on the chart and the Changes tab under the breakdowns.
   const notes = useChartNotes();
@@ -342,7 +357,15 @@ function OverviewView({ overview, platformTabs, controls }: { overview: Overview
   const payments = site.payments_connected !== false;
   return (
     <>
-      <OverviewCard data={overview} notes={notes} controls={controls} />
+      {error ? (
+        <div className="card">
+          <EmptyState icon={EmptyIcons.chart} title="The numbers did not load" action={<button className="btn" onClick={retry}>Try again</button>}>
+            <span className="text-red-600">{error}</span>
+          </EmptyState>
+        </div>
+      ) : (
+        <OverviewCard data={overview} notes={notes} controls={controls} />
+      )}
       {/* Visits worth watching (FounderData Pro): one small card under the numbers when a recorded visit scores 40 or more. */}
       <ProSlot name="recordingsCard" />
       {/* Errors worth a look (FounderData Pro, round 7 lane errors): new issues since yesterday, beside the recordings card. */}

@@ -81,7 +81,7 @@ export function App() {
 
   // A share link needs no login (src/worker/share.ts).
   const share = /^\/share\/([\w-]+)\/?$/.exec(path);
-  if (share) return <Page kind="plain"><Pages.SharePage token={share[1]} /></Page>;
+  if (share) return <Page kind="share"><Pages.SharePage token={share[1]} /></Page>;
   // An invite link: the person picks a password (pro/worker/team.ts).
   const join = /^\/join\/([0-9a-f]{64})\/?$/.exec(path);
   if (join) return <Page kind="plain"><Pages.Join token={join[1]} onDone={() => { navigate('/'); check(); }} /></Page>;

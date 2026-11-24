@@ -29,7 +29,7 @@ export function CardHeader({
     <header className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-4 ${className}`}>
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
-          {typeof title === 'string' ? <CardTitle className="truncate text-[13px] font-semibold leading-6 text-ink">{title}</CardTitle> : title}
+          {typeof title === 'string' ? <CardTitle className="truncate text-[14px] font-[560] leading-6 tracking-[-0.01em] text-ink">{title}</CardTitle> : title}
           {info && (
             <InfoTip label={infoLabel ?? (typeof title === 'string' ? `How ${title.toLowerCase()} is counted` : 'How this card is counted')} className="text-stone-400">
               {info}

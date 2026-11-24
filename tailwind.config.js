@@ -16,18 +16,22 @@ export default {
       },
       // The type scale on top of Tailwind's sizes: display for a page title, stat for a headline number.
       fontSize: {
-        display: ['28px', { lineHeight: '34px', letterSpacing: '-0.022em', fontWeight: '600' }],
-        title: ['17px', { lineHeight: '24px', letterSpacing: '-0.012em', fontWeight: '600' }],
-        stat: ['26px', { lineHeight: '32px', letterSpacing: '-0.025em', fontWeight: '600' }],
+        // Lighter and tighter than body text, as on founderdata.app: titles and headline numbers carry the calm.
+        display: ['32px', { lineHeight: '38px', letterSpacing: '-0.035em', fontWeight: '540' }],
+        title: ['17px', { lineHeight: '24px', letterSpacing: '-0.02em', fontWeight: '560' }],
+        stat: ['30px', { lineHeight: '36px', letterSpacing: '-0.04em', fontWeight: '520' }],
         micro: ['11px', { lineHeight: '16px', letterSpacing: '0.04em', fontWeight: '500' }],
       },
       borderColor: { DEFAULT: v('border-default') },
+      // A panel's radius and a well's (docs/DESIGN.md, Space, radius, elevation). Controls are pills (rounded-full).
+      borderRadius: { card: '22px', inset: '14px' },
       // Text in a series colour takes its darker text shade, so `text-revenue` and `text-visitors` stay AA in both
       // themes while bg-, fill- and stroke- keep the bright series tone.
       textColor: { revenue: v('revenue-text'), visitors: v('visitors-text') },
       colors: {
         white: v('white'),
         paper: v('paper'),
+        raised: v('raised'),
         ink: v('ink'),
         onFill: v('on-fill'),
         visitors: v('visitors'),

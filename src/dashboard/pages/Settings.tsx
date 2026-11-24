@@ -4,18 +4,13 @@ import { ApiKeysSection } from '../components/ApiKeys';
 import { DataLocationCard } from '../components/DataLocation';
 import { Favicon } from '../components/Icons';
 import { ImportHistory } from '../components/ImportHistory';
-import { HomeLink } from '../components/Logo';
 import { ProSlot } from '../components/ProSlot';
 import { StripeImport } from '../components/PaymentProviders';
 import { PrimaryGoalSection } from '../components/PrimaryGoal';
 import { ProductTypeSection } from '../components/ProductType';
 import { ReportingTimezoneSection } from '../components/ReportingTimezone';
 import { ShareSection } from '../components/ShareSection';
-import { SupportButton } from '../components/Support';
-import { ThemeToggle } from '../components/ThemeToggle';
-import { AccountMenu } from '../components/AccountMenu';
 import { CardLevel } from '../components/ui/Heading';
-import { SearchButton } from '../components/Toolbar';
 import { AlertsCard } from '../components/setup/Alerts';
 import { AppStoreGroup } from '../components/setup/AppStore';
 import { SetupIcons } from '../components/setup/icons';
@@ -27,12 +22,13 @@ import { OverviewGroup } from '../components/setup/Overview';
 import { PaymentsGroup } from '../components/setup/Payments';
 import { DatacenterCard, DeleteSiteCard, DevicesCard, ErasuresCard, GeneralCard, LinkBuilderCard, TeamCard, WriteCapCard } from '../components/setup/Sections';
 import { CARDS, GROUPS, resolveHash, SetupProvider, statusFor, useSetup, type GroupId } from '../components/setup/status';
-import { EmptyState, EmptyIcons, SkeletonText, StickyBar, toast } from '../components/ui';
+import { EmptyState, EmptyIcons, SkeletonText, toast } from '../components/ui';
+import { Header } from '../components/Header';
 import { api, isViewer, type Site } from '../lib/api';
 import { isPro } from '../lib/pro';
 import { hasWebsite, isAppOnly } from '../lib/siteKind';
 import { useTitle } from '../lib/title';
-import { PAGE_COLUMN, SITE_FRAME } from '../lib/layout';
+import { PAGE_COLUMN } from '../lib/layout';
 
 /**
  * A site's settings as a place to navigate: a rail of groups on wide screens and a jump menu on phones, one group at
@@ -72,41 +68,25 @@ export function Settings({ siteId }: { siteId: string }) {
   const appOnly = site ? isAppOnly(site) : false;
   return (
     <div className={`${PAGE_COLUMN} pb-24`}>
-      <StickyBar frame={SITE_FRAME}>
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <HomeLink compact />
+      {/* The shared header; the page row names the site and the page, and the site's name opens its dashboard. */}
+      <Header
+        context={
+          <div className="flex min-w-0 items-center gap-1.5">
+            {site ? (
+              <button className="btn h-10 min-w-0 gap-2 pl-2 pr-3 sm:h-9" onClick={() => navigate(`/site/${site.id}`)} title="Open the dashboard">
+                {appOnly ? <span className="text-stone-500">{SetupIcons.phone}</span> : <Favicon domain={site.domain} size={18} />}
+                <span className="max-w-[200px] truncate font-semibold">{site.name}</span>
+              </button>
+            ) : (
+              <span className="h-9 w-40 rounded-full bg-ink/[0.05]" aria-hidden="true" />
+            )}
             <span className="text-stone-300" aria-hidden="true">
               /
             </span>
-            {site ? (
-              <button className="btn-ghost min-w-0 gap-2 px-2 font-semibold text-ink" onClick={() => navigate(`/site/${site.id}`)} title="Open the dashboard">
-                {appOnly ? <span className="text-stone-500">{SetupIcons.phone}</span> : <Favicon domain={site.domain} size={18} />}
-                <span className="truncate">{site.name}</span>
-              </button>
-            ) : (
-              <span className="h-5 w-28 rounded bg-stone-100" />
-            )}
-            <span className="hidden text-stone-300 sm:inline" aria-hidden="true">
-              /
-            </span>
-            <span className="hidden text-[13px] font-medium text-stone-500 sm:inline">Settings</span>
+            <span className="px-1 text-[13px] font-medium text-ink">Settings</span>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {site && (
-              <button className="btn hidden sm:inline-flex" onClick={() => navigate(`/site/${site.id}`)}>
-                Dashboard
-              </button>
-            )}
-            <SearchButton />
-            <ThemeToggle />
-            <span className="hidden sm:contents">
-              <SupportButton compact />
-            </span>
-            <AccountMenu />
-          </div>
-        </div>
-      </StickyBar>
+        }
+      />
 
       {loadError && (
         <div className="card mt-8">

@@ -25,9 +25,11 @@ describe('round 3 shell', () => {
   it('gives every page one column, so the header and the logo do not move between pages (M10, J9)', () => {
     expect(SITE_PAGE.startsWith(PAGE_COLUMN)).toBe(true);
     expect(ACCOUNT_PAGE.startsWith(PAGE_COLUMN)).toBe(true);
-    for (const f of ['src/dashboard/components/home/HomeHeader.tsx', 'src/dashboard/components/home/PageBar.tsx', 'src/dashboard/pages/Settings.tsx']) {
-      expect(read(f)).toContain('frame={SITE_FRAME}');
+    // Every header is the shared bar, and the bar lines its contents up with the page column.
+    for (const f of ['src/dashboard/components/home/HomeHeader.tsx', 'src/dashboard/components/home/PageBar.tsx', 'src/dashboard/pages/Settings.tsx', 'src/dashboard/components/Toolbar.tsx']) {
+      expect(read(f)).toMatch(/<Header\b/);
     }
+    expect(read('src/dashboard/components/ui/AppBar.tsx')).toContain('${SITE_FRAME}');
     expect(SITE_FRAME).toContain('max-w-[1192px]');
     // The Pro pages are checked when pro/ is there (a core checkout has none).
     const pages = ['src/dashboard/pages/Home.tsx', 'src/dashboard/pages/Notifications.tsx', 'pro/dashboard/pages/Mail.tsx', 'pro/dashboard/pages/NeedsYou.tsx', 'pro/dashboard/pages/Apps.tsx', 'pro/dashboard/pages/Dashboards.tsx'];

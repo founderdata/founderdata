@@ -34,7 +34,7 @@ function ModelToggle({ model, onChange }: { model: Model; onChange: (m: Model) =
       type="button"
       aria-pressed={model === m}
       title={title}
-      className={`fd-hit rounded-md px-2 py-1 text-xs font-medium transition-colors duration-fast ${model === m ? 'bg-stone-100 text-ink' : 'text-stone-400 hover:bg-stone-100 hover:text-ink'}`}
+      className={`fd-hit rounded-full px-2.5 py-1 text-xs font-medium transition-colors duration-fast ${model === m ? 'bg-ink/[0.06] text-ink' : 'text-stone-500 hover:bg-ink/[0.05] hover:text-ink'}`}
       onClick={() => onChange(m)}
     >
       {label}
@@ -593,7 +593,7 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
           {hasModel ? <ModelToggle model={model} onChange={setModel} /> : <span />}
           <div className="flex items-center gap-1">
             {data.length > 10 && (
-              <button className="fd-hit rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setDetails(true)}>
+              <button className="fd-hit rounded-full px-2.5 py-1 text-xs font-medium text-stone-500 transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink" onClick={() => setDetails(true)}>
                 Show all {fmtNumber(data.length)}
               </button>
             )}

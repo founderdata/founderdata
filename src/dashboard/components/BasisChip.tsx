@@ -16,7 +16,7 @@ export function BasisChip({ basis }: { basis: RevenueBasis | null | undefined })
   const c = CHIP[basis];
   return (
     <span
-      className="inline-flex items-center rounded-full bg-stone-100 px-1.5 py-px text-[11px] font-medium leading-4 text-stone-500 ring-1 ring-inset ring-stone-200"
+      className="inline-flex items-center rounded-full bg-ink/[0.06] px-2 py-px text-[11px] font-medium leading-4 text-stone-500"
       title={c.title}
     >
       {c.label}

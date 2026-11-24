@@ -7,11 +7,11 @@
  */
 export const PAGE_COLUMN = 'mx-auto max-w-[1240px] px-3 sm:px-6 min-[1680px]:max-w-[1560px]';
 
-/** A site page (pages/Dashboard.tsx): the page column with its top and bottom space. */
-export const SITE_PAGE = `${PAGE_COLUMN} pb-10 pt-4 sm:pt-6`;
+/** A site page (pages/Dashboard.tsx): the page column with its bottom space. The shared header (ui/AppBar) sits at its top edge. */
+export const SITE_PAGE = `${PAGE_COLUMN} pb-10`;
 
-/** An account page or Home: the page column; the header (StickyBar) pulls itself up by its own padding. */
-export const ACCOUNT_PAGE = `${PAGE_COLUMN} pb-16 pt-3 sm:pt-4`;
+/** An account page or Home: the page column. The shared header (ui/AppBar) sits at its top edge, so the bar starts at y 0 on every page. */
+export const ACCOUNT_PAGE = `${PAGE_COLUMN} pb-16`;
 
 /**
  * Every page header's contents (StickyBar `frame`, with `pad` PAGE_PAD): the page column minus its 24 px side

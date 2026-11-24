@@ -51,28 +51,26 @@
   </head>
   <body>
     <div id="root">
-      <!-- The shell: the header and the page background, painted before any script runs. Keep in step with the header in components/ui/RouteFallback.tsx. -->
-      <!-- The page column every page shares (ACCOUNT_PAGE and SITE_PAGE in lib/layout.ts), so the logo does not move. -->
-      <div id="fd-shell" class="mx-auto max-w-[1240px] px-3 pb-16 pt-3 sm:px-6 sm:pt-4 min-[1680px]:max-w-[1560px]">
-        <header class="flex items-center justify-between gap-3 py-3">
-          <div class="flex items-center gap-2">
+      <!-- The shell: the shared header's first paint, before any script runs. The logo and the right cluster sit where
+           components/ui/AppBar.tsx draws them (56 px bar below lg, 64 px from lg, inside the page column); keep the two in step. -->
+      <!-- The page column every page shares (PAGE_COLUMN in lib/layout.ts), so the logo does not move. -->
+      <div id="fd-shell" class="mx-auto max-w-[1240px] px-3 pb-16 sm:px-6 min-[1680px]:max-w-[1560px]">
+        <header class="flex h-14 items-center gap-1.5 lg:h-16 lg:gap-3">
+          <div class="flex h-10 items-center gap-2">
             <svg width="28" height="28" viewBox="0 0 1024 1024" aria-hidden="true">
               <rect width="1024" height="1024" rx="230" fill="#0f1730" />
               <path d="M170 774C196.7 749 283.3 637.3 330 624C376.7 610.7 405 720.7 450 694C495 667.3 558.3 495.7 600 464C641.7 432.3 658.3 544 700 504C741.7 464 825 270.7 850 224" fill="none" stroke="#2ee6a6" stroke-linecap="round" stroke-linejoin="round" stroke-width="64" />
               <circle cx="850" cy="224" r="46" fill="#2ee6a6" />
             </svg>
-            <span class="text-lg font-semibold tracking-tight">FounderData</span>
+            <span class="hidden text-[16px] font-[560] tracking-[-0.02em] xl:inline">FounderData</span>
           </div>
-          <div class="flex items-center gap-2" aria-hidden="true">
-            <div class="hidden h-9 w-24 rounded-lg bg-stone-100 sm:block"></div>
-            <div class="h-9 w-9 rounded-lg bg-stone-100"></div>
+          <div class="ml-auto flex items-center gap-1.5" aria-hidden="true">
+            <div class="h-10 w-10 rounded-full bg-ink/[0.05] sm:h-9 sm:w-9"></div>
+            <div class="h-10 w-10 rounded-full bg-ink/[0.05] sm:h-9 sm:w-9"></div>
+            <div class="h-10 w-10 rounded-full bg-ink/[0.05] sm:h-9 sm:w-9"></div>
           </div>
         </header>
       </div>
-      <script>
-        // A site page has its own top and bottom space (SITE_PAGE in lib/layout.ts); the column is the same.
-        if (/^\/site\/[\w-]+\/?/.test(location.pathname) && !/\/settings\/?$/.test(location.pathname)) document.getElementById('fd-shell').className = 'mx-auto max-w-[1240px] px-3 pb-10 pt-4 sm:px-6 sm:pt-6 min-[1680px]:max-w-[1560px]';
-      </script>
     </div>
     <script type="module" src="./main.tsx"></script>
   </body>

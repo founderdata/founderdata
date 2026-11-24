@@ -363,7 +363,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
           )}
         </>
       ) : (
-        <TilesSkeleton />
+        <TilesSkeleton payments={site.payments_connected !== false} />
       )}
       {data && !noPay && coverage && coverage.payments > 0 && coverage.linked / coverage.payments < 0.9 && (
         <CoverageLine data={coverage} settingsHref={`/site/${site.id}/settings#payments`} />
@@ -437,14 +437,23 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
   );
 }
 
-/** The KPI strip while the first answer loads: six tiles of the real tile's size. */
-function TilesSkeleton() {
-  return (
-    <StatStrip flat label="Loading">
-      {Array.from({ length: 6 }, (_, i) => (
+/**
+ * The KPI strip while the first answer loads, in the loaded strip's shape: four tiles, and under them the row of three
+ * a site with payments gets (bounce rate, session time, signups), so the chart does not jump when the numbers land.
+ */
+function TilesSkeleton({ payments }: { payments: boolean }) {
+  const row = (n: number, label: string) => (
+    <StatStrip flat label={label}>
+      {Array.from({ length: n }, (_, i) => (
         <StatTile key={i} label={<Skeleton className="h-3.5 w-20" />} value={undefined} loading />
       ))}
     </StatStrip>
+  );
+  return (
+    <>
+      {row(4, 'Loading')}
+      {payments && row(3, 'Loading more numbers')}
+    </>
   );
 }
 

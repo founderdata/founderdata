@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { navigate } from '../App';
 import { Favicon, Flag } from '../components/Icons';
-import { HomeLink } from '../components/Logo';
-import { ThemeToggle } from '../components/ThemeToggle';
+import { Header as AppHeader } from '../components/Header';
 import { Segmented } from '../components/ui/Segmented';
-import { CONTENT_ID } from '../components/ui/StickyBar';
 import { LiveGlobe } from '../components/live/Globe';
 import {
   ACCENT,
@@ -88,14 +85,12 @@ export function Live() {
     <div ref={root} className="flex min-h-screen flex-col bg-paper text-ink lg:h-screen lg:min-h-[640px] lg:overflow-hidden">
       <LiveStyles />
       <Header live={live} root={root} span={span} setSpan={setSpan} />
-      {/* Where "Skip to content" (App.tsx) moves focus: this page has no StickyBar to draw it. */}
-      <div id={CONTENT_ID} tabIndex={-1} className="outline-none" />
       {live.status === 'unsupported' ? (
         <Notice title="Live view needs a newer server" body="This server has no live endpoint yet. Deploy the latest FounderData, then come back here." demo />
       ) : live.status === 'error' && !data ? (
         <Notice title="Live data did not load" body="The page asks again on its own, less often after each miss." retry={live.refresh} demo />
       ) : (
-        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-4 px-4 pb-5 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(270px,1fr)_minmax(0,2.1fr)_minmax(300px,1.15fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:pb-8 lg:[grid-template-areas:'hero_globe_feed'_'side_globe_feed'] 2xl:gap-8">
+        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-4 px-4 pb-5 pt-4 sm:px-6 lg:pt-6 lg:min-h-0 lg:grid-cols-[minmax(270px,1fr)_minmax(0,2.1fr)_minmax(300px,1.15fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:pb-8 lg:[grid-template-areas:'hero_globe_feed'_'side_globe_feed'] 2xl:gap-8">
           <section className="lg:[grid-area:hero]">
             <Hero data={data} loading={live.status === 'loading'} span={span} visitors={visitors} count={count} />
           </section>
@@ -136,44 +131,41 @@ function Header({ live, root, span, setSpan }: { live: ReturnType<typeof useLive
   else if (live.stale) status = <span className="text-amber-700">Connection lost. Retrying.</span>;
   else if (live.updatedAt) status = `Updated ${shortAgo(now - live.updatedAt) === 'now' ? 'just now' : `${shortAgo(now - live.updatedAt)} ago`}`;
 
+  // The shared header (Header.tsx). The nav marks Live, so the page's name is for screen readers; the status, the time
+  // window and fullscreen sit in the controls slot.
   return (
-    <header className="flex h-16 shrink-0 items-center gap-2 px-4 sm:px-6 lg:h-20 lg:px-8">
-      <HomeLink compact />
-      <button className="btn-ghost -ml-1 hidden sm:inline-flex" onClick={() => navigate('/')}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M19 12H5M11 6l-6 6 6 6" />
-        </svg>
-        Home
-      </button>
-      <div className="ml-1 flex min-w-0 items-center gap-2.5 border-l border-stone-200 pl-3 sm:ml-2 sm:pl-4">
-        <LiveDot size={9} quiet={live.status !== 'ready'} />
-        <h1 className="text-[17px] font-semibold tracking-tight lg:text-[19px]">Live</h1>
-        <span className="hidden truncate text-[13px] text-stone-400 sm:inline">{status}</span>
-      </div>
-      <div className="ml-auto flex items-center gap-2">
-        <Segmented
-          label="Time window"
-          size="sm"
-          className="[&>button]:whitespace-nowrap"
-          value={span}
-          onChange={setSpan}
-          options={(Object.keys(WINDOW_LABEL) as GlobeWindow[]).map((w) => ({
-            value: w,
-            label: WINDOW_LABEL[w],
-            title: w === 'now' ? 'Who is online now' : `Everyone who visited ${WINDOW_TEXT[w]}`,
-          }))}
-        />
-        {canFull && (
-          <button className="btn hidden h-8 px-2.5 sm:inline-flex" onClick={toggle} aria-pressed={full} title={full ? 'Leave fullscreen (Esc)' : 'Fill the screen'}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
-            </svg>
-            <span className="hidden sm:inline">{full ? 'Exit fullscreen' : 'Fullscreen'}</span>
-          </button>
-        )}
-        <ThemeToggle small />
-      </div>
-    </header>
+    <>
+      <h1 className="sr-only">Live</h1>
+      <AppHeader
+        controls={
+          <>
+            <span className="mr-1 hidden items-center gap-2 truncate text-[13px] text-stone-500 xl:inline-flex">
+              <LiveDot size={8} quiet={live.status !== 'ready'} />
+              {status}
+            </span>
+            <Segmented
+              label="Time window"
+              className="[&>button]:whitespace-nowrap max-lg:h-12 max-lg:w-full max-lg:[&>*]:flex-1"
+              value={span}
+              onChange={setSpan}
+              options={(Object.keys(WINDOW_LABEL) as GlobeWindow[]).map((w) => ({
+                value: w,
+                label: WINDOW_LABEL[w],
+                title: w === 'now' ? 'Who is online now' : `Everyone who visited ${WINDOW_TEXT[w]}`,
+              }))}
+            />
+            {canFull && (
+              <button className="btn hidden px-3 sm:inline-flex" onClick={toggle} aria-pressed={full} title={full ? 'Leave fullscreen (Esc)' : 'Fill the screen'}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+                </svg>
+                <span className="sr-only">{full ? 'Exit fullscreen' : 'Fullscreen'}</span>
+              </button>
+            )}
+          </>
+        }
+      />
+    </>
   );
 }
 

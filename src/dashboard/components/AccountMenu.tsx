@@ -30,7 +30,20 @@ export async function logout() {
  * other way to them, so they list them at every width. `home` leaves out "All sites and apps" for a header that shows
  * that link at every width.
  */
-export function AccountMenu({ hasApps = true, pagesFrom, onLogout = logout, home = false }: { hasApps?: boolean; pagesFrom?: 'sm' | 'md'; onLogout?: () => void; home?: boolean }) {
+export function AccountMenu({
+  hasApps = true,
+  pagesFrom,
+  onLogout = logout,
+  home = false,
+  nav = false,
+}: {
+  hasApps?: boolean;
+  pagesFrom?: 'sm' | 'md';
+  onLogout?: () => void;
+  home?: boolean;
+  /** Inside the shared header (Header.tsx), whose nav lists the pages: the menu then keeps Notifications only. */
+  nav?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [support, setSupport] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -47,19 +60,21 @@ export function AccountMenu({ hasApps = true, pagesFrom, onLogout = logout, home
     };
   }, [open]);
   const item = itemCls(false);
-  const hideFrom = pagesFrom === 'md' ? 'md:hidden' : pagesFrom === 'sm' ? 'sm:hidden' : '';
+  const hideFrom = nav ? '' : pagesFrom === 'md' ? 'md:hidden' : pagesFrom === 'sm' ? 'sm:hidden' : '';
   const page = `${item} ${hideFrom}`;
   const pick = (fn: () => void) => () => {
     setOpen(false);
     fn();
   };
-  const pages = [
+  const pages = nav
+    ? [...(!viewer ? [{ label: 'Notifications', to: '/notifications' }] : [])]
+    : [
     ...(home ? [] : [{ label: 'All sites and apps', to: '/' }]),
     ...(hasApps ? [{ label: 'All apps', to: '/apps' }] : []),
     ...(isPro ? [{ label: 'Dashboards', to: '/dashboards' }] : []),
     ...(!viewer && isPro ? [{ label: 'Mail', to: '/mail' }] : []),
     ...(!viewer ? [{ label: 'Notifications', to: '/notifications' }] : []),
-  ];
+      ];
   return (
     <div className="relative" ref={ref}>
       <button className="btn h-10 w-10 rounded-full px-0 text-stone-500 hover:text-ink sm:h-9 sm:w-9" aria-label="Menu: pages and account" aria-haspopup="menu" aria-expanded={open} title="Pages and account" onClick={() => setOpen((o) => !o)}>

@@ -4,9 +4,10 @@ How the React dashboard (`src/dashboard`) looks and moves. Read this before you 
 live in `src/dashboard/styles.css` and `tailwind.config.js`; the components in `src/dashboard/components/ui/`
 (import them from `components/ui`).
 
-The look is quiet: dark is the main theme, light is equally finished, and depth comes from hairlines and small lifts
-rather than color. A screen earns attention with its numbers. Brand mint appears only where FounderData itself speaks
-(the logo, sign-in, live moments).
+The look is the one of founderdata.app, kept dense: a plain page, soft panels without borders or resting shadows, pill
+controls, large light titles and numbers, and one accent. Light and dark are equally finished. A screen earns attention
+with its numbers. Brand mint appears only where FounderData itself speaks (the logo, sign-in, live moments, the primary
+button in dark).
 
 ## Color
 
@@ -15,11 +16,14 @@ a `dark:` color variant for anything these cover.
 
 | Role | Class | Notes |
 |---|---|---|
-| Page | `bg-paper` | The bottom layer. A faint navy wash sits at the top of every page (`--backdrop`). |
-| Card | `bg-white` | In dark this is near-black. `.card` sets it with its border and shadow. |
-| Inset, hover | `bg-stone-50` | Row hover, a well inside a card. |
-| Raised control | `bg-stone-100` | Active tab chip, segmented thumb, menu item hover. |
-| Hairline | `border-stone-200/80` or plain `border` | Card edges and dividers. `border-stone-200/60` inside a card. |
+| Page | `bg-paper` | The bottom layer: white in light (#ffffff), #07080b in dark. No wash. |
+| Panel | `bg-white` | A card. Soft warm gray in light (#f5f5f2), #101116 in dark. `.card` sets it. |
+| Well, hover | `bg-stone-50` | A well inside a panel (#edede9 / #17181e), a row hover. |
+| Fill on the page | `bg-stone-100` | A fill that sits on the page, a skeleton. |
+| Raised | `bg-raised` | White in light, #18191f in dark: menus (`.pop`), inputs, the segmented thumb. |
+| Tint | `bg-ink/[0.055]` | The translucent ink of `.btn`, `.seg`, `.chip`; `bg-ink/[0.06]` marks the current tab or nav entry. It reads on the page and on a panel alike. |
+| Accent | `--btn-bg`, `--btn-fg` | The primary button: ink on light, mint on dark, as on the site. `.btn-dark` uses it. |
+| Hairline | `border-stone-200` or plain `border` | Only where two same-colored surfaces meet: table rows, tiles in a strip, the scrolled header. Panels have none. |
 | Text | `text-ink` | Headings, numbers, labels that matter. |
 | Secondary text | `text-stone-500` | Descriptions, column headers. |
 | Muted text | `text-stone-400` | The lightest shade that may carry text (AA 4.5:1 on card and page in both themes). |
@@ -47,15 +51,18 @@ nothing). Figures are tabular everywhere; add `normal-nums` to prose where tabul
 
 | Use | Class |
 |---|---|
-| Page title | `text-display` (28/34, 600, tight) |
-| Card or section title | `text-title` (17/24, 600) |
-| Headline number | `text-stat` (26/32, 600, tight) |
+| Page title | `text-display` (32/38, 540, -0.035em) |
+| Section title | `text-title` (17/24, 560, -0.02em) |
+| Card title | `CardHeader` (14/24, 560, -0.01em) |
+| Headline number | `text-stat` (30/36, 520, -0.04em) |
 | Body | `text-sm` (14) |
 | Controls, table cells | `text-[13px]` |
 | Fine print, axis labels | `text-xs` (12), `text-[11px]` |
 | Group labels | `text-micro uppercase text-stone-400` |
 
-Sentence case everywhere. One weight step between a label and its value: `font-medium` label, `font-semibold` number.
+Sentence case everywhere. Titles and headline numbers are lighter and tighter than body text; labels stay small and
+quiet; body (14) and table (13) sizes keep the density. A muted second line in a title takes `text-stone-400`.
+No serif: the site's Instrument Serif accent is not used in the dashboard.
 
 ## Icons and avatars
 
@@ -69,16 +76,14 @@ emoji in `src/dashboard`.
 ## Space, radius, elevation
 
 - Spacing follows Tailwind's 4 px scale. Cards pad `p-5` (20) or `p-3` for a breakdown list; gaps between cards are `gap-4`.
-- Radii: card `rounded-2xl` (16), control `rounded-[10px]`, chip inside a control `rounded-[7px]` or `rounded-lg`, pill `rounded-full`.
-- Elevation, lowest first: `shadow-card` (resting card, button), `shadow-raised` (hover lift, `.card-hover`),
-  `shadow-pop` (menus, tooltips, `.pop`), `shadow-overlay` (dialogs). In dark each level is a lit top edge plus a
-  darker drop. Do not stack two levels on one element.
-- Surfaces nest one step at a time: page, card, inset (`bg-stone-50`), raised control (`bg-stone-100`). A `.card` inside
-  a `.card` drops to the inset shade by itself, and `.card-inset` is the well for a table frame, a setup row or a note
-  block. A card is never the same surface as its parent.
-- In dark a card also carries a faint white veil at its top (96 px, 2 % white) and a hairline a step brighter than the
-  ramp. It has no hue, so data cards stay flat: no glow, no colored gradient. Buttons, inputs, segmented controls and
-  menus share that hairline (`rgb(255 255 255 / 0.09)`), and hover lifts it to 0.16.
+- Radii: panel `rounded-card` (22), well `rounded-inset` (14), menu 16, input 12, and `rounded-full` for every button,
+  tab, segmented control, chip and nav entry.
+- Elevation: panels and buttons rest flat (`shadow-card` is `none`). Shadows are for what floats: `shadow-raised`
+  (a dragged or lifted item), `shadow-pop` (menus, tooltips, `.pop`), `shadow-overlay` (dialogs).
+- Surfaces nest one step at a time: page, panel (`bg-white`), well (`bg-stone-50`). A `.card` inside a `.card` drops to
+  the well by itself, and `.card-inset` is the well for a table frame, a setup row or a note block. A panel's border is
+  transparent, so it keeps its size; it separates from the page by fill alone.
+- `.card-hover` (a panel that is a link) deepens its fill one step on hover. Nothing moves.
 
 ## Motion
 
@@ -148,15 +153,24 @@ import { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartAnim, 
 ## States every control has
 
 Hover, active (press scales to 0.97 on buttons), `focus-visible` (the global ring), disabled (`opacity-50`, no pointer
-events), and where it applies loading (`Spinner` plus a verb: "Saving") and error. The base classes `.btn`, `.btn-dark`,
-`.btn-ghost`, `.input`, `.tab`, `.seg` already carry all of them; add only what is specific to your control.
+events), and where it applies loading (`Spinner` plus a verb: "Saving") and error. The base classes carry all of them;
+add only what is specific to your control.
+
+| Family | Classes | Look |
+|---|---|---|
+| Button | `.btn` (secondary), `.btn-dark` (primary), `.btn-ghost`; `.btn-sm` for 32 px | Pills. Secondary is translucent ink, primary is ink on light and mint on dark, ghost is text until hovered. 36 px, 40 px hit area. |
+| Tab | `.tabs`, `.tab`, `.tab-active` (`Tabs`, `TabRow`) | Pills of quiet text; the current one on an ink tint that slides. |
+| Segmented | `.seg` (`Segmented`, `SegTrack`) | A pill tray of translucent ink; the pressed option on a white thumb (a lit one in dark). |
+| Chip | `.chip`, `ChangeBadge`, `BasisChip`, `StatusChip` | 28 px pills (badges 20 px) on the ink tint or a status tint. A filter on the Overview is a `.chip` with a remove button. |
+| Input | `.input` | 12 px radius on the raised surface with a hairline. A search field in a toolbar adds `rounded-full`. |
 
 ## Do and don't
 
-- Do reuse `.card`, `.btn`, `.btn-dark`, `.btn-ghost`, `.input`, `.label`, `.tabs`, `.tab`, `.seg`, `.pop`, `.kbd`,
-  `.code` and the `ui/` components before writing a new style.
+- Do reuse `.card`, `.btn`, `.btn-dark`, `.btn-ghost`, `.btn-sm`, `.chip`, `.input`, `.label`, `.tabs`, `.tab`, `.seg`,
+  `.pop`, `.kbd`, `.code` and the `ui/` components before writing a new style. No page carries its own button, tab or
+  card styling.
 - Do keep blue for visitors and coral for money on every screen, including tooltips and legends.
-- Do put a page's header in `StickyBar`.
+- Do give every signed-in page the shared header (`Header`, see Header below). Never draw a top bar of your own.
 - Do show a row of headline numbers as one `StatStrip`, a card header as `CardHeader`, a thin share as `MeterBar`.
 - Do use `NumberTicker` for a headline number that changes with the period, and plain text for numbers in tables.
 - Keep glow for brand moments (sign-in, live). Data cards stay flat.
@@ -326,11 +340,11 @@ toast('Copied the summary', 'ok');
 <LiveDot on={online > 0} />
 ```
 
-**Spinner** for a busy button. **StickyBar** a page header that stays on top with an opaque backing and a hairline after scrolling (in the flow on phones). Its `sub` row (a site's section row) stays pinned under it on screens 800 px tall or more and scrolls away on shorter ones. **CardTitle** a card's title: an h2 under the page's h1, or an h3 inside `<CardLevel value={3}>` where the cards sit under h2 sections (Settings). `CardHeader` uses it.
+**Spinner** for a busy button. **StickyBar** the earlier page header container, kept for pages outside this repository: it stays on top with an opaque backing and a hairline after scrolling. New pages use `Header`. **CardTitle** a card's title: an h2 under the page's h1, or an h3 inside `<CardLevel value={3}>` where the cards sit under h2 sections (Settings). `CardHeader` uses it.
 
 ```tsx
 <button className="btn-dark" disabled={busy}>{busy ? <><Spinner /> Saving</> : 'Save'}</button>
-<StickyBar><div className="flex items-center gap-2">...</div></StickyBar>
+<Header controls={<PeriodControl period={p} onChange={setP} />} />
 ```
 
 **AuthShell, FormError** the frame of the screens before sign-in (`pages/Login.tsx`, `pages/Join.tsx`).
@@ -342,6 +356,31 @@ toast('Copied the summary', 'ok');
 Shared components outside `ui/` follow the same rules: `Modal` (springs in, traps focus, returns it), `InfoTip`
 (fine print), `CommandPalette` (⌘K), `ThemeToggle` (crossfades the theme through a view transition), `LogoMark`
 (`animated` draws the trail in), `Panel` (breakdown rows whose bars grow by transform).
+
+## Header
+
+One bar on every signed-in page, so nothing in it moves when you navigate. `components/Header.tsx` renders
+`components/ui/AppBar.tsx` with the real buttons; the loading skeleton (`RouteFallback`) renders the same `AppBar` with
+stand-ins of the same size, and `index.html` paints its logo and right cluster where the bar puts them.
+`HomeHeader`, `PageBar` and `Toolbar` keep their names and props and render `Header`.
+
+- **Bar row.** 56 px below lg, 64 px from lg. Left to right: the logo (`data-header="logo"`, the word mark from xl),
+  the nav (`data-header="nav"`), the `controls` slot, the right cluster (`data-header="right"`: Search, Theme, account
+  menu). It is sticky at every width; scrolling turns on a translucent backing and a hairline and changes nothing else.
+- **Nav.** One order, set by the edition and the role, never by the page: Sites, Needs you (Pro, owner), Dashboards
+  (Pro), Apps, Mail (Pro, owner), Live. Every site page marks Sites. Below lg the nav is one Pages button next to the
+  logo that opens the same list. Notifications (where alerts go) sits in the account menu with Support and Log out.
+- **Slots.** `controls` (a period, the live time window) fills the room between the nav and the right cluster and aligns
+  right; a page without controls leaves the room empty. Below lg the controls get their own row under the bar. The
+  page row under the bar is 48 px tall: `context` (the site switcher, a breadcrumb; 240 px), `tabs` (the section row)
+  and `aside` (online now; 104 px, empty when there is none). From lg it is one row and, with tabs, pins under the bar on
+  screens 800 px tall or more; below lg it stacks context, tabs, controls, so the section row sits right under the
+  switcher on every site page.
+- **Pro.** Pro adds nothing to the bar's code: the nav lists its pages when `proUi` is there, and Needs you's count
+  comes from the slot `needsYouLink`, drawn on the pill's corner so the pill keeps its width.
+- **Exception.** A share link (`/share/<token>`) is for people without a session: the same bar with the logo in place,
+  no nav, and the theme button as its right cluster.
+- Layout checks read the `data-header` boxes to prove this contract; keep the attributes.
 
 **Section row** (`Toolbar.tsx`, `SectionNav`) the fifteen site sections in five groups on one line from 1280 px up. The first group, Agent, holds the Plan alone; a site still opens on the Overview. Inside a
 group the Paid tabs read "Overview", "Meta" and "Apple" (`SECTION_SHORT_LABELS`); the full name stays in the screen

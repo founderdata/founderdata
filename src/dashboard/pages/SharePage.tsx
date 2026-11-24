@@ -16,7 +16,6 @@ import {
   StatTile,
   StatusChip,
   Stagger,
-  StickyBar,
   Tabs,
   chartAnim,
   chartDefs,
@@ -30,6 +29,8 @@ import { api, type BreakdownRow, type Overview } from '../lib/api';
 import { bucketLabel, fmtDuration, fmtMoney, fmtNumber, fmtPct } from '../lib/format';
 import { useApi, useViewApi } from '../lib/useApi';
 import { useTitle } from '../lib/title';
+import { PAGE_COLUMN } from '../lib/layout';
+import { AppBar } from '../components/ui/AppBar';
 
 /** GET /api/share/:token (src/worker/share.ts). */
 interface ShareInfo {
@@ -253,34 +254,33 @@ export function SharePage({ token }: { token: string }) {
   const money: Money | null = info?.showRevenue ? (minor, compact) => fmtMoney(minor, info.site.currency, info.decimals, compact) : null;
 
   return (
-    <div className="mx-auto max-w-[1480px] px-3 pb-10 sm:px-6">
-      <StickyBar>
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 sm:pt-4">
-          <div className="flex min-w-0 items-center gap-3">
-            {info ? <Favicon domain={info.site.domain} size={30} /> : <span className="h-[30px] w-[30px] rounded-lg bg-stone-100" />}
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="truncate text-title text-ink">{info?.site.name ?? ' '}</h1>
-                {info && <StatusChip tone="neutral" dot={false}>Read-only</StatusChip>}
-              </div>
-              <div className="truncate text-[13px] text-stone-500">
-                {info?.site.domain}
-                {info?.label ? ` · ${info.label}` : ''}
-              </div>
-            </div>
+    <div className={`${PAGE_COLUMN} pb-10`}>
+      {/* The shared bar without a session: the mark (not a link), no nav, the period and the theme. */}
+      <AppBar
+        nav={false}
+        current={null}
+        controls={
+          <select className="input h-10 w-full rounded-full py-0 text-[13px] font-medium sm:h-9 sm:w-auto" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Period">
+            {PERIODS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        }
+        right={<ThemeToggle />}
+        context={
+          <div className="flex min-w-0 items-center gap-2.5">
+            {info ? <Favicon domain={info.site.domain} size={22} /> : <span className="h-[22px] w-[22px] rounded-md bg-ink/[0.05]" />}
+            <h1 className="truncate text-[15px] font-semibold tracking-[-0.015em] text-ink">{info?.site.name ?? ' '}</h1>
+            {info && <StatusChip tone="neutral" dot={false}>Read-only</StatusChip>}
+            <span className="hidden truncate text-[13px] text-stone-500 sm:inline">
+              {info?.site.domain}
+              {info?.label ? ` · ${info.label}` : ''}
+            </span>
           </div>
-          <div className="flex items-center gap-2">
-            <select className="input h-9 w-auto py-0 text-[13px] font-medium" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Period">
-              {PERIODS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            <ThemeToggle />
-          </div>
-        </div>
-      </StickyBar>
+        }
+      />
 
       <div className="mt-4">
         <ShareOverview data={info ? overview : null} money={money} />

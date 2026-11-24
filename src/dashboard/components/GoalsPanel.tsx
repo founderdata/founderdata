@@ -376,7 +376,7 @@ function usePaged(url: string, reloadKey: number) {
 }
 
 function ShowAll({ total, shown, hasMore, loading, onClick, onMore, unit }: { unit?: string; total: number; shown: number; hasMore: boolean; loading: boolean; onClick: () => void; onMore: () => void }) {
-  const cls = 'flex items-center gap-1.5 fd-hit rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink disabled:opacity-60';
+  const cls = 'flex items-center gap-1.5 fd-hit rounded-full px-2.5 py-1 text-xs font-medium text-stone-500 transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink disabled:opacity-60';
   if (total > shown) {
     return (
       <div className="flex justify-end pt-2">

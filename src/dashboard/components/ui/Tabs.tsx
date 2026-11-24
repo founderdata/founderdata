@@ -70,7 +70,7 @@ export function TabRow({ children, label, className = '', activeKey }: { childre
   return (
     <ScrollX focusable={false} className="min-w-0 max-w-full">
       <div ref={box} role="tablist" aria-label={label} className={`tabs relative ${className}`} data-indicator="" onKeyDown={onKeyDown}>
-        <span ref={thumb} className="fd-thumb !rounded-lg" aria-hidden="true" />
+        <span ref={thumb} className="fd-thumb" aria-hidden="true" />
         {children}
       </div>
     </ScrollX>

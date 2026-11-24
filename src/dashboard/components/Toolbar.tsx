@@ -5,16 +5,12 @@ import type { Overview, Query, Site } from '../lib/api';
 import { quarterOf, resolveRange } from '../../worker/lib/time';
 import { dayInTz, fmtDayRange } from '../lib/format';
 import { SiteIcon } from './Icons';
-import { HomeLink } from './Logo';
-import { SupportButton } from './Support';
-import { AccountMenu } from './AccountMenu';
-import { Check, ThemeToggle } from './ThemeToggle';
+import { Header } from './Header';
+import { Check } from './ThemeToggle';
 import { LiveDot } from './ui/LiveDot';
 import { SegTrack } from './ui/Segmented';
-import { StickyBar } from './ui/StickyBar';
 import { isPro } from '../lib/pro';
 import { SECTION_GROUPS, SECTION_LABELS, SECTION_SHORT_LABELS, sectionState, sectionUrl, type View } from '../lib/sections';
-import { SITE_FRAME } from '../lib/layout';
 
 export const PERIODS: { value: string; label: string }[] = [
   { value: 'today', label: 'Today' },
@@ -111,8 +107,18 @@ export const HEADER_ICON = 'h-10 w-10 sm:h-9 sm:w-9';
 export const openPalette = () => window.dispatchEvent(new Event('fd:palette'));
 
 /** The search box from md up, an icon below. `wideFrom="lg"` keeps the icon to lg, for a header with a long nav. */
-export function SearchButton({ wideFrom = 'md' }: { wideFrom?: 'md' | 'lg' }) {
+export function SearchButton({ wideFrom = 'md' }: { wideFrom?: 'md' | 'lg' | 'never' }) {
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  if (wideFrom === 'never')
+    // The shared header's icon: the same size on every page, the shortcut in its tooltip.
+    return (
+      <button className={`btn ${HEADER_ICON} rounded-full px-0 text-stone-500 hover:text-ink`} onClick={openPalette} aria-label="Search" title={`Search (${mac ? '⌘K' : 'Ctrl K'})`} aria-keyshortcuts="Meta+K Control+K">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      </button>
+    );
   const lg = wideFrom === 'lg';
   return (
     <button
@@ -206,7 +212,7 @@ export function Toolbar({
     const name = off ? `Next ${unit}: this one ends today` : dir === 1 ? `Next ${unit}` : `Previous ${unit}`;
     return (
     <button
-      className="btn-ghost hidden w-8 px-0 aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent sm:inline-flex"
+      className="btn-ghost hidden w-9 rounded-full px-0 aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent sm:inline-flex"
       onClick={() => !off && shift(dir)}
       aria-disabled={off || undefined}
       aria-label={name}
@@ -219,21 +225,16 @@ export function Toolbar({
     );
   };
 
-  return (
-    <StickyBar frame={SITE_FRAME} sub={<SectionNav site={site} view={view} />}>
-      {/* Up to lg the row is two lines: logo, site and the header buttons, then the period on a line of its own that
-          starts at the logo's edge. From lg everything sits on one line. */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-      <HomeLink compact />
-      {/* A zero basis keeps a long site name from pushing Search, Theme and the menu to a row of their own: the
-          picker takes the room that is left and its name truncates. */}
-      <div className="flex min-w-0 grow basis-0 self-stretch">
+  const switcher = (
+    // A zero basis keeps a long site name from pushing the section row: the picker takes the room that is left and its
+    // name truncates.
+    <div className="flex min-w-0 grow basis-0 self-stretch">
       <Dropdown
         width="min-w-[240px]"
         button={
-          <button className="btn h-10 min-w-0 gap-2 pl-2 pr-2.5 sm:h-9">
+          <button className="btn h-10 min-w-0 gap-2 pl-2 pr-3 sm:h-9" aria-label={`Site: ${site.name}. Switch site`}>
             <SiteIcon domain={site.domain} app={!!site.app_bundle_id} size={18} />
-            <span className="min-w-0 max-w-[130px] truncate font-semibold sm:max-w-[200px]">{site.name}</span>
+            <span className="min-w-0 max-w-[200px] truncate font-semibold">{site.name}</span>
             <Chevron />
           </button>
         }
@@ -265,102 +266,87 @@ export function Toolbar({
           </>
         )}
       </Dropdown>
-      </div>
-      <div className="ml-auto flex items-center gap-1.5 lg:hidden">
+      <span className="ml-auto flex items-center lg:hidden">
         <OnlineChip count={overview?.online ?? null} />
-        <SearchButton />
-        <ThemeToggle />
-        <span className="hidden sm:contents">
-          <SupportButton compact />
-        </span>
-        <AccountMenu />
-      </div>
+      </span>
+    </div>
+  );
 
-      <div className={`w-full min-w-0 items-center gap-1.5 lg:ml-auto lg:flex lg:w-auto ${hidePeriod ? 'hidden' : 'flex'}`}>
-        <span className="hidden lg:contents">
-          <OnlineChip count={overview?.online ?? null} />
-        </span>
-        {!hidePeriod && (
-          <>
-            {arrow(-1)}
-            <SegTrack className="h-12 min-w-0 flex-1 justify-between sm:h-9 sm:flex-none" label="Period">
-              {QUICK.map((p) => (
-                <button key={p.value} aria-pressed={q.period === p.value} onMouseEnter={() => warmQuery({ period: p.value, granularity: undefined })} onFocus={() => warmQuery({ period: p.value, granularity: undefined })} onClick={() => update({ period: p.value, granularity: undefined, from: undefined, to: undefined })}>
+  const period = hidePeriod ? null : (
+    <>
+      {arrow(-1)}
+      <SegTrack className="h-12 min-w-0 flex-1 justify-between sm:h-9 sm:flex-none" label="Period">
+        {QUICK.map((p) => (
+          <button key={p.value} aria-pressed={q.period === p.value} onMouseEnter={() => warmQuery({ period: p.value, granularity: undefined })} onFocus={() => warmQuery({ period: p.value, granularity: undefined })} onClick={() => update({ period: p.value, granularity: undefined, from: undefined, to: undefined })}>
+            {p.label}
+          </button>
+        ))}
+        <Dropdown
+          align="right"
+          width="w-[240px]"
+          button={
+            <button aria-pressed={!quick} aria-label={quick ? 'More periods' : undefined} className="flex h-full items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink aria-pressed:text-ink">
+              {quick ? 'More' : label}
+              <Chevron />
+            </button>
+          }
+        >
+          {(close) => (
+            <>
+              <MenuLabel>Period</MenuLabel>
+              {PERIODS.filter((p) => !QUICK.some((x) => x.value === p.value)).map((p) => (
+                <button
+                  key={p.value}
+                  className={itemCls(q.period === p.value)}
+                  onClick={() => {
+                    close();
+                    update({ period: p.value, granularity: undefined });
+                  }}
+                >
                   {p.label}
+                  {q.period === p.value && <Check />}
                 </button>
               ))}
-              <Dropdown
-                align="right"
-                width="w-[240px]"
-                button={
-                  <button aria-pressed={!quick} aria-label={quick ? 'More periods' : undefined} className="flex h-full items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink aria-pressed:text-ink">
-                    {quick ? 'More' : label}
-                    <Chevron />
+              <MenuSep />
+              <RangeForm
+                from={from}
+                to={to}
+                today={today}
+                setFrom={setFrom}
+                setTo={setTo}
+                onApply={() => {
+                  close();
+                  update({ period: 'custom', from, to, granularity: undefined });
+                }}
+              />
+              <MenuSep />
+              <MenuLabel>Group by</MenuLabel>
+              <div className="flex gap-1 px-1.5 pb-1.5">
+                {GRANULARITIES.map((g) => (
+                  <button
+                    key={g.value}
+                    aria-pressed={granularity === g.value}
+                    className={`min-h-[40px] flex-1 rounded-full py-1 text-[12px] font-medium transition-colors duration-fast sm:min-h-0 ${granularity === g.value ? 'bg-ink/[0.06] text-ink' : 'text-stone-500 hover:text-ink'}`}
+                    onClick={() => {
+                      close();
+                      update({ granularity: g.value });
+                    }}
+                  >
+                    {g.short}
                   </button>
-                }
-              >
-                {(close) => (
-                  <>
-                    <MenuLabel>Period</MenuLabel>
-                    {PERIODS.filter((p) => !QUICK.some((x) => x.value === p.value)).map((p) => (
-                      <button
-                        key={p.value}
-                        className={itemCls(q.period === p.value)}
-                        onClick={() => {
-                          close();
-                          update({ period: p.value, granularity: undefined });
-                        }}
-                      >
-                        {p.label}
-                        {q.period === p.value && <Check />}
-                      </button>
-                    ))}
-                    <MenuSep />
-                    <RangeForm
-                      from={from}
-                      to={to}
-                      today={today}
-                      setFrom={setFrom}
-                      setTo={setTo}
-                      onApply={() => {
-                        close();
-                        update({ period: 'custom', from, to, granularity: undefined });
-                      }}
-                    />
-                    <MenuSep />
-                    <MenuLabel>Group by</MenuLabel>
-                    <div className="flex gap-1 px-1.5 pb-1.5">
-                      {GRANULARITIES.map((g) => (
-                        <button
-                          key={g.value}
-                          aria-pressed={granularity === g.value}
-                          className={`min-h-[40px] flex-1 rounded-md py-1 text-[12px] font-medium transition-colors duration-fast sm:min-h-0 ${granularity === g.value ? 'bg-stone-100 text-ink' : 'text-stone-500 hover:text-ink'}`}
-                          onClick={() => {
-                            close();
-                            update({ granularity: g.value });
-                          }}
-                        >
-                          {g.short}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </Dropdown>
-            </SegTrack>
-            {arrow(1)}
-          </>
-        )}
-        <div className="hidden items-center gap-1.5 lg:flex">
-          <SearchButton />
-          <ThemeToggle />
-          <SupportButton compact />
-          <AccountMenu />
-        </div>
-      </div>
-      </div>
-    </StickyBar>
+                ))}
+              </div>
+            </>
+          )}
+        </Dropdown>
+      </SegTrack>
+      {arrow(1)}
+    </>
   );
+
+  // The shared header (Header.tsx): the period in the bar's controls slot, the site switcher, the section row and the
+  // online count in the page row under it. The page row keeps its place and height on every site page.
+  return <Header controls={period} context={switcher} tabs={<SectionNav site={site} view={view} />} aside={<OnlineChip count={overview?.online ?? null} />} />;
 }
 
 /** The custom range in the period menu: labelled From and To fields, and Apply only once both make a range. */
@@ -411,7 +397,7 @@ function SectionTab({ v, site, on, className = '' }: { v: View; site: Site; on: 
       data-v={v}
       aria-current={on ? 'page' : undefined}
       title={muted ? `${full}: ${why}. Click for the setup step.` : short !== full ? full : undefined}
-      className={`tab flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2 lg:min-h-[32px] ${on ? 'tab-active' : muted ? 'text-stone-400' : 'text-stone-500'} ${className}`}
+      className={`tab flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 lg:min-h-[32px] ${on ? 'tab-active' : muted ? 'text-stone-400' : 'text-stone-500'} ${className}`}
       onClick={(e) => {
         // A new tab or window keeps the browser's own behavior.
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -437,7 +423,7 @@ function SectionTab({ v, site, on, className = '' }: { v: View; site: Site; on: 
 const ProMark = () => <span className="rounded border border-stone-200 px-[3px] text-[9px] font-medium uppercase leading-[14px] tracking-wide text-stone-400">Pro</span>;
 
 /** Space between two groups in the row: the margin, the hairline and the padding of `GROUP_GAP`. */
-const GROUP_GAP = 'ml-1.5 border-l border-stone-200/80 pl-1.5';
+const GROUP_GAP = 'ml-1.5 border-l border-stone-200 pl-1.5';
 const GROUP_GAP_PX = 13;
 
 interface NavFit {
@@ -526,7 +512,7 @@ export function SectionNav({ site, view }: { site: Site; view: View | null }) {
   const hidden = shown ? SECTION_GROUPS.map((g) => ({ ...g, views: g.views.filter((v) => !shown.has(v)) })).filter((g) => g.views.length) : [];
   const groups = SECTION_GROUPS.map((g) => ({ ...g, views: shown ? g.views.filter((v) => shown.has(v)) : g.views })).filter((g) => g.views.length);
   return (
-    <nav aria-label="Sections" className="fd-subnav relative border-b border-stone-200/80 pb-2 transition-[border-color] duration-base">
+    <nav aria-label="Sections" className="fd-subnav relative w-full min-w-0">
       <div ref={box} className="flex min-w-0 items-center">
         {groups.map((g, i) => (
           <div key={g.id} role="group" aria-label={g.label} className={`flex shrink-0 items-center gap-px ${i ? GROUP_GAP : ''}`}>
@@ -546,7 +532,7 @@ export function SectionNav({ site, view }: { site: Site; view: View | null }) {
               align="right"
               width="w-[240px]"
               button={
-                <button type="button" className="tab flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2 text-stone-500 lg:min-h-[32px]" aria-haspopup="menu" aria-label="More sections" title={`${hidden.reduce((n, g) => n + g.views.length, 0)} more sections`}>
+                <button type="button" className="tab flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-stone-500 lg:min-h-[32px]" aria-haspopup="menu" aria-label="More sections" title={`${hidden.reduce((n, g) => n + g.views.length, 0)} more sections`}>
                   More
                   <Chevron />
                 </button>
@@ -597,7 +583,7 @@ export function SectionNav({ site, view }: { site: Site; view: View | null }) {
           </span>,
           ...g.views.map((v) => <RulerTab key={v} v={v} site={site} on={v === view} />),
         ])}
-        <span data-more="" className="tab flex shrink-0 items-center gap-1 whitespace-nowrap px-2">
+        <span data-more="" className="tab flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5">
           More
           <Chevron />
         </span>
@@ -611,7 +597,7 @@ export function SectionNav({ site, view }: { site: Site; view: View | null }) {
 function RulerTab({ v, site, on }: { v: View; site: Site; on: boolean }) {
   const muted = sectionState(site, v).muted;
   return (
-    <span data-v={v} className={`tab flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2 ${on ? 'tab-active' : ''}`}>
+    <span data-v={v} className={`tab flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 ${on ? 'tab-active' : ''}`}>
       {muted && <span className="h-1.5 w-1.5 shrink-0 rounded-full border" />}
       {SECTION_SHORT_LABELS[v]}
       {!isPro && v !== 'overview' && <ProMark />}

@@ -105,7 +105,7 @@ export function kindOf(route: Route): FallbackKind {
     case 'notFound':
       return 'site';
     case 'live':
-      return 'plain';
+      return 'live';
     default:
       return 'list';
   }

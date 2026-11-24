@@ -33,7 +33,7 @@ export function useSiteApi<T>(url: string | null, extraKey = 0) {
 export function Delta({ cur, prev, invert = false, noData = false, fmt, before = 'before', size = 'sm', variant = 'cell' }: { cur: number; prev: number; invert?: boolean; noData?: boolean; fmt: (n: number) => string; before?: string; size?: 'xs' | 'sm'; variant?: 'cell' | 'tile' }) {
   const v = changeView(cur, prev, { noData, fmt });
   if (v.kind === 'noData') return variant === 'tile' ? <NoComparison /> : <span className="sr-only">{v.text}</span>;
-  const box = `inline-flex shrink-0 items-center gap-0.5 rounded-md font-medium tabular-nums ${size === 'xs' ? 'h-[18px] px-1 text-[11px]' : 'h-5 px-1.5 text-xs'}`;
+  const box = `inline-flex shrink-0 items-center gap-0.5 rounded-full font-medium tabular-nums ${size === 'xs' ? 'h-[18px] px-1.5 text-[11px]' : 'h-5 px-2 text-xs'}`;
   if (v.kind === 'none') {
     return (
       <span className={`inline-flex shrink-0 items-center font-medium tabular-nums text-stone-400 ${size === 'xs' ? 'h-[18px] text-[11px]' : 'h-5 text-xs'}`} title={`${fmt(prev)} ${before}`}>

@@ -175,7 +175,8 @@ describe('section row on the page', () => {
 
   it('puts the section row on every site page, whatever the section', () => {
     const toolbar = fs.readFileSync(path.join(ROOT, 'src/dashboard/components/Toolbar.tsx'), 'utf8');
-    expect(toolbar).toMatch(/<StickyBar frame=\{SITE_FRAME\} sub=\{<SectionNav site=\{site\} view=\{view\} \/>\}>/);
+    // The shared header's page row carries the section row on every site page (docs/DESIGN.md, Header).
+    expect(toolbar).toMatch(/<Header controls=\{period\} context=\{switcher\} tabs=\{<SectionNav site=\{site\} view=\{view\} \/>\}/);
     const page = fs.readFileSync(path.join(ROOT, 'src/dashboard/pages/Dashboard.tsx'), 'utf8');
     // The Toolbar is the first thing inside the page, with no condition on the view.
     expect(page).toMatch(/<div className=\{SITE_PAGE\}>\s*<Toolbar\b/);
