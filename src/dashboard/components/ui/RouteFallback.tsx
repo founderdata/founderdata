@@ -74,8 +74,21 @@ function Body({ kind }: { kind: FallbackKind }): ReactNode {
     case 'site':
       return (
         <>
-          <Tiles n={7} className="mt-4 lg:grid-cols-7" />
-          <div className="mt-4"><Block h="h-[340px]" /></div>
+          {/* The Overview's KPI card: four tiles, three under them, then the chart, in one panel of its loaded height. */}
+          <div className={`${card} mt-4 overflow-hidden lg:h-[627px]`}>
+            {[4, 3].map((n) => (
+              <div key={n} className={`grid grid-cols-2 border-b border-stone-200/60 ${n === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+                {Array.from({ length: n }, (_, i) => (
+                  <div key={i} className="h-[117px] px-5 py-4">
+                    <div className={`${bar} h-3 w-16`} />
+                    <div className={`${bar} mt-3 h-7 w-24`} />
+                    <div className={`${bar} mt-3 h-4 w-12`} />
+                  </div>
+                ))}
+              </div>
+            ))}
+            <div className="h-[300px] lg:h-auto" />
+          </div>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <Block />
             <Block />
