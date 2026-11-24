@@ -402,7 +402,7 @@
   /* Something still pending or estimated ("Measuring until Dec 20"): a dashed outline instead of a fill. */
   .chip-dashed { @apply border border-dashed border-stone-300 bg-transparent text-stone-500; }
   .input {
-    @apply w-full rounded-[12px] border border-stone-200 bg-raised px-3 py-2 text-sm outline-none
+    @apply w-full rounded-[12px] border border-stone-200 bg-raised px-3 py-2 text-sm text-ink outline-none
       transition-[border-color,box-shadow] duration-fast ease-out placeholder:text-stone-400
       hover:border-stone-300 focus:border-focus/60 focus:ring-[3px] focus:ring-focus/15 disabled:cursor-not-allowed disabled:opacity-60;
   }
