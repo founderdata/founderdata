@@ -9,6 +9,10 @@ import { Modal } from './Modal';
 import { Skeleton } from './ui/Skeleton';
 import { StatusChip, type StatusTone } from './ui/StatusChip';
 import { EmptyState } from './ui/EmptyState';
+import { ErrorState } from './ui/ErrorState';
+import { Badge } from './ui/Badge';
+import { Spinner } from './ui/Spinner';
+import { FormError } from './ui/AuthShell';
 import { confirmDialog } from './ui/Confirm';
 import { CardTitle } from './ui/Heading';
 
@@ -22,14 +26,16 @@ import { CardTitle } from './ui/Heading';
 export interface ChartNotes {
   list: ChartNote[];
   reload: () => void;
+  /** The notes request failed and nothing is on screen: the Changes tab says so instead of "None in this period". */
+  error?: string | null;
 }
 
 /** The notes in the dashboard's current range. */
 export function useChartNotes(): ChartNotes {
   const { site, q, reloadKey } = useDash();
   const [bump, setBump] = useState(0);
-  const { data } = useApi<ChartNote[]>(`/api/sites/${site.id}/notes?${qs({ ...q, filters: {} })}`, reloadKey * 1000 + bump);
-  return { list: data ?? [], reload: () => setBump((b) => b + 1) };
+  const { data, error } = useApi<ChartNote[]>(`/api/sites/${site.id}/notes?${qs({ ...q, filters: {} })}`, reloadKey * 1000 + bump);
+  return { list: data ?? [], reload: () => setBump((b) => b + 1), error: data ? null : error };
 }
 
 /** The verdict fields of the impact (docs/API.md, "The verdict"). Each is optional, so an older server still renders. */
@@ -276,7 +282,7 @@ function StatusPill({ impact, note }: { impact: ImpactState | undefined; note: C
   if (status === 'measuring') {
     const days = Math.floor(i.days_covered);
     // Outlined and dashed: still measuring, so it must not read like the filled Inconclusive pill.
-    const open = 'inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-stone-300 px-2 text-xs font-medium text-stone-500';
+    const open = 'chip chip-sm chip-dashed gap-1.5';
     return (
       <span className={open} title={`${title}\nThe ${i.window_days} days close on ${shortDate(reviewAt(i, note), site.timezone)}.`}>
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-stone-400" aria-hidden="true" />
@@ -305,7 +311,7 @@ function ExperimentLink({ to, reason }: { to: string; reason?: string }) {
         navigate(to);
       }}
       title={reason}
-      className="inline-flex h-[22px] items-center whitespace-nowrap rounded-full bg-ink/[0.06] px-2 text-xs font-medium text-stone-600 underline-offset-2 hover:text-ink hover:underline"
+      className="chip chip-sm transition-colors duration-fast hover:bg-ink/[0.09] hover:text-ink"
     >
       See results
     </a>
@@ -459,7 +465,7 @@ export function NoteHoverCard({ notes }: { notes: ChartNote[] }) {
             <p className="mt-1.5 line-clamp-3 leading-snug text-ink">{n.text}</p>
             {(n.target || ba) && (
               <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                {n.target && <code className="max-w-full truncate rounded bg-stone-100 px-1 py-px font-mono text-[11px] text-stone-600">{n.target}</code>}
+                {n.target && <code className="max-w-full truncate rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[11px] text-stone-600">{n.target}</code>}
                 {ba && (
                   <span className="min-w-0 break-words">
                     {n.before && <span className="text-stone-400 line-through decoration-stone-300">{n.before}</span>}
@@ -605,12 +611,10 @@ function Details({ note, impact }: { note: ChartNote; impact: ImpactState | unde
       {(review?.outcome || note.target || ba) && (
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
           {review?.outcome && (
-            <span className="shrink-0 rounded bg-stone-100 px-1 py-px text-[11px] font-medium text-stone-600" title={review.comment ?? undefined}>
-              {OUTCOME[review.outcome]}
-            </span>
+            <Badge title={review.comment ?? undefined}>{OUTCOME[review.outcome]}</Badge>
           )}
           {note.target && (
-            <code className="min-w-0 max-w-full truncate rounded bg-stone-100 px-1 py-px font-mono text-[11px] text-stone-600" title={note.target}>
+            <code className="min-w-0 max-w-full truncate rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[11px] text-stone-600" title={note.target}>
               {note.target}
             </code>
           )}
@@ -725,7 +729,7 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
 
   const manage = !isViewer() && (
     <button
-      className="btn-ghost h-8 px-2.5 text-xs"
+      className="btn-ghost btn-sm"
       onClick={() => {
         setWhen(localInput(Date.now()));
         setOpen(true);
@@ -754,7 +758,9 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
           {manage}
         </div>
       )}
-      {n === 0 ? (
+      {n === 0 && notes.error ? (
+        <ErrorState compact title="Changes did not load" message={notes.error} retry={notes.reload} />
+      ) : n === 0 ? (
         <EmptyState
           compact
           icon={
@@ -789,19 +795,25 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
         </p>
         <div className="mt-4 space-y-3">
           <div>
-            <label className="label">Note</label>
-            <input className="input" maxLength={280} placeholder="Launched on Product Hunt" value={text} onChange={(e) => setText(e.target.value)} />
+            <label className="label" htmlFor="note-text">Note</label>
+            <input id="note-text" className="input" maxLength={280} placeholder="Launched on Product Hunt" value={text} onChange={(e) => setText(e.target.value)} />
           </div>
           <div>
-            <label className="label">When (your local time)</label>
-            <input className="input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            <label className="label" htmlFor="note-when">When (your local time)</label>
+            <input id="note-when" className="input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
           </div>
           <div className="flex items-center gap-3">
             <button className="btn-dark" disabled={!text.trim() || !when || adding} aria-busy={adding} onClick={add}>
-              {adding ? 'Adding...' : 'Add note'}
+              {adding ? (
+                <>
+                  <Spinner /> Adding
+                </>
+              ) : (
+                'Add note'
+              )}
             </button>
-            {error && <span className="text-sm text-red-600">{error}</span>}
           </div>
+          {error && <FormError>{error}</FormError>}
         </div>
         {n > 0 && (
           <ul className="mt-6 divide-y divide-stone-100 border-t border-stone-100 text-sm">
@@ -815,7 +827,7 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
                   </div>
                 </div>
                 <button
-                  className="fd-hit rounded-lg px-2 py-1 text-xs text-stone-500 hover:bg-stone-100 hover:text-red-600"
+                  className="btn-danger btn-sm"
                   aria-label={`Delete the note ${note.text}`}
                   onClick={() => remove(note)}
                 >

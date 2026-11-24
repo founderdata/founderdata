@@ -78,7 +78,9 @@ export const GOAL_REVENUE_NOTE = 'A customer counts under every goal they comple
 
 function Goals({ totalVisitors }: { totalVisitors: number }) {
   const { site, q, reloadKey, money, addFilter } = useDash();
-  const { data, loading } = useApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, { dim: 'goal' })}`, reloadKey);
+  const [retries, setRetries] = useState(0);
+  const { data, loading, error } = useApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, { dim: 'goal' })}`, reloadKey + retries);
+  if (error && !data) return <ErrorState compact title="Goals did not load" message={error} retry={() => setRetries((n) => n + 1)} />;
   if (!data) return <SkeletonTable rows={4} cols={5} />;
   if (!data.length)
     return (
@@ -130,15 +132,16 @@ interface FunnelDef {
 function Funnels() {
   const { site, q, reloadKey } = useDash();
   const [version, setVersion] = useState(0);
-  const { data: funnels } = useApi<FunnelDef[]>(`/api/sites/${site.id}/funnels`, version);
+  const { data: funnels, error: funnelsError } = useApi<FunnelDef[]>(`/api/sites/${site.id}/funnels`, version);
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const current = funnels?.find((f) => f.id === selected) ?? funnels?.[0];
-  const { data: stats } = useApi<(FunnelDef['steps'][0] & { visitors: number })[]>(
+  const { data: stats, error: statsError } = useApi<(FunnelDef['steps'][0] & { visitors: number })[]>(
     current ? `/api/sites/${site.id}/funnels/${current.id}/stats?${qs(q)}` : null,
     reloadKey + version,
   );
 
+  if (funnelsError && !funnels) return <ErrorState compact title="Funnels did not load" message={funnelsError} retry={() => setVersion((v) => v + 1)} />;
   if (!funnels) return <FunnelSkeleton />;
   if (creating || !funnels.length)
     return (
@@ -156,7 +159,7 @@ function Funnels() {
   return (
     <div className="px-3 pb-3">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <select className="input h-9 w-auto py-1.5" value={current?.id} onChange={(e) => setSelected(e.target.value)} aria-label="Funnel">
+        <select className="select" value={current?.id} onChange={(e) => setSelected(e.target.value)} aria-label="Funnel">
           {funnels.map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}
@@ -164,13 +167,13 @@ function Funnels() {
           ))}
         </select>
         {!isViewer() && (
-          <button className="btn h-9 py-1.5" onClick={() => setCreating(true)}>
+          <button className="btn" onClick={() => setCreating(true)}>
             New funnel
           </button>
         )}
         {current && !isViewer() && (
           <button
-            className="btn-ghost ml-auto h-9 py-1.5 text-stone-500 hover:text-red-600"
+            className="btn-danger ml-auto"
             onClick={async () => {
               if (!(await confirmDialog(`Delete funnel "${current.name}"?`, { action: 'Delete funnel' }))) return;
               await api(`/api/sites/${site.id}/funnels/${current.id}`, { method: 'DELETE' });
@@ -182,7 +185,9 @@ function Funnels() {
           </button>
         )}
       </div>
-      {!stats ? (
+      {statsError && !stats ? (
+        <ErrorState compact title="This funnel did not load" message={statsError} retry={() => setVersion((v) => v + 1)} />
+      ) : !stats ? (
         <FunnelSkeleton steps={current?.steps.length ?? 3} bare />
       ) : (
         <FunnelSteps stats={stats} top={top} siteId={site.id} funnelId={current?.id ?? ''} />
@@ -239,7 +244,7 @@ function FunnelSkeleton({ steps = 3, bare = false }: { steps?: number; bare?: bo
   return (
     <div className={bare ? '' : 'px-3 pb-3'} role="status" aria-busy="true">
       <span className="sr-only">Loading</span>
-      {!bare && <Skeleton className="mb-4 h-9 w-48 rounded-[10px]" />}
+      {!bare && <Skeleton className="mb-4 h-9 w-48 rounded-full" />}
       {Array.from({ length: steps }, (_, i) => (
         <div key={i} className={`flex items-center gap-3 ${i ? 'mt-7' : ''}`}>
           <Skeleton className="h-6 w-6 rounded-full" />

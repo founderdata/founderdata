@@ -116,14 +116,19 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
   // An app that takes payments leads with what pays: revenue, MRR, trial to paid and the Search Ads cost per paid user.
   // Visit numbers (visitors, bounce rate, session time) move to a smaller row under them.
   const lead = !!site.app_bundle_id && site.payments_connected !== false && (data?.kind === 'app' || isAppOnly(site) || q.filters.platform === 'iOS');
-  const subs = useApi<SubsLead>(lead ? `/api/sites/${site.id}/subscriptions?${qs(q)}` : null, reloadKey).data;
-  const trial = useApi<TrialLead>(lead ? `/api/sites/${site.id}/app/paywall?${qs(q, { split: 'source' })}` : null, reloadKey).data;
+  const subsRes = useApi<SubsLead>(lead ? `/api/sites/${site.id}/subscriptions?${qs(q)}` : null, reloadKey);
+  const trialRes = useApi<TrialLead>(lead ? `/api/sites/${site.id}/app/paywall?${qs(q, { split: 'source' })}` : null, reloadKey);
   const trialBefore = useApi<TrialLead>(lead ? `/api/sites/${site.id}/app/paywall?${qs(q, { split: 'source', compare: 'previous' })}` : null, reloadKey).data;
-  const asa = useApi<AsaLead>(lead ? `/api/sites/${site.id}/asa?${qs(q)}` : null, reloadKey).data;
+  const asaRes = useApi<AsaLead>(lead ? `/api/sites/${site.id}/asa?${qs(q)}` : null, reloadKey);
+  const [subs, trial, asa] = [subsRes.data, trialRes.data, asaRes.data];
   // An extension or a newsletter leads with its own numbers instead of bounce rate and session time (ProductType.tsx).
   const ptype = typeOf(site);
   const counted = ptype === 'extension' || ptype === 'newsletter' ? ptype : null;
-  const product = useApi<{ product: ProductNumbers | null }>(counted ? `/api/sites/${site.id}/product?${qs(q)}` : null, reloadKey).data?.product;
+  const productRes = useApi<{ product: ProductNumbers | null }>(counted ? `/api/sites/${site.id}/product?${qs(q)}` : null, reloadKey);
+  const product = productRes.data?.product;
+  // A tile whose own request failed shows a muted dash that says so, never a skeleton that waits forever.
+  const pending = (res: { data: unknown; error: string | null }) =>
+    res.error && !res.data ? { num: null, display: <span className="text-stone-300" title={`This number did not load: ${res.error}`}>–</span> } : { loading: true };
 
   // Without sessions before, visit-based numbers had nothing to measure.
   const noSessions = !!p && p.sessions === 0;
@@ -255,7 +260,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
         return {
           key,
           label,
-          ...(m ? { num: m.value, fmt: fmtNumber } : { loading: true }),
+          ...(m ? { num: m.value, fmt: fmtNumber } : pending(productRes)),
           title: METRIC_NOTE[key],
           meta: m ? <Delta cur={m.value} prev={m.previous} invert={DOWN_IS_GOOD.has(key)} fmt={fmtNumber} before={key === 'subscribers' ? 'at the start of the period' : 'before'} /> : null,
         };
@@ -272,7 +277,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                 {
                   key: 'mrr',
                   label: 'MRR',
-                  ...(subs ? { num: subs.current.mrr, fmt: (n: number) => money(n, true) } : { loading: true }),
+                  ...(subs ? { num: subs.current.mrr, fmt: (n: number) => money(n, true) } : pending(subsRes)),
                   title: 'Monthly recurring revenue of the paying subscriptions at the end of the period, as in the Subscriptions tab. A yearly plan counts as a twelfth.',
                   meta: subs ? <Delta cur={subs.current.mrr} prev={subs.current.mrrStart} fmt={(n) => money(n, true)} before="at the start of the period" /> : null,
                 },
@@ -280,7 +285,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
           {
             key: 'trialToPaid',
             label: 'Trial to paid',
-            ...(trial ? (trial.trialToPaid === null ? { num: null, display: <span className="text-stone-300" title="No trial decided yet">–</span> } : { num: trial.trialToPaid, fmt: (n: number) => fmtPct(n) }) : { loading: true }),
+            ...(trial ? (trial.trialToPaid === null ? { num: null, display: <span className="text-stone-300" title="No trial decided yet">–</span> } : { num: trial.trialToPaid, fmt: (n: number) => fmtPct(n) }) : pending(trialRes)),
             title: `Trials that paid by the end of the trial plus 3 days, over the trials that paid or ended, as in the App tab.${trial ? ` ${trial.trialsPaid} of ${decided} decided.` : ''}`,
             meta: trial && trial.trialToPaid !== null ? <Delta cur={trial.trialToPaid} prev={trialBefore?.trialToPaid ?? 0} noData={trialBefore?.trialToPaid == null} fmt={pts} /> : null,
           },
@@ -290,7 +295,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                 {
                   key: 'asaCpp',
                   label: 'Search Ads cost per paid',
-                  ...(asa ? (asa.totals.cpa === null ? { num: null, display: <span className="text-stone-300" title="No paid user from Search Ads yet">–</span> } : { num: asa.totals.cpa, fmt: (n: number) => money(n) }) : { loading: true }),
+                  ...(asa ? (asa.totals.cpa === null ? { num: null, display: <span className="text-stone-300" title="No paid user from Search Ads yet">–</span> } : { num: asa.totals.cpa, fmt: (n: number) => money(n) }) : pending(asaRes)),
                   title: `Apple Search Ads spend over the users it brought who paid${asa ? `, ${asa.from} to ${asa.to}` : ''}. Apple reports a day late, so a period up to today counts the same number of days up to yesterday, as the iPhone does. ROAS is the revenue to date from those users, before Apple's cut, over the spend. The Paid overview's MER divides all revenue after the cut by all spend, so the two differ.`,
                   sub: asa ? (
                     <>
@@ -430,7 +435,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
               <Skeleton className="h-3 w-16" />
               <Skeleton className="h-3 w-16" />
             </div>
-            <SkeletonChart height={CHART_H - 24} className="px-[52px]" />
+            <SkeletonChart height={CHART_H} className="px-[52px]" />
           </>
         )}
       </div>

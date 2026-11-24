@@ -566,7 +566,9 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
   const filtered = (data ?? []).filter((r) => !search || `${r.label ?? ''} ${r.name ?? ''}`.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="card flex min-h-[220px] min-w-0 flex-col p-3">
+    // Loading and a failed load hold a full card's height (ten rows and the footer), so the answer, or a retry that
+    // works, does not push the cards under it; an empty answer is the one short card.
+    <div className={`card flex min-w-0 flex-col p-3 ${data ? 'min-h-[220px]' : 'min-h-[220px] lg:min-h-[470px]'}`}>
       {/* Narrow screens: the column headers on a line of their own under the tabs. */}
       {/* The Heard about tab's wider column header sits under the tabs at every width. */}
       <div className={`flex flex-col gap-2 pb-2 ${ownLine ? '' : 'sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center'}`}>
@@ -579,10 +581,10 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
         </TabRow>
         <Columns cols={cols} sort={sort} onSort={noPay ? undefined : setSort} dim={tab.dim} earns={earns || !data} ownLine={ownLine} />
       </div>
-      <div className={`flex-1 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''}`}>
+      <div className={`flex-1 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''} ${error && !data ? 'flex flex-col justify-center' : ''}`}>
         {error && !data && <ErrorState compact title="This breakdown did not load" message={error} retry={() => setRetries((n) => n + 1)} />}
         {error && data && <ErrorLine error={error} retry={() => setRetries((n) => n + 1)} className="mx-1 mb-2" />}
-        {!data && !error && <SkeletonRows rows={6} />}
+        {!data && !error && <SkeletonRows rows={10} />}
         {data && data.length === 0 && (tab.dim === 'heard_about' ? <NoAnswers siteId={site.id} /> : <EmptyState compact icon={EmptyIcons.chart} title="No visits in this period" />)}
         {data && data.length > 0 && tab.dim === 'heard_about' && <AnswersLine rows={data} />}
         {data && <Bars key={`${tab.dim}-${model}`} rows={data} dim={tab.dim} tab={filters ? tab : { ...tab, filter: undefined }} sort={sort} cols={cols} limit={10} onPick={pick} earns={earns} />}

@@ -77,7 +77,7 @@ export function StatTile({
   const body = (
     <>
       {/* The label never gives way to its chip: on a narrow tile the chip wraps under it instead ("Revenue" at 390 px). */}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] font-medium text-stone-500">
+      <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] font-medium text-stone-500">
         {swatch && <span className={`h-2 w-2 shrink-0 rounded-[3px] ${swatch}`} aria-hidden="true" />}
         <span className="min-w-0 max-w-full truncate" id={labelId}>
           {label}
@@ -85,9 +85,14 @@ export function StatTile({
         {info && <span className="relative z-[1] inline-flex">{info}</span>}
       </div>
       {loading && none && display === undefined ? (
+        // The loaded rows' own boxes (a 36 px number line, a 20 px meta line), so nothing moves when the value lands.
         <>
-          <Skeleton className="mt-2 h-7 w-24" />
-          <Skeleton className="mt-2 h-4 w-12" />
+          <div className="mt-1 flex h-9 items-center">
+            <Skeleton className="h-7 w-24" />
+          </div>
+          <div className="mt-1 flex min-h-5 items-center">
+            <Skeleton className="h-3.5 w-12" />
+          </div>
         </>
       ) : (
         <>

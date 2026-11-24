@@ -24,7 +24,8 @@ describe('round 4 dialogs, forms and shell', () => {
     const notes = read('src/dashboard/components/ChartNotes.tsx');
     expect(notes).toContain('await confirmDialog(`Delete the note');
     expect(notes).toMatch(/disabled=\{!text\.trim\(\) \|\| !when \|\| adding\}/);
-    expect(notes).toContain("{adding ? 'Adding...' : 'Add note'}");
+    // While it saves, the button shows a spinner and the verb (docs/DESIGN.md, States every control has).
+    expect(notes).toMatch(/\{adding \? \(\s*<>\s*<Spinner \/> Adding\s*<\/>\s*\) : \(\s*'Add note'\s*\)\}/);
   });
 
   it('keeps a command whole between spaces (J14)', () => {

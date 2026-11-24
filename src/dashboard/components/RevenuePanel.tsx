@@ -8,6 +8,7 @@ import { CardHeader } from './ui/CardHeader';
 import { Skeleton, SkeletonRows } from './ui/Skeleton';
 import { confirmDialog } from './ui/Confirm';
 import { ErrorState } from './ui/ErrorState';
+import { Badge } from './ui/Badge';
 
 /** GET /api/sites/:id/income: other revenue rows in the period (src/worker/payments.ts listIncome). */
 interface IncomeRow {
@@ -26,7 +27,7 @@ function IncomeList({ onChange }: { onChange: () => void }) {
   const { site, q, reloadKey } = useDash();
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const { data } = useApi<IncomeRow[]>(`/api/sites/${site.id}/income?${qs(q)}`, reloadKey + version);
+  const { data, error: loadError } = useApi<IncomeRow[]>(`/api/sites/${site.id}/income?${qs(q)}`, reloadKey + version);
   const viewer = isViewer();
 
   const remove = async (r: IncomeRow) => {
@@ -42,6 +43,7 @@ function IncomeList({ onChange }: { onChange: () => void }) {
     }
   };
 
+  if (loadError && !data) return <ErrorLine error={loadError} retry={() => setVersion((v) => v + 1)} className="mx-1 mb-1" />;
   if (!data)
     return (
       <div className="card-inset mx-1 mb-1 space-y-2 px-3 py-3">
@@ -152,7 +154,7 @@ export function RevenuePanel() {
       ) : (
         <div className={`flex-1 space-y-0.5 px-3 pb-3 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''}`}>
           {error && (data ? <ErrorLine error={error} retry={retry} className="mb-2" /> : <ErrorState compact title="Revenue did not load" message={error} retry={retry} />)}
-          {!data && !error && <SkeletonRows rows={2} />}
+          {!data && !error && <SkeletonRows rows={3} />}
           {data?.map((r) => {
             const income = r.provider === 'income';
             const w = r.counted && shown(r) > 0 ? shown(r) / max : 0;
@@ -187,9 +189,7 @@ export function RevenuePanel() {
                       {(lines.get(r.provider) ?? 0) > 1 ? `, ${r.currency}` : ''}
                     </span>
                     {isGross(r.provider) && (
-                      <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-500" title={GROSS_HINT}>
-                        gross
-                      </span>
+                      <Badge title={GROSS_HINT}>gross</Badge>
                     )}
                     {income && (
                       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className={`shrink-0 text-stone-400 transition-transform duration-fast ${incomeOpen ? 'rotate-180' : ''}`}>
