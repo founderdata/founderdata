@@ -258,7 +258,7 @@ export function Row({ cells, onClick, title, className = '', opens }: { cells: R
 }
 
 export const SmallSample = () => (
-  <span className="ml-2 inline-flex h-[18px] items-center rounded-md bg-amber-50 px-1.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200/60" title="Fewer than 100 sessions. Compare the counts, not the rates.">
+  <span className="ml-2 inline-flex h-5 items-center rounded-full bg-amber-50 px-2 text-[11px] font-medium text-amber-800" title="Fewer than 100 sessions. Compare the counts, not the rates.">
     small sample
   </span>
 );

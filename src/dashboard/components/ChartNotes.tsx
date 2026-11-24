@@ -305,7 +305,7 @@ function ExperimentLink({ to, reason }: { to: string; reason?: string }) {
         navigate(to);
       }}
       title={reason}
-      className="inline-flex h-[22px] items-center whitespace-nowrap rounded-full bg-stone-100 px-2 text-xs font-medium text-stone-600 underline-offset-2 hover:text-ink hover:underline"
+      className="inline-flex h-[22px] items-center whitespace-nowrap rounded-full bg-ink/[0.06] px-2 text-xs font-medium text-stone-600 underline-offset-2 hover:text-ink hover:underline"
     >
       See results
     </a>
@@ -553,7 +553,7 @@ function KindChip({ kind }: { kind: Kind }) {
   const { color, label } = KIND[kind];
   const style: CSSProperties = { background: tint(color, 12), color: chipText(color) };
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium" style={kind === 'note' ? undefined : style}>
+    <span className="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-medium" style={kind === 'note' ? undefined : style}>
       {kind === 'note' ? <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden="true" /> : <Glyph kind={kind} size={12} color={color} />}
       <span className={kind === 'note' ? 'text-stone-500' : ''}>{label}</span>
     </span>
@@ -775,7 +775,7 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
           </ul>
           {n > FIRST_ROWS && (
             <div className="flex justify-end pt-2">
-              <button className="fd-hit rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setAll((a) => !a)}>
+              <button className="fd-hit rounded-full px-2.5 py-1 text-xs font-medium text-stone-500 transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink" onClick={() => setAll((a) => !a)}>
                 {all ? 'Show fewer' : `Show all ${n}`}
               </button>
             </div>

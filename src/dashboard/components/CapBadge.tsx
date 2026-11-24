@@ -31,7 +31,7 @@ export function CapBadge({ siteId }: { siteId: string }) {
   const time = new Date(at).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
   return (
     <span
-      className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900"
+      className="inline-flex h-5 shrink-0 items-center rounded-full bg-amber-50 px-2 text-[11px] font-medium text-amber-800"
       title={`Reached its daily write cap at ${time} UTC. Events are dropped until 00:00 UTC.`}
     >
       Capped

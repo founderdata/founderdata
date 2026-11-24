@@ -145,20 +145,20 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
                     />
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
                       <span className="font-semibold text-ink">{fmtDateTime(s.started_at, site.timezone)}</span>
-                      <span className="flex items-center gap-1.5 rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-stone-600">
+                      <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-600">
                         <SourceIcon source={s.source} domain={s.referrer_domain} size={13} /> {sourceText(s.source)}
                       </span>
                       {s.utm_campaign && (
-                        <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">
+                        <span className="inline-flex h-5 items-center rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-600">
                           campaign: <AsaName kind="campaign" id={s.utm_campaign} />
                         </span>
                       )}
                       {s.utm_term && s.source === 'Apple Search Ads' && (
-                        <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">
+                        <span className="inline-flex h-5 items-center rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-600">
                           keyword: <AsaName kind="keyword" id={s.utm_term} />
                         </span>
                       )}
-                      {s.ref && <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">ref: {s.ref}</span>}
+                      {s.ref && <span className="inline-flex h-5 items-center rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-600">ref: {s.ref}</span>}
                       <span className="text-xs tabular-nums text-stone-400">{fmtDuration(s.duration)}</span>
                       {/* FounderData Pro: a Watch button when this visit was recorded. Nothing in core. */}
                       <ProSlot name="watchVisit" siteId={site.id} visitorId={s.visitor_id ?? visitorId} sessionId={s.id} startedAt={s.started_at} />

@@ -60,7 +60,7 @@ const SiteCard = memo(function SiteCard({ site: s, period, minBase, granularity 
   // A quiet site looks quiet: muted charts and numbers, so the live ones stand out.
   const quiet = s.trend.status === 'quiet';
   const tag = (children: ReactNode, title?: string) => (
-    <span className="shrink-0 rounded-md bg-stone-100 px-1.5 py-0.5 text-[11px] font-medium text-stone-500" title={title}>
+    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-500" title={title}>
       {children}
     </span>
   );

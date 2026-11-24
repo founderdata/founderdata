@@ -22,6 +22,7 @@ import { Spinner } from './ui/Spinner';
 import { Skeleton } from './ui/Skeleton';
 import { confirmDialog } from './ui/Confirm';
 import { ScrollX } from './ui/ScrollX';
+import { Badge } from './ui/Badge';
 
 type Tab = CustomerTab;
 const TABS: { key: Tab; label: string }[] = [
@@ -524,7 +525,7 @@ function Journey({ search }: { search: string }) {
                     device={r.device}
                     os={r.os}
                     browser={r.browser}
-                    badge={r.renewal ? <span className="rounded-md bg-stone-100 px-1.5 py-px text-[11px] font-medium text-stone-500">Renewal</span> : undefined}
+                    badge={r.renewal ? <Badge>Renewal</Badge> : undefined}
                     phone={
                       <>
                         <span className="flex items-center gap-1">
@@ -618,7 +619,7 @@ function Users({ search }: { search: string }) {
                     device={r.device}
                     os={r.os}
                     browser={r.browser}
-                    badge={r.spent > 0 ? <span className="rounded-md bg-revenueSoft px-1.5 py-px text-[11px] font-medium text-revenueText">Customer</span> : null}
+                    badge={r.spent > 0 ? <Badge tone="revenue">Customer</Badge> : null}
                     phone={
                       <>
                         <span className="flex items-center gap-1">

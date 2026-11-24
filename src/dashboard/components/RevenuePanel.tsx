@@ -187,7 +187,7 @@ export function RevenuePanel() {
                       {(lines.get(r.provider) ?? 0) > 1 ? `, ${r.currency}` : ''}
                     </span>
                     {isGross(r.provider) && (
-                      <span className="shrink-0 rounded-md bg-stone-100 px-1.5 text-[11px] font-medium text-stone-500" title={GROSS_HINT}>
+                      <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-500" title={GROSS_HINT}>
                         gross
                       </span>
                     )}

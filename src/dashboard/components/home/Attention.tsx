@@ -161,7 +161,7 @@ function AttentionRow({
             aria-expanded={sites}
             aria-controls={list}
             onClick={() => setSites((o) => !o)}
-            className="relative z-10 mt-0.5 inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-stone-100 px-1.5 text-[11px] font-medium tabular-nums text-stone-500 transition-colors duration-fast hover:text-ink"
+            className="relative z-10 mt-0.5 inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium tabular-nums text-stone-500 transition-colors duration-fast hover:text-ink"
             title={places.map((p) => p.name).join(', ')}
           >
             {places.length} sites

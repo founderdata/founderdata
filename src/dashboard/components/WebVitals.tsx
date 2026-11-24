@@ -3,10 +3,11 @@ import { navigate } from '../App';
 import { useDash } from '../lib/context';
 import { fmtNumber } from '../lib/format';
 import { contentPageUrl } from '../lib/paths';
-import { Card, ErrorLine, NotFiltered, Row, Table, useSiteApi } from './site/primitives';
+import { Card, NotFiltered, Row, Table, useSiteApi } from './site/primitives';
 import { EmptyIcons, EmptyState } from './ui/EmptyState';
 import { Segmented } from './ui/Segmented';
 import { Skeleton } from './ui/Skeleton';
+import { ErrorState } from './ui/ErrorState';
 import { StatStrip, StatTile } from './ui/StatTile';
 
 // Core Web Vitals from real visitors: GET /api/sites/:id/vitals (src/worker/vitals.ts, docs/API.md).
@@ -153,7 +154,7 @@ export function WebVitalsCard({ path }: { path?: string }) {
       infoLabel="How page speed is measured"
     >
       {error && !data ? (
-        <ErrorLine error={error} retry={retry} />
+        <ErrorState compact title="Page speed did not load" message={error} retry={retry} />
       ) : !data ? (
         <div role="status" aria-busy="true">
           <span className="sr-only">Loading</span>

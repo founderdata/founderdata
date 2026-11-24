@@ -16,6 +16,7 @@ import { chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartToolt
 import { Skeleton, SkeletonChart } from './ui/Skeleton';
 import { StatStrip, StatTile } from './ui/StatTile';
 import { Delta, Key } from './site/primitives';
+import { Badge } from './ui/Badge';
 
 type Metric = 'visitors' | 'revenue';
 
@@ -178,7 +179,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
         {
           key: 'revenue',
           label: 'Revenue',
-          chip: line ? <span className="rounded-md bg-stone-100 px-1 text-[11px] font-normal text-stone-500">native only</span> : <BasisChip basis={data?.basis} />,
+          chip: line ? <Badge>native only</Badge> : <BasisChip basis={data?.basis} />,
           num: c.revenue,
           show: (n) => money(n, true),
           metric: 'revenue',

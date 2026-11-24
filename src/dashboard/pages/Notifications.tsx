@@ -7,6 +7,7 @@ import { Disclosure, Switch } from '../components/setup/kit';
 import { api, type AlertChannel, type AlertKind, type ChannelKind, type Site } from '../lib/api';
 import { ProSlot } from '../components/ProSlot';
 import { confirmDialog } from '../components/ui/Confirm';
+import { Badge } from '../components/ui/Badge';
 
 /**
  * Alert channels for the whole deployment (src/worker/alerts.ts, docs/GUIDE.md "Alerts and weekly report"): where
@@ -120,7 +121,7 @@ function ChannelCard({ ch, sites, onChange, onRemove }: { ch: AlertChannel; site
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm font-medium text-ink">
-            <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-stone-600">{KIND_LABELS[ch.kind]}</span>
+            <Badge>{KIND_LABELS[ch.kind]}</Badge>
             {ch.name}
           </div>
           <div className="mt-1 max-w-[360px] truncate font-mono text-xs text-stone-400" title={ch.kind === 'telegram' ? undefined : ch.target}>
