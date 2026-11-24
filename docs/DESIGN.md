@@ -166,11 +166,24 @@ Every block that loads data has these three states, and each has one look across
   `Spinner` is for a button that is working.
 - **Empty.** `EmptyState`: say what is missing, then the one next step. "No visits in this period", "Connect Search
   Console to see queries". Never a bare 0 standing in for "not measured"; show a `–` in `text-stone-300` with a title.
+- **Holding the height.** Loading and a failed load keep the loaded block's height (a breakdown card holds ten rows
+  and its footer, the Overview card 627 px from lg), so an answer or a Try again that works moves nothing below it. An
+  empty answer is the one state that may be shorter.
+- **A whole section that failed** shows one card with `ErrorState` ("The numbers did not load", the server's message,
+  Try again) where the section's content goes, not one error per card. A tile whose own request failed shows the muted
+  dash with "This number did not load" in its title, never a skeleton that waits forever.
 - **Error.** `ErrorState` where the content would be (`compact` inside a card): a title, the server's message and a
   "Try again" button. `ErrorLine` (site/primitives) when older data stays on screen under it. `Note tone="error"` for a
   problem inside a form or a setup row. All three use `.err-box` or the same red glyph. A failed request never shows
   an empty state: "No payments in this period" after a 500 is a false claim. Forms use `FormError` (from
   `ui/AuthShell`) and mark the field `aria-invalid`. A toast is for the result of an action, never for a lasting problem.
+
+## Detail pages inside a section
+
+A page for one thing inside a section (an experiment, an error issue, a form to start one) opens with a header outside
+its cards: a back link (`btn-ghost btn-sm -ml-3` with a left chevron, named after the list it returns to), then the
+thing's name as the page title (`text-display` for a short name, 22 px at weight 540 for a long one such as an error
+message), its chips, one muted line of facts, and its actions on the right (below on a phone).
 
 ## States every control has
 
@@ -180,7 +193,7 @@ add only what is specific to your control.
 
 | Family | Classes | Look |
 |---|---|---|
-| Button | `.btn` (secondary), `.btn-dark` (primary), `.btn-ghost`, `.btn-danger` (Delete, Remove); sizes `.btn-sm` (32 px), default (36 px), `.btn-lg` (40 px); `.btn-icon` for an icon-only round button | Pills. Secondary is translucent ink, primary is ink on light and mint on dark, ghost is text until hovered, danger is red text on the ink tint. 40 px hit area at every size. A disabled primary sits on the ink tint with muted text. |
+| Button | `.btn` (secondary), `.btn-dark` (primary), `.btn-ghost`, `.btn-danger` (Delete, Remove), `.btn-danger-fill` (the confirming button of a destructive dialog); sizes `.btn-sm` (32 px), default (36 px), `.btn-lg` (40 px); `.btn-icon` for an icon-only round button; `.btn-xs` for a 24 px text button at a card's foot ("Show all 31", "Export CSV", a Last touch / First touch pair with `aria-pressed`) | Pills. Secondary is translucent ink, primary is ink on light and mint on dark, ghost is text until hovered, danger is red text on the ink tint, danger fill is white on a red that is the same in both themes (5.6:1). 40 px hit area at every size. A disabled primary sits on the ink tint with muted text. A repeated Delete in a list is `.btn-ghost .btn-sm` that turns red on hover, so a column of rows is not a column of red. |
 | Tab | `.tabs`, `.tab`, `.tab-active` (`Tabs`, `TabRow`) | Pills of quiet text; the current one on an ink tint that slides. |
 | Segmented | `.seg` (`Segmented`, `SegTrack`) | A pill tray of translucent ink; the pressed option on a white thumb (a lit one in dark). |
 | Chip | `.chip` (28 px), `.chip-sm` (22 px), `.chip-dashed` (pending); `Badge` (20 px label), `StatusChip` (22 px state, `variant="dashed"`), `ChangeBadge`, `BasisChip` | Pills on the ink tint or a tone tint. A filter on the Overview is a `.chip` with a remove button. Never draw a chip from raw classes: what a thing is ("App", "New", "Customer") is a `Badge`, a state that changes ("Connected", "Paid") is a `StatusChip`. |

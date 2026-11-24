@@ -556,7 +556,8 @@ body, like every other tool.
 
 `dashboards` builds pages of widgets that the owner opens at `/dashboards` in the dashboard. A widget is a `query`
 call saved with a view. Saving computes nothing. The page runs each widget when it opens, so the numbers match `query`
-and never go stale. The owner can rename a dashboard, reorder and remove widgets, and delete it.
+and never go stale. The owner can start a dashboard by name from the page (it opens empty, with a prompt that asks the
+agent to fill it), rename it, reorder and remove widgets, and delete it.
 A viewer login reads dashboards and changes nothing.
 
 | `action` | Arguments | Route |
