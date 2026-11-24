@@ -382,8 +382,10 @@ stand-ins of the same size, and `index.html` paints its logo and right cluster w
   no nav, and the theme button as its right cluster.
 - Layout checks read the `data-header` boxes to prove this contract; keep the attributes.
 
-**Section row** (`Toolbar.tsx`, `SectionNav`) the fifteen site sections in five groups on one line from 1280 px up. The first group, Agent, holds the Plan alone; a site still opens on the Overview. Inside a
-group the Paid tabs read "Overview", "Meta" and "Apple" (`SECTION_SHORT_LABELS`); the full name stays in the screen
-reader text, the tooltip and the command palette. Below 1280 px the row scrolls sideways under a 40 px fade on each cut
-edge and the current section is centered. New sections need a short label if the row would pass 1100 px.
+**Section row** (`Toolbar.tsx`, `SectionNav`) the site's sections in five groups, in the header's page row after the
+site switcher. The first group, Agent, holds the Plan alone; a site still opens on the Overview. The row shows every
+section that fits (`fitSections`): the open one first, then the set-up ones in row order; the rest go into a More menu
+at its end under their group names, so every section stays one click away at any width. Inside a group the Paid tabs
+read "Overview", "Meta" and "Apple" (`SECTION_SHORT_LABELS`); the full name stays in the screen reader text, the
+tooltip and the command palette.
 
