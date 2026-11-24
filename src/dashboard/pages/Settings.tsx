@@ -242,7 +242,7 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
               Settings section
             </label>
             <div className="relative mt-3">
-              <select id="settings-jump" aria-label="Settings section" className="input appearance-none pr-9 font-medium max-sm:min-h-10" value={route.group} onChange={(e) => go(e.target.value)}>
+              <select id="settings-jump" aria-label="Settings section" className="input font-medium max-sm:min-h-10" value={route.group} onChange={(e) => go(e.target.value)}>
                 {GROUPS.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.label}
@@ -250,9 +250,6 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
                   </option>
                 ))}
               </select>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-stone-400" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
             </div>
           </div>
 

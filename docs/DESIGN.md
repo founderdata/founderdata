@@ -106,13 +106,22 @@ Rules:
 - Nothing blocks input while it animates.
 - `prefers-reduced-motion` collapses every animation and transition to its end state (a rule in `styles.css`). In
   JavaScript, check `prefersReducedMotion()` before you start one.
-- One sanctioned exception to transform-only: the sliding thumb of `Tabs` and `Segmented` animates its width (one
-  small absolutely placed element).
-- Charts do not draw in. `chartAnim()` turns Recharts' animation off, so a chart shows its data on the first paint and
-  keeps it while a menu is open.
+- Two sanctioned exceptions to transform-only: the sliding thumb of `Tabs` and `Segmented` animates its width (one
+  small absolutely placed element), and the chart draw-in animates the chart svg's `clip-path`.
+- Recharts' own animation stays off (`chartAnim()`): under load or in a background tab it stuck on an empty plot. A
+  chart draws in with `ChartReveal` instead, a CSS wipe that always ends with the data on screen.
+
+| Motion | Use | What it does |
+|---|---|---|
+| Enter | `Reveal`, `Stagger`, `.fd-reveal`, `.fd-stagger` | A 6 px rise and fade, once, on first mount. `Stagger` spaces direct children 35 ms apart. Use it for a page's blocks and a list's first rows, never for rows that refresh. |
+| Count up | `NumberTicker countUp`, `StatTile` (on by default) | Counts from zero once, the first time the number scrolls into view (640 ms), then ticks between values (320 ms). `countUp={false}` on a tile that should not. |
+| Slide | `Tabs`, `TabRow`, `Segmented`, `SegTrack` | The active chip or thumb slides to the new choice (240 ms). |
+| Scale in | `.pop-in` with `origin-top-left` or `origin-top-right`; `Modal` | Menus and popovers fade and scale from 96 % out of the corner they open from (180 ms). Dialogs spring in (320 ms). |
+| Draw in | `ChartReveal`, `.fd-draw`; `.fd-grow` on inline SVG bars | A chart wipes in from the left once (640 ms); bars grow from their base, 18 ms apart. A refresh does not replay it. |
+| Skeleton | `Skeleton*` | The block fades in after 120 ms, so a fast answer never flashes grey; a soft band sweeps it every 1.6 s. |
 
 Ready-made animations: `animate-rise`, `animate-fade`, `animate-pop-in`, `animate-dialog-in`, `animate-spin`,
-`animate-shake`, and the classes `.fd-reveal`, `.fd-stagger`, `.pop-in`.
+`animate-shake`, and the classes `.fd-reveal`, `.fd-stagger`, `.pop-in`, `.fd-draw`, `.fd-grow`.
 
 ## Charts
 
@@ -142,12 +151,19 @@ import { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartAnim, 
 
 ## Loading, empty, error
 
+Every block that loads data has these three states, and each has one look across the app.
+
 - **Loading.** Show the shape of what is coming: `SkeletonTile`, `SkeletonChart`, `SkeletonRows`, `SkeletonText`, sized
-  like the real content so nothing jumps. When old data is on screen and new data loads, keep the old data and dim it
-  to `opacity-60`. No spinners for page content; `Spinner` is for a button that is working.
+  like the real content so nothing jumps. Skeletons use the `--skeleton` token, which reads on the page and on a panel
+  in both themes; never draw a grey block of your own (`bg-stone-100` on a panel is invisible in light). When old data
+  is on screen and new data loads, keep the old data and dim it to `opacity-60`. No spinners for page content;
+  `Spinner` is for a button that is working.
 - **Empty.** `EmptyState`: say what is missing, then the one next step. "No visits in this period", "Connect Search
   Console to see queries". Never a bare 0 standing in for "not measured"; show a `–` in `text-stone-300` with a title.
-- **Error.** Next to its cause, in `text-red-600`, with the server's message. Forms use `FormError` (from
+- **Error.** `ErrorState` where the content would be (`compact` inside a card): a title, the server's message and a
+  "Try again" button. `ErrorLine` (site/primitives) when older data stays on screen under it. `Note tone="error"` for a
+  problem inside a form or a setup row. All three use `.err-box` or the same red glyph. A failed request never shows
+  an empty state: "No payments in this period" after a 500 is a false claim. Forms use `FormError` (from
   `ui/AuthShell`) and mark the field `aria-invalid`. A toast is for the result of an action, never for a lasting problem.
 
 ## States every control has
@@ -158,11 +174,15 @@ add only what is specific to your control.
 
 | Family | Classes | Look |
 |---|---|---|
-| Button | `.btn` (secondary), `.btn-dark` (primary), `.btn-ghost`; `.btn-sm` for 32 px | Pills. Secondary is translucent ink, primary is ink on light and mint on dark, ghost is text until hovered. 36 px, 40 px hit area. |
+| Button | `.btn` (secondary), `.btn-dark` (primary), `.btn-ghost`, `.btn-danger` (Delete, Remove); sizes `.btn-sm` (32 px), default (36 px), `.btn-lg` (40 px); `.btn-icon` for an icon-only round button | Pills. Secondary is translucent ink, primary is ink on light and mint on dark, ghost is text until hovered, danger is red text on the ink tint. 40 px hit area at every size. A disabled primary sits on the ink tint with muted text. |
 | Tab | `.tabs`, `.tab`, `.tab-active` (`Tabs`, `TabRow`) | Pills of quiet text; the current one on an ink tint that slides. |
 | Segmented | `.seg` (`Segmented`, `SegTrack`) | A pill tray of translucent ink; the pressed option on a white thumb (a lit one in dark). |
-| Chip | `.chip`, `ChangeBadge`, `BasisChip`, `StatusChip` | 28 px pills (badges 20 px) on the ink tint or a status tint. A filter on the Overview is a `.chip` with a remove button. |
-| Input | `.input` | 12 px radius on the raised surface with a hairline. A search field in a toolbar adds `rounded-full`. |
+| Chip | `.chip` (28 px), `.chip-sm` (22 px badge), `.chip-dashed` (pending); `StatusChip` (tones, `variant="dashed"`), `ChangeBadge`, `BasisChip` | Pills on the ink tint or a status tint. A filter on the Overview is a `.chip` with a remove button. Never draw a chip from raw classes: a kind or a count is `.chip-sm`, a state is `StatusChip`. |
+| Input | `.input`; `.input-pill` (36 px pill for a toolbar search or filter), `.input-sm` (32 px); `.input-icon` on a leading icon | 12 px radius on the raised surface with a hairline. A `<select className="input">` gets the house chevron by itself; do not add your own arrow. |
+| Menu | `.menu` on the panel with `.pop-in`, `.menu-item` per row, `.menu-item-danger`, `.menu-sep`, `.menu-label` | A 16 px panel with a pop shadow; rows are 36 px (44 px below lg), the current one (`aria-current="page"`, `aria-checked`) on the ink tint. |
+| Dialog | `Modal`, `confirmDialog` | A panel over a blurred page; it springs in, keeps focus inside and gives it back. The close button is `.btn-ghost .btn-icon`. |
+| Table | `Table`, `Row`, `Num` (site/primitives), `.fd-table` in `ScrollX` | See Tables below. |
+| Tooltip, toast | `Tooltip`, `InfoTip`, `toast()` | See Components. |
 
 ## Do and don't
 
@@ -206,7 +226,7 @@ All in `src/dashboard/components/ui/`, exported from `components/ui/index.ts`.
 {data ? <Chart data={data} /> : <SkeletonChart height={240} />}
 ```
 
-**NumberTicker** counts to each new value in 320 ms, holds the wider of the old and new widths, skips the first paint and reduced motion.
+**NumberTicker** counts to each new value in 320 ms and holds the wider of the old and new widths. `countUp` counts from zero once when it first scrolls into view; without it the first paint shows the value. Reduced motion and a background tab skip both.
 
 ```tsx
 <NumberTicker value={overview.visitors} format={fmtNumber} className="text-stat" />
@@ -320,6 +340,20 @@ column of a `.fd-table` inside it. `Table` and `Card` use it already; a hand-wri
 
 ```tsx
 <Tooltip content="Visitors in the last 5 minutes"><button className="btn-ghost">...</button></Tooltip>
+```
+
+**ErrorState** a failed load where the content would be: a red glyph in a soft circle, a title ("This did not load" by
+default), the server's message, and "Try again" (`retry`, which may return a promise; the button shows "Trying again"
+while it runs). `compact` inside a card. `children` adds a second action.
+
+```tsx
+{error && !data ? <ErrorState compact message={error} retry={reload} /> : ...}
+```
+
+**ChartReveal** wraps a chart so it draws in from the left once when it mounts with data.
+
+```tsx
+{data ? <ChartReveal><ResponsiveContainer ...>...</ResponsiveContainer></ChartReveal> : <SkeletonChart height={240} />}
 ```
 
 **EmptyState** what is missing and the next step; `compact` inside a card (for a missing integration prefer `SetupRow`). Icons in `EmptyIcons`.

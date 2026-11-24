@@ -14,6 +14,8 @@ export { Segmented, SegTrack, type SegmentOption } from './Segmented';
 export { Tabs, TabRow, type TabItem } from './Tabs';
 export { Tooltip } from './Tooltip';
 export { EmptyState, EmptyIcons } from './EmptyState';
+export { ErrorState, ErrorGlyph, RetryGlyph } from './ErrorState';
+export { ChartReveal } from './ChartReveal';
 export { toast, type ToastTone } from './Toast';
 export { LiveDot } from './LiveDot';
 export { Spinner } from './Spinner';

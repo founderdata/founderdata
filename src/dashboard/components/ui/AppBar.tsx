@@ -159,7 +159,7 @@ function NavMenu({ current }: { current: NavKey | null }) {
         </svg>
       </button>
       {open && (
-        <div role="menu" aria-label="Pages" className="pop pop-in absolute left-0 top-full z-50 mt-2 w-60 origin-top-left p-1.5">
+        <div role="menu" aria-label="Pages" className="menu pop-in absolute left-0 top-full z-50 mt-2 w-60 origin-top-left">
           {items.map((n) => (
             <a
               key={n.key}

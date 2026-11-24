@@ -5,6 +5,7 @@ import { useApi } from '../../lib/useApi';
 import { InfoTip } from '../InfoTip';
 import { NoComparison } from '../ui/ChangeBadge';
 import { EmptyIcons, EmptyState } from '../ui/EmptyState';
+import { ErrorGlyph, ErrorState, RetryGlyph } from '../ui/ErrorState';
 import { MeterBar } from '../ui/MeterBar';
 import { Breakable } from '../ui/Breakable';
 import { ScrollX } from '../ui/ScrollX';
@@ -310,14 +311,14 @@ export function NotFiltered({ what, label = 'Not filtered', className = '' }: { 
 /** The server's message next to the card it broke, and a button to ask again. */
 export function ErrorLine({ error, retry, className = '' }: { error: string; retry?: () => void; className?: string }) {
   return (
-    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-red-200/60 bg-red-50 px-3 py-2.5 text-[13px] text-red-700 ${className}`} role="alert">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="shrink-0">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7.5v5.5M12 16.5h.01" />
-      </svg>
-      <span className="min-w-0 flex-1">{error}</span>
+    <div className={`err-box flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-[13px] ${className}`} role="alert">
+      <span className="shrink-0 text-red-600">
+        <ErrorGlyph size={15} />
+      </span>
+      <span className="min-w-0 flex-1 break-words">{error}</span>
       {retry && (
-        <button className="rounded-md px-2 py-0.5 text-xs font-medium text-red-700 underline-offset-2 hover:bg-red-100 hover:underline" onClick={retry}>
+        <button type="button" className="btn btn-sm shrink-0 text-red-700" onClick={retry}>
+          <RetryGlyph />
           Try again
         </button>
       )}
@@ -348,7 +349,7 @@ export function State({
   emptyBody?: ReactNode;
   children: ReactNode;
 }) {
-  if (error && empty) return <ErrorLine error={error} retry={retry} />;
+  if (error && empty) return <ErrorState compact message={error} retry={retry} />;
   if (loading && empty) return <>{skeleton ?? <SkeletonTable />}</>;
   if (empty) return <EmptyState compact icon={EmptyIcons.chart} title={emptyTitle}>{emptyBody}</EmptyState>;
   return (

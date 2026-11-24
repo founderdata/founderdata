@@ -429,8 +429,7 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
   );
 }
 
-const MENU_ITEM =
-  'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-stone-600 outline-none transition-colors duration-fast hover:bg-stone-100 hover:text-ink focus-visible:bg-stone-100';
+const MENU_ITEM = 'menu-item';
 
 /**
  * A breakdown row's arrow: a menu with "Filter by this" and the deeper screens the row opens (lib/rowActions.ts).
@@ -470,7 +469,7 @@ export function RowMenu({ label, actions, onFilter, onOpenChange }: { label: str
         <Glyph name="referral" size={14} />
       </button>
       {open && (
-        <div role="menu" aria-label={label} className="pop pop-in absolute right-0 top-full z-40 mt-1 min-w-[200px] origin-top-right p-1 text-left font-normal">
+        <div role="menu" aria-label={label} className="menu pop-in absolute right-0 top-full z-40 mt-1 min-w-[200px] origin-top-right text-left font-normal">
           {onFilter && (
             <button
               type="button"

@@ -41,6 +41,7 @@ export function StatTile({
   unit,
   display,
   sparkHeight = 28,
+  countUp = true,
 }: {
   label: ReactNode;
   value: number | null | undefined;
@@ -58,6 +59,8 @@ export function StatTile({
   /** Makes the tile a button, for tiles that pick the chart's series. */
   onClick?: () => void;
   active?: boolean;
+  /** Count the value up from zero once, when the tile first scrolls into view (on by default). */
+  countUp?: boolean;
   className?: string;
   /** One short muted line after the change: "against 599 before", "2 customers". */
   sub?: ReactNode;
@@ -89,7 +92,7 @@ export function StatTile({
         <>
           <div className={`mt-1 flex min-w-0 items-baseline gap-2 transition-opacity duration-base ${loading ? 'opacity-60' : ''}`}>
             <span className="min-w-0 truncate text-stat text-ink">
-              {display !== undefined ? display : none ? <span className="text-stone-300" title="Not measured">–</span> : <NumberTicker value={value} format={format} />}
+              {display !== undefined ? display : none ? <span className="text-stone-300" title="Not measured">–</span> : <NumberTicker value={value} format={format} countUp={countUp} />}
             </span>
             {unit && <span className="shrink-0 text-[13px] text-stone-400">{unit}</span>}
           </div>

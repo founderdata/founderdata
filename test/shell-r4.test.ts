@@ -78,6 +78,8 @@ describe('round 4 dialogs, forms and shell', () => {
 
   it('makes fields 40 px below lg and theme menu rows 40 px on a phone (J4, J6)', () => {
     expect(read('src/dashboard/styles.css')).toMatch(/@media \(max-width: 1023px\) \{\s*\.input \{ min-height: 40px; \}/);
-    expect(read('src/dashboard/components/ThemeToggle.tsx')).toContain('min-h-[40px] w-full');
+    // Theme rows are the shared .menu-item, which is 44 px tall below lg.
+    expect(read('src/dashboard/components/ThemeToggle.tsx')).toContain('className="menu-item"');
+    expect(read('src/dashboard/styles.css')).toMatch(/@media \(max-width: 1023px\) \{ \.menu-item \{ min-height: 44px; \} \}/);
   });
 });

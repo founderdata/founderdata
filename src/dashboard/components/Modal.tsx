@@ -105,12 +105,12 @@ export function Modal({
         onMouseDown={(e) => e.stopPropagation()}
       >
         {title && (
-          <div className="flex items-center justify-between gap-4 border-b border-stone-200/70 px-6 py-4">
+          <div className="flex items-center justify-between gap-4 px-6 pb-2 pt-5">
             <div id={titleId} className="text-title">
               {title}
             </div>
             <button
-              className="-mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink"
+              className="btn-ghost btn-icon btn-sm -mr-2 text-stone-400"
               onClick={onClose}
               aria-label="Close"
             >
@@ -120,7 +120,7 @@ export function Modal({
             </button>
           </div>
         )}
-        <div className="p-6">{children}</div>
+        <div className={title ? 'px-6 pb-6 pt-3' : 'p-6'}>{children}</div>
       </div>
     </div>,
     document.body,

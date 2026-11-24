@@ -69,7 +69,7 @@ export function Dropdown({ button, children, align = 'left', width = 'min-w-[200
         {button}
       </div>
       {open && (
-        <div className={`pop pop-in absolute top-full z-40 mt-1.5 max-h-[70vh] overflow-y-auto p-1 ${width} ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
+        <div className={`menu pop-in absolute top-full z-40 mt-1.5 max-h-[70vh] overflow-y-auto ${width} ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
           {children(() => setOpen(false))}
         </div>
       )}
@@ -84,12 +84,12 @@ export const Chevron = () => (
 );
 
 export function itemCls(active: boolean) {
-  // 40 px tall on a phone, so a finger hits the right row; 30 px with a mouse.
-  return `flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] sm:min-h-0 outline-none transition-colors duration-fast hover:bg-stone-100 focus-visible:bg-stone-100 ${active ? 'font-medium text-ink' : 'text-stone-600 hover:text-ink'}`;
+  // The shared .menu-item (styles.css): 44 px tall below lg, 36 px with a mouse. The current row reads in ink.
+  return `menu-item ${active ? '!text-ink bg-ink/[0.06]' : ''}`;
 }
 
-export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="px-2.5 pb-1 pt-2 text-micro uppercase text-stone-400">{children}</div>;
-const MenuSep = () => <div className="my-1 border-t border-stone-200/70" />;
+export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="menu-label">{children}</div>;
+const MenuSep = () => <div className="menu-sep" />;
 
 /** The quick periods on the segmented control; the rest sit in its menu. */
 const QUICK = [

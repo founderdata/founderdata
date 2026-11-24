@@ -81,7 +81,7 @@ export function AccountMenu({
         <PersonIcon />
       </button>
       {open && (
-        <div role="menu" className="pop pop-in absolute right-0 top-full z-40 mt-1.5 w-56 origin-top-right p-1">
+        <div role="menu" className="menu pop-in absolute right-0 top-full z-40 mt-1.5 w-56 origin-top-right">
           {viewer && <MenuLabel>Read-only login</MenuLabel>}
           {pages.map((p) => (
             <button key={p.to} role="menuitem" className={page} onClick={pick(() => navigate(p.to))}>
@@ -96,7 +96,7 @@ export function AccountMenu({
               Support FounderData
             </button>
           )}
-          {(pages.length > 0 || showSupport) && <div className={`my-1 border-t border-stone-200/70 ${pagesFrom && !showSupport ? hideFrom : ''}`} role="separator" />}
+          {(pages.length > 0 || showSupport) && <div className={`menu-sep ${pagesFrom && !showSupport ? hideFrom : ''}`} role="separator" />}
           <button role="menuitem" className={item} onClick={pick(onLogout)}>
             Log out
           </button>

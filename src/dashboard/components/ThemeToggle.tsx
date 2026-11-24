@@ -71,14 +71,14 @@ export function ThemeToggle({ align = 'right', small = false }: { align?: 'left'
         </span>
       </button>
       {open && (
-        <div role="menu" aria-label="Theme" onKeyDown={onMenuKey} className={`pop pop-in absolute top-full z-40 mt-1.5 w-40 overflow-hidden p-1 ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
+        <div role="menu" aria-label="Theme" onKeyDown={onMenuKey} className={`menu pop-in absolute top-full z-40 mt-1.5 w-40 overflow-hidden ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
           {OPTIONS.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
               role="menuitemradio"
               aria-checked={pref === value}
               autoFocus={pref === value}
-              className={`flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left sm:min-h-0 text-[13px] outline-none transition-colors duration-fast hover:bg-stone-100 focus-visible:bg-stone-100 ${pref === value ? 'font-medium text-ink' : 'text-stone-600'}`}
+              className="menu-item"
               onClick={() => {
                 setPref(value);
                 setOpen(false);
