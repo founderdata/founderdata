@@ -13,7 +13,10 @@ export function ErrorState({
   compact = false,
   className = '',
   children,
+  align = 'center',
 }: {
+  /** `start` lines it up on the left, for a narrow column beside other content. */
+  align?: 'center' | 'start';
   title?: ReactNode;
   /** The server's message, shown as is. */
   message?: ReactNode;
@@ -36,14 +39,14 @@ export function ErrorState({
       }
     : undefined;
   return (
-    <div role="alert" className={`fd-reveal flex flex-col items-center text-center ${compact ? 'px-4 py-8' : 'px-6 py-14'} ${className}`}>
+    <div role="alert" className={`fd-reveal flex flex-col ${align === 'start' ? 'items-start text-left' : 'items-center text-center'} ${compact ? 'px-4 py-8' : 'px-6 py-14'} ${className}`}>
       <div className={`mb-3 flex items-center justify-center rounded-full bg-red-50 text-red-600 ${compact ? 'h-9 w-9' : 'h-11 w-11'}`} aria-hidden="true">
         <ErrorGlyph />
       </div>
       <div className={`font-medium text-ink ${compact ? 'text-sm' : 'text-title'}`}>{title}</div>
       {message && <div className={`mt-1 max-w-sm break-words text-stone-500 ${compact ? 'text-[13px]' : 'text-sm'}`}>{message}</div>}
       {(again || children) && (
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <div className={`mt-4 flex flex-wrap gap-2 ${align === 'start' ? '' : 'justify-center'}`}>
           {again && (
             <button type="button" className="btn btn-sm" onClick={(e) => (e.stopPropagation(), void again())} disabled={busy}>
               <RetryGlyph spinning={busy} />

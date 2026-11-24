@@ -38,6 +38,12 @@ a `dark:` color variant for anything these cover.
 Blue and coral are data colors and mean the same thing on every screen. A third series takes `stone-400` or a chart
 note color (`--note-*`), never brand mint. Brand mint never draws data, with one exception.
 
+**Where the globe lives.** Home opens with it: `LiveCard` is the live globe panel beside the money card (right after
+it on a phone), with the whole sphere in view, the online count across every site, the busiest sites and the latest
+arrivals; a click opens `/live`. Its code loads only when the panel nears the screen, and the globe stops drawing
+while it is off screen or the tab is hidden. `/live` keeps the globe large in the page column, between the count and
+the visitor feed.
+
 **The live globe may draw live visitors in brand mint.** `components/live/GlobeView.tsx` and its flat map fallback
 draw each person online now as a mint glow, and the places of the window picked on the live page (30 min, 1 h, 24 h)
 as a dimmer mint glow. Trials, signups and the primary goal of the last hour are mint dots; payments stay coral. The

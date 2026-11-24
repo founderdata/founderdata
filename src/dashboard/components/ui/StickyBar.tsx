@@ -20,7 +20,7 @@ export function StickyBar({
   className = '',
   from = 'sm',
   frame,
-  pad = 'px-3 sm:px-6',
+  pad = 'px-4 sm:px-6',
 }: {
   children: ReactNode;
   sub?: ReactNode;

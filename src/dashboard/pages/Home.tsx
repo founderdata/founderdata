@@ -168,7 +168,7 @@ export function Home() {
             <FirstRun viewer={viewer} onAdd={() => setAdding(true)} />
           </Reveal>
         ) : (
-          // One grid, so a phone can put LiveCard after the site list (order-*) and a wide screen beside the money.
+          // One grid: the live globe panel comes right after the money on a phone and beside it on a wide screen.
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12" aria-busy={refreshing || undefined}>
             {/* What waits on the owner, the first three cards (FounderData Pro). It does not depend on the period. */}
             {isPro && !viewer && <ProSlot name="needsYouStrip" className="fd-reveal order-first lg:col-span-12" />}
@@ -177,7 +177,7 @@ export function Home() {
                 <MoneyCard data={data} />
               </div>
             </Reveal>
-            <Reveal delay={60} className="order-5 lg:order-2 lg:col-span-6">
+            <Reveal delay={60} className="order-1 lg:order-2 lg:col-span-6">
               <LiveCard demo={liveDemo || undefined} />
             </Reveal>
             <Reveal delay={90} className="order-2 lg:order-3 lg:col-span-12">

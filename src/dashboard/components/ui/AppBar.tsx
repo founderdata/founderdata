@@ -274,7 +274,7 @@ export function AppBar({
         data-appbar=""
         data-stuck={stuck || undefined}
         data-split={row && tabs ? '' : undefined}
-        className="group/bar sticky top-0 z-40 mx-[calc(50%-50vw)] px-3 sm:px-6"
+        className="group/bar sticky top-0 z-40 mx-[calc(50%-50vw)] px-4 sm:px-6"
       >
         <div aria-hidden="true" className="fd-bar-backing pointer-events-none absolute inset-0 border-b border-transparent bg-paper transition-[border-color,background-color] duration-base" />
         <div className={`relative mx-auto flex h-14 items-center gap-1.5 lg:h-16 lg:gap-3 ${SITE_FRAME}`}>
@@ -303,7 +303,7 @@ export function AppBar({
           data-pagerow=""
           data-stuck={stuck || undefined}
           data-pin={tabs ? '' : undefined}
-          className={`fd-pagerow relative z-30 mx-[calc(50%-50vw)] px-3 sm:px-6 ${row ? '' : 'lg:hidden'}`}
+          className={`fd-pagerow relative z-30 mx-[calc(50%-50vw)] px-4 sm:px-6 ${row ? '' : 'lg:hidden'}`}
           style={barH ? ({ '--fd-bar-h': `${barH}px` } as CSSProperties) : undefined}
         >
           <div aria-hidden="true" className="fd-pagerow-backing pointer-events-none absolute inset-0 border-b border-transparent bg-paper transition-[border-color,background-color] duration-base" />
