@@ -434,7 +434,9 @@ stand-ins of the same size, and `index.html` paints its logo and right cluster w
 **Section row** (`Toolbar.tsx`, `SectionNav`) the site's sections in five groups, in the header's page row after the
 site switcher. The first group, Agent, holds the Plan alone; a site still opens on the Overview. The row shows every
 section that fits (`fitSections`): the open one first, then the set-up ones in row order; the rest go into a More menu
-at its end under their group names, so every section stays one click away at any width. Inside a group the Paid tabs
+at its end under their group names, so every section stays one click away at any width. Below lg the row is a
+sideways strip of every section instead (`SectionStrip`): faded edges, an arrow on the hidden side, the open section
+scrolled into view, no More menu. Inside a group the Paid tabs
 read "Overview", "Meta" and "Apple" (`SECTION_SHORT_LABELS`); the full name stays in the screen reader text, the
 tooltip and the command palette.
 
