@@ -7,8 +7,32 @@ function iconHost(domain: string): string {
   return domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/?#:].*$/, '');
 }
 
-/** Hosts whose icon failed twice in this tab: every later Favicon for them draws the glyph and asks nothing. */
-const failedHosts = new Set<string>();
+/**
+ * Hosts whose icon failed twice: every later Favicon for them draws the glyph and asks nothing. Kept for a day in this
+ * browser (the Worker caches a miss for a day too), so a domain without an icon costs one 404 a day, not one per page.
+ */
+const MISS_KEY = 'fd-icon-miss';
+const MISS_MS = 86_400_000;
+const failedHosts = new Set<string>(readMisses());
+function readMisses(): string[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(MISS_KEY) || '{}') as Record<string, number>;
+    return Object.keys(all).filter((h) => Date.now() - all[h] < MISS_MS);
+  } catch {
+    return [];
+  }
+}
+function rememberMiss(host: string) {
+  failedHosts.add(host);
+  try {
+    const all = JSON.parse(localStorage.getItem(MISS_KEY) || '{}') as Record<string, number>;
+    for (const h of Object.keys(all)) if (Date.now() - all[h] >= MISS_MS) delete all[h];
+    all[host] = Date.now();
+    localStorage.setItem(MISS_KEY, JSON.stringify(all));
+  } catch {
+    // No storage (private window, blocked): the miss is remembered for this tab only.
+  }
+}
 
 /**
  * A domain's icon, fetched by this Worker (GET /api/favicon/:domain, src/worker/favicon.ts), so the browser never
@@ -60,7 +84,7 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
       }}
       onLoad={() => setLoaded(true)}
       onError={() => {
-        if (fails >= 2) failedHosts.add(host);
+        if (fails >= 2) rememberMiss(host);
         setFails((f) => f + 1);
       }}
     />

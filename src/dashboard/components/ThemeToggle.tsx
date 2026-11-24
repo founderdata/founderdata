@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useMenu } from './ui/menu';
 import { useThemePref, type ThemePref } from '../lib/theme';
 
 const Sun = () => (
@@ -33,28 +34,10 @@ export function ThemeToggle({ align = 'right', small = false }: { align?: 'left'
   const [pref, setPref] = useThemePref();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  // Arrow keys, Escape back to the button, a press outside closes (ui/menu.ts).
+  const { close } = useMenu(open, setOpen, ref);
 
   const Current = OPTIONS.find((o) => o.value === pref)!.icon;
-  // Arrow keys move between the three choices, as in any menu.
-  const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (!d) return;
-    e.preventDefault();
-    items[(at + d + items.length) % items.length]?.focus();
-  };
   return (
     <div className="relative flex" ref={ref}>
       <button
@@ -71,7 +54,7 @@ export function ThemeToggle({ align = 'right', small = false }: { align?: 'left'
         </span>
       </button>
       {open && (
-        <div role="menu" aria-label="Theme" onKeyDown={onMenuKey} className={`menu pop-in absolute top-full z-40 mt-1.5 w-40 overflow-hidden ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
+        <div role="menu" aria-label="Theme" className={`menu pop-in absolute top-full z-40 mt-1.5 w-40 overflow-hidden ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
           {OPTIONS.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
@@ -81,7 +64,7 @@ export function ThemeToggle({ align = 'right', small = false }: { align?: 'left'
               className="menu-item"
               onClick={() => {
                 setPref(value);
-                setOpen(false);
+                close();
               }}
             >
               <span className={pref === value ? 'text-ink' : 'text-stone-400'}>

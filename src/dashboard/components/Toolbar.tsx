@@ -1,5 +1,6 @@
 import { warmQuery } from '../lib/prefetch';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useMenu } from './ui/menu';
 import { navigate } from '../App';
 import type { Overview, Query, Site } from '../lib/api';
 import { quarterOf, resolveRange } from '../../worker/lib/time';
@@ -53,25 +54,17 @@ const GRANULARITIES = [
 export function Dropdown({ button, children, align = 'left', width = 'min-w-[200px]' }: { button: ReactNode; children: (close: () => void) => ReactNode; align?: 'left' | 'right'; width?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const on = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', on);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('mousedown', on);
-      document.removeEventListener('keydown', key);
-    };
-  }, [open]);
+  // Arrow keys, Escape back to the trigger, a press outside closes (ui/menu.ts).
+  const { close } = useMenu(open, setOpen, ref);
+  const trigger = isValidElement<Record<string, unknown>>(button) ? cloneElement(button, { 'aria-haspopup': 'menu', 'aria-expanded': open }) : button;
   return (
     <div className="relative flex self-stretch" ref={ref}>
       <div className="flex items-stretch" onClick={() => setOpen((o) => !o)}>
-        {button}
+        {trigger}
       </div>
       {open && (
         <div className={`menu pop-in absolute top-full z-40 mt-1.5 max-h-[70vh] overflow-y-auto ${width} ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
-          {children(() => setOpen(false))}
+          {children(close)}
         </div>
       )}
     </div>
@@ -457,14 +450,18 @@ export function fitSections(site: Site, view: View | null, room: number, w: Reco
   const all = new Set(groups.flatMap((g) => g.views));
   if (withLabels && width(all, true, false) <= room) return { shown: null, labels: true };
   if (width(all, false, false) <= room) return { shown: null, labels: false };
-  const rest = [...all].filter((v) => v !== view);
-  const order: View[] = [...rest.filter((v) => !sectionState(site, v).muted), ...rest.filter((v) => sectionState(site, v).muted)];
-  const set = new Set<View>(view ? [view] : []);
+  // The row is the same on every section of the site: it is fitted without the open section, leaving room for the
+  // widest tab and a group gap. An open section that lives in More then takes that room at its place in the row, so
+  // no tab leaves the row and the More button never moves (it sits at the row's right end).
+  const order: View[] = [...[...all].filter((v) => !sectionState(site, v).muted), ...[...all].filter((v) => sectionState(site, v).muted)];
+  const reserve = Math.max(0, ...[...all].map((v) => w[v] ?? 0)) + 1 + GROUP_GAP_PX;
+  const set = new Set<View>();
   for (const v of order) {
     const next = new Set(set).add(v);
-    if (width(next, false, true) > room) break;
+    if (width(next, false, true) + reserve > room) break;
     set.add(v);
   }
+  if (view) set.add(view);
   return { shown: [...all].filter((v) => set.has(v)), labels: false };
 }
 
@@ -576,10 +573,10 @@ function SectionRow({ site, view }: { site: Site; view: View | null }) {
           </div>
         ))}
         {hidden.length > 0 && (
-          <div className={`flex shrink-0 items-center ${GROUP_GAP}`}>
+          <div className={`ml-auto flex shrink-0 items-center border-l border-stone-200 pl-1.5`}>
             <Dropdown
               align="right"
-              width="w-[240px]"
+              width="w-[272px]"
               button={
                 <button type="button" className="tab flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-stone-500 lg:min-h-[32px]" aria-haspopup="menu" aria-label="More sections" title={`${hidden.reduce((n, g) => n + g.views.length, 0)} more sections`}>
                   More

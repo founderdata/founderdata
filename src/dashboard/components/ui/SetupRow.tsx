@@ -10,7 +10,7 @@ export function SetupRow({ icon, title, children, action, className = '' }: { ic
   return (
     <div className={`card-inset flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 ${className}`}>
       {icon && (
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field border border-stone-200/80 bg-white text-stone-400" aria-hidden="true">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field border border-stone-200/80 bg-raised text-stone-400" aria-hidden="true">
           {icon}
         </span>
       )}
@@ -18,7 +18,8 @@ export function SetupRow({ icon, title, children, action, className = '' }: { ic
         <div className="text-sm font-medium text-ink sm:truncate">{title}</div>
         {children && <div className="text-[13px] text-stone-500">{children}</div>}
       </div>
-      {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+      {/* Two actions may not fit beside each other on a phone: they wrap, and never run past the card's edge. */}
+      {action && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:[&>*]:max-w-full sm:shrink-0">{action}</div>}
     </div>
   );
 }

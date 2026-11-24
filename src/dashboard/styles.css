@@ -398,8 +398,6 @@
   .btn-danger::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
   /* Sizes and shapes on any button: 40 px (.btn-lg), a round icon-only button (.btn-icon, 36 or 32 px with .btn-sm). */
   .btn-lg { @apply h-10 px-5 text-sm; }
-  .btn-icon { @apply w-9 shrink-0 px-0; }
-  .btn-icon.btn-sm { @apply w-8; }
   /* A 24 px text button at a card's foot or a list's end ("Show all 31", "Export CSV", Last touch and First touch):
      quiet text that takes the ink tint on hover; aria-pressed="true" keeps the tint. Its hit area is 40 px. */
   .btn-xs {
@@ -412,6 +410,11 @@
       transition-[background-color,color,transform] duration-fast ease-out hover:bg-ink/[0.055] hover:text-ink active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40;
   }
   .btn-sm { @apply h-8 px-3 text-[12px]; }
+  /* An icon-only round button. After every family and size, so their side padding never squeezes the icon. */
+  .btn-icon { @apply w-9 shrink-0 px-0; }
+  .btn-icon.btn-sm { @apply w-8; }
+  /* An icon inside any button keeps its drawn size. */
+  :is(.btn, .btn-dark, .btn-ghost, .btn-danger, .btn-danger-fill, .btn-xs) > svg { flex-shrink: 0; }
   /* A chip: a short label or a removable filter, a 28 px pill on the translucent ink fill. */
   .chip { @apply inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/[0.055] px-3 text-[12px] font-medium text-stone-600; }
   /* A 22 px badge beside a label (a kind, a count, "gross"): the chip at StatusChip's size. */
@@ -522,7 +525,7 @@
 
   /* Entrances (ui/Reveal, ui/Stagger): first mount only, a 6 px rise and a fade. */
   .fd-reveal { animation: fd-rise var(--dur-slow) var(--ease-out) both; animation-delay: var(--fd-delay, 0ms); }
-  .fd-stagger > * { animation: fd-rise var(--dur-slow) var(--ease-out) both; animation-delay: calc(var(--fd-i, 12) * 35ms); }
+  .fd-stagger > * { animation: fd-rise var(--dur-slow) var(--ease-out) both; animation-delay: calc(var(--fd-i, 8) * 35ms); }
   .fd-stagger > :nth-child(1) { --fd-i: 0; }
   .fd-stagger > :nth-child(2) { --fd-i: 1; }
   .fd-stagger > :nth-child(3) { --fd-i: 2; }

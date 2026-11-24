@@ -138,7 +138,7 @@ function StripArrow({ side, onClick }: { side: 'left' | 'right'; onClick: () => 
       aria-label={side === 'left' ? 'Scroll tabs left' : 'Scroll tabs right'}
       title={side === 'left' ? 'Scroll tabs left' : 'Scroll tabs right'}
       onClick={onClick}
-      className={`fd-strip-arrow absolute top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-stone-200/80 bg-white text-stone-500 shadow-card transition-colors duration-fast hover:text-ink before:absolute before:-inset-2 before:content-[''] ${side === 'left' ? 'left-0' : 'right-0'}`}
+      className={`fd-strip-arrow absolute top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-stone-200/80 bg-raised text-stone-500 shadow-pop transition-colors duration-fast hover:text-ink before:absolute before:-inset-2 before:content-[''] ${side === 'left' ? 'left-0' : 'right-0'}`}
     >
       <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={side === 'left' ? 'rotate-180' : ''}>
         <path d="m9 6 6 6-6 6" />

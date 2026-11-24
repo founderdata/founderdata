@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMenu } from './ui/menu';
 import type { BreakdownTab } from '../../shared/dashboard-tabs';
 import { qs, type BreakdownRow } from '../lib/api';
 import { ASA_DIMS } from '../lib/asaDims';
@@ -443,22 +444,12 @@ export function RowMenu({ label, actions, onFilter, onOpenChange }: { label: str
     setOpenState(o);
     onOpenChange?.(o);
   };
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', esc);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  // Arrow keys, Escape back to the button, a press outside closes (ui/menu.ts).
+  const { close } = useMenu(open, setOpen, ref);
   if (!actions.length) return null;
   return (
     // Clicks and keys inside stay here: in the "Show all" table the row around it filters on click.
-    <div ref={ref} className="relative mr-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
+    <div ref={ref} className="relative mr-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => !['Escape', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) && e.stopPropagation()}>
       <button
         type="button"
         aria-label={`Open ${label || 'this row'} in another view`}
@@ -477,7 +468,7 @@ export function RowMenu({ label, actions, onFilter, onOpenChange }: { label: str
               role="menuitem"
               className={MENU_ITEM}
               onClick={() => {
-                setOpen(false);
+                close();
                 onFilter();
               }}
             >

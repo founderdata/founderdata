@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { useMenu } from './menu';
 import { isViewer } from '../../lib/api';
 import { SITE_FRAME } from '../../lib/layout';
 import { navigate } from '../../lib/nav';
@@ -131,17 +132,8 @@ function NavLinks({ current, skeleton }: { current: NavKey | null; skeleton: boo
 function NavMenu({ current }: { current: NavKey | null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: globalThis.MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', down);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('mousedown', down);
-      document.removeEventListener('keydown', key);
-    };
-  }, [open]);
+  // Arrow keys, Escape back to the button, a press outside closes (ui/menu.ts).
+  const { close } = useMenu(open, setOpen, ref);
   const items = navItems();
   return (
     <div ref={ref} className="relative flex">
@@ -168,7 +160,7 @@ function NavMenu({ current }: { current: NavKey | null }) {
               aria-current={n.key === current ? 'page' : undefined}
               className="flex min-h-[44px] items-center gap-2.5 rounded-[10px] px-3 text-[15px] font-medium text-stone-600 outline-none transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink focus-visible:bg-ink/[0.05] aria-[current=page]:bg-ink/[0.06] aria-[current=page]:text-ink"
               onClick={(e) => {
-                setOpen(false);
+                close();
                 go(n.to)(e);
               }}
             >

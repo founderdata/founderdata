@@ -208,8 +208,8 @@ add only what is specific to your control.
 | Chip | `.chip` (28 px), `.chip-sm` (22 px), `.chip-dashed` (pending); `Badge` (20 px label), `StatusChip` (22 px state, `variant="dashed"`), `ChangeBadge`, `BasisChip` | Pills on the ink tint or a tone tint. A filter on the Overview is a `.chip` with a remove button. Never draw a chip from raw classes: what a thing is ("App", "New", "Customer") is a `Badge`, a state that changes ("Connected", "Paid") is a `StatusChip`. |
 | Select | `.select` (36 px pill on the ink tint, house chevron), `.select-sm` (32 px); `<select className="input">` inside a form | A filter among pill controls is a `.select`, never a bare native select. |
 | Input | `.input`; `.input-pill` (36 px pill for a toolbar search or filter), `.input-sm` (32 px); `.input-icon` on a leading icon | 12 px radius on the raised surface with a hairline. A `<select className="input">` gets the house chevron by itself; do not add your own arrow. |
-| Menu | `.menu` on the panel with `.pop-in`, `.menu-item` per row, `.menu-item-danger`, `.menu-sep`, `.menu-label` | A 16 px panel with a pop shadow; rows are 36 px (44 px below lg), the current one (`aria-current="page"`, `aria-checked`) on the ink tint. |
-| Dialog | `Modal`, `confirmDialog` | A panel over a blurred page; it springs in, keeps focus inside and gives it back. The close button is `.btn-ghost .btn-icon`. |
+| Menu | `.menu` on the panel with `.pop-in`, `.menu-item` per row, `.menu-item-danger`, `.menu-sep`, `.menu-label`; `useMenu` from `ui/menu` for its keys, or `Dropdown` (Toolbar) which has it | A 16 px panel with a pop shadow; rows are 36 px (44 px below lg), the current one (`aria-current="page"`, `aria-checked`) on the ink tint. ArrowDown and ArrowUp move between rows (from the trigger into the first or last), Home and End jump, Escape closes and focuses the trigger, an item's action runs after focus is back on the trigger, so a dialog it opens returns focus there. |
+| Dialog | `Modal`, `confirmDialog` | A panel over a blurred page; it springs in, keeps focus inside and gives it back. The close button is `.btn-ghost .btn-icon .btn-sm` with a 14 px x. A form dialog sits near the top (4 % of the screen down), so it does not jump while fields appear; a question (`confirmDialog`) is centered. A destructive question confirms with `.btn-danger-fill`. |
 | Table | `Table`, `Row`, `Num` (site/primitives), `.fd-table` in `ScrollX` | See Tables below. |
 | Tooltip, toast | `Tooltip`, `InfoTip`, `toast()` | See Components. |
 
@@ -462,8 +462,10 @@ stand-ins of the same size, and `index.html` paints its logo and right cluster w
 
 **Section row** (`Toolbar.tsx`, `SectionNav`) the site's sections in five groups, in the header's page row after the
 site switcher. The first group, Agent, holds the Plan alone; a site still opens on the Overview. The row shows every
-section that fits (`fitSections`): the open one first, then the set-up ones in row order; the rest go into a More menu
-at its end under their group names, so every section stays one click away at any width. Below lg the row is a
+section that fits (`fitSections`), set-up ones first, and keeps room for one more tab; the rest go into a More menu
+pinned to the row's right end, under their group names, so every section stays one click away at any width. The row
+is the same on every section of a site: an open section that lives in More takes the kept room at its place in the
+row, so no tab leaves and More never moves. Below lg the row is a
 sideways strip of every section instead (`SectionStrip`): faded edges, an arrow on the hidden side, the open section
 scrolled into view, no More menu. Inside a group the Paid tabs
 read "Overview", "Meta" and "Apple" (`SECTION_SHORT_LABELS`); the full name stays in the screen reader text, the

@@ -40,6 +40,17 @@ describe('section row fit', () => {
     expect(r.shown).toEqual(ALL_VIEWS.filter((v) => r.shown!.includes(v)));
   });
 
+  it('keeps the same row on every section, adding an open section from More at its place (QA r1 #6)', () => {
+    const base = fitSections(webOnly, null, 900, tabs, names, 60, true).shown!;
+    for (const v of ALL_VIEWS) {
+      const shown = fit(v, 900).shown!;
+      // Every tab of the base row stays; the open section is the only one added.
+      expect(base.every((x) => shown.includes(x))).toBe(true);
+      expect(shown.filter((x) => !base.includes(x))).toEqual(base.includes(v) ? [] : [v]);
+      expect(shown.length * 80 + 60 + 4 * 13).toBeLessThanOrEqual(900 + 80);
+    }
+  });
+
   it('always keeps the open section, even on the narrowest phone', () => {
     for (const v of ALL_VIEWS) expect(fit(v, 100).shown).toEqual([v]);
   });

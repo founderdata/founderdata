@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useMenu } from './ui/menu';
 import { navigate } from '../lib/nav';
 import { api, isViewer } from '../lib/api';
 import { isPro } from '../lib/pro';
@@ -48,22 +49,13 @@ export function AccountMenu({
   const [support, setSupport] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const viewer = isViewer();
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  // Arrow keys, Escape back to the button, a press outside closes (ui/menu.ts).
+  const { close } = useMenu(open, setOpen, ref);
   const item = itemCls(false);
   const hideFrom = nav ? '' : pagesFrom === 'md' ? 'md:hidden' : pagesFrom === 'sm' ? 'sm:hidden' : '';
   const page = `${item} ${hideFrom}`;
   const pick = (fn: () => void) => () => {
-    setOpen(false);
+    close();
     fn();
   };
   const pages = nav

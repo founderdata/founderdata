@@ -25,3 +25,4 @@ export { confirmDialog } from './Confirm';
 export { ScrollX, scrollEdges, type ScrollEdges } from './ScrollX';
 export { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartLineCursor, chartAnim, chartLine, ChartTooltip, SERIES, type TooltipRow } from './chart';
 export { prefersReducedMotion, useReducedMotion, useIndicator, DUR, EASE_OUT, EASE_SPRING } from './motion';
+export { useMenu } from './menu';
