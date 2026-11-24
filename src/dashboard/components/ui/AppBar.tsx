@@ -186,7 +186,7 @@ function NavMenu({ current }: { current: NavKey | null }) {
 function BarLogo({ link }: { link: boolean }) {
   const inner = (
     <>
-      <LogoMark size={28} className="rounded-[22%] shadow-[0_0_0_1px_rgb(255_255_255/0.06)] transition-transform duration-base ease-spring group-hover/home:scale-105" />
+      <LogoMark size={28} className="rounded-[22%] shadow-[0_0_0_1px_rgb(255_255_255/0.06)] transition-transform dark:shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_0_14px_-2px_rgb(var(--brand)/0.25)] duration-base ease-spring group-hover/home:scale-105" />
       <span className="hidden text-[16px] font-[560] tracking-[-0.02em] xl:inline">FounderData</span>
     </>
   );
