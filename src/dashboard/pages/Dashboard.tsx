@@ -27,6 +27,7 @@ import { closeVisitor as closeVisitorUrl, openVisitor as openVisitorUrl, useSear
 import { EmptyIcons, EmptyState } from '../components/ui/EmptyState';
 import { Segmented } from '../components/ui/Segmented';
 import { BREAKDOWN_CARDS, PLATFORM_CARD, type BreakdownTab } from '../../shared/dashboard-tabs';
+import { ErrorState } from '../components/ui/ErrorState';
 
 const FILTER_LABELS: Record<string, { label: string; dim: string }> = {
   channel: { label: 'Channel', dim: 'channel' },
@@ -359,9 +360,7 @@ function OverviewView({
     <>
       {error ? (
         <div className="card">
-          <EmptyState icon={EmptyIcons.chart} title="The numbers did not load" action={<button className="btn" onClick={retry}>Try again</button>}>
-            <span className="text-red-600">{error}</span>
-          </EmptyState>
+          <ErrorState title="The numbers did not load" message={error} retry={retry} />
         </div>
       ) : (
         <OverviewCard data={overview} notes={notes} controls={controls} />

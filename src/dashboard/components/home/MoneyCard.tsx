@@ -116,14 +116,14 @@ const RevenueChart = memo(function RevenueChart({
   onPick: (bucket: string) => void;
 }) {
   const rows = useMemo(() => series.map((b) => ({ bucket: b.bucket, revenue: currency ? b.revenue[currency] ?? 0 : 0, any: Object.values(b.revenue).some((v) => v !== 0) })), [series, currency]);
-  if (!currency) return <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-stone-200 text-[13px] text-stone-400">No payments in this period.</div>;
+  if (!currency) return <div className="card-inset flex h-full items-center justify-center text-[13px] text-stone-500">No payments in this period.</div>;
   // A click anywhere in a bar's column opens it, so a short bar is as easy to hit as a tall one.
   const pick = (s: { activeLabel?: string | number } | null) => {
     const row = s?.activeLabel !== undefined ? rows.find((r) => r.bucket === String(s.activeLabel)) : undefined;
     if (row?.any) onPick(row.bucket);
   };
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height="100%" className="fd-draw">
       <BarChart data={rows} margin={{ top: 4, right: 0, left: 0, bottom: 0 }} barCategoryGap="22%" onClick={pick} className="cursor-pointer">
         {chartDefs()}
         <CartesianGrid {...chartGrid} />

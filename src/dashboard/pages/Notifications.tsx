@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { PageBar } from '../components/home/PageBar';
 import { ACCOUNT_PAGE } from '../lib/layout';
-import { CardHeader, EmptyIcons, Note, Reveal, Segmented, SetupRow, Skeleton, Spinner } from '../components/ui';
+import { CardHeader, EmptyIcons, ErrorState, Note, Reveal, Segmented, SetupRow, Skeleton, Spinner } from '../components/ui';
 import { ScrollX } from '../components/ui/ScrollX';
 import { Disclosure, Switch } from '../components/setup/kit';
 import { api, type AlertChannel, type AlertKind, type ChannelKind, type Site } from '../lib/api';
@@ -365,11 +365,15 @@ export function Notifications() {
   const [data, setData] = useState<{ channels: AlertChannel[]; email: boolean; email_via?: 'resend' | 'cloudflare' | null } | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
   const [error, setError] = useState('');
+  // A failed first load is its own state with a retry; `error` is for a failed delete on a list that did load.
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    api<{ channels: AlertChannel[]; email: boolean; email_via?: 'resend' | 'cloudflare' | null }>('/api/alerts').then(setData, (e) => setError(e.message));
+    setLoadError('');
+    api<{ channels: AlertChannel[]; email: boolean; email_via?: 'resend' | 'cloudflare' | null }>('/api/alerts').then(setData, (e) => setLoadError(e.message));
     api<Site[]>('/api/sites').then(setSites, () => undefined);
-  }, []);
+  }, [attempt]);
 
   const replace = (c: AlertChannel) => setData((d) => d && { ...d, channels: d.channels.map((x) => (x.id === c.id ? c : x)) });
   async function remove(id: string) {
@@ -390,11 +394,7 @@ export function Notifications() {
           <p className="mt-1 text-[13px] text-stone-500">Where alerts and the Monday report go. These settings cover every site.</p>
         </div>
 
-        {error && (
-          <p role="alert" className="text-[13px] text-red-600">
-            {error}
-          </p>
-        )}
+        {error && <Note tone="error">{error}</Note>}
 
         <Section
           title="Channels"
@@ -408,11 +408,13 @@ export function Notifications() {
           }
         >
           {!data ? (
-            error ? null : (
+            loadError ? (
+              <ErrorState compact title="Channels did not load" message={loadError} retry={() => setAttempt((n) => n + 1)} />
+            ) : (
               <div className="space-y-3" role="status" aria-busy="true">
                 <span className="sr-only">Loading</span>
                 {[0, 1].map((i) => (
-                  <div key={i} className="rounded-xl border border-stone-200/60 p-4" aria-hidden="true">
+                  <div key={i} className="card-inset p-4" aria-hidden="true">
                     <Skeleton className="h-4 w-40" />
                     <Skeleton className="mt-2 h-3 w-64" />
                   </div>

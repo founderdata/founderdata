@@ -12,6 +12,7 @@ import { Skeleton } from './ui/Skeleton';
 import { Spinner } from './ui/Spinner';
 import { StatStrip, StatTile } from './ui/StatTile';
 import { confirmDialog } from './ui/Confirm';
+import { ErrorState } from './ui/ErrorState';
 
 interface Profile {
   visitor: { id: string; first_seen: number; name: string | null; email: string | null; user_id: string | null } | null;
@@ -26,7 +27,8 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
   const { site, decimals } = useDash();
   const money = (n: number) => fmtExact(n, site.currency, decimals);
   // The parent remounts this per visitor (key), so `data` always belongs to `visitorId`.
-  const { data: p } = useApi<Profile>(visitorId ? `/api/sites/${site.id}/visitors/${visitorId}` : null);
+  const [attempt, setAttempt] = useState(0);
+  const { data: p, error: loadError } = useApi<Profile>(visitorId ? `/api/sites/${site.id}/visitors/${visitorId}` : null, attempt);
   const [erased, setErased] = useState<string | null>(null);
   const last = p?.sessions[0];
   const firstSession = p?.sessions[p.sessions.length - 1];
@@ -54,7 +56,8 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
 
   return (
     <Modal open={!!visitorId} onClose={onClose} width="max-w-3xl" title="Visitor profile">
-      {!p && !erased && <ProfileSkeleton />}
+      {!p && !erased && loadError && <ErrorState compact title="This visitor did not load" message={loadError} retry={() => setAttempt((n) => n + 1)} />}
+      {!p && !erased && !loadError && <ProfileSkeleton />}
       {erased && (
         <div className="space-y-4 text-sm">
           <p>{erased}</p>

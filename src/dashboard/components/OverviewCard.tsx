@@ -581,7 +581,7 @@ const OverviewChart = memo(function OverviewChart({
 
   return (
     // While a note's card is open, the day's tooltip steps aside so the two never overlap.
-    <div ref={wrap} className="relative [&[data-note]_.recharts-tooltip-wrapper]:!invisible">
+    <div ref={wrap} className="fd-draw relative [&[data-note]_.recharts-tooltip-wrapper]:!invisible">
       {rpv && (
         <div style={{ height: CHART_H - 24 }}>
           <ResponsiveContainer width="100%" height="100%">

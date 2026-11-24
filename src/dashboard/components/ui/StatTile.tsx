@@ -76,9 +76,10 @@ export function StatTile({
   const none = value === null || value === undefined;
   const body = (
     <>
-      <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-stone-500">
+      {/* The label never gives way to its chip: on a narrow tile the chip wraps under it instead ("Revenue" at 390 px). */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] font-medium text-stone-500">
         {swatch && <span className={`h-2 w-2 shrink-0 rounded-[3px] ${swatch}`} aria-hidden="true" />}
-        <span className="truncate" id={labelId}>
+        <span className="min-w-0 max-w-full truncate" id={labelId}>
           {label}
         </span>
         {info && <span className="relative z-[1] inline-flex">{info}</span>}

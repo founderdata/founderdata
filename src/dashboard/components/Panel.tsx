@@ -13,7 +13,8 @@ import { BrowserIcon, ChannelIcon, DeviceIcon, Favicon, Flag, Glyph, OSIcon, Pla
 import { AsaName } from './AsaNameSlot';
 import { ExportButton } from './ExportButton';
 import { Modal } from './Modal';
-import { Num, Row, Table } from './site/primitives';
+import { ErrorLine, Num, Row, Table } from './site/primitives';
+import { ErrorState } from './ui/ErrorState';
 import { EmptyIcons, EmptyState } from './ui/EmptyState';
 import { SkeletonRows } from './ui/Skeleton';
 import { TabRow } from './ui/Tabs';
@@ -543,7 +544,8 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
   const model: Model = hasModel ? modelPick : 'last';
   const params = { dim: tab.dim, ...(model === 'first' ? { model } : {}) };
   // A tab switch shows skeleton rows until its answer lands, never the previous tab's rows under this tab's name.
-  const { data, loading, error } = useViewApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, params)}`, `${tab.dim}:${model}`, reloadKey);
+  const [retries, setRetries] = useState(0);
+  const { data, loading, error } = useViewApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, params)}`, `${tab.dim}:${model}`, reloadKey + retries);
   // Revenue per visitor answers "which page brings money" on entry pages, where each visit has one.
   const cols = panelColumns(tab.dim, noPay);
   // Five columns need the card's full width: their headers sit on a line of their own under the tabs.
@@ -578,7 +580,8 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
         <Columns cols={cols} sort={sort} onSort={noPay ? undefined : setSort} dim={tab.dim} earns={earns || !data} ownLine={ownLine} />
       </div>
       <div className={`flex-1 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''}`}>
-        {error && <p className="p-3 text-sm text-red-600">{error}</p>}
+        {error && !data && <ErrorState compact title="This breakdown did not load" message={error} retry={() => setRetries((n) => n + 1)} />}
+        {error && data && <ErrorLine error={error} retry={() => setRetries((n) => n + 1)} className="mx-1 mb-2" />}
         {!data && !error && <SkeletonRows rows={6} />}
         {data && data.length === 0 && (tab.dim === 'heard_about' ? <NoAnswers siteId={site.id} /> : <EmptyState compact icon={EmptyIcons.chart} title="No visits in this period" />)}
         {data && data.length > 0 && tab.dim === 'heard_about' && <AnswersLine rows={data} />}

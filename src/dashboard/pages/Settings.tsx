@@ -22,7 +22,7 @@ import { OverviewGroup } from '../components/setup/Overview';
 import { PaymentsGroup } from '../components/setup/Payments';
 import { DatacenterCard, DeleteSiteCard, DevicesCard, ErasuresCard, GeneralCard, LinkBuilderCard, TeamCard, WriteCapCard } from '../components/setup/Sections';
 import { CARDS, GROUPS, resolveHash, SetupProvider, statusFor, useSetup, type GroupId } from '../components/setup/status';
-import { EmptyState, EmptyIcons, SkeletonText, toast } from '../components/ui';
+import { EmptyState, EmptyIcons, ErrorState, SetupRow, Skeleton, SkeletonText, toast } from '../components/ui';
 import { Header } from '../components/Header';
 import { api, isViewer, type Site } from '../lib/api';
 import { isPro } from '../lib/pro';
@@ -90,20 +90,49 @@ export function Settings({ siteId }: { siteId: string }) {
 
       {loadError && (
         <div className="card mt-8">
-          <EmptyState icon={EmptyIcons.plug} title="Settings did not load" action={<button className="btn" onClick={load}>Try again</button>}>
-            {loadError}
-          </EmptyState>
+          <ErrorState title="Settings did not load" message={loadError} retry={load} />
         </div>
       )}
       {!site && !loadError && (
-        <div className="mt-8 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-10">
-          <div className="hidden space-y-2 lg:block">
+        // The loaded page's shape: the group list, then the Overview's title, its progress card and a row of status tiles.
+        <div className="mt-6 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-10" role="status" aria-busy="true">
+          <span className="sr-only">Loading</span>
+          <div className="fd-skeleton-group hidden space-y-0.5 lg:block" aria-hidden="true">
+            <Skeleton className="mb-3 h-[38px] w-32 rounded-lg" />
             {GROUPS.map((g) => (
-              <div key={g.id} className="h-8 rounded-lg bg-stone-100/60" />
+              <div key={g.id} className="flex h-9 items-center gap-2.5 px-3">
+                <Skeleton className="h-4 w-4 rounded-full" />
+                <Skeleton className="h-3.5 w-28" />
+              </div>
             ))}
           </div>
-          <div className="card p-5">
-            <SkeletonText lines={4} />
+          <div className="fd-skeleton-group space-y-4" aria-hidden="true">
+            <div>
+              <Skeleton className="h-7 w-36" />
+              <Skeleton className="mt-2 h-3.5 w-72 max-w-full" />
+            </div>
+            <div className="card p-5">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="mt-2 h-8 w-24" />
+              <Skeleton className="mt-2 h-3.5 w-80 max-w-full" />
+              <div className="mt-4 flex gap-1">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Skeleton key={i} className="h-1.5 flex-1 rounded-full" />
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="card p-4">
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-8 w-8 rounded-full" />
+                    <Skeleton className="h-[22px] w-20 rounded-full" />
+                  </div>
+                  <Skeleton className="mt-3 h-4 w-28" />
+                  <Skeleton className="mt-1.5 h-3.5 w-36" />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -218,8 +247,8 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
                   key={g.id}
                   href={`#${g.id}`}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex h-9 items-center gap-2.5 rounded-[10px] px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-fast ${
-                    active ? 'bg-white text-ink shadow-card ring-1 ring-inset ring-stone-200/70' : 'text-stone-500 hover:bg-stone-100 hover:text-ink'
+                  className={`flex h-9 items-center gap-2.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-fast ${
+                    active ? 'bg-ink/[0.06] text-ink' : 'text-stone-500 hover:bg-ink/[0.04] hover:text-ink'
                   } ${g.id === 'danger' ? 'mt-3' : ''}`}
                 >
                   <span className={`flex h-4 w-4 shrink-0 items-center justify-center ${active ? 'text-ink' : 'text-stone-400'}`}>{SetupIcons[g.icon]}</span>
@@ -344,7 +373,15 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
             {group.id === 'sharing' && (
               <>
                 <ShareSection site={site} />
-                <TeamCard />
+                {isPro ? (
+                  <TeamCard />
+                ) : (
+                  <SettingsCard id="team" title="Team" desc="Teammates who sign in with their own name and password.">
+                    <SetupRow icon={EmptyIcons.plug} title="Team logins come with FounderData Pro" action={<a className="btn" href="#product">See what Pro adds</a>}>
+                      Owners and read-only viewers, each with an invite link.
+                    </SetupRow>
+                  </SettingsCard>
+                )}
               </>
             )}
             {group.id === 'privacy' && (

@@ -294,6 +294,9 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
       return n ? { tone: 'ok', label: plural(n, 'link'), detail: `${plural(n, 'link')} open` } : { tone: 'neutral', label: 'None', detail: 'No share link yet' };
     }
     case 'team': {
+      // Team logins are FounderData Pro's (pro/worker/team.ts): core has no /api/team, so the tile says so instead
+      // of waiting for an answer that never comes.
+      if (!isPro) return { tone: 'neutral', label: 'Pro', detail: 'Teammates with their own login' };
       if (!d.team) return null;
       const n = d.team.filter((m) => m.status !== 'expired').length;
       return n ? { tone: 'ok', label: plural(n, 'person', 'people'), detail: `${plural(n, 'teammate')} besides you` } : { tone: 'neutral', label: 'Just you', detail: 'Invite with a link' };
@@ -342,7 +345,7 @@ export function SetupProvider({ site, children }: { site: Site; children: ReactN
     get<KeyRow[]>('/api/v1/keys').then(put('keys'), () => undefined);
     if (isPro) get<{ devices: { id: string; lastSeenAt: number }[] }>('/api/mobile/devices').then((r) => put('devices')(r.devices), () => undefined);
     if (isPro) get<{ rules: { site_id: string }[] }>('/api/alerts/rules').then((r) => put('rules')(r.rules), () => undefined);
-    get<{ members: { status: string }[] }>('/api/team').then((r) => put('team')(r.members), () => undefined);
+    if (isPro) get<{ members: { status: string }[] }>('/api/team').then((r) => put('team')(r.members), () => undefined);
     get<{ kind: string; expires_at: number | null }[]>(`/api/sites/${site.id}/share`).then(put('shares'), () => undefined);
     if (isPro && app(site)) get<AsaStatus>('/api/asa/status').then(put('asa'), () => undefined);
     if (isPro && web(site)) {

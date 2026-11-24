@@ -12,6 +12,7 @@ import { GROSS_HINT, isGross, PROVIDER_NAMES } from './RevenuePanel';
 import { ChangesList, type ChartNotes, type NoteImpacts } from './ChartNotes';
 import { GoalIcon, Row, SkeletonTable, Table } from './site/primitives';
 import { EmptyIcons, EmptyState } from './ui/EmptyState';
+import { ErrorState } from './ui/ErrorState';
 import { MeterBar } from './ui/MeterBar';
 import { Note } from './ui/Note';
 import { ProSlot } from './ProSlot';
@@ -351,16 +352,20 @@ function usePaged(url: string, reloadKey: number) {
   const [rows, setRows] = useState<any[] | null>(null);
   const [next, setNext] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  // A failed first page is an error, never an empty list: "No payments" after a 500 would be a false claim.
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
+    setError(null);
     apiPage(url).then(
       (r) => alive && (setRows(r.rows), setNext(r.next)),
-      () => alive && setRows([]),
+      (e: unknown) => alive && (setRows(null), setError(e instanceof Error ? e.message : 'The request failed.')),
     );
     return () => {
       alive = false;
     };
-  }, [url, reloadKey]);
+  }, [url, reloadKey, attempt]);
   const more = async () => {
     if (next === null || loading) return;
     setLoading(true);
@@ -372,7 +377,7 @@ function usePaged(url: string, reloadKey: number) {
       setLoading(false);
     }
   };
-  return { rows, hasMore: next !== null, more, loading };
+  return { rows, hasMore: next !== null, more, loading, error, retry: () => setAttempt((n) => n + 1) };
 }
 
 function ShowAll({ total, shown, hasMore, loading, onClick, onMore, unit }: { unit?: string; total: number; shown: number; hasMore: boolean; loading: boolean; onClick: () => void; onMore: () => void }) {
@@ -435,7 +440,8 @@ function Journey({ search }: { search: string }) {
   const [version, setVersion] = useState(0);
   const [rematch, setRematch] = useState<string | null>(null);
   const [reasons, setReasons] = useState<{ id: string; name: string | null; matched: boolean; reason: string | null }[]>([]);
-  const { rows: data, hasMore, more, loading } = usePaged(`/api/sites/${site.id}/customers?${qs(q)}`, reloadKey + version);
+  const { rows: data, hasMore, more, loading, error, retry } = usePaged(`/api/sites/${site.id}/customers?${qs(q)}`, reloadKey + version);
+  if (error && !data) return <ErrorState compact title="Payments did not load" message={error} retry={retry} />;
   if (!data) return <PeopleSkeleton />;
   if (!data.length)
     return site.payments_connected === false ? (
@@ -571,7 +577,8 @@ function Journey({ search }: { search: string }) {
 function Users({ search }: { search: string }) {
   const { site, q, reloadKey, decimals, openVisitor } = useDash();
   const [all, setAll] = useState(false);
-  const { rows: data, hasMore, more, loading } = usePaged(`/api/sites/${site.id}/visitors?${qs(q)}`, reloadKey);
+  const { rows: data, hasMore, more, loading, error, retry } = usePaged(`/api/sites/${site.id}/visitors?${qs(q)}`, reloadKey);
+  if (error && !data) return <ErrorState compact title="Visitors did not load" message={error} retry={retry} />;
   if (!data) return <PeopleSkeleton />;
   if (!data.length) return <EmptyState compact icon={EmptyIcons.chart} title="No visitors in this period" />;
   return (

@@ -183,7 +183,8 @@ add only what is specific to your control.
 | Button | `.btn` (secondary), `.btn-dark` (primary), `.btn-ghost`, `.btn-danger` (Delete, Remove); sizes `.btn-sm` (32 px), default (36 px), `.btn-lg` (40 px); `.btn-icon` for an icon-only round button | Pills. Secondary is translucent ink, primary is ink on light and mint on dark, ghost is text until hovered, danger is red text on the ink tint. 40 px hit area at every size. A disabled primary sits on the ink tint with muted text. |
 | Tab | `.tabs`, `.tab`, `.tab-active` (`Tabs`, `TabRow`) | Pills of quiet text; the current one on an ink tint that slides. |
 | Segmented | `.seg` (`Segmented`, `SegTrack`) | A pill tray of translucent ink; the pressed option on a white thumb (a lit one in dark). |
-| Chip | `.chip` (28 px), `.chip-sm` (22 px badge), `.chip-dashed` (pending); `StatusChip` (tones, `variant="dashed"`), `ChangeBadge`, `BasisChip` | Pills on the ink tint or a status tint. A filter on the Overview is a `.chip` with a remove button. Never draw a chip from raw classes: a kind or a count is `.chip-sm`, a state is `StatusChip`. |
+| Chip | `.chip` (28 px), `.chip-sm` (22 px), `.chip-dashed` (pending); `Badge` (20 px label), `StatusChip` (22 px state, `variant="dashed"`), `ChangeBadge`, `BasisChip` | Pills on the ink tint or a tone tint. A filter on the Overview is a `.chip` with a remove button. Never draw a chip from raw classes: what a thing is ("App", "New", "Customer") is a `Badge`, a state that changes ("Connected", "Paid") is a `StatusChip`. |
+| Select | `.select` (36 px pill on the ink tint, house chevron), `.select-sm` (32 px); `<select className="input">` inside a form | A filter among pill controls is a `.select`, never a bare native select. |
 | Input | `.input`; `.input-pill` (36 px pill for a toolbar search or filter), `.input-sm` (32 px); `.input-icon` on a leading icon | 12 px radius on the raised surface with a hairline. A `<select className="input">` gets the house chevron by itself; do not add your own arrow. |
 | Menu | `.menu` on the panel with `.pop-in`, `.menu-item` per row, `.menu-item-danger`, `.menu-sep`, `.menu-label` | A 16 px panel with a pop shadow; rows are 36 px (44 px below lg), the current one (`aria-current="page"`, `aria-checked`) on the ink tint. |
 | Dialog | `Modal`, `confirmDialog` | A panel over a blurred page; it springs in, keeps focus inside and gives it back. The close button is `.btn-ghost .btn-icon`. |
@@ -324,7 +325,8 @@ takes focus so arrow keys scroll it, and screen readers hear it as a region name
 column of a `.fd-table` inside it. `Table` and `Card` use it already; a hand-written table wraps itself in
 `<ScrollX sticky label="...">` and adds `fd-table` to the `<table>`.
 
-**StatusChip** a state in a word or two: `ok`, `warn`, `error`, `info`, `neutral`, `live` (pulses in mint).
+**StatusChip** a state in a word or two: `ok`, `warn`, `error`, `info`, `neutral`, `live` (pulses in mint), `revenue`
+(coral, a paying person or a payment state only). `variant="dashed"` for a state still measuring.
 
 ```tsx
 <StatusChip tone="ok">Connected</StatusChip>
@@ -346,6 +348,13 @@ column of a `.fd-table` inside it. `Table` and `Card` use it already; a hand-wri
 
 ```tsx
 <Tooltip content="Visitors in the last 5 minutes"><button className="btn-ghost">...</button></Tooltip>
+```
+
+**Badge** a 20 px label inside a row: what a thing is. Tones `neutral`, `ok`, `warn`, `error`, `info`, `revenue`
+(money or a paying person), `visitors`; `icon` adds a 12 px glyph.
+
+```tsx
+<Badge>App</Badge>  <Badge tone="info">New</Badge>  <Badge tone="revenue">Customer</Badge>
 ```
 
 **ErrorState** a failed load where the content would be: a red glyph in a soft circle, a title ("This did not load" by

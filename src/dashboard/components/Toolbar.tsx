@@ -9,6 +9,7 @@ import { Header } from './Header';
 import { Check } from './ThemeToggle';
 import { LiveDot } from './ui/LiveDot';
 import { SegTrack } from './ui/Segmented';
+import { ScrollX } from './ui/ScrollX';
 import { isPro } from '../lib/pro';
 import { SECTION_GROUPS, SECTION_LABELS, SECTION_SHORT_LABELS, sectionState, sectionUrl, type View } from '../lib/sections';
 
@@ -476,6 +477,54 @@ export function fitSections(site: Site, view: View | null, room: number, w: Reco
  * the Overview is the Pro card: those tabs carry a small Pro mark.
  */
 export function SectionNav({ site, view }: { site: Site; view: View | null }) {
+  // Below lg (phones, tablets) the row is a sideways strip of every section with faded edges, the open one scrolled
+  // into view: a thumb swipe reaches any section, where a More menu hid most of them behind a second tap.
+  const strip = useStrip();
+  if (strip) return <SectionStrip site={site} view={view} />;
+  return <SectionRow site={site} view={view} />;
+}
+
+const STRIP_QUERY = '(max-width: 1023px)';
+function useStrip() {
+  const [on, setOn] = useState(() => typeof window !== 'undefined' && window.matchMedia(STRIP_QUERY).matches);
+  useEffect(() => {
+    const m = window.matchMedia(STRIP_QUERY);
+    const f = () => setOn(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return on;
+}
+
+function SectionStrip({ site, view }: { site: Site; view: View | null }) {
+  const row = useRef<HTMLDivElement>(null);
+  // Bring the open section into view without moving the page: the strip scrolls, the window does not.
+  useLayoutEffect(() => {
+    const box = row.current;
+    const scroller = box?.closest<HTMLElement>('.fd-scroll');
+    const on = box?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!scroller || !on) return;
+    const left = on.offsetLeft - box!.offsetLeft;
+    if (left < scroller.scrollLeft || left + on.offsetWidth > scroller.scrollLeft + scroller.clientWidth) scroller.scrollLeft = Math.max(0, left - 24);
+  }, [view]);
+  return (
+    <nav aria-label="Sections" className="fd-subnav relative w-full min-w-0">
+      <ScrollX focusable={false} className="min-w-0 max-w-full" label="Sections">
+        <div ref={row} className="flex w-max items-center">
+          {SECTION_GROUPS.map((g, i) => (
+            <div key={g.id} role="group" aria-label={g.label} className={`flex shrink-0 items-center gap-px ${i ? GROUP_GAP : ''}`}>
+              {g.views.map((v) => (
+                <SectionTab key={v} v={v} site={site} on={v === view} />
+              ))}
+            </div>
+          ))}
+        </div>
+      </ScrollX>
+    </nav>
+  );
+}
+
+function SectionRow({ site, view }: { site: Site; view: View | null }) {
   const box = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<NavFit>({ shown: null, labels: false });

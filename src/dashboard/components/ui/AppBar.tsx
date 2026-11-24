@@ -308,9 +308,10 @@ export function AppBar({
         >
           <div aria-hidden="true" className="fd-pagerow-backing pointer-events-none absolute inset-0 border-b border-transparent bg-paper transition-[border-color,background-color] duration-base" />
           <div className={`fd-pagerow-grid relative mx-auto ${SITE_FRAME}`}>
-            {/* From lg the context and the aside have fixed widths, so the section row starts and ends in the same place
-                on every site page, whatever the site's name or whether the online count shows. */}
-            {context && <div className="fd-area-context flex h-12 min-w-0 items-center gap-2 lg:w-[240px]">{context}</div>}
+            {/* From lg the context and the aside have fixed widths when there is a section row, so it starts and ends in
+                the same place on every site page, whatever the site's name or whether the online count shows. Without
+                tabs (Settings, a share link) the context takes the room it needs. */}
+            {context && <div className={`fd-area-context flex h-12 min-w-0 items-center gap-2 ${tabs ? 'lg:w-[240px]' : ''}`}>{context}</div>}
             {controls && <div className="fd-area-controls flex h-14 min-w-0 items-center gap-1.5 lg:hidden">{controls}</div>}
             {tabs && <div className="fd-area-tabs flex h-12 min-w-0 items-center">{tabs}</div>}
             {(aside || tabs) && <div className="fd-area-aside hidden h-12 items-center justify-end lg:flex lg:w-[104px]">{aside}</div>}

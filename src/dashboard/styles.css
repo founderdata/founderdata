@@ -422,6 +422,21 @@
     background-size: 12px 12px;
     text-overflow: ellipsis;
   }
+  /* A select among pill controls (a filter in a toolbar: "Any device", "Every address"): a 36 px pill on the ink tint,
+     like .btn, with the house chevron. Add .btn-sm's size with .select-sm. For a select inside a form, use .input. */
+  .select {
+    @apply h-9 max-w-full cursor-pointer truncate rounded-full border-0 bg-ink/[0.055] pl-3.5 pr-8 text-[13px] font-medium text-ink outline-none
+      transition-colors duration-fast hover:bg-ink/[0.09] focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-50;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2388888a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 12px 12px;
+  }
+  .select-sm { @apply h-8 pl-3 pr-7 text-[12px]; background-position: right 0.6rem center; }
+  .select option { background-color: rgb(var(--raised)); color: rgb(var(--ink)); }
+  @media (max-width: 1023px) { .select { min-height: 40px; } }
   /* A field in a toolbar (search, filter): a 36 px pill; .input-sm is 32 px. An icon inside takes .input-icon on a
      wrapper (relative) and pl-9 on the field. */
   .input-pill { @apply h-9 rounded-full px-3.5 py-0 text-[13px]; }

@@ -24,7 +24,7 @@ import { feedVisitors, windowActivity } from '../components/live/adapter';
 import { useLive } from '../components/live/useLive';
 import { currencyDecimals, fmtMoney, fmtNumber } from '../lib/format';
 import { PAGE_COLUMN } from '../lib/layout';
-import { ErrorState, Skeleton } from '../components/ui';
+import { Badge, ErrorState, Skeleton } from '../components/ui';
 
 /**
  * The time the page covers. `now` shows the visitors online (seen in the last 5 minutes) and the last hour's payments.
@@ -438,7 +438,7 @@ function VisitorRow({ v, sites, now, leaving, online, dot, lit, setHover }: { v:
             </span>
           )}
           <span className="truncate text-[13.5px] font-medium 2xl:text-[15px]">{placeLabel(v)}</span>
-          {v.customer && <span className="chip chip-sm shrink-0 bg-revenueSoft text-revenueText">Customer</span>}
+          {v.customer && <Badge tone="revenue">Customer</Badge>}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-stone-400 2xl:text-[13px]">
           {site && <Favicon domain={site.domain} size={12} />}

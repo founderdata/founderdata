@@ -31,6 +31,7 @@ import { useApi, useViewApi } from '../lib/useApi';
 import { useTitle } from '../lib/title';
 import { PAGE_COLUMN } from '../lib/layout';
 import { AppBar } from '../components/ui/AppBar';
+import { Segmented } from '../components/ui/Segmented';
 
 /** GET /api/share/:token (src/worker/share.ts). */
 interface ShareInfo {
@@ -42,12 +43,12 @@ interface ShareInfo {
 }
 
 const PERIODS = [
-  { value: 'today', label: 'Today' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: '90d', label: 'Last 90 days' },
-  { value: '12m', label: 'Last 12 months' },
-  { value: 'all', label: 'All time' },
+  { value: 'today', label: 'Today', short: 'Today' },
+  { value: '7d', label: 'Last 7 days', short: '7D' },
+  { value: '30d', label: 'Last 30 days', short: '30D' },
+  { value: '90d', label: 'Last 90 days', short: '90D' },
+  { value: '12m', label: 'Last 12 months', short: '12M' },
+  { value: 'all', label: 'All time', short: 'All' },
 ];
 
 const PANELS: { label: string; dim: string }[][] = [
@@ -178,7 +179,7 @@ function ShareOverview({ data, money }: { data: ShareOverviewData | null; money:
         {!data ? (
           <SkeletonChart height={270} />
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" className="fd-draw">
             <ComposedChart data={data.series} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
               {chartDefs()}
               <CartesianGrid {...chartGrid} />
@@ -260,13 +261,13 @@ export function SharePage({ token }: { token: string }) {
         nav={false}
         current={null}
         controls={
-          <select className="input h-10 w-full rounded-full py-0 text-[13px] font-medium sm:h-9 sm:w-auto" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Period">
-            {PERIODS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+          <Segmented
+            label="Period"
+            className="[&>button]:whitespace-nowrap max-lg:h-11 max-lg:w-full max-lg:[&>*]:flex-1"
+            value={period}
+            onChange={setPeriod}
+            options={PERIODS.map((p) => ({ value: p.value, label: p.short, title: p.label }))}
+          />
         }
         right={<ThemeToggle />}
         context={

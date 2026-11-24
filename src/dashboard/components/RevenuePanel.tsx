@@ -7,6 +7,7 @@ import { ErrorLine, useSiteApi } from './site/primitives';
 import { CardHeader } from './ui/CardHeader';
 import { Skeleton, SkeletonRows } from './ui/Skeleton';
 import { confirmDialog } from './ui/Confirm';
+import { ErrorState } from './ui/ErrorState';
 
 /** GET /api/sites/:id/income: other revenue rows in the period (src/worker/payments.ts listIncome). */
 interface IncomeRow {
@@ -150,7 +151,7 @@ export function RevenuePanel() {
         </p>
       ) : (
         <div className={`flex-1 space-y-0.5 px-3 pb-3 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''}`}>
-          {error && <ErrorLine error={error} retry={retry} className="mb-2" />}
+          {error && (data ? <ErrorLine error={error} retry={retry} className="mb-2" /> : <ErrorState compact title="Revenue did not load" message={error} retry={retry} />)}
           {!data && !error && <SkeletonRows rows={2} />}
           {data?.map((r) => {
             const income = r.provider === 'income';
