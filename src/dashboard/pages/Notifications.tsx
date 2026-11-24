@@ -181,7 +181,7 @@ function ChannelCard({ ch, sites, onChange, onRemove }: { ch: AlertChannel; site
           </label>
         </div>
         {only && (
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 rounded-xl border border-stone-200/60 bg-white p-3 text-[13px]">
+          <div className="card-inset mt-2 flex flex-wrap gap-x-4 gap-y-1 p-3 text-[13px]">
             {sites.map((s) => (
               <label key={s.id} className="flex items-center gap-2">
                 <input

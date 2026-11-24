@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Badge } from './ui/Badge';
 import { api, isViewer } from '../lib/api';
 import { useDash } from '../lib/context';
 import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtExact, fmtNumber, personLabel, sourceText } from '../lib/format';
@@ -145,20 +146,18 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
                     />
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
                       <span className="font-semibold text-ink">{fmtDateTime(s.started_at, site.timezone)}</span>
-                      <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-600">
-                        <SourceIcon source={s.source} domain={s.referrer_domain} size={13} /> {sourceText(s.source)}
-                      </span>
+                      <Badge icon={<SourceIcon source={s.source} domain={s.referrer_domain} size={13} />}>{sourceText(s.source)}</Badge>
                       {s.utm_campaign && (
-                        <span className="inline-flex h-5 items-center rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-600">
+                        <Badge>
                           campaign: <AsaName kind="campaign" id={s.utm_campaign} />
-                        </span>
+                        </Badge>
                       )}
                       {s.utm_term && s.source === 'Apple Search Ads' && (
-                        <span className="inline-flex h-5 items-center rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-600">
+                        <Badge>
                           keyword: <AsaName kind="keyword" id={s.utm_term} />
-                        </span>
+                        </Badge>
                       )}
-                      {s.ref && <span className="inline-flex h-5 items-center rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-600">ref: {s.ref}</span>}
+                      {s.ref && <Badge>ref: {s.ref}</Badge>}
                       <span className="text-xs tabular-nums text-stone-400">{fmtDuration(s.duration)}</span>
                       {/* FounderData Pro: a Watch button when this visit was recorded. Nothing in core. */}
                       <ProSlot name="watchVisit" siteId={site.id} visitorId={s.visitor_id ?? visitorId} sessionId={s.id} startedAt={s.started_at} />

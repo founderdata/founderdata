@@ -781,7 +781,7 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
           </ul>
           {n > FIRST_ROWS && (
             <div className="flex justify-end pt-2">
-              <button className="fd-hit rounded-full px-2.5 py-1 text-xs font-medium text-stone-500 transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink" onClick={() => setAll((a) => !a)}>
+              <button className="btn-xs" onClick={() => setAll((a) => !a)}>
                 {all ? 'Show fewer' : `Show all ${n}`}
               </button>
             </div>

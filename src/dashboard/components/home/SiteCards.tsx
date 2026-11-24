@@ -1,4 +1,5 @@
 import { memo, useMemo, useState, type ReactNode } from 'react';
+import { Badge } from '../ui/Badge';
 import { navigate } from '../../App';
 import { prefetchProps } from '../../lib/prefetch';
 import { fmtAgo, fmtDuration, fmtNumber, fmtPct } from '../../lib/format';
@@ -60,9 +61,7 @@ const SiteCard = memo(function SiteCard({ site: s, period, minBase, granularity 
   // A quiet site looks quiet: muted charts and numbers, so the live ones stand out.
   const quiet = s.trend.status === 'quiet';
   const tag = (children: ReactNode, title?: string) => (
-    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium text-stone-500" title={title}>
-      {children}
-    </span>
+    <Badge title={title}>{children}</Badge>
   );
   return (
     <button {...prefetchProps(`/site/${s.id}?period=${period}`)} onClick={() => navigate(`/site/${s.id}?period=${period}`)} className={`card card-hover group flex h-full flex-col p-5 text-left ${quiet ? 'bg-stone-50/60' : ''}`}>

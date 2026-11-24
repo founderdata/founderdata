@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Badge } from './ui/Badge';
 import { api } from '../lib/api';
 
 interface UsageNow {
@@ -30,12 +31,9 @@ export function CapBadge({ siteId }: { siteId: string }) {
   if (!at) return null;
   const time = new Date(at).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
   return (
-    <span
-      className="inline-flex h-5 shrink-0 items-center rounded-full bg-amber-50 px-2 text-[11px] font-medium text-amber-800"
-      title={`Reached its daily write cap at ${time} UTC. Events are dropped until 00:00 UTC.`}
-    >
+    <Badge tone="warn" title={`Reached its daily write cap at ${time} UTC. Events are dropped until 00:00 UTC.`}>
       Capped
-    </span>
+    </Badge>
   );
 }
 

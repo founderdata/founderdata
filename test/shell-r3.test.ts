@@ -50,8 +50,8 @@ describe('round 3 shell', () => {
 
   it('gives buttons, tabs, segments and fd-hit controls a 40 px hit area (J4)', () => {
     const css = read('src/dashboard/styles.css');
-    expect(css).toMatch(/\.fd-hit::after, \.btn::after, \.btn-dark::after, \.btn-ghost::after, \.tab::after, \.seg button::after \{[^}]*width: max\(100%, 40px\);\s*height: max\(100%, 40px\);/);
-    for (const f of ['src/dashboard/components/ExportButton.tsx', 'src/dashboard/components/InfoTip.tsx', 'src/dashboard/components/Panel.tsx']) expect(read(f)).toContain('fd-hit');
+    expect(css).toMatch(/\.fd-hit::after, \.btn::after, \.btn-dark::after, \.btn-ghost::after, \.btn-xs::after, \.tab::after, \.seg button::after \{[^}]*width: max\(100%, 40px\);\s*height: max\(100%, 40px\);/);
+    for (const f of ['src/dashboard/components/ExportButton.tsx', 'src/dashboard/components/InfoTip.tsx', 'src/dashboard/components/Panel.tsx']) expect(read(f)).toMatch(/fd-hit|btn-xs/);
   });
 
   it('keeps series text at 4.5:1 in both themes: text-revenue and text-visitors use the text shades (P1)', () => {

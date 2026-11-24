@@ -53,7 +53,7 @@ export function ExportButton({ url, className, label = 'Export CSV' }: { url: st
 
   return (
     <button
-      className={className ?? 'flex items-center gap-1.5 whitespace-nowrap fd-hit rounded-full px-2.5 py-1 text-xs font-medium text-stone-500 transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink disabled:cursor-progress disabled:opacity-70'}
+      className={className ?? 'btn-xs disabled:cursor-progress'}
       onClick={run}
       disabled={!!state}
       title={error ?? 'Download as CSV, with the period and filters you see'}

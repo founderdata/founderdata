@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Badge } from '../ui/Badge';
 import { useDash } from '../../lib/context';
 import { changeView } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
@@ -258,9 +259,9 @@ export function Row({ cells, onClick, title, className = '', opens }: { cells: R
 }
 
 export const SmallSample = () => (
-  <span className="ml-2 inline-flex h-5 items-center rounded-full bg-amber-50 px-2 text-[11px] font-medium text-amber-800" title="Fewer than 100 sessions. Compare the counts, not the rates.">
+  <Badge tone="warn" className="ml-2" title="Fewer than 100 sessions. Compare the counts, not the rates.">
     small sample
-  </span>
+  </Badge>
 );
 
 /** A share as a thin bar that grows by transform. The same bar as ui/MeterBar, kept under its old name. */

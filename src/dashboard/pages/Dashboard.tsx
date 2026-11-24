@@ -378,7 +378,8 @@ function OverviewView({
   return (
     <>
       {error ? (
-        <div className="card">
+        // The loaded card's height, so a retry that works does not push the breakdowns down.
+        <div className="card flex min-h-[420px] items-center justify-center lg:min-h-[627px]">
           <ErrorState title="The numbers did not load" message={error} retry={retry} />
         </div>
       ) : (

@@ -349,8 +349,8 @@
    * centre, so it is easy to tap without looking bigger. Buttons, tabs and segments get it by their class; any other
    * small control (a sort header, an info icon, a "Show all" link) takes `fd-hit`.
    */
-  .fd-hit, .btn, .btn-dark, .btn-ghost, .tab, .seg button { position: relative; }
-  .fd-hit::after, .btn::after, .btn-dark::after, .btn-ghost::after, .tab::after, .seg button::after {
+  .fd-hit, .btn, .btn-dark, .btn-ghost, .btn-xs, .tab, .seg button { position: relative; }
+  .fd-hit::after, .btn::after, .btn-dark::after, .btn-ghost::after, .btn-xs::after, .tab::after, .seg button::after {
     content: '';
     position: absolute;
     left: 50%;
@@ -390,6 +390,13 @@
   .btn-lg { @apply h-10 px-5 text-sm; }
   .btn-icon { @apply w-9 shrink-0 px-0; }
   .btn-icon.btn-sm { @apply w-8; }
+  /* A 24 px text button at a card's foot or a list's end ("Show all 31", "Export CSV", Last touch and First touch):
+     quiet text that takes the ink tint on hover; aria-pressed="true" keeps the tint. Its hit area is 40 px. */
+  .btn-xs {
+    @apply inline-flex select-none items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium text-stone-500
+      transition-[background-color,color,transform] duration-fast ease-out hover:bg-ink/[0.05] hover:text-ink active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60;
+  }
+  .btn-xs[aria-pressed='true'] { @apply bg-ink/[0.06] text-ink; }
   .btn-ghost {
     @apply inline-flex h-9 select-none items-center justify-center gap-2 rounded-full px-3 text-[13px] font-medium text-stone-500
       transition-[background-color,color,transform] duration-fast ease-out hover:bg-ink/[0.055] hover:text-ink active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40;

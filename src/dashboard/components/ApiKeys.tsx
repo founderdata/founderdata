@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Badge } from './ui/Badge';
 import { api, type Site } from '../lib/api';
 import { fmtAgo, fmtDateTime } from '../lib/format';
 import { Code } from './Code';
@@ -105,13 +106,7 @@ const writes = (s: Scope) => s.endsWith(':write') || s.startsWith('spend:');
 
 function ScopeChip({ scope }: { scope: Scope }) {
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-        writes(scope) ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-stone-100 text-stone-600 ring-stone-200'
-      }`}
-    >
-      {SCOPE_LABEL[scope]}
-    </span>
+    <Badge tone={writes(scope) ? 'warn' : 'neutral'}>{SCOPE_LABEL[scope]}</Badge>
   );
 }
 
@@ -177,7 +172,7 @@ function Tools({ names }: { names: string[] }) {
   return (
     <span className="mt-0.5 flex flex-wrap gap-1">
       {names.map((n) => (
-        <code key={n} className="rounded bg-stone-100 px-1 py-px font-mono text-[11px] text-stone-500">
+        <code key={n} className="rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[11px] text-stone-500">
           {n}
         </code>
       ))}
@@ -219,7 +214,7 @@ function CreateForm({
 
   return (
     <form
-      className="space-y-5 rounded-xl border border-stone-200/80 bg-stone-50/60 p-4 sm:p-5"
+      className="card-inset space-y-5 p-4 sm:p-5"
       aria-label="New key"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -239,7 +234,7 @@ function CreateForm({
         <label className="label" htmlFor={ids.name}>
           Name the agent
         </label>
-        <input ref={first} id={ids.name} className="input max-w-sm bg-white" placeholder="growth-agent" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required />
+        <input ref={first} id={ids.name} className="input max-w-sm" placeholder="growth-agent" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required />
         <p className="mt-1.5 text-xs text-stone-500">Use the name it writes as the actor of its notes, and its changes show on its row.</p>
       </div>
 
@@ -249,7 +244,7 @@ function CreateForm({
           {PRESETS.map((p) => (
             <label
               key={p.id}
-              className={`flex cursor-pointer items-start gap-3 rounded-xl border bg-white px-3.5 py-3 transition-[border-color,box-shadow] duration-fast ${
+              className={`flex cursor-pointer items-start gap-3 rounded-inset border bg-raised px-3.5 py-3 transition-[border-color,box-shadow] duration-fast ${
                 preset === p.id ? 'border-focus/60 ring-[3px] ring-focus/15' : 'border-stone-200/80 hover:border-stone-300'
               }`}
             >
@@ -277,7 +272,7 @@ function CreateForm({
             {SCOPES.map((s) => (
               <label
                 key={s.id}
-                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border bg-white px-3 py-2.5 transition-colors duration-fast ${scopes.includes(s.id) ? 'border-stone-400' : 'border-stone-200/80 hover:border-stone-300'}`}
+                className={`flex cursor-pointer items-start gap-2.5 rounded-inset border bg-raised px-3 py-2.5 transition-colors duration-fast ${scopes.includes(s.id) ? 'border-stone-400' : 'border-stone-200/80 hover:border-stone-300'}`}
               >
                 <input type="checkbox" className="mt-0.5" checked={scopes.includes(s.id)} onChange={() => toggle(s.id)} />
                 <span className="min-w-0">
@@ -297,7 +292,7 @@ function CreateForm({
           <label className="label" htmlFor={ids.sites}>
             Sites
           </label>
-          <select id={ids.sites} className="input bg-white" value={reach} onChange={(e) => setReach(e.target.value as typeof reach)}>
+          <select id={ids.sites} className="input" value={reach} onChange={(e) => setReach(e.target.value as typeof reach)}>
             <option value="this">This site only</option>
             <option value="some">Choose sites</option>
             <option value="all">All sites, also new ones</option>
@@ -307,7 +302,7 @@ function CreateForm({
           <label className="label" htmlFor={ids.expiry}>
             Expiry
           </label>
-          <select id={ids.expiry} className="input bg-white" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          <select id={ids.expiry} className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
             {EXPIRY.map((x) => (
               <option key={x.days} value={x.days}>
                 {x.label}
@@ -330,7 +325,7 @@ function CreateForm({
       )}
 
       {scopes.length > 0 && (
-        <div className="rounded-xl border border-stone-200/80 bg-white p-4">
+        <div className="rounded-inset bg-raised p-4 ring-1 ring-inset ring-stone-200/70">
           <div className="mb-3 text-micro uppercase text-stone-400">With this key, the agent can</div>
           <Abilities scopes={scopes} allSites={reach !== 'this' && (reach === 'all' || picked.length > 1)} />
         </div>
@@ -402,7 +397,7 @@ function NewKey({ made, site, onDone }: { made: ApiKey & { key: string }; site: 
   const siteParam = made.sites && made.sites.length === 1 ? null : site.id;
   const snip = connectSnippets(window.location.origin, made.key, siteParam)[client];
   return (
-    <div className="space-y-4 rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-4 sm:p-5 animate-fade">
+    <div className="animate-fade space-y-4 rounded-inset bg-emerald-50/60 p-4 ring-1 ring-inset ring-emerald-200/60 sm:p-5">
       <div>
         <h4 ref={heading} tabIndex={-1} className="text-[15px] font-semibold text-ink outline-none">
           {made.name} is ready. Copy the key now.
@@ -416,7 +411,7 @@ function NewKey({ made, site, onDone }: { made: ApiKey & { key: string }; site: 
         <p className="mb-2 text-[13px] text-stone-600">{snip.where}</p>
         <Code>{snip.code}</Code>
       </div>
-      <div className="rounded-xl bg-white p-3.5 text-[13px] ring-1 ring-inset ring-stone-200/80">
+      <div className="rounded-inset bg-raised p-3.5 text-[13px] ring-1 ring-inset ring-stone-200/70">
         <div className="font-medium text-ink">Then ask it something</div>
         <ul className="mt-1 list-disc space-y-0.5 pl-5 text-stone-600">
           <li>Where did this week's paying customers come from, compared with last week?</li>
@@ -467,7 +462,7 @@ function AgentRow({ name, k, actor, site, siteName, onRevoke }: { name: string; 
   return (
     <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-stone-50 text-stone-500 ring-1 ring-inset ring-stone-200/80" aria-hidden="true">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/[0.055] text-stone-500" aria-hidden="true">
           {SetupIcons.agents}
         </span>
         <div className="min-w-0 flex-1 basis-56">
@@ -503,7 +498,7 @@ function AgentRow({ name, k, actor, site, siteName, onRevoke }: { name: string; 
             </button>
           )}
           {k && more && (
-            <div className="mt-2 rounded-xl bg-stone-50 p-3">
+            <div className="card-inset mt-2 p-3">
               <Abilities scopes={k.scopes} allSites={!k.sites || k.sites.length > 1} />
             </div>
           )}

@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { Area, Bar, CartesianGrid, ComposedChart, LabelList, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { qs, type Coverage, type Kpis, type Overview } from '../lib/api';
 import { useDash } from '../lib/context';
+import { navigate } from '../lib/nav';
 import { useApi } from '../lib/useApi';
 import { CoverageLine } from './Coverage';
 import { isAppOnly } from '../lib/siteKind';
@@ -414,6 +415,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                 Revenue line includes {money(data.imported?.revenue ?? 0)} imported. Totals above are native only.
               </p>
             )}
+            {data.series.every((d) => !d.visitors && !d.revenue) && <QuietChart siteId={site.id} never={data.lastVisitAt == null} filtered={Object.keys(q.filters).length > 0} />}
             <OverviewChart
               data={data}
               notes={notes.list}
@@ -437,6 +439,36 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
             </div>
             <SkeletonChart height={CHART_H} className="px-[52px]" />
           </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Over a chart with nothing in it: what is missing and, for a site that never had a visit, the one next step. It sits
+ * over the empty axes (which keep the card's height) and lets clicks through to them.
+ */
+function QuietChart({ siteId, never, filtered }: { siteId: string; never: boolean; filtered: boolean }) {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-10 top-12 z-[2] flex items-center justify-center">
+      <div className="pointer-events-auto fd-reveal rounded-card bg-white/85 px-6 py-5 text-center backdrop-blur-sm">
+        <div className="text-sm font-medium text-ink">{filtered ? 'No visits match these filters' : never ? 'No visits yet' : 'No visits in this period'}</div>
+        <div className="mt-1 max-w-xs text-[13px] text-stone-500">
+          {filtered ? 'Remove a filter to see more.' : never ? 'The chart fills in once the tracker sends its first visit.' : 'Pick a longer period to see earlier visits.'}
+        </div>
+        {never && !filtered && (
+          <a
+            className="btn btn-sm mt-3"
+            href={`/site/${siteId}/settings#install`}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              navigate(`/site/${siteId}/settings#install`);
+            }}
+          >
+            Install the tracker
+          </a>
         )}
       </div>
     </div>
