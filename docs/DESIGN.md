@@ -120,7 +120,7 @@ Rules:
 | Motion | Use | What it does |
 |---|---|---|
 | Enter | `Reveal`, `Stagger`, `.fd-reveal`, `.fd-stagger` | A 6 px rise and fade, once, on first mount. `Stagger` spaces direct children 35 ms apart. Use it for a page's blocks and a list's first rows, never for rows that refresh. |
-| Count up | `NumberTicker countUp`, `StatTile` (on by default) | Counts from zero once, the first time the number scrolls into view (640 ms), then ticks between values (320 ms). `countUp={false}` on a tile that should not. |
+| Count up | `NumberTicker countUp`, `StatTile` (on by default) | Counts from zero once per page visit, the first time the number scrolls into view (520 ms, an exponential ease that is at 88 % after a third of it, so no in-between amount reads as real). A refetch, a period or filter change and a return to the tab tick between values (320 ms) instead. `countUp={false}` on a tile that should not. |
 | Slide | `Tabs`, `TabRow`, `Segmented`, `SegTrack` | The active chip or thumb slides to the new choice (240 ms). |
 | Scale in | `.pop-in` with `origin-top-left` or `origin-top-right`; `Modal` | Menus and popovers fade and scale from 96 % out of the corner they open from (180 ms). Dialogs spring in (320 ms). |
 | Draw in | `ChartReveal`, `.fd-draw`; `.fd-grow` on inline SVG bars | A chart wipes in from the left once (640 ms); bars grow from their base, 18 ms apart. A refresh does not replay it. |
@@ -233,7 +233,7 @@ All in `src/dashboard/components/ui/`, exported from `components/ui/index.ts`.
 {data ? <Chart data={data} /> : <SkeletonChart height={240} />}
 ```
 
-**NumberTicker** counts to each new value in 320 ms and holds the wider of the old and new widths. `countUp` counts from zero once when it first scrolls into view; without it the first paint shows the value. Reduced motion and a background tab skip both.
+**NumberTicker** counts to each new value in 320 ms and holds the wider of the old and new widths. `countUp` counts from zero once per page visit (a new path starts a visit; a changed query or 2.5 s after the page's first number ends its count-ups); without it the first paint shows the value. Reduced motion and a background tab skip both.
 
 ```tsx
 <NumberTicker value={overview.visitors} format={fmtNumber} className="text-stat" />

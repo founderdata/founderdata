@@ -198,7 +198,7 @@ export function MoneyCard({ data }: { data: HomeData }) {
               <BasisChip basis={data.totals.basis} />
             </Label>
             <div className="mt-2 text-[40px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[48px]">
-              <NumberTicker value={revenue[0]?.[1] ?? 0} format={fmtMain} />
+              <NumberTicker value={revenue[0]?.[1] ?? 0} format={fmtMain} countUp />
             </div>
             <OtherCurrencies list={revenue} />
             <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -224,7 +224,7 @@ export function MoneyCard({ data }: { data: HomeData }) {
               <Label info>MRR</Label>
               <div className="mt-2 flex items-end gap-4 sm:mt-3">
                 <div className="text-[30px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink">
-                  <NumberTicker value={mrrList[0]?.[1] ?? 0} format={fmtMrr} />
+                  <NumberTicker value={mrrList[0]?.[1] ?? 0} format={fmtMrr} countUp />
                 </div>
                 {mrrSpark.length > 1 && mrrSpark.some((v) => v) && (
                   <AreaSpark
