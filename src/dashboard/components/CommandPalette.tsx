@@ -363,7 +363,11 @@ export function CommandPalette() {
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center bg-stone-900/25 p-4 pt-[12vh] backdrop-blur-[6px] dark:bg-black/60"
       style={{ animation: 'fd-fade var(--dur-fast) var(--ease-out) both' }}
-      onMouseDown={() => setOpen(false)}
+      // preventDefault: the press must not blur to the page after the close has put focus back on the opener (Modal).
+      onMouseDown={(e) => {
+        e.preventDefault();
+        setOpen(false);
+      }}
     >
       <div
         ref={panel}

@@ -51,19 +51,38 @@ const GRANULARITIES = [
   { value: 'month', label: 'Monthly', short: 'Month' },
 ];
 
-export function Dropdown({ button, children, align = 'left', width = 'min-w-[200px]' }: { button: ReactNode; children: (close: () => void) => ReactNode; align?: 'left' | 'right'; width?: string }) {
+/**
+ * A trigger and the panel under it. By default the panel is a menu: `role="menu"`, and its rows are `role="menuitem"`
+ * (`menuitemradio` with `aria-checked` for a choice among rows). A panel that holds a form (the custom range) is not a
+ * menu, so it passes `popup="dialog"` and names itself with `label`; its rows are plain buttons.
+ */
+export function Dropdown({
+  button,
+  children,
+  align = 'left',
+  width = 'min-w-[200px]',
+  popup = 'menu',
+  label,
+}: {
+  button: ReactNode;
+  children: (close: () => void) => ReactNode;
+  align?: 'left' | 'right';
+  width?: string;
+  popup?: 'menu' | 'dialog';
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  // Arrow keys, Escape back to the trigger, a press outside closes (ui/menu.ts).
+  // Focus into the first or chosen row, arrow keys, Tab, Escape back to the trigger, a press outside (ui/menu.ts).
   const { close } = useMenu(open, setOpen, ref);
-  const trigger = isValidElement<Record<string, unknown>>(button) ? cloneElement(button, { 'aria-haspopup': 'menu', 'aria-expanded': open }) : button;
+  const trigger = isValidElement<Record<string, unknown>>(button) ? cloneElement(button, { 'aria-haspopup': popup, 'aria-expanded': open }) : button;
   return (
     <div className="relative flex self-stretch" ref={ref}>
       <div className="flex items-stretch" onClick={() => setOpen((o) => !o)}>
         {trigger}
       </div>
       {open && (
-        <div className={`menu pop-in absolute top-full z-40 mt-1.5 max-h-[70vh] overflow-y-auto ${width} ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
+        <div role={popup} aria-label={label} className={`menu pop-in absolute top-full z-40 mt-1.5 max-h-[70vh] overflow-y-auto ${width} ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
           {children(close)}
         </div>
       )}
@@ -82,8 +101,12 @@ export function itemCls(active: boolean) {
   return `menu-item ${active ? '!text-ink bg-ink/[0.06]' : ''}`;
 }
 
-export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="menu-label">{children}</div>;
-const MenuSep = () => <div className="menu-sep" />;
+export const MenuLabel = ({ children }: { children: ReactNode }) => (
+  <div className="menu-label" role="presentation">
+    {children}
+  </div>
+);
+const MenuSep = () => <div className="menu-sep" role="separator" />;
 
 /** The quick periods on the segmented control; the rest sit in its menu. */
 const QUICK = [
@@ -225,6 +248,7 @@ export function Toolbar({
     <div className="flex min-w-0 grow basis-0 self-stretch">
       <Dropdown
         width="min-w-[240px]"
+        label="Sites and apps"
         button={
           <button className="btn h-10 min-w-0 gap-2 pl-2 pr-3 sm:h-9" aria-label={`Site: ${site.name}. Switch site`}>
             <SiteIcon domain={site.domain} app={!!site.app_bundle_id} size={18} />
@@ -239,6 +263,8 @@ export function Toolbar({
             {sites.map((s) => (
               <button
                 key={s.id}
+                role="menuitemradio"
+                aria-checked={s.id === site.id}
                 className={itemCls(s.id === site.id)}
                 onClick={() => {
                   close();
@@ -251,10 +277,10 @@ export function Toolbar({
               </button>
             ))}
             <MenuSep />
-            <button className={itemCls(false)} onClick={() => navigate('/')}>
+            <button role="menuitem" className={itemCls(false)} onClick={() => navigate('/')}>
               All sites and apps
             </button>
-            <button className={itemCls(false)} onClick={() => navigate(`/site/${site.id}/settings`)}>
+            <button role="menuitem" className={itemCls(false)} onClick={() => navigate(`/site/${site.id}/settings`)}>
               Settings and install
             </button>
           </>
@@ -278,6 +304,8 @@ export function Toolbar({
         <Dropdown
           align="right"
           width="w-[240px]"
+          popup="dialog"
+          label="Period"
           button={
             <button aria-pressed={!quick} aria-label={quick ? 'More periods' : undefined} className="flex h-full items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink aria-pressed:text-ink">
               {quick ? 'More' : label}
@@ -291,6 +319,7 @@ export function Toolbar({
               {PERIODS.filter((p) => !QUICK.some((x) => x.value === p.value)).map((p) => (
                 <button
                   key={p.value}
+                  aria-current={q.period === p.value || undefined}
                   className={itemCls(q.period === p.value)}
                   onClick={() => {
                     close();
@@ -577,15 +606,16 @@ function SectionRow({ site, view }: { site: Site; view: View | null }) {
             <Dropdown
               align="right"
               width="w-[272px]"
+              label="More sections"
               button={
-                <button type="button" className="tab flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-stone-500 lg:min-h-[32px]" aria-haspopup="menu" aria-label="More sections" title={`${hidden.reduce((n, g) => n + g.views.length, 0)} more sections`}>
+                <button type="button" className="tab flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-stone-500 lg:min-h-[32px]" aria-label="More sections" title={`${hidden.reduce((n, g) => n + g.views.length, 0)} more sections`}>
                   More
                   <Chevron />
                 </button>
               }
             >
               {(close) => (
-                <div role="menu" aria-label="More sections">
+                <div>
                   {hidden.map((g) => (
                     <div key={g.id} role="group" aria-label={g.label}>
                       <MenuLabel>{g.label}</MenuLabel>

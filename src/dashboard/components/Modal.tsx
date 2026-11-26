@@ -92,7 +92,12 @@ export function Modal({
     <div
       className={`fixed inset-0 z-50 flex justify-center overflow-y-auto bg-stone-900/25 p-4 backdrop-blur-[6px] dark:bg-black/60 sm:p-10 ${center ? 'items-center' : 'items-start'}`}
       style={{ animation: 'fd-fade var(--dur-base) var(--ease-out) both' }}
-      onMouseDown={onClose}
+      // preventDefault keeps the press from moving focus to the page: it would land after the close and undo the
+      // focus return to the opener (the default action of a mousedown on a non-focusable area is to blur).
+      onMouseDown={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
     >
       <div
         ref={panel}

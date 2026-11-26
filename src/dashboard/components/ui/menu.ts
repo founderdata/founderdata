@@ -8,6 +8,9 @@ import { useEffect, useRef, type RefObject } from 'react';
  *   into the first or last item; Home and End jump to the ends. Inside a field (a date in the period menu) the arrows
  *   stay the field's.
  * - Escape closes it and puts focus back on the trigger, wherever focus was.
+ * - Opening moves focus into it: onto the chosen item (`aria-checked="true"` or `aria-current`), else the first.
+ * - Tab walks its items in page order. The menu closes when focus leaves it (Tab past the last item, Shift+Tab before
+ *   the trigger), so a form inside a menu (the custom range) stays reachable.
  * - A press outside closes it and leaves focus where the press put it.
  *
  * `close()` from the returned helpers also puts focus back on the trigger when focus was inside the menu, before the
@@ -40,11 +43,27 @@ export function useMenu(open: boolean, setOpen: (open: boolean) => void, root: R
       e.preventDefault();
       list[next].focus();
     };
+    const onOut = (e: FocusEvent) => {
+      const el = root.current;
+      const to = e.relatedTarget;
+      if (el && to instanceof Node && !el.contains(to)) set.current(false);
+    };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
+    root.current?.addEventListener('focusout', onOut);
+    // Focus goes in once the panel is drawn, unless something inside already took it (a field with autoFocus).
+    const el = root.current;
+    if (el) {
+      const active = document.activeElement;
+      if (!active || !el.contains(active) || active === menuTrigger(el)) {
+        const list = menuItems(el);
+        (list.find((x) => x.getAttribute('aria-checked') === 'true' || x.hasAttribute('aria-current')) ?? list[0])?.focus({ preventScroll: true });
+      }
+    }
     return () => {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
+      el?.removeEventListener('focusout', onOut);
     };
   }, [open, root]);
   return {

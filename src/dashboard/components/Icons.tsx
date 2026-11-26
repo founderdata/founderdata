@@ -34,6 +34,16 @@ function rememberMiss(host: string) {
   }
 }
 
+/** True when the last answer for `url` was a 404, from the page's resource timing (an <img> error event carries no status). */
+function answeredNotFound(url: string): boolean {
+  try {
+    const entries = performance.getEntriesByName(url) as PerformanceResourceTiming[];
+    return entries[entries.length - 1]?.responseStatus === 404;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A domain's icon, fetched by this Worker (GET /api/favicon/:domain, src/worker/favicon.ts), so the browser never
  * sends a tracked or referring domain to anyone else. A 404 shows the fallback: a monochrome glyph, never an emoji.
@@ -59,9 +69,9 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
     setLoaded(false);
   }
   const broken = fails === 1 || fails > 2 || failedHosts.has(host);
-  // An app-only site's placeholder domain (.invalid) and the reserved example domains (RFC 2606, the demo data) have no
+  // An app-only site's placeholder domain (.invalid) and the reserved names (RFC 2606: .example, .test, .invalid, .localhost and example.com, .net, .org; the demo data) have no
   // icon to fetch, so they ask nothing and leave no 404 in the console.
-  if (!host || broken || host.endsWith('.invalid') || /(^|\.)example\.(com|net|org)$/.test(host)) {
+  if (!host || broken || /(^|\.)(invalid|test|example|localhost)$|(^|\.)example\.(com|net|org)$/.test(host)) {
     return (
       <span className="inline-flex shrink-0 items-center justify-center rounded-[3px] text-stone-400" style={{ width: size, height: size }}>
         {fallback ?? <LinkIcon size={Math.round(size * 0.85)} />}
@@ -83,9 +93,17 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
         if (el.naturalWidth > 0) setLoaded(true);
       }}
       onLoad={() => setLoaded(true)}
-      onError={() => {
-        if (fails >= 2) rememberMiss(host);
-        setFails((f) => f + 1);
+      onError={(e) => {
+        // A 404 is the Worker's "this domain has no icon": final, so it is remembered at once and never asked twice (each
+        // failed request is a red line in the console). Any other failure (the 503 of a timed-out fetch, a dropped
+        // connection) gets the one retry below.
+        const src = e.currentTarget.currentSrc;
+        setTimeout(() => {
+          if (answeredNotFound(src) || fails >= 2) {
+            rememberMiss(host);
+            setFails(3);
+          } else setFails((f) => f + 1);
+        }, 0);
       }}
     />
   );

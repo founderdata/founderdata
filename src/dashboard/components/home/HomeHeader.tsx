@@ -41,6 +41,7 @@ export function PeriodControl({
       <Dropdown
         align="right"
         width="w-[200px]"
+        label="Period"
         button={
           <button aria-pressed={!quick} className="flex h-full items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink aria-pressed:text-ink">
             {quick ? 'More' : label.replace('Last ', '')}
@@ -54,6 +55,8 @@ export function PeriodControl({
             {PERIODS.filter((p) => !QUICK.includes(p.value)).map((p) => (
               <button
                 key={p.value}
+                role="menuitemradio"
+                aria-checked={period === p.value}
                 className={itemCls(period === p.value)}
                 onClick={() => {
                   close();

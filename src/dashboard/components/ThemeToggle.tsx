@@ -60,7 +60,6 @@ export function ThemeToggle({ align = 'right', small = false }: { align?: 'left'
               key={value}
               role="menuitemradio"
               aria-checked={pref === value}
-              autoFocus={pref === value}
               className="menu-item"
               onClick={() => {
                 setPref(value);
