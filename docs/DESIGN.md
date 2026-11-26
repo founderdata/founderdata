@@ -177,7 +177,11 @@ Every block that loads data has these three states, and each has one look across
   Console to see queries". Never a bare 0 standing in for "not measured"; show a `–` in `text-stone-300` with a title.
 - **Holding the height.** Loading and a failed load keep the loaded block's height (a breakdown card holds ten rows
   and its footer, the Overview card 627 px from lg), so an answer or a Try again that works moves nothing below it. An
-  empty answer is the one state that may be shorter.
+  empty answer is the one state that may be shorter. When the request says how big the answer will be (a row limit, a
+  number of sites), size the skeleton from that, not from a fixed guess.
+- **A part that fails alone.** A part of a page whose answer has the wrong shape shows `ErrorState` with Try again
+  where that part goes, and the rest of the page stays. Wrap each independent part (a widget, a tab, a grid of cards)
+  in its own error boundary that resets when a fresh answer arrives, so one bad answer never takes the page down.
 - **A whole section that failed** shows one card with `ErrorState` ("The numbers did not load", the server's message,
   Try again) where the section's content goes, not one error per card. A tile whose own request failed shows the muted
   dash with "This number did not load" in its title, never a skeleton that waits forever.
