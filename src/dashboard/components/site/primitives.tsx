@@ -163,7 +163,7 @@ export function StackedCells({ head, cells, stack, tablet = false }: { head: Rea
   const shown = stack.filter((i) => i < cells.length && cells[i] !== false);
   if (!shown.length) return null;
   return (
-    <div className={`mt-0.5 flex-wrap gap-x-3 gap-y-0.5 whitespace-normal text-xs font-normal text-stone-500 ${tablet ? 'hidden sm:max-lg:flex' : 'flex sm:hidden'}`}>
+    <div className={`mt-0.5 grid-cols-2 gap-x-3 gap-y-0.5 whitespace-normal text-xs font-normal text-stone-500 ${tablet ? 'hidden sm:max-lg:grid' : 'grid sm:hidden'}`}>
       {shown.map((i) => {
         const c = cells[i];
         const empty = c === null || c === undefined || c === '';

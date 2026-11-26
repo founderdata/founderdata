@@ -197,7 +197,8 @@ export function Home() {
                     growth={growth.data && growth.data.period === data.period ? growth.data : null}
                     period={data.period}
                     minBase={data.minBase}
-                    error={growth.error}
+                    // An answer for another period that nothing is loading anymore is an error with a retry, not a skeleton.
+                    error={growth.error ?? (growth.data && growth.data.period !== data.period && !growth.loading ? 'The answer did not match this period.' : undefined)}
                     onRetry={() => setReload((n) => n + 1)}
                   />
                 </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Segmented } from '../components/ui/Segmented';
 
 /**
  * Gross or after Apple's cut, for the Apple Search Ads card and the Subscriptions tab (src/worker/commission.ts).
@@ -45,13 +46,14 @@ export function netBasis(n: NetInfo | null | undefined): string {
 
 export function MoneySwitch({ view, onChange }: { view: MoneyView; onChange: (v: MoneyView) => void }) {
   return (
-    <div className="tabs" role="group" aria-label="Amounts">
-      <button className={`tab ${view === 'gross' ? 'tab-active' : ''}`} onClick={() => onChange('gross')} title="What customers paid, tax included">
-        Gross
-      </button>
-      <button className={`tab ${view === 'net' ? 'tab-active' : ''}`} onClick={() => onChange('net')} title="App Store amounts after Apple's commission">
-        After Apple's cut
-      </button>
-    </div>
+    <Segmented
+      label="Amounts"
+      value={view}
+      onChange={onChange}
+      options={[
+        { value: 'gross', label: 'Gross', title: 'What customers paid, tax included' },
+        { value: 'net', label: "After Apple's cut", title: "App Store amounts after Apple's commission" },
+      ]}
+    />
   );
 }

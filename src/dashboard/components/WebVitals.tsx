@@ -183,7 +183,7 @@ export function WebVitalsCard({ path }: { path?: string }) {
             />
           )}
           {rows.length > 0 && (
-            <Table head={[split === 'devices' ? 'Device' : 'Page', 'Loads', ...METRICS.slice(0, 3).map((m) => m.label)]}>
+            <Table head={[split === 'devices' ? 'Device' : 'Page', 'Loads', ...METRICS.slice(0, 3).map((m) => m.label)]} stack={[4]}>
               {rows.map((r) => (
                 <Row
                   key={r.label}
