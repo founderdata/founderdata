@@ -120,6 +120,13 @@ function setPeriod(period: string) {
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
+/** What to try when nothing matches: only kinds of row the palette has here (Home lists no sections or settings). */
+export function emptyHint(items: Pick<Item, 'id'>[]): string {
+  const has = (prefix: string) => items.some((i) => i.id.startsWith(prefix));
+  const tries = ['a site name', has('sec-') && 'a section such as SEO', has('set-') && 'a setting such as API keys', has('p-') && 'a period such as 7 days'].filter(Boolean) as string[];
+  return `Try ${tries.length > 1 ? `${tries.slice(0, -1).join(', ')} or ${tries[tries.length - 1]}` : tries[0]}.`;
+}
+
 /**
  * ⌘K (Ctrl K elsewhere), or the toolbar's Search button: jump to a site, one of its sections, a period, another page
  * or a theme by typing a few letters. Arrow keys move, Enter runs, Escape closes.
@@ -129,6 +136,10 @@ export function CommandPalette() {
   const [text, setText] = useState('');
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // What had focus before the palette opened (the Search button, or whatever the shortcut was pressed on). Focus goes
+  // back there however the palette closes, as it does for a dialog (Modal).
+  const opener = useRef<HTMLElement | null>(null);
   const { data: sites } = useApi<Site[]>(open ? '/api/sites' : null);
   // Pages and campaigns of the site in view, one small breakdown request each while the palette is open (Pro: the
   // page detail and the campaign views live in Pro sections). Period only: a filter on the page would hide rows.
@@ -143,6 +154,10 @@ export function CommandPalette() {
     // Opening starts empty, in the same render as the input: a reset in a later effect would wipe what was typed
     // in between. The shell passes the keys typed while this code was still loading (App.tsx, PaletteHost).
     const start = (typed = '') => {
+      if (!openRef.current) {
+        const a = document.activeElement;
+        opener.current = a instanceof HTMLElement && a !== document.body ? a : null;
+      }
       setText(typed);
       setAt(0);
       setOpen(true);
@@ -162,6 +177,57 @@ export function CommandPalette() {
       window.removeEventListener('fd:palette', show);
     };
   }, []);
+
+  // Back to the opener when the palette closes, unless the row that ran opened another page: a new page owns focus.
+  const wasOpen = useRef(false);
+  const startedAt = useRef('');
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      startedAt.current = window.location.pathname;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    const back = opener.current;
+    opener.current = null;
+    if (back && document.contains(back) && window.location.pathname === startedAt.current) back.focus({ preventScroll: true });
+  }, [open]);
+
+  // While it is open the palette owns the keyboard: Escape closes it wherever focus is, and Tab cycles between its
+  // input and its Close button (aria-modal says the page behind is out of reach). Capture phase, so a dialog under it
+  // does not also answer the same Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const box = panel.current;
+      if (!box) return;
+      const items = Array.from(box.querySelectorAll<HTMLElement>('input, button:not([tabindex="-1"])')).filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const at = document.activeElement as HTMLElement | null;
+      if (!at || !box.contains(at)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && at === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && at === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [open]);
 
   // Pages and campaigns count only once something is typed, so the opening list stays short.
   const searching = text.trim().length >= 2;
@@ -300,6 +366,7 @@ export function CommandPalette() {
       onMouseDown={() => setOpen(false)}
     >
       <div
+        ref={panel}
         className="pop w-full max-w-[600px] overflow-hidden !rounded-card shadow-overlay"
         style={{ animation: 'fd-dialog-in var(--dur-slow) var(--ease-spring) both' }}
         onMouseDown={(e) => e.stopPropagation()}
@@ -332,7 +399,6 @@ export function CommandPalette() {
               else if (e.key === 'Home') (e.preventDefault(), setAt(0));
               else if (e.key === 'End') (e.preventDefault(), setAt(shown.length - 1));
               else if (e.key === 'Enter') run(shown[pick]);
-              else if (e.key === 'Escape') setOpen(false);
             }}
           />
           {/* Closes the palette; a phone has no Escape key, so there it reads "Close". */}
@@ -341,11 +407,11 @@ export function CommandPalette() {
             <span className="sm:hidden">Close</span>
           </button>
         </div>
-        <div ref={list} id="fd-palette-list" role="listbox" aria-label="Results" className="relative max-h-[min(52vh,440px)] overflow-y-auto overscroll-contain p-1.5">
+        <div ref={list} id="fd-palette-list" role="listbox" aria-label="Results" tabIndex={-1} className="relative max-h-[min(52vh,440px)] overflow-y-auto overscroll-contain p-1.5">
           {shown.length === 0 && (
             <div className="px-3 py-10 text-center">
               <div className="text-sm text-ink">Nothing matches "{text}"</div>
-              <div className="mt-1 text-xs text-stone-400">Try a site name, a section such as SEO, a setting such as API keys, or a period such as 7 days.</div>
+              <div className="mt-1 text-xs text-stone-400">{emptyHint(items)}</div>
             </div>
           )}
           {shown.map((i, n) => {
