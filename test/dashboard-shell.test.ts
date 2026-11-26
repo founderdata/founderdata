@@ -168,3 +168,39 @@ describe('round 2 shell', () => {
     expect(nav).toContain('t?.ready?.catch(ignore)');
   });
 });
+
+// Design round 2, core lane: keyboard and error states.
+describe('design round 2 fixes', () => {
+  const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+  it('the palette hint names only the kinds of row it has (Home lists no settings)', async () => {
+    const { emptyHint } = await import('../src/dashboard/components/CommandPalette');
+    expect(emptyHint([{ id: 'site-a' }, { id: 'p-7d' }, { id: 'go-home' }])).toBe('Try a site name or a period such as 7 days.');
+    expect(emptyHint([{ id: 'sec-seo' }, { id: 'set-payments' }, { id: 'p-7d' }])).toBe('Try a site name, a section such as SEO, a setting such as API keys or a period such as 7 days.');
+    expect(emptyHint([])).toBe('Try a site name.');
+  });
+
+  it('a link with a malformed token reaches its error card, not the loading skeleton', () => {
+    const app = read('src/dashboard/App.tsx');
+    // Anything after /share/ and /join/ goes to the page; the page decides the token is not one.
+    expect(app).toContain('/^\\/share\\/(.*?)\\/*$/');
+    expect(app).toContain('/^\\/join\\/(.*?)\\/*$/');
+    expect(read('src/dashboard/pages/Join.tsx')).toContain('const TOKEN = /^[0-9a-f]{64}$/');
+    expect(read('src/dashboard/pages/SharePage.tsx')).toContain('const malformed = !/^[\\w-]+$/.test(token)');
+  });
+
+  it('every Dropdown panel is a menu or a dialog, and its rows carry the matching roles', () => {
+    const toolbar = read('src/dashboard/components/Toolbar.tsx');
+    expect(toolbar).toContain('role={popup}');
+    expect(toolbar).toContain("'aria-haspopup': popup");
+    expect(toolbar).toContain('role="menuitemradio"');
+    // The period popup holds a form, so it is a dialog and does not claim to be a menu.
+    expect(toolbar).toContain('popup="dialog"');
+    expect(read('src/dashboard/components/ui/menu.ts')).toContain("addEventListener('focusout'");
+  });
+
+  it('a dialog or the palette closed by a press on the backdrop keeps the press from taking focus', () => {
+    expect(read('src/dashboard/components/Modal.tsx')).toMatch(/onMouseDown=\{\(e\) => \{\s*e\.preventDefault\(\);\s*onClose\(\);/);
+    expect(read('src/dashboard/components/CommandPalette.tsx')).toMatch(/onMouseDown=\{\(e\) => \{\s*e\.preventDefault\(\);\s*setOpen\(false\);/);
+  });
+});
