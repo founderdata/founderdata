@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PageBar } from '../components/home/PageBar';
 import { ACCOUNT_PAGE } from '../lib/layout';
 import { CardHeader, EmptyIcons, ErrorState, Note, Reveal, Segmented, SetupRow, Skeleton, Spinner } from '../components/ui';
@@ -8,6 +8,7 @@ import { api, type AlertChannel, type AlertKind, type ChannelKind, type Site } f
 import { ProSlot } from '../components/ProSlot';
 import { confirmDialog } from '../components/ui/Confirm';
 import { Badge } from '../components/ui/Badge';
+import { toast } from '../components/ui/Toast';
 
 /**
  * Alert channels for the whole deployment (src/worker/alerts.ts, docs/GUIDE.md "Alerts and weekly report"): where
@@ -255,6 +256,12 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const ids = { target: useId(), secret: useId(), error: useId() };
+  const targetBox = useRef<HTMLInputElement>(null);
+  const secretBox = useRef<HTMLInputElement>(null);
+  // The field a server message is about (src/worker/alerts.ts, readChannel): the bot token, a limit (none), else the
+  // address. The message sits beside the button, so the field says so with aria-invalid and holds focus.
+  const errorField: 'secret' | 'target' | null = !error ? null : /bot token/i.test(error) ? 'secret' : /at most|pick /i.test(error) ? null : 'target';
 
   async function add() {
     setError('');
@@ -265,8 +272,12 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
       setTarget('');
       setSecret('');
       setName('');
+      toast(`Added the ${KIND_LABELS[kind]} channel`, 'ok');
     } catch (e) {
-      setError((e as Error).message);
+      const message = (e as Error).message;
+      setError(message);
+      // Focus after the field has its aria-invalid: the same words twice still land here again.
+      setTimeout(() => (/bot token/i.test(message) ? secretBox : /at most|pick /i.test(message) ? null : targetBox)?.current?.focus(), 0);
     } finally {
       setSaving(false);
     }
@@ -320,13 +331,17 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {kind === 'telegram' && (
               <div>
-                <label className="label">Bot token</label>
-                <input className="input font-mono" type="password" placeholder="123456789:AAE..." value={secret} onChange={(e) => setSecret(e.target.value)} />
+                <label className="label" htmlFor={ids.secret}>Bot token</label>
+                <input id={ids.secret} ref={secretBox} className="input font-mono" type="password" placeholder="123456789:AAE..." value={secret} onChange={(e) => setSecret(e.target.value)} aria-invalid={errorField === 'secret' || undefined} aria-describedby={errorField === 'secret' ? ids.error : undefined} />
               </div>
             )}
             <div className={kind === 'telegram' ? '' : 'sm:col-span-2'}>
-              <label className="label">{kind === 'telegram' ? 'Chat id' : kind === 'email' ? 'Send to' : 'Webhook URL'}</label>
+              <label className="label" htmlFor={ids.target}>{kind === 'telegram' ? 'Chat id' : kind === 'email' ? 'Send to' : 'Webhook URL'}</label>
               <input
+                id={ids.target}
+                ref={targetBox}
+                aria-invalid={errorField === 'target' || undefined}
+                aria-describedby={errorField === 'target' ? ids.error : undefined}
                 className="input font-mono"
                 type={kind === 'email' ? 'email' : kind === 'telegram' ? 'text' : 'password'}
                 placeholder={
@@ -351,7 +366,11 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
                 'Add channel'
               )}
             </button>
-            {error && <span className="min-w-0 basis-56 grow text-sm text-red-600">{error}</span>}
+            {error && (
+              <span id={ids.error} role="alert" className="min-w-0 basis-56 grow text-sm text-red-600">
+                {error}
+              </span>
+            )}
           </div>
           <Note className="mt-4" more={<p>A new channel gets new payments, refunds, failed payments, cancellations, worth a look, payments stopped arriving, refused webhooks, the write cap and the weekly report for every site. Daily numbers stays off until you tick it. Change that once it is added.</p>}>
             A new channel gets every alert for every site except daily numbers.
@@ -378,8 +397,23 @@ export function Notifications() {
 
   const replace = (c: AlertChannel) => setData((d) => d && { ...d, channels: d.channels.map((x) => (x.id === c.id ? c : x)) });
   async function remove(id: string) {
-    await api(`/api/alerts/channels/${id}`, { method: 'DELETE' }).catch((e) => setError(e.message));
+    const gone = data?.channels.find((x) => x.id === id);
+    try {
+      await api(`/api/alerts/channels/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      // The channel is still there: the row stays and the page says why.
+      setError((e as Error).message);
+      return;
+    }
+    setError('');
     setData((d) => d && { ...d, channels: d.channels.filter((x) => x.id !== id) });
+    toast(gone ? `Removed the ${KIND_LABELS[gone.kind]} channel "${gone.name}"` : 'Removed the channel', 'ok');
+    // The Remove button went with its row, so focus would fall to the page top: put it on the page title.
+    setTimeout(() => {
+      const h = document.querySelector<HTMLElement>('main h1');
+      h?.setAttribute('tabindex', '-1');
+      h?.focus({ preventScroll: true });
+    }, 0);
   }
 
   const [adding, setAdding] = useState(false);
