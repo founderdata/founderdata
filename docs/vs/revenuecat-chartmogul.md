@@ -5,7 +5,7 @@ movement, trial conversion, realized LTV, a cohort explorer, a prediction explor
 campaign and keyword, plus a free iPhone app with a push per transaction. ChartMogul is the SaaS metrics tool, with
 net revenue retention, churn, segments, a 90-day ARR projection and the best import path for history.
 
-FounderData reads the same events and shows subscriptions beside the visits, sources and ads that brought each buyer.
+FounderData Pro reads the same events and shows subscriptions beside the visits, sources and ads that brought each buyer.
 It does not replace the SDK or billing logic of RevenueCat, and it covers less than ChartMogul's analysis.
 
 Checked in November 2026. Prices were read on 3 November and features on 6 November, from the vendors' own pages. They may
@@ -13,19 +13,20 @@ have changed.
 
 ## Side by side
 
-| | RevenueCat | ChartMogul | FounderData |
+| | RevenueCat | ChartMogul | FounderData Pro |
 | --- | --- | --- | --- |
 | What it is | SDK, entitlements and charts for in-app subscriptions | Subscription analytics for Stripe and other billing sources | Analytics with attribution. Reads Stripe, App Store, RevenueCat and more |
-| Price | Free up to $2,500 of monthly tracked revenue, then 1% of tracked revenue. Charts included | Free up to $120,000 ARR. Starter $69 to $849 a month, $57 to $707 billed yearly. Pro $119 to $1,439. Priced by ARR | Core is free under MIT. Subscription metrics, cohorts and the iPhone app are in FounderData Pro, €99.99 or $99.99 once |
-| MRR and movement | Yes | Yes | In Pro: new, churned, trials, trial to paid, LTV, refunds and failed payments |
+| Price | Free up to $2,500 of monthly tracked revenue, then 1% of tracked revenue. Charts included | Free up to $120,000 ARR. Starter $69 to $849 a month, $57 to $707 billed yearly. Pro $119 to $1,439. Priced by ARR | €99.99 or $99.99 once, on your own Cloudflare account |
+| Setup | Sign up, then add the SDK to your app | Sign up and connect a billing source | Your coding agent sets it up from one prompt ([AGENT-SETUP.md](../AGENT-SETUP.md)). It deploys to your Cloudflare account, adds your sites, installs the tracker and connects your payment provider. You log in to Cloudflare once, sign in where a provider asks, and paste each secret into a page on your own machine that the agent never sees |
+| MRR and movement | Yes | Yes | New, churned, trials, trial to paid, LTV, refunds and failed payments. A dashboard widget adds up this month across your sites in one currency against a monthly target, as revenue or as profit after Apple's share and each provider's fee |
 | Split by source | Apple Search Ads campaign, ad group, keyword, country, offering | Segments by plan or MRR band | Channel, referrer, campaign, product and provider. Web and App Store in one table. Apple Search Ads spend and ROAS per campaign and keyword |
-| Cohorts | Cohort Explorer, windows from 7 days to unbounded | Logo retention by cohort | In Pro, a monthly grid by signup month, customers or revenue kept, split by plan, provider, channel or referrer, with a click through to the subscriptions |
+| Cohorts | Cohort Explorer, windows from 7 days to unbounded | Logo retention by cohort | A monthly grid by signup month, customers or revenue kept, split by plan, provider, channel or referrer, with a click through to the subscriptions |
 | Prediction | Predicted LTV per cohort after 7 to 14 days | A 90-day ARR projection | None |
-| Retention metrics | Charts | Net revenue retention, CAC payback | In Pro, churn and cohort retention. No net revenue retention |
-| Alerts | One Slack message per event | Slack real-time or a digest at 09:00 UTC | Slack, Discord, Telegram, webhook or email for each payment, refund, failed renewal and cancellation. Pro adds the MRR lost and an optional daily message with MRR and change, new and churned subscriptions and the last Stripe check |
-| Phone | Free official iPhone app with a push per transaction | Not found in our research | In Pro, an iPhone app you build with your own Apple team, with widgets and a push per payment |
+| Retention metrics | Charts | Net revenue retention, CAC payback | Churn and cohort retention. No net revenue retention |
+| Alerts | One Slack message per event | Slack real-time or a digest at 09:00 UTC | Slack, Discord, Telegram, webhook or email for each payment, refund, failed renewal and cancellation. With the MRR lost, and an optional daily message with MRR and change, new and churned subscriptions and the last Stripe check |
+| Phone | Free official iPhone app with a push per transaction | Not found in our research | An iPhone app you build with your own Apple team, with widgets and a push per payment |
 | API and export | Charts API at 25 requests a minute, daily exports to S3, GCS, Azure or R2, CSV per chart | Import API, CSV | Read API, CSV export of every panel and subscription |
-| Agents | Hosted MCP with OAuth that reads and writes products and offerings | Experimental MCP with OAuth | MCP with a pasted key, 9 tools in core and 39 in Pro. Read mostly, with notes and the Pro research log as the writes |
+| Agents | Hosted MCP with OAuth that reads and writes products and offerings | Experimental MCP with OAuth | MCP with a pasted key and 40 tools. Read mostly, with notes, the research log and custom dashboards as the writes |
 
 ## What FounderData does not do
 

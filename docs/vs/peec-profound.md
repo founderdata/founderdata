@@ -15,9 +15,10 @@ may have changed. FounderData's token and search prices come from providers' pag
 
 ## Side by side
 
-| | Peec | Profound | FounderData |
+| | Peec | Profound | FounderData Pro |
 | --- | --- | --- | --- |
-| Price | From $95 a month for 50 prompts on 3 models, daily, which is 4,500 answers a month | Free 7-day trial with 50 prompts on 3 engines, then Enterprise only | Core is free under MIT. AI visibility is in FounderData Pro, €99.99 or $99.99 once. Then about $45 a month in API bills for 50 prompts a day on the three cheapest engines, with a default cap of $20 a site you raise first |
+| Price | From $95 a month for 50 prompts on 3 models, daily, which is 4,500 answers a month | Free 7-day trial with 50 prompts on 3 engines, then Enterprise only | €99.99 or $99.99 once. Then about $45 a month in API bills for 50 prompts a day on the three cheapest engines, with a default cap of $20 a site you raise first |
+| Setup | Sign up | Sign up for the trial | Your coding agent sets it up from one prompt ([AGENT-SETUP.md](../AGENT-SETUP.md)). It deploys to your Cloudflare account, adds your sites, installs the tracker and connects your payment provider. You log in to Cloudflare once, sign in where a provider asks, and paste each secret into a page on your own machine that the agent never sees |
 | Engines | ChatGPT, AI Mode, AI Overviews, Copilot, Gemini and Naver. Claude, Grok and others on Enterprise through the API | ChatGPT, Perplexity, Claude, Gemini, Copilot, DeepSeek, AI Overviews, AI Mode and more | OpenAI, Anthropic and Gemini on your keys, plus Google AI Overviews and Perplexity through DataForSEO. Perplexity also runs on its own key, a path that has only run against mocks. The DataForSEO path is the main one. No Copilot, AI Mode, Grok or DeepSeek |
 | How answers are collected | Browser automation as a logged-out user | Not disclosed | Each engine's API with web search on. Not a replay of the consumer app |
 | Metrics | Visibility, position, sentiment, cited domains and sources, competitors, recommendations | Visibility score, citations, sentiment, fact check, prompt volumes, shopping | Mention rate per engine and prompt, cited domains and URLs, whether your pages are cited, share of voice against competitors, position, positive, neutral and negative counts per engine, this week against last |
@@ -26,7 +27,7 @@ may have changed. FounderData's token and search prices come from providers' pag
 | History | Not checked | Not checked | Answers are kept 200 days |
 | Bots | Not a Peec feature in our research | Agent Analytics. Verifies bots against published IP ranges, per a search summary we could not open | Your server forwards hits from GPTBot, ClaudeBot, PerplexityBot and other AI crawlers. Counts per bot, page and status |
 | Revenue | No | No | Visits that arrive from an AI assistant carry customers and revenue, like any source |
-| Agents | Not found in our research | Not found in our research | In Pro, MCP `get_ai_answers` with views for visibility and sentiment. Agents can add prompts with a key that has the `spend:ai` scope |
+| Agents | Not found in our research | Not found in our research | MCP `get_ai_answers` with views for visibility and sentiment. Agents can add prompts with a key that has the `spend:ai` scope |
 
 ## What FounderData does not do
 
@@ -44,15 +45,15 @@ may have changed. FounderData's token and search prices come from providers' pag
 - **Costs are not flat.** Turning on all three cheap engines passes the default $20 cap. The cap is soft, and prices
   change. AI Overview and DataForSEO Perplexity checks stop when either the AI cap or the DataForSEO cap is full, so a
   busy month of AI checks can pause rank tracking unless you raise the DataForSEO cap too.
-- **A large MCP tool set,** with a pasted key.
+- **A large MCP tool set,** 40 tools behind a pasted key.
 
 ## Moving over
 
 There is no import from Peec or Profound. Their history stays with them. Start the runs, and run both for 14 days on your
 own prompts before you cancel.
 
-1. Add your prompts, brands and competitors in the AI visibility tab, with your own engine keys as Worker secrets. See
-   [Set it up](../AI-VISIBILITY.md#set-it-up).
+1. Add your prompts, brands and competitors in the AI visibility tab. Your agent stores your engine keys as Worker
+   secrets through a paste page it never reads. See [Set it up](../AI-VISIBILITY.md#set-it-up).
 2. Turn on Google AI Overviews and Perplexity with your DataForSEO login. Settings, Setup checklist has a Test button for
    the login. See
    [Google AI Overviews](../AI-VISIBILITY.md#google-ai-overviews) and [Perplexity](../AI-VISIBILITY.md#perplexity).

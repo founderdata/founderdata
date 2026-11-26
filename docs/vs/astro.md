@@ -12,10 +12,11 @@ prices were read on 3 November. They may have changed.
 
 ## Side by side
 
-| | Astro | FounderData |
+| | Astro | FounderData Pro |
 | --- | --- | --- |
 | Where it runs | A Mac app, macOS 14 or later. Ranks update only while the app runs | Your Cloudflare account. Hosted ranks run on the cron. The free collector script runs on a machine you pick |
-| Price | $9 a month billed yearly at $108, one Mac, 14-day refund instead of a trial | Core is free under MIT. The ASO tab is in FounderData Pro, €99.99 or $99.99 once. Hosted ranks cost DataForSEO's price, an estimated $26 to $52 a month for 720 keyword and country pairs checked daily. Those prices are unverified |
+| Setup | Install the Mac app | Your coding agent sets it up from one prompt ([AGENT-SETUP.md](../AGENT-SETUP.md)). It deploys to your Cloudflare account, adds your sites, installs the tracker and connects your payment provider. You log in to Cloudflare once, sign in where a provider asks, and paste each secret into a page on your own machine that the agent never sees |
+| Price | $9 a month billed yearly at $108, one Mac, 14-day refund instead of a trial | €99.99 or $99.99 once. Hosted ranks cost DataForSEO's price, an estimated $26 to $52 a month for 720 keyword and country pairs checked daily. Those prices are unverified |
 | Keywords and countries | No cap on keywords or apps. 91 of 175 storefronts | 200 keywords, 10 countries and 5 competitors per app, 1,000 keyword and country pairs in all. 50 of the 52 App Store countries FounderData tracks work with hosted ranks |
 | Rank history | In the Mac app's database | 90 days shown in the tab. Older snapshots stay in the database |
 | Popularity | Apple Search Ads popularity | Apple Ads Platform API search popularity, by week |
@@ -25,8 +26,8 @@ prices were read on 3 November. They may have changed.
 | Ratings and reviews | Ratings tracking | Ratings per country, new reviews, and an alert for a new review of 3 stars or fewer. These need the collector script, not hosted ranks |
 | Platforms | iOS, iPadOS, Mac, tvOS and watchOS rankings. No Google Play | iPhone App Store search only. No Google Play |
 | Translation | Keyword translation through DeepL | None |
-| Revenue next to ranks | No | App Store sales, subscriptions, Apple Search Ads spend and ROAS and the funnel of the same app, all in Pro |
-| Agents | Local MCP server, 12 tools, beta. No API or CLI | In Pro, MCP with 39 tools, an `aso:write` key for push scripts, an MCP prompt that audits ASO |
+| Revenue next to ranks | No | App Store sales, subscriptions, Apple Search Ads spend and ROAS and the funnel of the same app |
+| Agents | Local MCP server, 12 tools, beta. No API or CLI | MCP with 40 tools, an `aso:write` key for push scripts, an MCP prompt that audits ASO |
 | Sharing | One license, one Mac, no web view | The dashboard, a share link, a read API |
 
 Appfigures is the other tool people use here. It has a free plan for 5 apps, Monitor with 100 keywords at $44.99 a month or
@@ -47,8 +48,8 @@ the `Keyword` and `Country` columns of any CSV with a header.
 - **No translation, no Mac, tvOS or watchOS rankings, no Google Play.**
 - **Prices are estimates.** No DataForSEO invoice backs the $26 to $52 yet. Run it beside Astro for one billing month and
   judge the invoice.
-- **Setup is a terminal job.** See the [README](../../README.md#install). The setup checklist in Settings tests the
-  DataForSEO login and lists any country DataForSEO refuses.
+- **DataForSEO needs you.** Your agent sets FounderData up from one prompt, but you sign in to DataForSEO and paste its
+  login yourself. The setup checklist in Settings tests the login and lists any country DataForSEO refuses.
 
 ## Moving over
 

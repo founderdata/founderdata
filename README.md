@@ -573,7 +573,7 @@ The code is laid out like this:
 
 - [Guide](docs/GUIDE.md): everything the dashboard tracks, cookies and consent, each payment provider, how revenue is
   counted, accuracy notes. Sections marked (Pro) need FounderData Pro.
-- [FounderData vs other tools](docs/vs/README.md): side-by-side pages for DataFast, Plausible, PostHog, OpenSEO, Astro, RevenueCat and ChartMogul, Peec and Profound, with what FounderData does not do and how to move over.
+- [FounderData vs other tools](docs/vs/README.md): side-by-side pages for Google Analytics, DataFast, Plausible, PostHog, OpenSEO, Astro, RevenueCat and ChartMogul, Peec and Profound, with what FounderData does not do and how to move over.
 - [Import web history](docs/IMPORT.md): bring in a Plausible CSV export, or read a DataFast site through its API with your key. Past traffic shows in the chart and the top panels, and a source filter answers from it. Other tools that export Plausible's CSV files may work; only Plausible's is tested.
 - [App API](docs/APP-API.md): the contract between the server and the iOS SDK.
 - [App events](docs/APP-EVENTS.md): a naming convention for onboarding, paywall and purchase events.
