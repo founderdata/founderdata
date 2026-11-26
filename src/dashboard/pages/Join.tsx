@@ -5,17 +5,20 @@ import { AuthNotice, AuthShell, AuthSubmit, BrokenLinkGlyph, FormError, Password
 import { Skeleton } from '../components/ui/Skeleton';
 
 const MIN = 12;
+/** An invite token is 64 hex characters (pro/worker/team.ts); a link cut short or mistyped is not one. */
+const TOKEN = /^[0-9a-f]{64}$/;
 
 /** The page an invite link opens: the person sets their own password and is signed in. */
 export function Join({ token, onDone }: { token: string; onDone: () => void }) {
   const [invite, setInvite] = useState<{ name: string; role: string } | null>(null);
-  const [gone, setGone] = useState('');
+  const [gone, setGone] = useState(() => (TOKEN.test(token) ? '' : 'This link is cut short or mistyped.'));
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [tries, setTries] = useState(0);
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
 
   useEffect(() => {
+    if (!TOKEN.test(token)) return;
     api<{ name: string; role: string }>(`/api/auth/invite/${token}`).then(setInvite, (e) => setGone(e instanceof Error && e.message ? e.message : 'This invite was not found.'));
   }, [token]);
 

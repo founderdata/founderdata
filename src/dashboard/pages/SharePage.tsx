@@ -226,8 +226,10 @@ function ShareOverview({ data, money, error, retry }: { data: ShareOverviewData 
 /** /share/:token: a read-only dashboard for anyone with the link (src/worker/share.ts). No login. */
 export function SharePage({ token }: { token: string }) {
   const [info, setInfo] = useState<ShareInfo | null>(null);
-  useTitle(info?.site.name);
-  const [missing, setMissing] = useState(false);
+  // A token is letters, digits, dashes and underscores; an empty or cut-off one is "missing" without a request.
+  const malformed = !/^[\w-]+$/.test(token);
+  const [missing, setMissing] = useState(malformed);
+  useTitle(info?.site.name ?? (missing ? 'Share link' : null));
   const [infoError, setInfoError] = useState('');
   const [reload, setReload] = useState(0);
   const [period, setPeriod] = useState(() => {
@@ -238,9 +240,10 @@ export function SharePage({ token }: { token: string }) {
 
   useEffect(() => {
     setInfoError('');
+    if (malformed) return;
     // Only a link the server does not know is "not working"; a server failure says so and offers a retry.
     api<ShareInfo>(`/api/share/${token}`).then(setInfo, (e) => (e instanceof ApiError && e.status < 500 ? setMissing(true) : setInfoError((e as Error).message || 'The server did not answer.')));
-  }, [token, reload]);
+  }, [token, reload, malformed]);
   // Search engines skip share pages (the server sends X-Robots-Tag too).
   useEffect(() => {
     const meta = document.createElement('meta');

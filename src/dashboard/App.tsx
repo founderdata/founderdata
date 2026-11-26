@@ -79,11 +79,12 @@ export function App() {
     if (auth) warmWhenIdle(window.location.pathname);
   }, [auth]);
 
-  // A share link needs no login (src/worker/share.ts).
-  const share = /^\/share\/([\w-]+)\/?$/.exec(path);
+  // A share link needs no login (src/worker/share.ts). Whatever follows /share/ goes to the page: one that is not a
+  // token (a cut-off paste, `a.b`) gets the same "does not work" card as a revoked link, with no request.
+  const share = /^\/share\/(.*?)\/*$/.exec(path);
   if (share) return <Page kind="share"><Pages.SharePage token={share[1]} /></Page>;
-  // An invite link: the person picks a password (pro/worker/team.ts).
-  const join = /^\/join\/([0-9a-f]{64})\/?$/.exec(path);
+  // An invite link: the person picks a password (pro/worker/team.ts). Same for a token that is not 64 hex characters.
+  const join = /^\/join\/(.*?)\/*$/.exec(path);
   if (join) return <Page kind="plain"><Pages.Join token={join[1]} onDone={() => { navigate('/'); check(); }} /></Page>;
   // The skeleton of the page being opened holds the screen until the session check answers.
   const route = matchRoute(path);
