@@ -38,8 +38,8 @@ export function CardHeader({
         </div>
         {sub && <div className="mt-0.5 text-[13px] text-stone-500">{sub}</div>}
       </div>
-      {/* A 36 px control centers on the 24 px title line: the wrapper is 36 px tall and pulled up 6 px from sm. */}
-      {right && <div className="flex min-h-9 min-w-0 max-w-full flex-wrap items-center gap-2 sm:-my-1.5">{right}</div>}
+      {/* A 36 px control centers on the 24 px title line: the wrapper is 36 px tall and pulled up 6 px at every width, so a text note on a phone sits on the title's line. */}
+      {right && <div className="-my-1.5 flex min-h-9 min-w-0 max-w-full flex-wrap items-center gap-2">{right}</div>}
     </header>
   );
 }

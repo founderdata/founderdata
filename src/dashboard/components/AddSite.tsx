@@ -56,7 +56,7 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
   // A failed submit puts focus where the person fixes it: the field, or the message when it names none.
   useEffect(() => {
     if (!failed) return;
-    document.getElementById(errorField ? ids[errorField] : 'add-site-error')?.focus();
+    document.getElementById(errorField ? ids[errorField === 'currency' ? 'cur' : errorField] : 'add-site-error')?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [failed]);
 
