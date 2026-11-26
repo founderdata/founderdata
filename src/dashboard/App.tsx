@@ -8,7 +8,7 @@ import { afterRoute, navigate } from './lib/nav';
 import { Pages, Palette } from './lib/pages';
 import { warmWhenIdle } from './lib/prefetch';
 import { RouteBoundary } from './lib/RouteBoundary';
-import { kindOf, matchRoute, type Route } from './lib/routes';
+import { isAppPath, kindOf, matchRoute, type Route } from './lib/routes';
 import { pageTitle } from './lib/title';
 
 // Pages import navigate from here, so it stays exported from App; it lives in lib/nav.ts.
@@ -78,6 +78,13 @@ export function App() {
   useEffect(() => {
     if (auth) warmWhenIdle(window.location.pathname);
   }, [auth]);
+  // A signed-in address no page has (a typo, a docs link, /mail for a viewer) opens Home, so the address says so too
+  // instead of keeping the typo in the bar. Under /site/<id>/ the page itself says "no page at this address".
+  useLayoutEffect(() => {
+    if (!auth || isAppPath(path)) return;
+    window.history.replaceState(window.history.state, '', `/${window.location.search}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, [auth, path]);
 
   // A share link needs no login (src/worker/share.ts). Whatever follows /share/ goes to the page: one that is not a
   // token (a cut-off paste, `a.b`) gets the same "does not work" card as a revoked link, with no request.

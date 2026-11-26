@@ -387,7 +387,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                     Connect payments to see revenue
                   </a>
                 ) : (
-                  <div className="hidden sm:block">
+                  <div className="min-w-0">
                     <NoteLegend notes={notes.list} />
                   </div>
                 )}

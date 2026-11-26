@@ -38,12 +38,17 @@ import { PAGE_COLUMN } from '../lib/layout';
 export function Settings({ siteId }: { siteId: string }) {
   const [site, setSite] = useState<Site | null>(null);
   const [loadError, setLoadError] = useState('');
-  useTitle('Settings', site?.name);
+  // The site's own request failed: its name still comes from the site list, so the breadcrumb is not an empty pill.
+  const [listed, setListed] = useState<Site | null>(null);
+  useTitle('Settings', (site ?? listed)?.name);
   const origin = window.location.origin;
 
   const load = useCallback(() => {
     setLoadError('');
-    api<Site>(`/api/sites/${siteId}`).then(setSite, (e) => setLoadError((e as Error).message));
+    api<Site>(`/api/sites/${siteId}`).then(setSite, (e) => {
+      setLoadError((e as Error).message);
+      api<Site[]>('/api/sites').then((all) => setListed(all.find((x) => x.id === siteId) ?? null), () => undefined);
+    });
   }, [siteId]);
   useEffect(load, [load]);
 
@@ -65,17 +70,21 @@ export function Settings({ siteId }: { siteId: string }) {
     }
   }
 
-  const appOnly = site ? isAppOnly(site) : false;
+  const appOnly = (site ?? listed) ? isAppOnly((site ?? listed)!) : false;
   return (
     <div className={`${PAGE_COLUMN} pb-24`}>
       {/* The shared header; the page row names the site and the page, and the site's name opens its dashboard. */}
       <Header
         context={
           <div className="flex min-w-0 items-center gap-1.5">
-            {site ? (
-              <button className="btn h-10 min-w-0 gap-2 pl-2 pr-3 sm:h-9" onClick={() => navigate(`/site/${site.id}`)} title="Open the dashboard">
-                {appOnly ? <span className="text-stone-500">{SetupIcons.phone}</span> : <Favicon domain={site.domain} size={18} />}
-                <span className="max-w-[200px] truncate font-semibold">{site.name}</span>
+            {site ?? listed ? (
+              <button className="btn h-10 min-w-0 gap-2 pl-2 pr-3 sm:h-9" onClick={() => navigate(`/site/${(site ?? listed)!.id}`)} title="Open the dashboard">
+                {appOnly ? <span className="text-stone-500">{SetupIcons.phone}</span> : <Favicon domain={(site ?? listed)!.domain} size={18} />}
+                <span className="max-w-[200px] truncate font-semibold">{(site ?? listed)!.name}</span>
+              </button>
+            ) : loadError ? (
+              <button className="btn h-10 min-w-0 px-3 sm:h-9" onClick={() => navigate(`/site/${siteId}`)} title="Open the dashboard">
+                <span className="font-semibold">Site</span>
               </button>
             ) : (
               <span className="h-9 w-40 rounded-full bg-ink/[0.05]" aria-hidden="true" />
@@ -271,7 +280,7 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
               Settings section
             </label>
             <div className="relative mt-3">
-              <select id="settings-jump" aria-label="Settings section" className="input font-medium max-sm:min-h-10" value={route.group} onChange={(e) => go(e.target.value)}>
+              <select id="settings-jump" aria-label="Settings section" className="select w-full" value={route.group} onChange={(e) => go(e.target.value)}>
                 {GROUPS.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.label}

@@ -150,7 +150,7 @@ export function OverviewGroup({ site }: { site: Site }) {
 
       {groups.map((g) => (
         <section key={g.label} aria-label={g.label}>
-          <CardTitle className="mb-2 mt-2 px-1 text-micro uppercase text-stone-400">{g.label}</CardTitle>
+          <CardTitle className="mb-2 mt-2 text-micro uppercase text-stone-400">{g.label}</CardTitle>
           {/* Phones: one compact row per tile (icon, title and detail, chip), so eleven tiles do not stack into 1,800 px.
               From sm: tiles in a grid whose column count never exceeds the group's tiles, so no row ends in a hole. */}
           <Stagger className={`grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4 ${g.tiles.length >= 4 ? 'xl:grid-cols-4' : g.tiles.length === 3 ? 'xl:grid-cols-3' : ''}`}>

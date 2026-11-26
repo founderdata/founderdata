@@ -406,7 +406,7 @@ export function CommandPalette() {
             }}
           />
           {/* Closes the palette; a phone has no Escape key, so there it reads "Close". */}
-          <button type="button" className="kbd cursor-pointer max-sm:h-8 max-sm:px-2.5" onClick={() => setOpen(false)} aria-label="Close search">
+          <button type="button" className="kbd fd-hit cursor-pointer max-sm:h-8 max-sm:px-2.5" onClick={() => setOpen(false)} aria-label="Close search">
             <span className="max-sm:hidden">Esc</span>
             <span className="sm:hidden">Close</span>
           </button>

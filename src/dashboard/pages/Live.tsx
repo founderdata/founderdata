@@ -330,10 +330,15 @@ function Activity({ data, span, hover, setHover }: { data: LiveData | null; span
         {count > 0 && <div className="text-[12px] text-stone-400">{count === 1 ? '1 payment' : `${count} payments`}</div>}
       </div>
       {totals.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-x-3 text-stat text-revenue 2xl:text-display">
-          {totals.map((t) => (
-            <span key={t.currency} className="tabular-nums">
-              <TickingNumber value={t.amount} format={(n) => fmtMoney(n, t.currency, currencyDecimals(t.currency))} />
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-stat text-revenue 2xl:text-display">
+          {totals.map((t, i) => (
+            <span key={t.currency} className="inline-flex items-baseline gap-x-2.5">
+              {/* Two currencies are two figures, never one sum: a dot between them and each one's code after it. */}
+              {i > 0 && <span className="text-stone-300" aria-hidden="true">·</span>}
+              <span className="tabular-nums">
+                <TickingNumber value={t.amount} format={(n) => fmtMoney(n, t.currency, currencyDecimals(t.currency))} />
+              </span>
+              {totals.length > 1 && <span className="text-[12px] font-medium text-stone-400">{t.currency}</span>}
             </span>
           ))}
         </div>
@@ -341,7 +346,7 @@ function Activity({ data, span, hover, setHover }: { data: LiveData | null; span
         <div className="mt-2 text-[13px] text-stone-400">No payments {span === 'now' ? 'in the last hour' : WINDOW_TEXT[span]}.</div>
       )}
       {rows.length > 0 && (
-        <ul className="-mx-2 mt-3 max-h-[420px] space-y-0.5 overflow-y-auto pr-1 [scrollbar-width:thin] lg:max-h-none lg:min-h-0 lg:flex-1">
+        <ul className="-mx-2 mt-3 max-h-[420px] space-y-0.5 overflow-y-auto pr-1 [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] pb-7 [scrollbar-width:thin] lg:max-h-none lg:min-h-0 lg:flex-1">
           {rows.map(({ item: e, key, leaving }) => (
             <EventRow key={key} e={e} sites={sites} now={now} leaving={leaving} fresh={e.ts > mounted.current - 15_000} lit={hover === e.key} setHover={setHover} />
           ))}
@@ -402,7 +407,7 @@ function Feed({ data, span, visitors, count, hover, setHover }: { data: LiveData
       ) : rows.length === 0 ? (
         <div className="mt-2 text-[13px] text-stone-400">{past ? `Nobody visited ${WINDOW_TEXT[span]}.` : 'Nobody here right now.'}</div>
       ) : (
-        <ul className="-mx-2 mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1 [scrollbar-width:thin]">
+        <ul className="-mx-2 mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1 [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] pb-7 [scrollbar-width:thin]">
           {rows.map(({ item: v, key, leaving }) => (
             <VisitorRow key={key} v={v} sites={sites} now={now} leaving={leaving} online={!past || online.has(v.id)} dot={past && online.has(v.id)} lit={hover === v.id} setHover={setHover} />
           ))}
