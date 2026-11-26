@@ -4,6 +4,7 @@ import { qs, type Coverage, type Kpis, type Overview } from '../lib/api';
 import { useDash } from '../lib/context';
 import { navigate } from '../lib/nav';
 import { useApi } from '../lib/useApi';
+import { bucketsPerMarker, spreadBuckets } from '../lib/chartMarks';
 import { CoverageLine } from './Coverage';
 import { isAppOnly } from '../lib/siteKind';
 import { bucketLabel, dayInTz, fmtDuration, fmtNumber, fmtPct } from '../lib/format';
@@ -533,6 +534,19 @@ const OverviewChart = memo(function OverviewChart({
   const wrap = useRef<HTMLDivElement>(null);
   // The note hover card: set straight from the markers' handlers, so the charts themselves never re-render for it.
   const hover = useRef<NoteHoverFn>(() => {});
+  // The plot's width (the box less the y axis and the right margin), so markers that would overlap can share a place.
+  const [plotWidth, setPlotWidth] = useState(0);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setPlotWidth(Math.max(0, Math.round(el.clientWidth) - 52 - 8)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const order = useMemo(() => series.map((d) => d.bucket), [series]);
+  const fit = useMemo(() => ({ order, plotWidth }), [order, plotWidth]);
+  // Avatars on the bars keep 22 px between them: the days with the most new customers first, the rest only in the hover card.
+  const spreadDays = useMemo(() => new Set(spreadBuckets([...avatarDays], order, bucketsPerMarker(plotWidth, order.length, 22))), [avatarDays, order, plotWidth]);
   const onNoteHover = useMemo<NoteHoverFn>(() => (h) => hover.current(h), []);
 
   const lineSeries = useMemo(() => importLine(series), [series]);
@@ -604,7 +618,7 @@ const OverviewChart = memo(function OverviewChart({
   // One avatar on a day's bar for its first new customer.
   const buyerLabel = (props: { x?: number | string; y?: number | string; width?: number | string; index?: number }) => {
     const d = series[props.index ?? -1];
-    const who = d && avatarDays.has(d.bucket) ? byDay.get(d.bucket) : undefined;
+    const who = d && spreadDays.has(d.bucket) ? byDay.get(d.bucket) : undefined;
     if (!who?.length || !d.revenue) return null;
     const cx = Number(props.x) + Number(props.width) / 2;
     const cy = Number(props.y) - 13;
@@ -647,7 +661,7 @@ const OverviewChart = memo(function OverviewChart({
                 }}
               />
               <Area yAxisId="p" type="monotone" dataKey="rpv" fill="url(#fd-revenue)" {...chartLine(SERIES.revenue)} {...anim} />
-              {noteLines(notes, 'p', true, onNoteHover)}
+              {noteLines(notes, 'p', true, onNoteHover, fit)}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -663,7 +677,7 @@ const OverviewChart = memo(function OverviewChart({
               {tip(true)}
               {importedBuckets && <ReferenceArea yAxisId="v" x1={importedBuckets.from} x2={importedBuckets.to} fill="var(--chart-cursor)" fillOpacity={0.6} ifOverflow="visible" />}
               <Area yAxisId="v" type="monotone" dataKey="visitors" fill="url(#fd-visitors)" {...chartLine(SERIES.visitors)} {...anim} />
-              {noteLines(notes, 'v', true, onNoteHover)}
+              {noteLines(notes, 'v', true, onNoteHover, fit)}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -696,7 +710,7 @@ const OverviewChart = memo(function OverviewChart({
                   {daily && <LabelList dataKey="revenue" content={buyerLabel} />}
                 </Bar>
               )}
-              {noteLines(notes, 'r', !showV, onNoteHover)}
+              {noteLines(notes, 'r', !showV, onNoteHover, fit)}
             </ComposedChart>
           </ResponsiveContainer>
         </div>

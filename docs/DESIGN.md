@@ -101,6 +101,11 @@ emoji in `src/dashboard`.
   the well by itself, and `.card-inset` is the well for a table frame, a setup row or a note block. A panel's border is
   transparent, so it keeps its size; it separates from the page by fill alone.
 - `.card-hover` (a panel that is a link) deepens its fill one step on hover. Nothing moves.
+- **Cards whose lists differ in length** (the breakdown cards, a pair of tables) do not stretch to the taller one: a
+  stretched card leaves a gap inside itself. They sit in two columns that each stack their own cards, so every card
+  ends where its content ends and the columns finish within one row of each other (`Dashboard.tsx`). Below lg the
+  columns become one stack in the same order. Cards that are meant to match (two tiles with the same number of
+  figures) stay in a plain grid row.
 
 ## Motion
 
@@ -170,6 +175,10 @@ import { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartAnim, 
   `--stone-400`. A metric that does not add up (a rate, an average) cannot fold: the chart shows the 5 largest and
   says how many lines it draws. Blue stays visitors, coral revenue and mint FounderData's own color, so the
   categorical slots never use mint and never use coral for a name.
+- **Markers on the x axis** (notes, avatars on bars) never print over each other. The chart measures its plot width;
+  note markers closer than a 16 px disc and a 2 px gap share the first one's place and show the count of their notes
+  (the hover card lists them), and avatars on the bars keep 22 px apart, the days with the most new customers first
+  (`lib/chartMarks.ts`).
 - Inline SVG charts take the same CSS variables: `--chart-grid`, `--chart-axis`, `--chart-cursor`, `--chart-dot-ring`.
 
 ## Loading, empty, error
@@ -479,8 +488,9 @@ section that fits (`fitSections`), set-up ones first, and keeps room for one mor
 pinned to the row's right end, under their group names, so every section stays one click away at any width. The row
 is the same on every section of a site: an open section that lives in More takes the kept room at its place in the
 row, so no tab leaves and More never moves. Below lg the row is a
-sideways strip of every section instead (`SectionStrip`): faded edges, an arrow on the hidden side, the open section
-scrolled into view, no More menu. Inside a group the Paid tabs
+sideways strip of every section instead (`SectionStrip`): faded edges, an arrow on the hidden side, no More menu. The
+open section scrolls in full view on load and on change, clear of the arrows and their fade (`stripScrollFor`: 72 px
+from the edge that has an arrow). A tab already clear of both stays where it is. Inside a group the Paid tabs
 read "Overview", "Meta" and "Apple" (`SECTION_SHORT_LABELS`); the full name stays in the screen reader text, the
 tooltip and the command palette.
 

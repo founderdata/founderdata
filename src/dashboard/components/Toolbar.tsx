@@ -522,16 +522,36 @@ function useStrip() {
   return on;
 }
 
+/**
+ * Width at each end of a tab strip that its arrow and fade cover (styles.css: clear to 28 px, solid at 68 px), plus a
+ * margin. A tab must sit between the two to read in full.
+ */
+export const STRIP_FADE = 72;
+
+/**
+ * The scroll position that shows the tab at `left` (width `width`) in full, clear of the arrows. The tab stays where it
+ * is when it already is; otherwise it moves to `STRIP_FADE` px from the left edge, or to the strip's start or end when
+ * there is no arrow on that side.
+ */
+export function stripScrollFor(scrollLeft: number, clientWidth: number, scrollWidth: number, left: number, width: number): number {
+  const max = Math.max(0, scrollWidth - clientWidth);
+  const lo = scrollLeft > 1 ? scrollLeft + STRIP_FADE : scrollLeft;
+  const hi = scrollLeft < max - 1 ? scrollLeft + clientWidth - STRIP_FADE : scrollLeft + clientWidth;
+  if (left >= lo && left + width <= hi) return scrollLeft;
+  return Math.min(max, Math.max(0, left - STRIP_FADE));
+}
+
 function SectionStrip({ site, view }: { site: Site; view: View | null }) {
   const row = useRef<HTMLDivElement>(null);
-  // Bring the open section into view without moving the page: the strip scrolls, the window does not.
+  // Bring the open section into view without moving the page: the strip scrolls, the window does not. The open tab
+  // ends up clear of the arrows and their fade (stripScrollFor).
   useLayoutEffect(() => {
     const box = row.current;
     const scroller = box?.closest<HTMLElement>('.fd-scroll');
     const on = box?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!scroller || !on) return;
-    const left = on.offsetLeft - box!.offsetLeft;
-    if (left < scroller.scrollLeft || left + on.offsetWidth > scroller.scrollLeft + scroller.clientWidth) scroller.scrollLeft = Math.max(0, left - 24);
+    const next = stripScrollFor(scroller.scrollLeft, scroller.clientWidth, scroller.scrollWidth, on.offsetLeft - box!.offsetLeft, on.offsetWidth);
+    if (next !== scroller.scrollLeft) scroller.scrollLeft = next;
   }, [view]);
   return (
     <nav aria-label="Sections" className="fd-subnav relative w-full min-w-0">

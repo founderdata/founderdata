@@ -375,6 +375,13 @@ function OverviewView({
   const notes = useChartNotes();
   const impacts = useNoteImpacts(notes.list);
   const payments = site.payments_connected !== false;
+  // The four breakdown cards (src/shared/dashboard-tabs.ts), each keeping its open tab in ?tab=, then the app platform
+  // card and the revenue card when the site has them.
+  const cards = [
+    ...BREAKDOWN_CARDS.map((tabs) => <Panel key={tabs[0].dim} tabs={tabs} totals={overview ? { visitors: overview.current.visitors, customers: overview.current.customers } : undefined} />),
+    ...(platformTabs.length > 0 ? [<Panel key={platformTabs.map((t) => t.dim).join()} tabs={platformTabs} />] : []),
+    ...(payments && platformTabs.length > 0 ? [<div key="revenue" className="grid min-w-0"><RevenuePanel /></div>] : []),
+  ].map((node) => ({ node, key: String(node.key) }));
   return (
     <>
       {error ? (
@@ -389,15 +396,20 @@ function OverviewView({
       <ProSlot name="recordingsCard" />
       {/* Errors worth a look (FounderData Pro, round 7 lane errors): new issues since yesterday, beside the recordings card. */}
       <ProSlot name="errorsCard" />
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        {/* The four breakdown cards (src/shared/dashboard-tabs.ts); each keeps its open tab in ?tab=. */}
-        {BREAKDOWN_CARDS.map((tabs) => (
-          <Panel key={tabs[0].dim} tabs={tabs} totals={overview ? { visitors: overview.current.visitors, customers: overview.current.customers } : undefined} />
+      {/* The breakdown cards sit in two columns that each stack their own cards (the 1st, 3rd and 5th on the left, the 2nd, 4th and 6th on the right), so a card with fewer rows leaves no empty space inside it and the columns end at nearly the same line. Below lg the columns dissolve into one stack in the same order, which is also the tab order. */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:items-start">
+        {[0, 1].map((col) => (
+          <div key={col} className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+            {cards.filter((_, i) => i % 2 === col).map((c) => (
+              <div key={c.key} className="min-w-0">
+                {c.node}
+              </div>
+            ))}
+          </div>
         ))}
-        {platformTabs.length > 0 && <Panel key={platformTabs.map((t) => t.dim).join()} tabs={platformTabs} />}
         {/* A site with no payments connected has no revenue to break down (home.ts paymentsConnected). Alone in its row, it takes the whole row. */}
-        {payments && (
-          <div className={platformTabs.length ? 'grid min-w-0' : 'grid min-w-0 lg:col-span-2'}>
+        {payments && !platformTabs.length && (
+          <div className="grid min-w-0 lg:col-span-2">
             <RevenuePanel />
           </div>
         )}

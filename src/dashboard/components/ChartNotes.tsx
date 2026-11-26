@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { ReferenceLine } from 'recharts';
 import { api, isViewer, qs, type ChartNote, type NoteImpact } from '../lib/api';
 import { useDash } from '../lib/context';
+import { bucketsPerMarker, clusterBuckets } from '../lib/chartMarks';
 import { fmtDateTime } from '../lib/format';
 import { navigate } from '../lib/nav';
 import { useApi } from '../lib/useApi';
@@ -363,7 +364,7 @@ export interface NoteHover {
 }
 export type NoteHoverFn = (h: NoteHover | null) => void;
 
-function Flag({ viewBox, label, kind, notes, onHover }: { viewBox?: { x: number; y: number }; label: string; kind: Kind; notes: ChartNote[]; onHover?: NoteHoverFn }) {
+function Flag({ viewBox, label, kind, notes, onHover, hit = 20 }: { viewBox?: { x: number; y: number }; label: string; kind: Kind; notes: ChartNote[]; onHover?: NoteHoverFn; hit?: number }) {
   if (!viewBox) return null;
   const { color } = KIND[kind];
   const count = notes.length;
@@ -389,7 +390,7 @@ function Flag({ viewBox, label, kind, notes, onHover }: { viewBox?: { x: number;
       onBlur={hide}
     >
       {!onHover && <title>{label}</title>}
-      <circle cx={viewBox.x} cy={y} r={20} fill="transparent" />
+      <circle cx={viewBox.x} cy={y} r={hit} fill="transparent" />
       <g className="transition-transform duration-fast ease-out [.fd-note-flag:focus-visible_&]:scale-[1.15] [.fd-note-flag:hover_&]:scale-[1.15]" style={{ transformOrigin: `${viewBox.x}px ${y}px` }}>
         <circle cx={viewBox.x} cy={y} r={8} fill="rgb(var(--stone-100))" stroke="var(--chart-dot-ring)" strokeWidth={2} />
         <circle cx={viewBox.x} cy={y} r={8} fill="none" stroke={color} strokeWidth={1.25} strokeOpacity={0.55} />
@@ -420,17 +421,31 @@ function Flag({ viewBox, label, kind, notes, onHover }: { viewBox?: { x: number;
   );
 }
 
+/** Width of a marker's disc and the gap kept between two, in px. */
+export const FLAG_SIZE = 16;
+const FLAG_GAP = 2;
+
 /**
  * The note markers, as children of a chart (Recharts reads its children by type, so this is a function, not a
  * component). One marker per bucket; several notes in a bucket share it and show their count. `flags` false draws
  * nothing, for the revenue strip under the chart. `onHover` opens the hover card.
+ *
+ * `fit` keeps markers apart on a narrow chart: `order` is the chart's buckets and `plotWidth` the width of its plot.
+ * Markers closer than a disc and a gap would overlap, so the notes of those buckets share the first one's marker,
+ * which shows their count, and its hover card lists them all.
  */
-export function noteLines(notes: ChartNote[], yAxisId: string, flags = true, onHover?: NoteHoverFn) {
+export function noteLines(notes: ChartNote[], yAxisId: string, flags = true, onHover?: NoteHoverFn, fit?: { order: string[]; plotWidth: number }) {
   // Without markers a line has nothing to belong to: the revenue strip under the chart draws none.
   if (!flags) return [];
   const byBucket = new Map<string, ChartNote[]>();
   for (const n of notes) byBucket.set(n.bucket, [...(byBucket.get(n.bucket) ?? []), n]);
-  return [...byBucket].map(([bucket, list]) => {
+  const per = fit ? bucketsPerMarker(fit.plotWidth, fit.order.length, FLAG_SIZE + FLAG_GAP) : 1;
+  const groups = fit && per > 1 ? clusterBuckets([...byBucket.keys()], fit.order, per) : [...byBucket.keys()].map((b) => [b]);
+  // The hover area stops halfway to the next marker (never under a disc, never over 20 px).
+  const hit = fit && fit.plotWidth > 0 ? Math.min(20, Math.max(FLAG_SIZE / 2 + 1, Math.floor((per * fit.plotWidth) / fit.order.length / 2))) : 20;
+  return groups.map((bucketsOfGroup) => {
+    const bucket = bucketsOfGroup[0];
+    const list = bucketsOfGroup.flatMap((b) => byBucket.get(b) ?? []);
     const kinds = new Set(list.map(kindOf));
     const kind: Kind = kinds.size === 1 ? kindOf(list[0]) : 'other';
     return (
@@ -442,7 +457,7 @@ export function noteLines(notes: ChartNote[], yAxisId: string, flags = true, onH
         strokeDasharray="2 4"
         // The drop line shows only for the marker under the pointer or the keyboard.
         className="[&>line]:opacity-0 [&>line]:transition-opacity [&>line]:duration-fast [&:focus-within>line]:opacity-100 [&:hover>line]:opacity-100"
-        label={<Flag label={list.map(hoverText).join('\n\n')} kind={kind} notes={list} onHover={onHover} />}
+        label={<Flag label={list.map(hoverText).join('\n\n')} kind={kind} notes={list} onHover={onHover} hit={hit} />}
       />
     );
   });
