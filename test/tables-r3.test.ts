@@ -51,7 +51,7 @@ describe('tables at 820', () => {
   it('moves the tablet columns to a second line from 640 to 1023 px', () => {
     const html = renderToStaticMarkup(h(Table, { head: ['Variant', 'Sessions', 'Per session'], stackTablet: [2], children: h(Row, { cells: ['annual_first', 653, '$0.77'] }) }));
     expect(html).toMatch(/<th[^>]*sm:max-lg:hidden[^>]*>Per session<\/th>/);
-    expect(html).toContain('hidden sm:max-lg:flex');
+    expect(html).toContain('hidden sm:max-lg:grid');
   });
 });
 
