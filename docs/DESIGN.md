@@ -80,7 +80,9 @@ No serif: the site's Instrument Serif accent is not used in the dashboard.
 
 No emoji anywhere in the dashboard. They render differently on each OS and ignore the theme. Channels, devices,
 browsers and platforms without a favicon use `Glyph` from `components/Icons.tsx`: 24-unit paths, a 1.75 stroke, in the
-text color. A visitor's avatar (`Avatar`, or `AvatarMark` inside an SVG chart) shows the person's initials when the
+text color. A domain's icon (`Favicon`) comes from `GET /api/favicon/:domain`, which answers `204 No Content` for a
+domain without one, so the console shows no failed request. The component reads the 204 as "no icon", draws the glyph
+and does not ask for that domain again for a day. A visitor's avatar (`Avatar`, or `AvatarMark` inside an SVG chart) shows the person's initials when the
 site named them, or a 5 by 5 pattern from the visitor id, in a stone tone. Country flags are the one exception: a flag
 names a country, so it stays, and an unknown country shows the globe glyph. `test/dashboard-ia.test.ts` fails on an
 emoji in `src/dashboard`.

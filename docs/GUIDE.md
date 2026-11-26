@@ -3932,7 +3932,9 @@ required). The Worker fetches the site's own `/favicon.ico`, or else the first `
 of its home page, and keeps the icon up to 100 KB. It caches icons for 7 days and missing ones for 1 day with
 Cloudflare's Cache API, so a domain is asked about once a week per data center. The Cache API only works on a custom
 domain; on `workers.dev` the browser's own cache (same 7 days and 1 day) is all there is. No browser sends a tracked
-or referring domain to a third party, and no D1 row is written. Anything other than a public host name, a missing icon
-or one that is too large answers 404, and the dashboard shows a plain link icon instead.
+or referring domain to a third party, and no D1 row is written. A domain with no icon, an icon that is too large or a
+file that is not an image answers `204 No Content` with an empty body, not 404, so the browser logs no failed request,
+and the dashboard shows a plain link icon instead. A name that is not a public host (an IP address, `localhost`)
+answers 404. A fetch that failed or timed out answers 503 and is not cached.
 
 Before a commit, run `npm run typecheck && npm test`.

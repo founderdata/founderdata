@@ -9,7 +9,7 @@ function iconHost(domain: string): string {
 
 /**
  * Hosts whose icon failed twice: every later Favicon for them draws the glyph and asks nothing. Kept for a day in this
- * browser (the Worker caches a miss for a day too), so a domain without an icon costs one 404 a day, not one per page.
+ * browser (the Worker caches a miss for a day too), so a domain without an icon costs one empty answer a day, not one per page.
  */
 const MISS_KEY = 'fd-icon-miss';
 const MISS_MS = 86_400_000;
@@ -34,11 +34,15 @@ function rememberMiss(host: string) {
   }
 }
 
-/** True when the last answer for `url` was a 404, from the page's resource timing (an <img> error event carries no status). */
-function answeredNotFound(url: string): boolean {
+/**
+ * True when the last answer for `url` was the Worker's "no icon" (204 No Content, or 404 from a name that is not a
+ * public domain), from the page's resource timing (an <img> error event carries no status).
+ */
+function answeredNoIcon(url: string): boolean {
   try {
     const entries = performance.getEntriesByName(url) as PerformanceResourceTiming[];
-    return entries[entries.length - 1]?.responseStatus === 404;
+    const status = entries[entries.length - 1]?.responseStatus;
+    return status === 204 || status === 404;
   } catch {
     return false;
   }
@@ -46,7 +50,7 @@ function answeredNotFound(url: string): boolean {
 
 /**
  * A domain's icon, fetched by this Worker (GET /api/favicon/:domain, src/worker/favicon.ts), so the browser never
- * sends a tracked or referring domain to anyone else. A 404 shows the fallback: a monochrome glyph, never an emoji.
+ * sends a tracked or referring domain to anyone else. A 204 (no icon) shows the fallback: a monochrome glyph, never an emoji.
  * The image stays invisible until it has loaded, so a busy page never shows the browser's broken-image mark in the
  * moment between a failed load and its error handler.
  */
@@ -94,12 +98,12 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
       }}
       onLoad={() => setLoaded(true)}
       onError={(e) => {
-        // A 404 is the Worker's "this domain has no icon": final, so it is remembered at once and never asked twice (each
-        // failed request is a red line in the console). Any other failure (the 503 of a timed-out fetch, a dropped
+        // A 204 is the Worker's "this domain has no icon": final, so it is remembered at once and never asked twice.
+        // (A 404, for a name that is not a domain, is final too.) Any other failure (the 503 of a timed-out fetch, a dropped
         // connection) gets the one retry below.
         const src = e.currentTarget.currentSrc;
         setTimeout(() => {
-          if (answeredNotFound(src) || fails >= 2) {
+          if (answeredNoIcon(src) || fails >= 2) {
             rememberMiss(host);
             setFails(3);
           } else setFails((f) => f + 1);
