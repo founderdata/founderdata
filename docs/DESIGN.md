@@ -164,6 +164,12 @@ import { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartAnim, 
 - Lines 2 px with a soft gradient area under them (`fd-visitors`, `fd-revenue`). Bars round their top corners 4 px.
 - One tooltip style (`ChartTooltip`): a muted title, rows with a square swatch and right-aligned tabular values.
 - Call `chartDefs()` as a function inside the chart; Recharts drops unknown components.
+- **Many series.** A chart that draws one line or column per site, source or other category names at most 5 of them,
+  the 5 largest, each in its own categorical color. From the sixth series on, the rest fold into one grey "Other"
+  line (`foldSeries`, `MAX_NAMED_SERIES`), in both themes; its legend entry and its tooltip row read "Other" in
+  `--stone-400`. A metric that does not add up (a rate, an average) cannot fold: the chart shows the 5 largest and
+  says how many lines it draws. Blue stays visitors, coral revenue and mint FounderData's own color, so the
+  categorical slots never use mint and never use coral for a name.
 - Inline SVG charts take the same CSS variables: `--chart-grid`, `--chart-axis`, `--chart-cursor`, `--chart-dot-ring`.
 
 ## Loading, empty, error

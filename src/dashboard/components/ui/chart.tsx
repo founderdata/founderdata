@@ -100,3 +100,15 @@ export const SERIES = {
   brand: 'rgb(var(--brand-text))',
   muted: 'rgb(var(--stone-400))',
 } as const;
+
+/** A chart with several series names this many lines. A sixth series and every one after it share one grey "Other". */
+export const MAX_NAMED_SERIES = 5;
+
+/**
+ * Splits series that are already sorted largest first: with 5 or fewer, all are named; with 6 or more, the 5 largest
+ * are named and the rest (one or more) fold into Other. Folding sums the rest, so a caller whose metric does not add
+ * up (a rate, an average) drops `rest` instead and says how many lines it shows.
+ */
+export function foldSeries<T>(ordered: readonly T[], max = MAX_NAMED_SERIES): { named: T[]; rest: T[] } {
+  return ordered.length > max ? { named: ordered.slice(0, max), rest: ordered.slice(max) } : { named: [...ordered], rest: [] };
+}
