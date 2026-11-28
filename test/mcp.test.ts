@@ -129,7 +129,7 @@ describe('MCP server', () => {
         'get_apple_search_ads', 'get_meta_ads', 'get_paid', 'get_app_funnel', 'get_app_store_sales', 'get_email', 'get_seo', 'get_aso', 'list_notes', 'get_note_impact',
         'get_weekly_report', 'get_portfolio', 'add_note', 'review_change', 'get_web_vitals', 'alert_rules',
         'list_research', 'add_research', 'get_plan', 'update_plan', 'update_tasks', 'log_session', 'add_plan_review', 'research_keywords', 'get_ai_answers',
-        'add_ai_prompts', 'mail',
+        'add_ai_prompts', 'link_building', 'mail',
       ]);
       for (const t of tools) {
         expect(t.description.length, t.name).toBeGreaterThan(80);
