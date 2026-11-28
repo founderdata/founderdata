@@ -319,7 +319,7 @@ describe('OpenAPI spec', () => {
       }
     }
     // The budget is characters (pro/test/agent-access.test.ts); the count stays under the soft guide: 32 analytics tools
-    // (get_recordings the newest), FounderData Pro's mail and dashboards, the plan's five tools, and get_setup.
-    expect(tools().length).toBeLessThanOrEqual(40);
+    // (get_recordings the newest), FounderData Pro's mail, dashboards and link_building, the plan's five tools, and get_setup.
+    expect(tools().length).toBeLessThanOrEqual(41);
   });
 });

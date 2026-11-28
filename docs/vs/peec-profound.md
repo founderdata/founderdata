@@ -45,7 +45,7 @@ may have changed. FounderData's token and search prices come from providers' pag
 - **Costs are not flat.** Turning on all three cheap engines passes the default $20 cap. The cap is soft, and prices
   change. AI Overview and DataForSEO Perplexity checks stop when either the AI cap or the DataForSEO cap is full, so a
   busy month of AI checks can pause rank tracking unless you raise the DataForSEO cap too.
-- **A large MCP tool set,** 40 tools behind a pasted key.
+- **A large MCP tool set,** 41 tools behind a pasted key.
 
 ## Moving over
 
