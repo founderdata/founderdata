@@ -8,7 +8,7 @@ FounderData is for founders who want the same light dashboard plus payments, sub
 interface in one place.
 
 Checked in November 2026. Plausible's prices come from its pricing page code, read on 3 November, and its features from
-its docs, read on 6 November. They may have changed.
+its docs, read on 6 November. The Agents row was read again on 29 November. They may have changed.
 
 ## Side by side
 
@@ -24,7 +24,7 @@ its docs, read on 6 November. They may have changed.
 | Import in | Google Analytics 4 through its API, and CSV. GA4 revenue is not imported | A Plausible export ZIP. Other tools' files may work, and only Plausible's is tested |
 | Export out | A ZIP of CSVs, each capped at the top 300 rows, or a full-site export of daily CSVs | CSV export of every panel, visit, event, payment and subscription |
 | API | Stats API v2, 600 requests an hour on Business | A read API with scoped keys, 120 new answers a minute per key |
-| Agents | No official MCP server. A community one exists, with no support from Plausible | MCP with scoped keys, 10 tools in core. Pro has 40 tools and twelve workflows |
+| Agents | Plausible's own hosted MCP server at `plausible.io/mcp`, on all plans at no extra charge. It is read-only, has 2 tools (`list_sites` and `query_stats`) and signs in with OAuth 2.1. See [Plausible's MCP docs](https://plausible.io/docs/mcp) | MCP with scoped keys, 10 tools in core. Pro has 40 tools and twelve workflows |
 | iOS apps | Not covered | Swift SDK, StoreKit 2 and RevenueCat in core. Onboarding and paywall funnels, retention, Apple Search Ads and ASO in Pro |
 | AI referrals | Shows traffic from ChatGPT, Perplexity and Claude | The same, with the customers and revenue that followed. Pro adds an AI visibility runner |
 
@@ -35,6 +35,7 @@ its docs, read on 6 November. They may have changed.
 - **No GA4 import.** Only a Plausible-format export or a DataFast read comes in.
 - **No single sign-on and no per-site permissions.** A teammate is an owner or a viewer for every site.
 - **No ready-made Looker Studio connector, embeds or white label.** There is a read API and a share link.
+- **No OAuth sign-in for MCP.** Your agent holds a key. Plausible's server signs in with OAuth.
 - **Setup is a terminal job.** See the [README](../../README.md#install).
 
 ## Moving over
