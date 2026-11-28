@@ -134,7 +134,7 @@ describe('MCP server', () => {
       for (const t of tools) {
         expect(t.description.length, t.name).toBeGreaterThan(80);
         expect(t.inputSchema.type, t.name).toBe('object');
-        expect(t.annotations.readOnlyHint, t.name).toBe(!['add_note', 'review_change', 'add_research', 'research_keywords', 'add_ai_prompts', 'alert_rules', 'mail', 'dashboards', 'update_plan', 'update_tasks', 'log_session', 'add_plan_review'].includes(t.name));
+        expect(t.annotations.readOnlyHint, t.name).toBe(!['add_note', 'review_change', 'add_research', 'research_keywords', 'add_ai_prompts', 'link_building', 'alert_rules', 'mail', 'dashboards', 'update_plan', 'update_tasks', 'log_session', 'add_plan_review'].includes(t.name));
         expect(t.outputSchema.type, t.name).toBe('object');
       }
       expect(tools.find((t: any) => t.name === 'get_breakdown').inputSchema.required).toEqual(['dim']);
