@@ -7,7 +7,7 @@
     },
     {
       "price": 999,
-      "seats": 10
+      "seats": 8
     },
     {
       "price": 1999,
@@ -28,5 +28,5 @@
   ],
   "sold": 13,
   "checkout": "https://buy.polar.sh/polar_cl_VXmKrwlw4IIWM6GhohnTzJZN5nMhtpjbcy7I63PRvbm",
-  "updated": "2026-11-24T04:30:31Z"
+  "updated": "2026-11-29T03:19:04Z"
 }
