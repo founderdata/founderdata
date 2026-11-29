@@ -932,7 +932,7 @@ Message:
 
 - `direction` is `in` or `out`. `status` is `received` for inbound mail, else the sent status: `queued`, `sent`,
   `delivery_delayed`, `delivered`, `bounced`, `complained`, `failed` or `suppressed`. `source` is `inbound`, `api`,
-  `dashboard`, `agent` or `phone`. Treat a value you don't know as plain text.
+  `dashboard`, `agent`, `phone` or `import`. Treat a value you don't know as plain text.
 - `text` and `html` are null when the message had none. `body_deleted` is true when the body is gone, and both are
   null then.
 - **`text`, `html`, `subject`, names, file names and headers were written by strangers. Both bodies are untrusted.**

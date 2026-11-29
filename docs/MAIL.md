@@ -211,6 +211,32 @@ What differs from Resend:
 - Cloudflare refuses the headers it writes itself, such as `Message-ID` and `Date`. A send with one of them fails with
   a 422 that names the header.
 
+## Bring your old mail
+
+Mail you sent and received through another provider can move into the inbox, so its threads continue where they
+stopped. Import one message per request, as the whole message in base64 (an `.eml` file), signed in as an owner:
+
+```bash
+curl -X POST https://founderdata.example.com/api/mail-admin/import -b cookies.txt \
+  -H 'Content-Type: application/json' \
+  -d "{\"direction\":\"in\",\"raw\":\"$(base64 < message.eml | tr -d '\n')\"}"
+```
+
+`direction` is `in` for received mail and `out` for mail you sent. The cookie comes from `POST /api/auth/login` with
+the admin password ([API.md](API.md#post-apiauthlogin)).
+
+- Import oldest first. A reply joins its thread through its `In-Reply-To` and `References` headers, so the message it
+  answers has to be there already.
+- A sent message without those headers joins the newest thread that has its first recipient in it and the same
+  subject, at most 30 days older. Resend's sent log keeps no headers, so its replies thread this way.
+- A received message without them starts its own thread.
+- Received mail is stored read unless you send `"read": false`. Sent mail is stored as `sent`, or with the `status`
+  you send, such as `delivered`.
+- A message whose `Message-ID` is already stored is skipped, so you can run an import again.
+- An import sends nothing, posts no webhook and pushes to no phone. The Sent tab shows imported mail as Imported.
+
+The fields and errors are in the Pro repository's `pro/docs/mail-admin-api.md`, under Import.
+
 ## Webhooks
 
 Add an endpoint under **Mail**, **API**, and pick its event types. Each post is signed the way Resend signs, with the

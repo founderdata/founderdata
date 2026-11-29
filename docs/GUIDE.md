@@ -542,6 +542,7 @@ number changes:
 | Mail: a send with a template / create a template / change its draft / publish it | 1 more than the same send without one / 3 / 1 / 3 |
 | Mail: a status event from Cloudflare, such as delivered / the same event again | 5 (the message, and 4 for its event row), plus 1 or 2 in the Email panel's counts when the domain is linked to a site / 0 |
 | Mail: a received message that starts a thread / one that joins a thread | 15 / 14, plus 1 for each attachment. The `email()` hook itself writes none |
+| Mail import: a sent message that starts a thread / a received answer, stored read / a message already imported | 17 / 19 / 0 |
 | Mail: a webhook delivery queued / each attempt | 4 / 1, or 2 when the endpoint's failure count changes |
 | Mail: a thread marked read / archived / reading the inbox, the sent log or a message | 1 for each unread message, plus 1 / 1 / 0 |
 | Mail health, once an hour at minute 20 ([MAIL.md](MAIL.md#health-alerts)): an hour with nothing to check or report / a domain's daily check / an alert / a received message that could not be read, or that the hourly sweep puts back on the queue or deletes | 0 / 1 for the domain's status, plus 1 when its problems change / 2 (its alert inbox row and its dedupe row) / 1 |
