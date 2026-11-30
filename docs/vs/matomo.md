@@ -50,7 +50,6 @@ repositories (see [Sources](#sources)). They may have changed, so check them bef
 - **Logins for a team are in Pro.** Core has one admin password and one viewer password. FounderData has no single
   sign-on.
 - **No experiments outside the browser and the iOS app.** Your server and Android app cannot ask for a version.
-- **A larger tracker.** 6,670 bytes gzipped against Matomo's 22,204.
 - **No Android SDK.** Apps are iOS only, and recordings and click maps are web only.
 
 ## Moving over
