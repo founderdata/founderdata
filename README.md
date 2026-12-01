@@ -220,7 +220,7 @@ their category (through RevenueCat or Apple's notifications). See [Surveys](docs
   it was meant to move: an SEO edit on its page's Search Console clicks over 28 days, an ad budget change on CPA, an AI
   content change on the mention rate, an app price on paywall conversion.
 - All 41 MCP tools, with `query`, which answers metrics by up to 2 dimensions and a day, week or month for every site a
-  key covers in one call ([docs/MCP.md](docs/MCP.md#the-query-tool-pro)), alert rules, the research log and thirteen
+  key covers in one call ([docs/MCP.md](docs/MCP.md#the-query-tool-pro)), alert rules, the research log and fourteen
   agent skills.
 - Link building for your agent: candidate pages from your tracked keywords' result pages and the pages AI answers cite,
   each pitch tracked from draft to live link, two follow-ups at most, and you send every email
@@ -593,7 +593,7 @@ The code is laid out like this:
   subprocessors, a GDPR checklist, a balancing test template, a breach procedure and an answer sheet for procurement.
 - [MCP server](docs/MCP.md): connect Claude Code, Cursor or another agent to `/mcp` with one scoped key, and the OpenAPI
   spec at `/api/v1/openapi.json`. Pro adds a research log where agents record what they found and paid for, the
-  history of AI answer checks, link building targets, and thirteen workflows as MCP prompts.
+  history of AI answer checks, link building targets, and fourteen workflows as MCP prompts.
 - [API](docs/API.md): the payments and goals API, the read API for stats, share links and badges, CSV export, and
   erasing one person.
 

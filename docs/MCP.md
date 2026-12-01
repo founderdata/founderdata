@@ -356,7 +356,7 @@ Core serves its own skills as MCP prompts. They live in `skills/<name>/SKILL.md`
 
 ## Skills (Pro)
 
-FounderData Pro ships thirteen workflows. They live in the Pro repository. Each says which tools to call in which order
+FounderData Pro ships fourteen workflows. They live in the Pro repository. Each says which tools to call in which order
 and what to write back:
 
 | Skill | For |
@@ -365,6 +365,7 @@ and what to write back:
 | `founderdata-weekly-review` | The weekly review: the weekly report, due changes, what moved, three actions, saved as a research entry |
 | `founderdata-log-a-change` | A change to the site or the App Store listing: check for overlap, `add_note`, then act on the verdict |
 | `founderdata-seo-opportunities` | Search work ranked by clicks to gain and revenue per visitor, with AI answer checks and the research log |
+| `founderdata-ai-answers` | Getting named in ChatGPT and other AI answers: AI bots allowed in robots.txt, 20 or more prompts that don't name the product, pages written for the searches the engines ran, pitches to the pages they cite, and verdicts read with their 95% range |
 | `founderdata-link-building` | Links from best-of lists, resource pages and mentions: due pitches first, then candidates qualified, drafted for the owner to send, followed up twice at most, and won links logged and rechecked |
 | `founderdata-aso-check` | App Store ranks, competitors and reviews, and listing changes that can be measured |
 | `founderdata-portfolio-triage` | With many products: which one gets this week's work, from next actions, the alert inbox and the portfolio |
@@ -376,10 +377,10 @@ and what to write back:
 | `founderdata-flag-mail` | A scheduled run over the mail: flag what the owner must answer, with what was checked, and write drafts for Today |
 
 **Install: connect the MCP server.** That is the one step. A Pro server answers `prompts/list` and `prompts/get` with
-the thirteen skills after core's, so every client that shows MCP prompts has them. A core server answers core's skills only. A Pro skill with a core skill's name takes its place. In Claude Code they are slash commands such as
+the fourteen skills after core's, so every client that shows MCP prompts has them. A core server answers core's skills only. A Pro skill with a core skill's name takes its place. In Claude Code they are slash commands such as
 `/mcp__founderdata__founderdata-weekly-review`. Each prompt takes an optional `site` argument.
 
-To have Claude Code or Codex pick a skill without being asked, copy the thirteen skill folders from your Pro checkout into
+To have Claude Code or Codex pick a skill without being asked, copy the fourteen skill folders from your Pro checkout into
 `~/.claude/skills`, or into the skills folder of another agent that reads `SKILL.md` files. The Pro repository also has
 the script that rebuilds the MCP prompts after you edit a `SKILL.md`.
 
