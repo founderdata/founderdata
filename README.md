@@ -490,6 +490,7 @@ spend, and DataForSEO's price changes show up only after a call. DataForSEO's ow
 | AI visibility, a Google AI Overview check: posted / collected | 2N + 2 for N prompts in one post (a claim and a task id each, the AI spend, the DataForSEO counter) / 2 (the answer, the deleted claim) |
 | AI visibility, one sentiment rating (`sentiment_per_day`, off by default, up to 500 a site and day) | 2 (the label on the answer, the AI spend) |
 | AI crawler hits: a request with N distinct bot, page and status combinations, M of them new | N, plus 1 for each day that gained a new row (M > 0) |
+| AI access check (`GET /api/v1/ai-access`, robots.txt per AI bot) | 0. It fetches robots.txt on each request and keeps no copy |
 | SEO snapshot: one part pushed, with the login or a `seo:write` key | 2 for a new part, 1 to replace it |
 | Connect Google: a first property picked / a different property picked (deletes the stored parts) / a site's first sync step / a backfill step of about 10 days / a new day, which also reads the last 3 days again, with meta and the page and query pairs / the page totals, then the query totals, of a new day, each in a run of its own / Google disconnected | 1 / 8 / 10 / 4 / 7 / 2 each (3 the first time) / 1. A run with nothing to do writes 0 |
 | Tracking start: the nightly scan for each site's first web and app visit | 1 for a site the night its first web or app visit is found, else 1 a week while one is unknown (an app without a web tracker stays there), 0 once both are known. Reading `tracking_since` or `sources` writes 0 |
