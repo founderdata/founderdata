@@ -75,10 +75,20 @@ export const seriesCalls: string[] = [];
  */
 export const stripeApi: { handler: ((url: URL, init?: RequestInit) => Response | Promise<Response>) | null; calls: string[] } = { handler: null, calls: [] };
 
+/**
+ * A site's robots.txt (FounderData Pro's AI access check): a test sets `handler`; without one, every robots.txt is
+ * missing (404). Every URL asked for is recorded in `calls`. Nothing leaves the machine.
+ */
+export const robotsApi: { handler: ((url: URL, init?: RequestInit) => Response | Promise<Response>) | null; calls: string[] } = { handler: null, calls: [] };
+
 // The Frankfurter rate API (src/worker/fx.ts) answers with TEST_RATES; nothing leaves the machine.
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input);
+  if (/^https?:\/\/[^/]+\/robots\.txt$/.test(url)) {
+    robotsApi.calls.push(url);
+    return robotsApi.handler ? robotsApi.handler(new URL(url), init) : new Response('not found', { status: 404 });
+  }
   // DataForSEO (pro/worker/dataforseo.ts): a mock, never the real API.
   if (url.startsWith('https://api.dataforseo.com/')) return dfsFetch(url, init);
   if (url.startsWith('https://api.stripe.com/v1/subscriptions')) {

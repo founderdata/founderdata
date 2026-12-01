@@ -45,6 +45,12 @@ export interface GrowthSearch {
   stale: boolean;
 }
 
+/** A 95% interval of a rate, 0 to 1: the true rate is likely between `low` and `high`. */
+export interface RateInterval {
+  low: number;
+  high: number;
+}
+
 /**
  * AI answer checks of the runner (the AI visibility tab's numbers) over the period's length in UTC days, up to today.
  * The Worker counts them once an hour, at minute 55, so today's checks can be up to an hour behind the tab.
@@ -59,7 +65,10 @@ export interface GrowthAi {
   /** mentioned / checks and cited / checks, 0 to 1; null without checks. */
   mention_rate: number | null;
   citation_rate: number | null;
-  previous: { checks: number; mentioned: number; cited: number; mention_rate: number | null; citation_rate: number | null } | null;
+  /** The 95% Wilson interval of each rate over `checks`; null without checks. */
+  mention_rate_ci?: RateInterval | null;
+  citation_rate_ci?: RateInterval | null;
+  previous: { checks: number; mentioned: number; cited: number; mention_rate: number | null; citation_rate: number | null; mention_rate_ci?: RateInterval | null; citation_rate_ci?: RateInterval | null } | null;
   /** When the hourly count ran, ISO 8601. */
   counted_at: string;
 }
