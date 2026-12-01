@@ -13191,6 +13191,529 @@
         }
       }
     },
+    "/api/v1/links": {
+      "get": {
+        "operationId": "listLinkTargets",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "scopedKey": []
+          },
+          {
+            "readKey": []
+          }
+        ],
+        "summary": "Link building targets, due ones first",
+        "description": "FounderData Pro. Needs read. The pages an agent wants a link from and where each pitch stands, due ones first, then the most recently changed, with counts per status. contact and draft come back only to a key with research:write. Not cached.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "found",
+                "drafted",
+                "sent",
+                "replied",
+                "live",
+                "declined",
+                "lost",
+                "skipped"
+              ]
+            }
+          },
+          {
+            "name": "due",
+            "in": "query",
+            "required": false,
+            "description": "true: only targets with something due (send, reply, follow_up, close, recheck).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "description": "Only targets on this host or its subdomains.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The targets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "site_id": {
+                      "type": "string"
+                    },
+                    "domain": {
+                      "type": "string"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "contact_and_draft": {
+                      "type": "string"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LinkTarget"
+                      }
+                    },
+                    "next_offset": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "operationId": "saveLinkTargets",
+        "tags": [
+          "Write"
+        ],
+        "security": [
+          {
+            "scopedKey": []
+          }
+        ],
+        "summary": "Add or change link building targets",
+        "description": "FounderData Pro. Needs research:write. 1 to 50 targets, all or nothing, each found by its url. null clears a field; a field left out keeps its value. Refused: an unknown field, a declined target set to anything but live or skipped, a third follow-up, the same url twice, a new target past 500 on the site. A target sent unchanged writes nothing. A key for more than one site names the site with ?site=.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "description": "The page, http or https. Stored without its fragment, utm_* parameters and trailing slash. Never a page on the site's own domain."
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "list",
+                            "resource",
+                            "directory",
+                            "mention",
+                            "guest_post",
+                            "partner",
+                            "other"
+                          ],
+                          "description": "Required for a new target."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "found",
+                            "drafted",
+                            "sent",
+                            "replied",
+                            "live",
+                            "declined",
+                            "lost",
+                            "skipped"
+                          ]
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 200
+                        },
+                        "found_via": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "serp",
+                            "ai_answer",
+                            "competitor_links",
+                            "mention",
+                            "manual",
+                            "other",
+                            null
+                          ]
+                        },
+                        "found_for": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 200
+                        },
+                        "competitors": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "maxItems": 20
+                        },
+                        "contact": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 300
+                        },
+                        "angle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 1000
+                        },
+                        "draft": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 4000
+                        },
+                        "link_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "A page on the site's own domain."
+                        },
+                        "rel": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "follow",
+                            "nofollow",
+                            "sponsored",
+                            "ugc",
+                            null
+                          ]
+                        },
+                        "authority": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "authority_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 60
+                        },
+                        "price_minor": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "price_currency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "3-letter code. Required with price_minor."
+                        },
+                        "follow_up_on": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "YYYY-MM-DD."
+                        },
+                        "followed_up": {
+                          "type": "boolean",
+                          "description": "Counts one follow-up sent. Only for a sent target, two at most."
+                        },
+                        "checked": {
+                          "type": "boolean",
+                          "description": "Someone saw the link on the page now. Only for a live or lost target."
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 500
+                        },
+                        "actor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  }
+                },
+                "required": [
+                  "targets"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "site_id": {
+                      "type": "string"
+                    },
+                    "saved": {
+                      "type": "integer"
+                    },
+                    "created": {
+                      "type": "integer"
+                    },
+                    "unchanged": {
+                      "type": "integer"
+                    },
+                    "targets": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LinkTarget"
+                      }
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/v1/links/candidates": {
+      "get": {
+        "operationId": "listLinkCandidates",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "scopedKey": []
+          },
+          {
+            "readKey": []
+          }
+        ],
+        "summary": "Pages worth a link pitch, from stored data",
+        "description": "FounderData Pro. Needs read. Pages in the top 10 of tracked keywords' latest result pages (10 days at most) and pages that measured AI answer checks cited, leaving out the site's own pages and pages it targets already. Ranked by AI answers that cite the page without naming the product, then tracked keywords in the top 10. Free: no new DataForSEO call.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "description": "Days of AI answer checks.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 400,
+              "default": 90
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The candidates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "site_id": {
+                      "type": "string"
+                    },
+                    "keywords_with_serp": {
+                      "type": "integer"
+                    },
+                    "ai_answers_checked": {
+                      "type": "integer"
+                    },
+                    "ai_from": {
+                      "type": "string"
+                    },
+                    "candidates_total": {
+                      "type": "integer"
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "domain": {
+                            "type": "string"
+                          },
+                          "looks_like_list": {
+                            "type": "boolean"
+                          },
+                          "domain_targeted": {
+                            "type": "boolean"
+                          },
+                          "best_rank": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "keywords": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "keyword": {
+                                  "type": "string"
+                                },
+                                "rank": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          },
+                          "keywords_total": {
+                            "type": "integer"
+                          },
+                          "ai_citations": {
+                            "type": "integer"
+                          },
+                          "ai_citations_without_you": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
     "/api/v1/ai-answers": {
       "get": {
         "operationId": "getAiAnswers",
@@ -23566,6 +24089,65 @@
           "command",
           "cost"
         ]
+      },
+      "LinkTarget": {
+        "type": "object",
+        "description": "A target as stored. contact and draft are null for a key without research:write.",
+        "additionalProperties": true,
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "found",
+              "drafted",
+              "sent",
+              "replied",
+              "live",
+              "declined",
+              "lost",
+              "skipped"
+            ]
+          },
+          "status_at": {
+            "type": "string"
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "send",
+              "reply",
+              "follow_up",
+              "close",
+              "recheck",
+              null
+            ]
+          },
+          "follow_ups": {
+            "type": "integer"
+          },
+          "checked_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
       }
     },
     "responses": {

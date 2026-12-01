@@ -24,10 +24,10 @@ may have changed.
 | Search Console | Your Google OAuth client. GA4 also | Your Google OAuth client. 16 months of queries. The top 40 queries and 40 pages by clicks and by impressions are kept per day, not your whole long tail. A dashboard widget puts one site's clicks, impressions, click-through rate and position side by side |
 | Cannibalization | Not found in our research | A view of queries that two of your pages share, over 28 days |
 | Site audit | Its own crawler, with JavaScript rendering. On the Cloudflare free plan audits stop at about 40 pages | No crawler. A Page audit reads a file your crawler pushes, up to about 5,000 URLs |
-| Backlinks | Referring domains, new and lost, about $0.08 a domain overview | Stores a `backlinks` part you push. It collects nothing |
+| Backlinks | Referring domains, new and lost, about $0.08 a domain overview | Stores a `backlinks` part you push and collects no link data. Pro tracks link outreach: candidate pages from rank checks and AI answer citations, each pitch from draft to live link |
 | AI visibility | ChatGPT, Claude, Gemini, Perplexity and AI Overviews, about $0.002 a check, labelled beta | OpenAI, Anthropic, Gemini, Perplexity and Google AI Overviews, with optional sentiment, share of voice and cited pages. A check costs about $0.008 to $0.033 by our estimate |
 | Analytics tie-in | GA4 only. Open requests for Plausible, PostHog and Umami | Its own visits, customers and revenue, for every page and AI referral |
-| Agents | About 40 MCP tools, OAuth sign-in, skills for audits, clustering and reports, plugins for Claude, Codex and Cursor | 40 MCP tools behind a pasted `fdk_` key, twelve workflows served as MCP prompts and a research log. Chart notes that agents review |
+| Agents | About 41 MCP tools, OAuth sign-in, skills for audits, clustering and reports, plugins for Claude, Codex and Cursor | 41 MCP tools behind a pasted `fdk_` key, thirteen workflows served as MCP prompts and a research log. Chart notes that agents review |
 | Reports | Saved agent reports, PDF, public share links | A weekly report, a research log, a share link. No PDF |
 | Local SEO, IndexNow, Lighthouse | Yes | No. Core Web Vitals come from your real visitors |
 
