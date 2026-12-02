@@ -111,18 +111,29 @@ message that could not be stored for 7 days is deleted and the Worker's log says
 Only the owner sees it. Viewers and viewer teammates get no mail. The iPhone app has its own view of the inbox, see
 [On the iPhone app](#on-the-iphone-app).
 
-- **Inbox** has three folders: Inbox, Archive and Trash, plus an Unread filter. Open a thread to read it, reply,
-  archive it or move it to the trash. Archive and Trash take effect at once and can be undone for a few seconds (press
+- **Inbox** has four folders: Inbox, Sent, Archive and Trash, plus an Unread filter. Open a thread to read it, reply,
+  archive it or move it to the trash. The list checks for new mail every minute while the page is on screen. Archive and Trash take effect at once and can be undone for a few seconds (press
   `z`). In the Trash you can restore a thread, delete it for good, or empty the trash. HTML mail renders in a
-  sandboxed frame, and remote images stay blocked until you allow them for that message.
-- **Sent** lists every sent message with its status and delivery events, from apps, the dashboard and agents. Open
-  one to see it as it was sent, while its body is stored. Filter by domain or by template.
+  sandboxed frame, and remote images stay blocked until you allow them for that message. Quoted earlier messages are
+  folded away.
+- **Delivery log** lists every sent message with its status and delivery events, from apps, the dashboard and agents.
+  Open one to see it as it was sent, while its body is stored, and to open its conversation. Filter by domain or by
+  template.
 - **Templates** groups by domain the templates you keep here and the kinds of mail your apps send without one. See
   [Templates](#templates).
 - **Domains** holds the domains, their DNS records and their addresses.
 - **API** shows the base URL, your endpoints for webhooks and which domains each key may send from. **Copy AI
   prompt** gives a coding agent the steps to move one app off Resend.
 - **Suppressions** lists the addresses mail is not sent to.
+
+How a conversation moves:
+
+- You reply. The thread keeps its place in the inbox and reads **Replied**. It moves to the top of the Sent folder
+  with your text. A reply that failed or bounced reads **Not delivered** instead.
+- They answer. The thread moves to the top of the inbox and is unread again, also when it was archived or in the trash.
+  In the Sent folder it reads **Answered**.
+- They answer while you have the thread open. A bar names the sender, and the answer stays unread until you press
+  **Show**, or reply.
 
 ## On the iPhone app
 
@@ -132,7 +143,7 @@ moves them to the trash and back, deletes them for good from the trash, opens at
 thread in plain text with up to 10 files of 15 MB in all. It cannot write to a new address or send HTML. A reply from
 the phone goes only to people already in the thread, so a Reply-To that names a stranger is not followed. Each phone
 may send 50 replies in 24 hours, or the number in the Worker variable `PHONE_MAIL_DAILY_REPLIES` (1 to 1,000). The
-Sent tab shows these replies with the source iPhone app.
+Delivery log shows these replies with the source iPhone app.
 
 A thread in the trash is in no other folder and no count: not in the inbox's unread count, the app badge, the
 dashboard's other folders or an agent's thread list. The dashboard and the app share the same trash. It keeps whether it was archived and goes back there when you take it out. A
@@ -226,14 +237,15 @@ curl -X POST https://founderdata.example.com/api/mail-admin/import -b cookies.tx
 the admin password ([API.md](API.md#post-apiauthlogin)).
 
 - Import oldest first. A reply joins its thread through its `In-Reply-To` and `References` headers, so the message it
-  answers has to be there already.
+  answers has to be there already. An answer FounderData received before the import is the exception: when you import
+  the message it answers, the two join one thread.
 - A sent message without those headers joins the newest thread that has its first recipient in it and the same
   subject, at most 30 days older. Resend's sent log keeps no headers, so its replies thread this way.
 - A received message without them starts its own thread.
 - Received mail is stored read unless you send `"read": false`. Sent mail is stored as `sent`, or with the `status`
   you send, such as `delivered`.
 - A message whose `Message-ID` is already stored is skipped, so you can run an import again.
-- An import sends nothing, posts no webhook and pushes to no phone. The Sent tab shows imported mail as Imported.
+- An import sends nothing, posts no webhook and pushes to no phone. The Delivery log shows imported mail as Imported.
 
 The fields and errors are in the Pro repository's `pro/docs/mail-admin-api.md`, under Import.
 
@@ -380,7 +392,7 @@ Each value fills its placeholders:
 - A value for a key the template does not declare answers 422. This catches a typo that would otherwise send the
   fallback.
 
-A sent message records the template, the version and the language it was made from. The Sent tab filters by template,
+A sent message records the template, the version and the language it was made from. The Delivery log filters by template,
 and the Templates tab counts each template's sends over 30 days.
 
 ### Languages

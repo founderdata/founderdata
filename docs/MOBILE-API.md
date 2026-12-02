@@ -893,7 +893,8 @@ not in the trash. Those stay in the dashboard.
   "participants": ["ann@example.net"],
   "last_from": { "email": "ann@example.net", "name": "Ann Example" },
   "domain_id": "dom_k3j2", "address_id": "adr_7f2a", "address": "support@mail.acme.example",
-  "archived": false, "trashed": false, "has_sent": true, "has_attachments": false
+  "archived": false, "trashed": false, "has_sent": true, "has_attachments": false,
+  "last_in_at": 1763450000000, "last_out_at": 1763440000000, "sent_status": "delivered", "replied": false
 }
 
 // Message
@@ -917,11 +918,16 @@ not in the trash. Those stay in the dashboard.
 ThreadSummary:
 
 - `unread` counts the thread's inbound messages not read yet. `message_count` counts all its messages, sent ones too.
-- `snippet` and `last_from` describe the newest message, which may be one you sent. `last_from` is null for a thread
-  without messages.
+- `snippet` and `last_from` describe the newest message, which may be one you sent. With `folder=sent` they describe
+  the newest message you sent. `last_from` is null for a thread without messages.
 - `participants` holds the outside addresses in the thread.
 - `address` is the address that received the thread's first message, `*@domain` for the catch-all. It is null when
-  that address was deleted, and for a thread that a sent message started.
+  that address was deleted, and for a thread that a sent message started until its first answer arrives.
+- `last_in_at` is the time of the newest received message and `last_out_at` of the newest sent one, null without one.
+  `last_at` is the later of the two. `sent_status` is the status of the newest sent message, null without one.
+- `replied` is true when your newest sent message is later than the newest received one and did not fail: its status
+  is not `failed`, `suppressed` or `bounced`. An answer makes it false again. These four fields are missing on servers
+  before migration 0102.
 - `trashed` is true for a thread in the trash. Such a thread keeps its `archived` value, and goes back to the archive
   or the inbox by it when it leaves the trash.
 - `has_sent` is true when the thread holds at least one message that went out, from any sender and with any status,
@@ -1019,7 +1025,8 @@ The folders:
 
 - `inbox`: threads with a received message, not archived and not in the trash. A thread you started by sending is in
   `sent` until the first answer arrives.
-- `sent`: threads with at least one message that went out (`has_sent`), archived or not, not in the trash.
+- `sent`: threads with at least one message that went out (`has_sent`), archived or not, not in the trash. `snippet`
+  and `last_from` describe your newest sent message here, also when an answer came after it.
 - `archive`: archived threads that are not in the trash.
 - `trash`: threads in the trash, archived or not.
 - `all`: every thread that is not in the trash.
@@ -1031,8 +1038,10 @@ or `unread=1&state=read`. The same `archived=1&folder=archive` or `unread=1&stat
 
 What each sort does, with the tie-breaks that make paging exact:
 
-- `newest`: by `last_at`, newest first, then by id from high to low.
-- `oldest`: by `last_at`, oldest first, then by id from low to high.
+- `newest`: by the folder's time, newest first, then by id from high to low. The folder's time is `last_in_at` in
+  `inbox`, `last_out_at` in `sent` and `last_at` in the others. So an answer moves its thread to the top of the inbox,
+  and your own reply leaves it where it is.
+- `oldest`: by the folder's time, oldest first, then by id from low to high.
 - `unread_first`: threads with unread mail first, then the rest, each part newest first as in `newest`.
 - `sender`: A to Z by the newest message's sender name, or its address when the name is empty, then newest first.
   The comparison ignores case for ASCII letters and reads the first 100 characters. The newest message may be one you
@@ -1042,8 +1051,8 @@ What each sort does, with the tie-breaks that make paging exact:
 `next_cursor` is null on the last page. Send it back with the same `sort`, folder and filters. A cursor is opaque. A cursor
 from another sort answers 400 (`This cursor belongs to the oldest order. ...`), and so does a cursor the server did
 not give out. An unknown `sort` answers 400 `sort must be one of newest, oldest, unread_first, sender.`. A thread whose
-`last_at` or unread state changes while you page can move to a page you already read or have not read yet; reload from
-the first page after a change you made.
+time or unread state changes while you page can move to a page you already read or have not read yet; reload from
+the first page after a change you made. Servers before migration 0102 sort every folder by `last_at`.
 
 ### `GET /api/mobile/mail/threads/:id`
 
@@ -1057,8 +1066,9 @@ not mark the thread read. 404 for an unknown id.
 ### `POST /api/mobile/mail/threads/:id/read`
 
 Body `{ "read": true }` or `{ "read": false }`. `read` defaults to true. Marks every inbound message of the thread read
-or unread. Answers `{ "ok": true, "unread": 0 }` with the thread's new unread count. 400 when `read` is not a boolean,
-404 for an unknown id.
+or unread. Answers `{ "ok": true, "unread": 0 }` with the thread's new unread count. With `read` true, `up_to` (ms)
+marks only messages with `created_at` up to that time: send the newest message you show, so an answer that arrives
+while the thread is open stays unread. 400 when `read` is not a boolean or `up_to` is not a time, 404 for an unknown id.
 
 ### `POST /api/mobile/mail/threads/:id/archive`
 
@@ -1114,7 +1124,8 @@ One change to many threads in one call, for Select and for Undo. Body:
 good, threads in the trash only, as `DELETE` above). `ids` holds 1 to 500 thread ids. An unknown id, a thread deleted
 for good and a thread already where the action puts it are skipped and write nothing. Answers
 `{ "ok": true, "changed": 2 }`, and for `read` and `unread` also `threads`, the new unread count of each thread that
-changed: `[{ "id": "thr_1", "unread": 0 }]`.
+changed: `[{ "id": "thr_1", "unread": 0 }]`. `read` takes `up_to` as `POST .../read` does, for all the ids. Older
+servers ignore it.
 
 400 `action must be one of read, unread, archive, unarchive, trash, restore, delete.`, `Send ids as a list of thread
 ids.` or `Send at most 500 ids in one call.` An older server answers 404: send one call per thread there.
@@ -1154,8 +1165,8 @@ The bytes of one attachment, the `url` of a Message's attachment. Headers: the s
   thread's other people, again only those already in it, never your own addresses.
 - The subject gets `Re: ` once, and In-Reply-To and References come from the thread, so the reply stays in the
   recipient's thread.
-- It goes through the same path as a reply from the dashboard: the suppression list, the Sent tab, delivery status and
-  webhooks. The Sent tab shows its source as the iPhone app.
+- It goes through the same path as a reply from the dashboard: the suppression list, the Delivery log, delivery status and
+  webhooks. The Delivery log shows its source as the iPhone app.
 
 Answers `{ "id": "8a2e...", "status": "sent", "thread_id": "thr_9c1d", "to": ["ann@example.net"] }`.
 
@@ -1348,7 +1359,7 @@ Sends the reply of a Reply card at once. The 30-second hold with Undo is the cli
   which is how an edited draft or a reply to a card without a draft is sent.
 - The reply goes to the sender of that message (`from.email`) and nobody else, from the address that received the
   thread, with `Re: ` and the threading headers, inside the thread, as plain text. It takes the reply path of section 11:
-  the suppression list, the Sent tab and delivery status, and the phone's daily reply cap. The dashboard's login has
+  the suppression list, the Delivery log and delivery status, and the phone's daily reply cap. The dashboard's login has
   no cap, as in section 11.
 - One card is sent once. A second send of the same card and message answers 409.
 

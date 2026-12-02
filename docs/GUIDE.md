@@ -2331,7 +2331,7 @@ The list has three kinds of card. A critical Fix comes first, then Reply cards (
 
 **Send** waits 30 seconds before the reply leaves. The bar at the bottom of the screen counts down and has **Undo**.
 If you leave the page in those 30 seconds, nothing is sent. The reply goes to the sender only, inside the thread, as
-plain text, and shows in Mail's Sent tab.
+plain text, and shows in Mail's Delivery log.
 
 On a wide screen the open reply sits beside the list. On a phone it opens as its own page, with Send, Edit and Not
 needed in a row above the browser's bar. The header has a **Needs you** button with the number of Reply and critical
