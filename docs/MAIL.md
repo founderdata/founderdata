@@ -133,7 +133,7 @@ How a conversation moves:
 - They answer. The thread moves to the top of the inbox and is unread again, also when it was archived or in the trash.
   In the Sent folder it reads **Answered**.
 - They answer while you have the thread open. A bar names the sender, and the answer stays unread until you press
-  **Show**, or reply.
+  **Show** or open the thread again.
 
 ## On the iPhone app
 
@@ -536,15 +536,15 @@ Cloudflare processes every message and keeps its own delivery logs, which Founde
 | The same with an `Idempotency-Key` | 21. A repeat writes 0 |
 | The same with a template | 1 more, for the template's index |
 | Create a template / change its draft / publish it | 3 / 1 / 3. Publishing an unchanged draft writes 0 |
-| The dashboard sends / an agent sends | 23 / 24, because the message starts a thread |
-| A reply in a thread, from the dashboard / by an agent / from the iPhone app | 21 / 22 / 22, plus 1 for each attachment |
+| The dashboard sends / an agent sends | 24 / 25, because the message starts a thread |
+| A reply in a thread, from the dashboard / by an agent / from the iPhone app | 22 / 23 / 23, plus 1 for each attachment |
 | Move a thread to the trash / take it out | 3 / 1. A thread already there writes 0 |
 | Delete a thread for good from the trash, or by emptying it | 3 to hide it at once, then what D1 counts for the deleted rows in the background: 13 in all for a thread with one received message |
 | Change many threads in one batch call (read, archive, trash) | What the single calls write together: 2 for each thread with one unread message marked read, 3 for each thread moved to the trash. A thread already there writes 0 |
 | The iPhone app's mail push switches: on or off / a domain or address switched | 1 / 1 each. A switch already in that state writes 0 |
 | A received message that pushes to phones | Nothing more than receiving it, plus 1 when APNs calls a phone's token dead |
 | A status event, such as delivered | 5. The same event again writes 0 |
-| A received message that starts a thread / one that joins a thread | 15 / 14 |
+| A received message that starts a thread / one that joins a thread | 16 / 15 |
 | A webhook delivery | 4 when queued, plus 1 or 2 for each attempt |
 | Mark a thread read / archive it | 1 for each unread message, plus 1 / 1 |
 | A new message in a thread in the trash, which takes it out | The same as in any thread |

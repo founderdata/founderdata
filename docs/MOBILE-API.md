@@ -894,7 +894,8 @@ not in the trash. Those stay in the dashboard.
   "last_from": { "email": "ann@example.net", "name": "Ann Example" },
   "domain_id": "dom_k3j2", "address_id": "adr_7f2a", "address": "support@mail.acme.example",
   "archived": false, "trashed": false, "has_sent": true, "has_attachments": false,
-  "last_in_at": 1763450000000, "last_out_at": 1763440000000, "sent_status": "delivered", "replied": false
+  "last_in_at": 1763450000000, "last_out_at": 1763440000000, "sent_status": "delivered", "replied": false,
+  "last_in_from": { "email": "ann@example.net", "name": "Ann Example" }
 }
 
 // Message
@@ -926,8 +927,9 @@ ThreadSummary:
 - `last_in_at` is the time of the newest received message and `last_out_at` of the newest sent one, null without one.
   `last_at` is the later of the two. `sent_status` is the status of the newest sent message, null without one.
 - `replied` is true when your newest sent message is later than the newest received one and did not fail: its status
-  is not `failed`, `suppressed` or `bounced`. An answer makes it false again. These four fields are missing on servers
-  before migration 0102.
+  is not `failed`, `suppressed` or `bounced`. An answer makes it false again.
+- `last_in_from` is who wrote the newest received message, null before the first answer. Show it as the conversation's
+  name when you wrote last. These five fields are missing on servers before migration 0102.
 - `trashed` is true for a thread in the trash. Such a thread keeps its `archived` value, and goes back to the archive
   or the inbox by it when it leaves the trash.
 - `has_sent` is true when the thread holds at least one message that went out, from any sender and with any status,
@@ -1444,7 +1446,7 @@ for its text.
 
 | Write | D1 rows |
 | --- | --- |
-| Send a Reply card | the reply's own (21 from the dashboard, 22 from a phone, section 11) + 2 |
+| Send a Reply card | the reply's own (22 from the dashboard, 23 from a phone, section 11) + 2 |
 | Not needed | 1 |
 | Mute | 1 |
 | Change the settings | 1 |
