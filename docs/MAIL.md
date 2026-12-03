@@ -111,20 +111,65 @@ message that could not be stored for 7 days is deleted and the Worker's log says
 Only the owner sees it. Viewers and viewer teammates get no mail. The iPhone app has its own view of the inbox, see
 [On the iPhone app](#on-the-iphone-app).
 
-- **Inbox** has four folders: Inbox, Sent, Archive and Trash, plus an Unread filter. Open a thread to read it, reply,
-  archive it or move it to the trash. The list checks for new mail every minute while the page is on screen. Archive and Trash take effect at once and can be undone for a few seconds (press
-  `z`). In the Trash you can restore a thread, delete it for good, or empty the trash. HTML mail renders in a
-  sandboxed frame, and remote images stay blocked until you allow them for that message. Quoted earlier messages are
-  folded away.
-- **Delivery log** lists every sent message with its status and delivery events, from apps, the dashboard and agents.
-  Open one to see it as it was sent, while its body is stored, and to open its conversation. Filter by domain or by
-  template.
-- **Templates** groups by domain the templates you keep here and the kinds of mail your apps send without one. See
-  [Templates](#templates).
-- **Domains** holds the domains, their DNS records and their addresses.
-- **API** shows the base URL, your endpoints for webhooks and which domains each key may send from. **Copy AI
-  prompt** gives a coding agent the steps to move one app off Resend.
-- **Suppressions** lists the addresses mail is not sent to.
+The page is a mail client that fills the window. A rail on the left holds the lists, the list sits next to it, and the
+open thread or the message you write fills the rest. On a phone the rail is one menu above the list, and a thread or a
+message takes the whole screen. The nav's **Mail** pill and the browser tab show how many threads are unread, and
+both update every minute while the tab is open.
+
+The rail:
+
+- **Inbox**, with two views under it. **Needs reply** holds threads where they wrote last, without receipts and other
+  automatic mail. **Waiting on them** holds threads where you wrote last, the longest wait on top, with the days
+  since you wrote.
+- **Drafts** holds what you wrote and did not send yet, from the dashboard, the iPhone app or an agent, and sends that
+  failed before they left.
+- **Sent** holds the threads you wrote in, also ones you started that nobody answered yet. **Archive** and **Trash**
+  are as before.
+- **Sending** groups the rest: **Templates**, **Domains**, **API**, **Suppressions**, **Delivery** (sent, delivered,
+  bounce and complaint rates per day and per domain over 7, 30 or 90 days, then the Delivery log of every sent
+  message) and **Settings**.
+
+Reading:
+
+- Archive, trash, read and unread take effect at once and can be undone for a few seconds (press `z`). In the Trash
+  you can restore a thread, delete it for good, or empty the trash.
+- New mail arrives every minute while the page is on screen. When you are further down the list, new threads wait
+  behind a **N new** button at the top instead of moving the rows you are reading.
+- HTML mail renders in a sandboxed frame as tall as the message, and remote images stay blocked until you allow them
+  for that message. Quoted earlier messages fold behind a **...** button.
+- Images and PDFs open in a preview. Every file has a download button.
+- Beside the thread, or as one line above it on a smaller screen, the customer panel shows who wrote: their plan,
+  MRR, what they paid in all, refunds, when they were last seen, sessions on the web and in the app, top pages, and a
+  link to them in People. It covers up to 5 of your sites where a visitor or a payment carries the address. Press
+  `i` to hide it.
+- Search looks through all mail: subjects, senders, recipients and the text. `from:`, `to:`, `has:attachment` and
+  `is:unread` narrow it, and "quotes" match a phrase. While older mail is still being indexed, the list says from
+  which day the search covers.
+
+Writing:
+
+- **New message** (`c`) and **Forward** (`f`) open in the reading pane. A reply (`r`, `a` for all) opens under the
+  thread. None of them is a dialog, so the thread stays readable while you write.
+- To, Cc and Bcc take addresses as chips and suggest people you have mailed. Bold, italic, links, lists and quotes
+  are in the toolbar and on `Cmd B`, `Cmd I`, `Cmd K`, `Cmd Shift 8`, `Cmd Shift 7` and `Cmd Shift 9`. The message
+  goes out as HTML with a plain text part made from it.
+- Each sending address can have a signature (Settings). A new message or reply starts with it, and picking another
+  From swaps it.
+- What you write saves to Drafts as you type, at most every 3 seconds, so it is there on the phone too. Drop or paste
+  files into the message to attach them. A forward keeps the original's files without uploading them again.
+- `Cmd Enter` sends. With undo on (Settings: off, 5, 10, 20 or 30 seconds, 10 by default), a bar counts down and
+  **Undo** (or `z`) brings the message back to edit. The server holds the send, so closing the tab does not stop it.
+
+AI help is off until you turn it on in Settings. Then **Summarize** writes a short summary of the thread and what the
+sender asks for, and **Draft reply** writes a reply you edit before sending. Each press sends the thread's newest 20
+messages to the provider of the key you set (Anthropic, OpenAI or Gemini), and with **Include their plan, MRR and
+refunds** those numbers too. Nothing is sent at any other time.
+
+Press `?` for every shortcut. `g` then a letter goes to a list: `g i` Inbox, `g n` Needs reply, `g w` Waiting on
+them, `g d` Drafts, `g s` Sent, `g a` Archive, `g t` Trash. Settings also has a compact list, one line per thread.
+
+A deployment that has not updated its Worker yet shows the page without Drafts, the two views, undo, search operators,
+the customer panel and AI help, and sends at once as before.
 
 How a conversation moves:
 
@@ -520,8 +565,8 @@ Cloudflare processes every message and keeps its own delivery logs, which Founde
 - Cloudflare publishes no sending rate limit. New accounts start with a low daily quota that Cloudflare raises by
   itself.
 - A subdomain needs a routing rule per address, added by hand ([Receive mail](#receive-mail)).
-- The inbox has no labels, drafts or search inside message text. Search covers subjects and addresses. The folders
-  are fixed: inbox, sent, archive, trash and all.
+- The inbox has no labels, snooze or stars, and no scheduled sends. The lists are fixed: inbox, needs reply, waiting
+  on them, drafts, sent, archive, trash and all.
 - The iPhone app replies inside a thread only, in plain text with at most 10 files of 15 MB in all, and cannot
   compose a new message.
 - A thread deleted for good leaves the dashboard and the app at once, but its messages and files leave in the

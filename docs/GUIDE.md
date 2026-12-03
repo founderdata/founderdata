@@ -3818,7 +3818,8 @@ belongs to the deployment, not to one site, so it has its own page in the header
 
 - Your apps send through `https://founderdata.example.com/api/mail`, which answers like Resend's API. An app keeps
   the `resend` package and changes its base URL and key.
-- Mail to an address you added lands in the inbox, threaded with your replies.
+- Mail to an address you added lands in the inbox, threaded with your replies. You write, reply and forward on the
+  page, with drafts, undo send, search and a panel of what your sites know about the sender.
 - Each sent message shows its status: sent, delivered, delayed, bounced, complained or failed. A hard bounce or a
   complaint puts the address on the suppression list.
 - Templates hold the HTML your apps send, per domain, with versions and a test send. The Templates tab also groups
