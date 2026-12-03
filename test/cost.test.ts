@@ -11,6 +11,7 @@ import { mobileSummary } from '../src/worker/summary';
 import { makeChain, signJws } from './helpers/apple-chain';
 import { recordTick } from '../src/worker/setup-checklist';
 import { refreshTrackingSince } from '../src/worker/sources';
+import { currentRates } from '../src/worker/fx';
 import { dfs, dfsFetch } from './helpers/dataforseo';
 import { startWorker, type TestWorker } from './helpers/worker';
 import { isPro } from './helpers/edition';
@@ -465,6 +466,9 @@ describe('free-plan cost: D1 rows written per write path', () => {
     await at(appOnly, 'app-only-4', T + 5 * D, true);
     expect(await rows('tracking start: nightly scan, an app-only site a week on', () => refreshTrackingSince(w.db, T + 5 * D))).toBe(1);
     expect(await rows('tracking start: nightly scan, an app-only site the night after', () => refreshTrackingSince(w.db, T + 5 * D + 1000))).toBe(0);
+    // Home adds sites in other currencies up at the day's rates, stored once a day for every reader (fx.ts). Store them
+    // first, so the read counts its own rows.
+    await currentRates(w.db, []);
     expect(await rows('tracking start: reading get_portfolio with tracking_since and sources', () => w.admin('/api/v1/portfolio'))).toBe(0);
   });
 

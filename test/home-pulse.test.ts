@@ -159,9 +159,9 @@ describe('home for the Pulse grid', () => {
     const full = statements;
     statements = 0;
     await homePulse(counted, { period: '7d' }, NOW);
-    // Sites, the setting, Apple's report rows read ahead (2), MRR now, its sparkline, the platform tiles (3) and one
-    // batch of 6. On the route they leave in two round trips (test/round-trips.test.ts).
-    expect(statements).toBe(15);
+    // Sites, the two settings (timezone and currency), Apple's report rows read ahead (2), MRR now, its sparkline, the
+    // platform tiles (3) and one batch of 6. On the route they leave in two round trips (test/round-trips.test.ts).
+    expect(statements).toBe(16);
     expect(statements).toBeLessThan(full - 10);
   });
 
