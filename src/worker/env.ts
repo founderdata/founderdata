@@ -123,8 +123,13 @@ export interface Env {
   VIEWER_PII?: string;
   /** "0": phones signed in to the iPhone app see no names, emails or user ids, and get no mail. Default: they see them. */
   PHONE_PII?: string;
-  /** Replies one phone may send from the iPhone app's mail in 24 hours, 1 to 1,000; 50 when unset (FounderData Pro). */
+  /** Messages one phone may send from the iPhone app's mail in 24 hours (replies, new messages, forwards), 1 to 1,000; 50 when unset (FounderData Pro). */
   PHONE_MAIL_DAILY_REPLIES?: string;
+  /**
+   * New recipients one phone may write to in 24 hours from the iPhone app's mail (people who were not in the thread, or
+   * every recipient of a new message), 1 to 10,000; 100 when unset (FounderData Pro).
+   */
+  PHONE_MAIL_DAILY_RECIPIENTS?: string;
   /** Optional key for the daily visitor id salt; without it the salt derives from SESSION_SECRET (src/worker/identity.ts). */
   VISITOR_SALT_SECRET?: string;
   /** Months of visit data to keep, default 24 (src/worker/retention.ts). */
