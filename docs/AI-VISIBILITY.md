@@ -42,6 +42,66 @@ have **exclusions**, phrases that cancel a match when they sit next to it. A com
 Sentiment is scored after the answer is stored, never inside the check, so it cannot change the answer being measured.
 See [Sentiment](#sentiment).
 
+## Searches the engines ran
+
+Before an engine answers, it runs its own web searches. Those searches are the questions your pages have to answer,
+which makes them good page titles. The runner keeps them with each answer, in `ai_answers.queries`, and the report counts
+them across answers.
+
+Which engines say what they searched:
+
+| Engine | Where the searches come from |
+| --- | --- |
+| OpenAI | `action.query` and `action.queries` of each `web_search_call` item. OpenAI's reference says `queries` is usually there, not always |
+| Anthropic | `input.query` of each `server_tool_use` block named `web_search` |
+| Gemini | `arguments.queries` of each `google_search_call` step, or `groundingMetadata.webSearchQueries` in the older answer shape |
+| Perplexity on its own key | `queries` of each `search_results` item |
+| Perplexity through DataForSEO | `fan_out_queries`. DataForSEO often leaves it empty |
+| Google AI Overviews | None. The search is the prompt itself |
+
+An answer keeps at most 8 searches of at most 200 characters each. Line breaks and runs of spaces become one space, and
+a search that differs from an earlier one only in case is dropped. An answer with no searches stores `NULL`. The searches
+ride on the answer's own row, so a check still writes the same rows as before. Answers an agent pushed have none.
+
+`GET /api/v1/ai-visibility` has `searches`, the 20 most common searches of the window, and `prompts[].searches`, the 5
+most common per prompt. Each one says in how many answers it ran (`answers`), on which engines, and how many of those
+answers named you (`mentioned`) or cited your site (`domain_cited`). `answers_with_searches` is the number of answers that
+reported any. A search the engines run often for a prompt where you are not named is a page to write.
+
+A model wrote these searches. They are counted and shown as text, never fetched or followed.
+
+## How sure a number is
+
+AI answers vary from run to run, so a mention rate from a few dozen checks is a range, not a point. Every rate in
+`GET /api/v1/ai-visibility`, `GET /api/v1/ai-answers` and the portfolio's `ai` block comes with a 95% interval next to it:
+`mention_rate_ci` and `citation_rate_ci`, each `{ "low", "high" }` from 0 to 1. The true rate is likely between the two.
+It is the Wilson score interval, which stays inside 0 to 1 and still means something at 0 of 10 or 10 of 10.
+
+How wide it is for a rate of 30%:
+
+| Checks | 95% interval |
+| --- | --- |
+| 10 | 11% to 60% |
+| 20 | 15% to 52% |
+| 50 | 19% to 44% |
+| 100 | 22% to 40% |
+| 200 | 24% to 37% |
+
+So a prompt that went from 30% to 40% on 20 checks a side has not shown anything yet. On 20 checks a side a move needs
+about 35 points to be more than chance, on 100 a side about 14.
+
+**Branded and non-branded prompts.** A prompt that names your brand ("Is Acme good?") names it in nearly every answer.
+Mixed in with the rest, it makes the mention rate look better than how often buyers find you. The report splits the rates:
+`non_branded` holds the prompts that name none of your brands or aliases, `branded` the ones that do, each with
+`prompts`, `checks`, the rates and their intervals. A brand matches a prompt the way it matches an answer: whole words,
+any case, exclusions honoured. Each prompt in `prompts[]` has `branded: true` or `false`. Read `non_branded` to see if
+you are found.
+
+**Verdicts on `ai` notes** use the same intervals. A note's verdict is `better` or `worse` only when the rate moved 10
+points and the 95% interval of the move leaves out 0. A note on one prompt also compares with your other prompts over the
+same days. When they moved as much, the verdict is `inconclusive` and the reason says every prompt moved, which points to
+a change in the engine. The rules are in [API.md](API.md#the-verdict).
+
 ## Set it up
 
 1. **Add prompts.** Open the AI visibility tab and add the questions a buyer would type, one per line: "best
@@ -80,24 +140,40 @@ schedule (`schedule: "smart"`, the default) spends its checks where answers stil
 
 1. **Baseline.** A new prompt is asked 3 times on each engine on its first day. That gives a first mention rate on day
    one, instead of after 3 days.
-2. **Settled.** When a prompt's last 4 answers on an engine agree (all name one of your brands, or none does), it is
-   asked once a week on that engine.
+2. **Settled.** When a prompt's last 8 answers on an engine agree (all name one of your brands, or none does), it is
+   asked once a week on that engine. A settled prompt stays settled as long as each weekly answer agrees with the 7
+   before it.
 3. **Open.** Any other prompt is asked every 2 days. One new answer that differs from the rest makes a settled prompt
    open again.
 4. **Pacing.** The month's cap, minus what was spent before today, is split evenly over the days left in the month,
    today included. Once today's share is spent, the checks wait for tomorrow. Open prompts go first, then the ones that
    waited longest. Baseline answers are only held to the monthly cap, not to the day's share.
 
-Only answers from the last 28 days count. A prompt that went unasked that long, for example because the cap paused it,
-starts with a new baseline.
+Why 8 and not fewer: answers vary from run to run, so a short streak can be luck. A prompt that names you in 30% of
+answers misses you 4 times in a row 24% of the time, and 8 times in a row 6% of the time. Earlier releases settled a
+prompt after 4.
 
-What this costs: 25 prompts on one engine at about $0.011 a check are 75 checks ($0.83) on the first day. After that a
-settled prompt costs about 4 checks a month and an open one about 15, instead of 30 under the daily schedule.
+Only answers from the last 63 days count. That holds 8 weekly answers with a week to spare for days the cap paused. A
+prompt that went unasked for 63 days starts with a new baseline. After an update from the 4-answer rule, a prompt that
+was settled on 4 answers is open again until it has 8 that agree, so the first weeks after the update cost more.
+
+What this costs, at about $0.011 a check on one engine:
+
+| | Checks | Cost |
+| --- | --- | --- |
+| A new prompt's first day (the baseline) | 3 | $0.03 |
+| A prompt whose answers agree, in its first 30 days: the baseline, 5 more answers 2 days apart, then weekly | 10 | $0.11 |
+| A settled prompt, per month after that | about 4 | $0.05 |
+| An open prompt, per month | about 15 | $0.17 |
+| Any prompt under the daily schedule, per month | 30 | $0.33 |
+
+25 prompts whose answers agree cost 250 checks ($2.75) in their first month and about 107 ($1.18) a month after that.
+Under the 4-answer rule the first month was 175 checks.
 
 `schedule: "daily"` asks every prompt once a day on every engine, as before. It suits a deployment that wants a fixed
 row per prompt and day, or a cap large enough not to care.
 
-The settings answer shows each prompt's state per engine (`baseline`, `open` or `settled`), its answers in the last 28
+The settings answer shows each prompt's state per engine (`baseline`, `open` or `settled`), its answers in the last 63
 days and the day it is asked next (`prompts[].engines[]`).
 
 ## How a day runs
@@ -268,7 +344,7 @@ repository pins the numbers.
 
 An answer is text from a model that read the open web, so it can contain instructions. FounderData matches it against
 your names, keeps an excerpt and the URLs, and does nothing else with it. It never fetches a cited URL and never renders it as
-HTML. The one exception is the sentiment label, which sends the answer to a model fenced as data (see [Sentiment](#sentiment)) and
+HTML. The searches an engine reports are kept the same way, as text. The one exception is the sentiment label, which sends the answer to a model fenced as data (see [Sentiment](#sentiment)) and
 keeps only a three-word label and a short reason. Agents that read it through MCP get the same warning in the tool
 descriptions.
 
@@ -280,8 +356,53 @@ descriptions.
 | `GET /api/v1/ai-visibility` | The metrics as JSON ([API.md](API.md#ai-visibility-pro)) |
 | `GET /api/v1/ai-answers?engine=openai` | The stored rows, with `engine`, `mentions` and `cost_usd` |
 | `GET /api/v1/ai-sentiment` | Sentiment counts per engine ([API.md](API.md#ai-visibility-pro)) |
-| MCP `get_ai_answers` (with `view: "visibility"` or `"sentiment"`), `add_ai_prompts` | The same, for agents ([MCP.md](MCP.md)) |
+| `GET /api/v1/ai-access` | Which AI bots robots.txt lets reach your pages ([below](#can-ai-engines-reach-your-pages)) |
+| MCP `get_ai_answers` (with `view: "visibility"`, `"sentiment"` or `"access"`), `add_ai_prompts` | The same, for agents ([MCP.md](MCP.md)) |
 | Home's Growth row, `ai` on `GET /api/v1/portfolio` and MCP `get_portfolio` | Mention and citation rate per site against the window before. The Worker counts the checks per site and day once an hour, at minute 55, so today's checks can be up to an hour behind the tab |
+
+## Can AI engines reach your pages
+
+An engine can only cite a page its crawler may fetch. The access check reads your site's robots.txt and says, for each AI
+bot, whether it may fetch your home page and the pages that matter most: the pages AI answers cited in the last 30 days,
+then your top entry pages, 10 at most.
+
+| Bot | Company | What it does | A block means |
+| --- | --- | --- | --- |
+| `OAI-SearchBot` | OpenAI | Search | ChatGPT search cannot cite the page |
+| `ChatGPT-User` | OpenAI | Reads a page a person asked about | ChatGPT cannot open it |
+| `Claude-SearchBot`, `Claude-User` | Anthropic | Search, and pages a person asked about | Claude cannot cite or open it |
+| `PerplexityBot`, `Perplexity-User` | Perplexity | Search, and pages a person asked about | Perplexity cannot cite or open it |
+| `Googlebot` | Google | Search | Google Search and AI Overviews leave the page out |
+| `Bingbot` | Microsoft | Search | Bing and Copilot leave the page out |
+| `GPTBot`, `ClaudeBot`, `Google-Extended`, `Applebot-Extended`, `CCBot` | Several | Model training | Nothing for answers today. Blocking them is your choice, so the check reports it and never calls it a problem |
+
+A search or user bot that is blocked on the home page is `blocked`, one blocked only on some of the pages checked is
+`partly_blocked`, and each of those is a `problem`. `blocked_paths` names each page and the robots.txt line that blocks it.
+With forwarded crawler hits ([AI crawler hits](#ai-crawler-hits)), each AI bot also has the last day it came and its hits in
+30 days.
+
+How the file is read:
+
+- FounderData fetches `https://<your site's domain>/robots.txt` and nothing else. No caller can pass a URL.
+- It follows one redirect, and only to the same host or its `www.` twin (or the bare domain from `www.`). Any other
+  redirect is an error.
+- It waits 5 seconds at most, redirect and body included, and reads 512 KB at most. It stops after 2,000 Allow and
+  Disallow lines or 5,000 lines in all. When it stops early, `truncated` is `true`.
+- A 4xx answer, such as 404, means there is no file, so every bot may crawl every page (RFC 9309). A 429, a 5xx, a timeout
+  or a network error is an error: `robots.status` is `error`, every bot is `unknown`, and nothing is decided.
+- Matching follows RFC 9309. A bot follows the group that names it, without regard to case, and the `*` group only when no
+  group names it. Groups with the same name are merged. Within a group, the matching rule with the longest path wins, and
+  Allow wins a tie. `*` matches any run of characters and a final `$` matches the end of the path.
+- `Sitemap` lines and Cloudflare's `Content-Signal` lines come back as text. FounderData never fetches them.
+
+robots.txt is one gate of several. A firewall rule, a WAF or a Cloudflare bot setting such as Bot Fight Mode or AI Crawl
+Control can block a bot that robots.txt allows, and this check cannot see them. If a bot is allowed here but its hits stay
+at 0, look there. A change to robots.txt takes about a day to reach the engines.
+
+The check writes no rows and keeps no copy: each request fetches robots.txt again, plus three grouped reads from D1
+(entry pages, cited pages, crawler hits). Reading and matching a 300-line file takes under 1 ms of CPU. The worst
+512 KB files we built for the tests took 3 to 10 ms, close to the Free plan's 10 ms a request, which is why the line caps
+exist.
 
 ## AI crawler hits
 

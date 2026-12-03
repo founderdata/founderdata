@@ -220,7 +220,7 @@ their category (through RevenueCat or Apple's notifications). See [Surveys](docs
   it was meant to move: an SEO edit on its page's Search Console clicks over 28 days, an ad budget change on CPA, an AI
   content change on the mention rate, an app price on paywall conversion.
 - All 41 MCP tools, with `query`, which answers metrics by up to 2 dimensions and a day, week or month for every site a
-  key covers in one call ([docs/MCP.md](docs/MCP.md#the-query-tool-pro)), alert rules, the research log and thirteen
+  key covers in one call ([docs/MCP.md](docs/MCP.md#the-query-tool-pro)), alert rules, the research log and fourteen
   agent skills.
 - Link building for your agent: candidate pages from your tracked keywords' result pages and the pages AI answers cite,
   each pitch tracked from draft to live link, two follow-ups at most, and you send every email
@@ -490,6 +490,7 @@ spend, and DataForSEO's price changes show up only after a call. DataForSEO's ow
 | AI visibility, a Google AI Overview check: posted / collected | 2N + 2 for N prompts in one post (a claim and a task id each, the AI spend, the DataForSEO counter) / 2 (the answer, the deleted claim) |
 | AI visibility, one sentiment rating (`sentiment_per_day`, off by default, up to 500 a site and day) | 2 (the label on the answer, the AI spend) |
 | AI crawler hits: a request with N distinct bot, page and status combinations, M of them new | N, plus 1 for each day that gained a new row (M > 0) |
+| AI access check (`GET /api/v1/ai-access`, robots.txt per AI bot) | 0. It fetches robots.txt on each request and keeps no copy |
 | SEO snapshot: one part pushed, with the login or a `seo:write` key | 2 for a new part, 1 to replace it |
 | Connect Google: a first property picked / a different property picked (deletes the stored parts) / a site's first sync step / a backfill step of about 10 days / a new day, which also reads the last 3 days again, with meta and the page and query pairs / the page totals, then the query totals, of a new day, each in a run of its own / Google disconnected | 1 / 8 / 10 / 4 / 7 / 2 each (3 the first time) / 1. A run with nothing to do writes 0 |
 | Tracking start: the nightly scan for each site's first web and app visit | 1 for a site the night its first web or app visit is found, else 1 a week while one is unknown (an app without a web tracker stays there), 0 once both are known. Reading `tracking_since` or `sources` writes 0 |
@@ -592,7 +593,7 @@ The code is laid out like this:
   subprocessors, a GDPR checklist, a balancing test template, a breach procedure and an answer sheet for procurement.
 - [MCP server](docs/MCP.md): connect Claude Code, Cursor or another agent to `/mcp` with one scoped key, and the OpenAPI
   spec at `/api/v1/openapi.json`. Pro adds a research log where agents record what they found and paid for, the
-  history of AI answer checks, link building targets, and thirteen workflows as MCP prompts.
+  history of AI answer checks, link building targets, and fourteen workflows as MCP prompts.
 - [API](docs/API.md): the payments and goals API, the read API for stats, share links and badges, CSV export, and
   erasing one person.
 

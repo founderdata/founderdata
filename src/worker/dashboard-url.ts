@@ -86,6 +86,7 @@ function targetOf(route: string, q: URLSearchParams, hasApp: boolean): Target | 
     case 'ai-visibility':
     case 'ai-sentiment':
     case 'ai-crawlers':
+    case 'ai-access':
       return { path: '/ai' };
     case 'aso':
     case 'aso/keywords':
