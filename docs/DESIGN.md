@@ -476,8 +476,9 @@ stand-ins of the same size, and `index.html` paints its logo and right cluster w
   and `aside` (online now; 104 px, empty when there is none). From lg it is one row and, with tabs, pins under the bar on
   screens 800 px tall or more; below lg it stacks context, tabs, controls, so the section row sits right under the
   switcher on every site page.
-- **Pro.** Pro adds nothing to the bar's code: the nav lists its pages when `proUi` is there, and Needs you's count
-  comes from the slot `needsYouLink`, drawn on the pill's corner so the pill keeps its width.
+- **Pro.** Pro adds nothing to the bar's code: the nav lists its pages when `proUi` is there. Needs you's count comes
+  from the slot `needsYouLink` and Mail's unread count from the slot `mailLink`, each drawn on the pill's corner so the
+  pill keeps its width. Without the slot the plain link stays.
 - **Exception.** A share link (`/share/<token>`) is for people without a session: the same bar with the logo in place,
   no nav, and the theme button as its right cluster.
 - Layout checks read the `data-header` boxes to prove this contract; keep the attributes.
