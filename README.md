@@ -508,7 +508,7 @@ spend, and DataForSEO's price changes show up only after a call. DataForSEO's ow
 | Next actions, computed once a day on the minute-50 tick | 2 per site a day (the claim, then the items) |
 | Resend email event: the first of its type for an email / a retry or a second open | 2 / 0 |
 | Mail ([docs/MAIL.md](docs/MAIL.md)): an app sends to one address / the dashboard or an agent sends / a status event / a received message that starts a thread | 18, or 21 with an idempotency key / 23 or 24 / 5 / 15 |
-| Mail import ([docs/MAIL.md](docs/MAIL.md#bring-your-old-mail)): a sent message that starts a thread / a received answer, stored read / a message already imported | 17 / 19 / 0 |
+| Mail import ([docs/MAIL.md](docs/MAIL.md#bring-your-old-mail)): a sent message that starts a thread / a received answer, stored read / a message already imported | 18 / 17 / 0 |
 | Mail on the iPhone app ([docs/MOBILE-API.md](docs/MOBILE-API.md#11-mail)): a reply / a mail push switch / a received message that pushes | 22 / 1, or 0 when it is already so / 15, the same as without the push |
 | Mail health alerts, hourly at minute 20: a quiet hour / a domain's daily check / an alert / a received message that could not be read or stored | 0 / 1, plus 1 when its problems change / 2 / 1 |
 | Today ([docs/MOBILE-API.md](docs/MOBILE-API.md#12-today), Pro): an agent's flag or draft / a Reply card sent / Not needed, Mute 24 h, Unmute or a settings change / the 08:00 push / the push for a critical Fix / the nightly cleanup | 2 / the reply's rows + 2 (23 from the dashboard, 24 from a phone) / 1 / 1 a day / 1 per tick that finds one, 0 otherwise / 1 per log row past 90 days and per ended mute. Reading the list writes 0 |

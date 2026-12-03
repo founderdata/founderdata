@@ -548,11 +548,11 @@ number changes:
 | Resend email event (`POST /api/webhooks/resend`): the first of its type for an email / a retry, a second open or click, or a sender on no site's domain | 2 / 0 |
 | Resend email cleanup, daily: an email past 30 days | 1 |
 | Mail ([MAIL.md](MAIL.md)): an app sends to one address (`POST /api/mail/emails`) / with an `Idempotency-Key` / the same key and body again | 18 (10 when stored, 8 when Cloudflare took it), plus 2 for each further address and 1 for each attachment / 21 / 0 |
-| Mail: the dashboard or an agent sends / a reply in a thread | 23 from the dashboard and 24 from an agent (the send, and 6 for the thread it starts) / 21 from the dashboard and 22 from an agent |
+| Mail: the dashboard or an agent sends / a reply in a thread | 24 from the dashboard and 25 from an agent (the send, and 7 for the thread it starts) / 22 from the dashboard and 23 from an agent |
 | Mail: a send with a template / create a template / change its draft / publish it | 1 more than the same send without one / 3 / 1 / 3 |
 | Mail: a status event from Cloudflare, such as delivered / the same event again | 5 (the message, and 4 for its event row), plus 1 or 2 in the Email panel's counts when the domain is linked to a site / 0 |
-| Mail: a received message that starts a thread / one that joins a thread | 15 / 14, plus 1 for each attachment. The `email()` hook itself writes none |
-| Mail import: a sent message that starts a thread / a received answer, stored read / a message already imported | 17 / 19 / 0 |
+| Mail: a received message that starts a thread / one that joins a thread | 16 / 15, plus 1 for each attachment. The `email()` hook itself writes none |
+| Mail import: a sent message that starts a thread / a received answer, stored read / a message already imported | 18 / 17 / 0 |
 | Mail: a webhook delivery queued / each attempt | 4 / 1, or 2 when the endpoint's failure count changes |
 | Mail: a thread marked read / archived / reading the inbox, the sent log or a message | 1 for each unread message, plus 1 / 1 / 0 |
 | Mail health, once an hour at minute 20 ([MAIL.md](MAIL.md#health-alerts)): an hour with nothing to check or report / a domain's daily check / an alert / a received message that could not be read, or that the hourly sweep puts back on the queue or deletes | 0 / 1 for the domain's status, plus 1 when its problems change / 2 (its alert inbox row and its dedupe row) / 1 |
@@ -2349,7 +2349,7 @@ The list has three kinds of card. A critical Fix comes first, then Reply cards (
 
 **Send** waits 30 seconds before the reply leaves. The bar at the bottom of the screen counts down and has **Undo**.
 If you leave the page in those 30 seconds, nothing is sent. The reply goes to the sender only, inside the thread, as
-plain text, and shows in Mail's Sent tab.
+plain text, and shows in Mail's Delivery log.
 
 On a wide screen the open reply sits beside the list. On a phone it opens as its own page, with Send, Edit and Not
 needed in a row above the browser's bar. The header has a **Needs you** button with the number of Reply and critical
