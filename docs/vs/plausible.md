@@ -8,7 +8,7 @@ FounderData Pro is for founders who want the same light dashboard plus payments,
 interface in one place. It costs €99.99 or $99.99 once and runs on your own Cloudflare account.
 
 Checked in November 2026. Plausible's prices come from its pricing page code, read on 3 November, and its features from
-its docs, read on 6 November. They may have changed.
+its docs, read on 6 November. The Agents row was read again on 29 November. They may have changed.
 
 ## Side by side
 
@@ -24,7 +24,7 @@ its docs, read on 6 November. They may have changed.
 | Import in | Google Analytics 4 through its API, and CSV. GA4 revenue is not imported | A Plausible export ZIP. Other tools' files may work, and only Plausible's is tested |
 | Export out | A ZIP of CSVs, each capped at the top 300 rows, or a full-site export of daily CSVs | CSV export of every panel, visit, event, payment and subscription |
 | API | Stats API v2, 600 requests an hour on Business | A read API with scoped keys, 120 new answers a minute per key |
-| Agents | No official MCP server. A community one exists, with no support from Plausible | MCP with scoped keys, 41 tools and fourteen workflows |
+| Agents | Plausible's own hosted MCP server at `plausible.io/mcp`, on all plans at no extra charge. It is read-only, has 2 tools (`list_sites` and `query_stats`) and signs in with OAuth 2.1. See [Plausible's MCP docs](https://plausible.io/docs/mcp) | MCP with scoped keys, 41 tools and fourteen workflows |
 | iOS apps | Not covered | Swift SDK, StoreKit 2 and RevenueCat, onboarding and paywall funnels, retention, Apple Search Ads and ASO |
 | AI referrals | Shows traffic from ChatGPT, Perplexity and Claude | The same, with the customers and revenue that followed, plus an AI visibility runner |
 
@@ -36,6 +36,7 @@ its docs, read on 6 November. They may have changed.
 - **No GA4 import.** Only a Plausible-format export or a DataFast read comes in.
 - **No single sign-on and no per-site permissions.** A teammate is an owner or a viewer for every site.
 - **No ready-made Looker Studio connector, embeds or white label.** There is a read API and a share link.
+- **No OAuth sign-in for MCP.** Your agent holds a key. Plausible's server signs in with OAuth.
 
 ## Moving over
 
@@ -50,13 +51,14 @@ its docs, read on 6 November. They may have changed.
 
 ## A note on Fathom, Umami and PostHog
 
-We did not write pages for Fathom and Umami. What we found, from their own docs and changelogs in November 2026:
+Fathom has its own page: [FounderData vs Fathom](fathom.md). What we found, from the docs and changelogs of Fathom and
+Umami in November 2026:
 
 - **Fathom** keeps EU visitors on EU servers by default, added an AI assistant and an AI tab in October 2026, and
   imports GA4. It has no payment provider connection, only event values.
 - **Umami** is MIT and has added session replay, heatmaps, Web Vitals, annotations, revenue reports and a read-only MCP
   server during 2026. FounderData Pro records visits, on by default for a new site, and draws click maps over your
-  real page once you turn them on.
+  real page once you turn them on. Read [FounderData vs Umami](umami.md).
 - **PostHog** has its own page: [FounderData vs PostHog](posthog.md). It says row by row what to keep PostHog for.
 
 Only a Plausible-format export imports into FounderData today.

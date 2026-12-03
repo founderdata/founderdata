@@ -8,7 +8,7 @@ FounderData Pro is a Google Analytics alternative for founders who sell somethin
 visit that brought it. It runs on your own Cloudflare account and sets no cookies unless you turn them on. Your coding
 agent sets it up from one prompt and reads it with one key.
 
-Checked on 23 November 2026, from Google's help pages and developer docs. Google changes them, so check the
+Checked on 23 November 2026, from Google's help pages and developer docs. The MCP server row was read again on 29 November. Google changes them, so check the
 [sources](#sources) before you decide.
 
 ## Side by side
@@ -23,7 +23,7 @@ Checked on 23 November 2026, from Google's help pages and developer docs. Google
 | Sampling and thresholds | Explorations can be sampled above 10 million events per query on the free version. Thresholds hide rows that include demographics, and search queries with too few users. You cannot change them | Neither. Each report is a query over the rows in your own database |
 | Revenue | Your site sends a `purchase` event with a transaction id, value and items, and a `refund` event for refunds. No connection to Stripe or another payment provider. The Measurement Protocol takes server-side events, but Google says it only adds to tagging and does not replace it | Server-side webhooks from Stripe, Dodo, Lemon Squeezy, Polar, Paddle, Gumroad, App Store and RevenueCat. Each payment is credited to the buyer's last visit from a real source, with renewals and refunds, and MRR, churn and cohorts |
 | Script size | `gtag.js` was 158 KB gzipped and 447 KB unpacked, measured on 23 November 2026 with a placeholder measurement id | 6,670 bytes gzipped |
-| AI agents | Google's MCP server runs on your machine in Python 3.10 or later. It needs a Google Cloud project with the Admin and Data APIs turned on, plus Application Default Credentials. It reads reports and is read-only by default | An MCP server at `/mcp` on your own Worker. Claude Code or Cursor connects with one scoped key. 41 tools. Agents can also log a change and get a verdict on it a week later |
+| AI agents | Google's MCP server needs Python 3.10 or later, a Google Cloud project with the Admin and Data APIs turned on, and Application Default Credentials. Run it on your machine, or host it as a shared multi-tenant HTTP service. Google's guide says it is available for read requests only. Its [README](https://github.com/googleanalytics/google-analytics-mcp) adds write tools, off unless you start the server with `--allow-write` | An MCP server at `/mcp` on your own Worker. Claude Code or Cursor connects with one scoped key. 41 tools. Agents can also log a change and get a verdict on it a week later |
 | Apps | iOS, Android, Flutter and Unity apps through the Firebase SDK | A Swift SDK for iOS 17 and later, with StoreKit 2 and RevenueCat purchases. No Android |
 | Google Ads | Links to Google Ads. Ads then imports key events and remarketing audiences from Analytics, and Analytics shows Ads cost and clicks | Reads Google Ads click ids, so an ad visit counts as Paid and not as organic search. It takes Google Ads spend from a script in your Ads account. Nothing goes back to Google Ads |
 | Search Console | Free link to Search Console | 16 months of queries next to visits and revenue per page |
@@ -67,7 +67,7 @@ Google's pages, read on 23 November 2026:
 - [BigQuery export](https://support.google.com/analytics/answer/9358801)
 - [Measure ecommerce](https://developers.google.com/analytics/devguides/collection/ga4/ecommerce)
 - [Measurement Protocol](https://developers.google.com/analytics/devguides/collection/protocol/ga4)
-- [Google Analytics MCP server](https://developers.google.com/analytics/devguides/MCP)
+- [Google Analytics MCP server](https://developers.google.com/analytics/devguides/MCP) and its [README on GitHub](https://github.com/googleanalytics/google-analytics-mcp): both read on 29 November 2026
 - [Connect Google Ads](https://support.google.com/analytics/answer/9379420)
 - [Connect Search Console](https://support.google.com/analytics/answer/10737381)
 - [Firebase Analytics, supported platforms](https://firebase.google.com/docs/analytics/get-started)
