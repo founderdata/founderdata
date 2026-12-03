@@ -82,6 +82,8 @@ ALTER TABLE mail_addresses ADD COLUMN signature_html TEXT;
 --   attachments_json   JSON list: [{ n, filename, content_type, size, source, message_id, message_n }], source
 --                      upload or message. Uploads live in MAIL_BUCKET at draft/<id>/att/<n>.
 --   new_recipients     recipients a phone's send adds that were not in the thread, for its daily cap
+--   request_json       what a held POST /send carries beyond these columns: headers, tags, reply_to, the template
+--                      version it was made from, the Idempotency-Key. NULL for a draft.
 --   version            +1 on every change. A save or a send names the version it saw.
 --   send_at            when the held send leaves. NULL for a draft.
 --   message_id         the UUID the message gets, picked when the send is scheduled
@@ -106,6 +108,7 @@ CREATE TABLE mail_compose (
   html TEXT,
   attachments_json TEXT NOT NULL DEFAULT '[]',
   new_recipients INTEGER NOT NULL DEFAULT 0,
+  request_json TEXT,
   version INTEGER NOT NULL DEFAULT 1,
   send_at INTEGER,
   message_id TEXT,
