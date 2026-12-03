@@ -902,7 +902,8 @@ so it did not become a view of another tool. `link_building` added a 41st tool f
 changes status over weeks, and neither a read tool nor the research log can change a row. One tool with an `action`
 holds the list, the candidates and the save, and its targets take a loose schema whose fields are in this file and the
 skill. `list_research` and `add_research` gave up about 160 characters their schemas already carry: 60,723 characters,
-under a target of 60,750 and a cap of 61,000. With the output schemas it is about 112,000. A client that loads the
+under a target of 60,750 and a cap of 61,000. AEO added a view of robots.txt per AI bot to `get_ai_answers`, and its description
+gave up the field lists this file carries: 60,749 characters. With the output schemas it is about 113,600. A client that loads the
 output schemas into every turn pays the larger number. The count guide is 41.
 
 Round 6 folded six tools into views. The old names answer one more release with an error that names the new call:
