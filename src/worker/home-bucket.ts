@@ -1,8 +1,8 @@
 import type { Site } from './env';
-import { PAY_AMOUNT, payCurrency } from './fx';
+import { currentRates, inCurrency, PAY_AMOUNT, payCurrency } from './fx';
 import { bucketLabels, midnight, offsetsIn, resolveRange, tzOffset, type Granularity } from './lib/time';
 import { currencyDecimals, REAL } from './payments';
-import { pickTimezone, savedTimezone } from './reporting';
+import { pickCurrency, pickTimezone, savedCurrency, savedTimezone } from './reporting';
 import { type AppleAmounts, APPLE_PAYMENT, appleNet, appleSplitColumns, appStoreLayerPlan, dayBucket, emptyApple, KEPT_CHANNEL_SQL, KEPT_CREDIT, KEPT_SOURCE_SQL, noSourceAmount } from './revenue';
 import { APP_STORE_NO_SOURCE, HOME_PERIODS, NO_SOURCE, type Money } from './home';
 
@@ -97,6 +97,8 @@ export type HomeBucket =
       tz: string;
       from: number;
       to: number;
+      /** The reporting currency the amounts are in (src/worker/reporting.ts). */
+      currency: string;
       revenue: Money;
       payments: number;
       sites: BucketSite[];
@@ -108,9 +110,11 @@ export type HomeBucket =
 
 export async function homeBucket(db: D1Database, q: Record<string, string | undefined>, now = Date.now()): Promise<HomeBucket> {
   const period = HOME_PERIODS.has(q.period ?? '') ? q.period! : '30d';
-  const [siteRes, saved] = await Promise.all([db.prepare('SELECT * FROM sites ORDER BY created_at').all<Site>(), savedTimezone(db)]);
+  const [siteRes, saved, savedCc] = await Promise.all([db.prepare('SELECT * FROM sites ORDER BY created_at').all<Site>(), savedTimezone(db), savedCurrency(db)]);
   const sites = siteRes.results;
   const tz = pickTimezone(q.tz, saved, sites.map((s) => s.timezone)).timezone;
+  // Home's reporting currency (src/worker/reporting.ts), so the bar and its breakdown show the same amounts.
+  const cc = pickCurrency(q.currency, savedCc, sites.map((s) => s.currency)).currency;
   const firstCreated = sites.length ? Math.min(...sites.map((s) => s.created_at)) : now;
   const range = resolveRange({ period }, tz, firstCreated, now);
   const g = range.granularity;
@@ -244,6 +248,15 @@ export async function homeBucket(db: D1Database, q: Record<string, string | unde
     }
   }
   if (Object.keys(noSource.revenue).length) sources.push(noSource);
+
+  // Every amount in the reporting currency, at today's rate, the way GET /api/home counts it.
+  const seen = new Set([...Object.keys(revenue), ...sources.flatMap((e) => Object.keys(e.revenue))]);
+  const { fold } = inCurrency(cc, [...seen].some((c) => c !== cc) ? await currentRates(db, [cc, ...seen]).catch(() => null) : null);
+  for (const e of perSite.values()) {
+    e.revenue = fold(e.revenue);
+    if (e.appStoreReport) e.appStoreReport.revenue = fold(e.appStoreReport.revenue);
+  }
+  for (const e of sources) e.revenue = fold(e.revenue);
   const top = (m: Money) => Math.max(0, ...Object.values(m));
   sources.sort((a, b) => top(b.revenue) - top(a.revenue) || b.payments - a.payments);
 
@@ -283,7 +296,9 @@ export async function homeBucket(db: D1Database, q: Record<string, string | unde
     tz,
     from,
     to,
-    revenue,
+    /** In the reporting currency, like every amount here; only an amount with no rate keeps its own. */
+    currency: cc,
+    revenue: fold(revenue),
     payments,
     sites: [...perSite.values()].sort((a, b) => top(b.revenue) - top(a.revenue)),
     sources,

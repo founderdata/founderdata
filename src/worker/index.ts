@@ -693,7 +693,9 @@ app.get('/api/sites/:id/visitors/:vid', async (c) =>
 app.get('/api/home', async (c) => {
   const q = c.req.query();
   // Pending payments convert inside home's first round trip, not before it (convertBefore).
-  return c.json(q.parts === 'pulse' ? await homePulse(c.env.DB, q, Date.now(), { convert: true }) : await home(c.env.DB, q, Date.now(), { convert: true }));
+  // Every amount in the reporting currency, each site's row too (src/worker/reporting.ts).
+  const opts = { convert: true, reportingRows: true };
+  return c.json(q.parts === 'pulse' ? await homePulse(c.env.DB, q, Date.now(), opts) : await home(c.env.DB, q, Date.now(), opts));
 });
 
 // One bar of Home's revenue chart: its revenue by site and source, and its payments (src/worker/home-bucket.ts).

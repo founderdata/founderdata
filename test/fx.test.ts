@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { convert, convertMajor, convertPayments, rateLookup } from '../src/worker/fx';
-import { seriesCalls, startWorker, type TestWorker } from './helpers/worker';
+import { extraCalls, seriesCalls, startWorker, type TestWorker } from './helpers/worker';
 
 describe('fx: payments in other currencies count in the site currency', () => {
   let w: TestWorker;
@@ -69,6 +69,21 @@ describe('fx: payments in other currencies count in the site currency', () => {
     expect(await conv('fx_later')).toBe(2000);
   });
 
+  it('converts a currency the ECB does not publish at the extra feed rate of the payment day', async () => {
+    const ts = Date.now() - 3 * DAY;
+    const day = new Date(ts).toISOString().slice(0, 10);
+    const before = extraCalls.length;
+    await pay('fx_kzt', 599000, 'KZT', ts);
+    await convertPayments(w.db);
+    expect(await conv('fx_kzt')).toBe(1198); // 5,990.00 KZT at 500 per EUR
+    expect(extraCalls.slice(before)).toEqual([day]);
+    const kzt = await w.db.prepare("SELECT per_eur FROM fx_rates WHERE day = ? AND currency = 'KZT'").bind(day).first<{ per_eur: number }>();
+    expect(kzt!.per_eur).toBe(500);
+    // A currency neither source knows asks once per isolate, not on every pass.
+    await convertPayments(w.db);
+    expect(extraCalls.length).toBe(before + 1);
+  });
+
   it('converts again into a new site currency', async () => {
     const res = await w.admin(`/api/sites/${site.id}`, { method: 'PATCH', json: { currency: 'USD' } });
     expect(res.status).toBe(200);
@@ -105,6 +120,17 @@ describe('fx: rates over a range of days', () => {
 
     await rateLookup(w.db, ['USD'], '2026-08-01', '2026-08-31', fetch, now);
     expect(seriesCalls.length).toBe(before + 1);
+  });
+
+  it('takes a currency the ECB does not publish from the extra feed, one rate for the range', async () => {
+    const before = extraCalls.length;
+    const rates = await rateLookup(w.db, ['KZT', 'USD'], '2026-07-01', '2026-09-30', fetch, now);
+    expect(rates('KZT', '2026-07-15')).toBe(500);
+    expect(convertMajor(5990, 'KZT', 'EUR', '2026-07-15', rates)).toBeCloseTo(11.98);
+    expect(extraCalls.slice(before)).toEqual(['2026-09-30']);
+    // Stored: the next lookup reads it back.
+    await rateLookup(w.db, ['KZT'], '2026-07-01', '2026-09-30', fetch, now);
+    expect(extraCalls.length).toBe(before + 1);
   });
 
   it('asks again after the rate service failed, and never stores today', async () => {

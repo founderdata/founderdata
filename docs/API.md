@@ -1225,7 +1225,8 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
   `kind` is `no_data`, `apps_no_data`, `quiet`, `payments_stopped`, `webhook_refused`, `traffic_up`, `traffic_down`,
   `first_sale` or `search_drop` (the whole site's Google impressions or clicks fell by half or more in the last 8
   weeks and stayed down, [SEO.md](SEO.md#search-drop)).
-- `totals` adds money per currency and never converts between currencies.
+- `totals` adds money up in the reporting currency, named in `currency` ([Reporting currency](#reporting-currency)).
+  Each site row stays in the site's own `currency`.
 - A key without revenue leaves out revenue, MRR, customers, `status`, `payments_connected` and the alerts about
   money (`payments_stopped`, `webhook_refused`, `first_sale`).
 - `weeks_declining` counts the full weeks in a row, up to the last one, that ended below the week before. It reads
@@ -1395,6 +1396,34 @@ The dashboard login reads and saves it. A viewer login or a phone token reads it
 | `PUT /api/settings/reporting-timezone` | `{ "timezone": "Europe/Berlin" }` saves it, `{ "timezone": null }` goes back to the automatic choice. An unknown name gets `400`. Writes 1 row. |
 | `POST /api/settings/reporting-timezone/apply` | Sets every site's timezone to the reporting one and saves it. Answers the same JSON plus `moved`, the number of sites changed. Writes 1 row per site moved, plus 1 when the setting was not saved yet. |
 
+#### Reporting currency
+
+Home, the iPhone's Home and the totals of `/api/v1/portfolio` add money up in one currency. FounderData picks it in
+this order:
+
+1. The `currency` parameter of the request, when it is an ISO 4217 code.
+2. The reporting currency saved in Settings, General.
+3. The currency most sites use. On a tie, the oldest site's.
+4. USD.
+
+A site in another currency converts at the newest exchange rate. That is the ECB reference rate, or the
+[currency-api](https://github.com/fawazahmed0/exchange-api) feed for a currency the ECB does not publish, such as KZT.
+Both periods use the same rate, so the change against the period before is the business moving, not the exchange
+rate. An amount neither source has a rate for keeps its own currency and shows apart from the total. A site's own
+dashboard keeps counting in the site's currency, each payment at the rate of its day.
+
+`GET /api/home` and `GET /api/home/bucket` answer `currency`. Home also answers `currencySource` (`request`,
+`setting`, `sites` or `default`). Its site rows are in the reporting currency too, with the site's own in
+`siteCurrency`. The portfolio keeps each site row in the site's `currency` and names the totals' currency in
+`currency` and `currency_source`.
+
+The dashboard login reads and saves it. A viewer login or a phone token reads it only.
+
+| Route | |
+| --- | --- |
+| `GET /api/settings/reporting-currency` | `{ currency, source, saved, siteCurrencies: [{ currency, sites }] }`. `source` is `setting`, `sites` or `default`; `saved` is the stored code or null; `siteCurrencies` counts the sites per currency, most used first. |
+| `PUT /api/settings/reporting-currency` | `{ "currency": "EUR" }` saves it, `{ "currency": null }` goes back to the automatic choice. A code that is not ISO 4217 gets `400`. Writes 1 row. |
+
 #### Weekly report
 
 `GET /api/v1/weekly` answers the report the alert channels get on Monday at 07:05 UTC, for an agent that writes the
@@ -1407,7 +1436,8 @@ copies `title` and `text`, so the paste needs no editing. The dashboard login an
 too (docs/MOBILE-API.md).
 
 The numbers come from the same function as Home. Revenue, visitors and new customers for a site equal Home's for that
-week, and the last point of Home's weekly sparkline. Totals add money per currency, as in the portfolio.
+week, and the last point of Home's weekly sparkline. Each site counts in its own currency, and totals add money per
+currency.
 
 | Parameter | |
 | --- | --- |

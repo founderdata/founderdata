@@ -6,38 +6,131 @@ import { rawDb } from './lib/d1-trace';
 /**
  * Payments in another currency than their site's (a USD Stripe checkout on a EUR site, an App Store purchase in
  * the buyer's currency) get amount_conv: the amount in the site's currency at the ECB reference rate of the
- * payment's day (UTC), from the Frankfurter API. Weekends and holidays use the last published rate. Until a
- * payment is converted (the rate API is down, or the ECB does not publish the currency) it stays out of the
- * revenue totals and shows in its own currency.
+ * payment's day (UTC), from the Frankfurter API. Weekends and holidays use the last published rate. The ECB publishes
+ * about 30 currencies; any other one (KZT, AED, ...) takes the day's rate from the free currency-api feed on jsDelivr
+ * (EXTRA_URL). Until a payment is converted (both rate sources are down, or neither knows the currency) it stays out
+ * of the revenue totals and shows in its own currency.
  */
 
 const RATES_URL = 'https://api.frankfurter.dev/v1/';
+/** Daily rates per EUR for about 300 currencies, no key: github.com/fawazahmed0/exchange-api. Codes are lowercase. */
+const EXTRA_URL = (version: string) => `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${version}/v1/currencies/eur.min.json`;
+/** The feed's first dated release; older days use its rate. */
+const EXTRA_FIRST_DAY = '2024-03-02';
 const BATCH = 200;
 
 type Rates = Map<string, number>;
 
 const dayOf = (ts: number) => new Date(ts).toISOString().slice(0, 10);
+const isCode = (cc: string) => /^[A-Z]{3}$/.test(cc);
 
-export async function ratesFor(db: D1Database, day: string, fetchFn: typeof fetch): Promise<Rates | null> {
-  const stored = await db.prepare('SELECT currency, per_eur FROM fx_rates WHERE day = ?').bind(day).all<{ currency: string; per_eur: number }>();
-  if (stored.results.length) return new Map(stored.results.map((r) => [r.currency, r.per_eur]));
-  let body: { rates?: Record<string, number> };
+/** Day and currency pairs this isolate asked the extra feed for and did not get, so a lasting hole costs one request. */
+const extraMissed = new Set<string>();
+
+/**
+ * Rates per EUR from the extra feed for `currencies` on `day`, the ones the ECB does not publish. Today (or later)
+ * reads the newest release. An empty map when the feed is down or knows none of them.
+ */
+async function extraRates(day: string, currencies: string[], fetchFn: typeof fetch, now = Date.now()): Promise<Rates> {
+  const out: Rates = new Map();
+  const want = currencies.filter((cc) => isCode(cc) && cc !== 'EUR' && !extraMissed.has(`${day}|${cc}`));
+  if (!want.length) return out;
+  const version = day >= dayOf(now) ? 'latest' : day < EXTRA_FIRST_DAY ? EXTRA_FIRST_DAY : day;
+  let body: { eur?: Record<string, number> };
   try {
-    const res = await fetchFn(`${RATES_URL}${day}`, { headers: { accept: 'application/json' } });
-    if (!res.ok) return null;
+    const res = await fetchFn(EXTRA_URL(version), { headers: { accept: 'application/json' } });
+    if (!res.ok) return out;
     body = await res.json();
   } catch {
-    return null;
+    return out;
   }
-  const rates: Rates = new Map([['EUR', 1]]);
-  for (const [cc, v] of Object.entries(body.rates ?? {})) if (/^[A-Z]{3}$/.test(cc) && v > 0) rates.set(cc, v);
-  // Only past days are final; today's rate may still change, so it is used but not stored.
-  if (day < dayOf(Date.now())) {
-    await db.batch(
-      [...rates].map(([cc, v]) => db.prepare('INSERT OR IGNORE INTO fx_rates (day, currency, per_eur) VALUES (?, ?, ?)').bind(day, cc, v)),
-    );
+  for (const cc of want) {
+    const v = body.eur?.[cc.toLowerCase()];
+    if (typeof v === 'number' && v > 0) out.set(cc, v);
+    else extraMissed.add(`${day}|${cc}`);
+  }
+  return out;
+}
+
+const storeRates = (db: D1Database, day: string, rates: Iterable<[string, number]>) => {
+  const stmts = [...rates].map(([cc, v]) => db.prepare('INSERT OR IGNORE INTO fx_rates (day, currency, per_eur) VALUES (?, ?, ?)').bind(day, cc, v));
+  return stmts.length ? db.batch(stmts) : null;
+};
+
+/**
+ * The rates of `day`: the ECB's, plus any currency in `need` the ECB does not publish, from the extra feed. Stored once
+ * the day is past. Null when the ECB rates cannot be had.
+ */
+export async function ratesFor(db: D1Database, day: string, fetchFn: typeof fetch, need: Iterable<string> = []): Promise<Rates | null> {
+  const stored = await db.prepare('SELECT currency, per_eur FROM fx_rates WHERE day = ?').bind(day).all<{ currency: string; per_eur: number }>();
+  // The EUR row marks a day whose ECB rates are stored (migrations/0008_fx.sql); extra-feed rows alone do not.
+  const past = day < dayOf(Date.now());
+  let rates: Rates;
+  if (stored.results.some((r) => r.currency === 'EUR')) rates = new Map(stored.results.map((r) => [r.currency, r.per_eur]));
+  else {
+    let body: { rates?: Record<string, number> };
+    try {
+      const res = await fetchFn(`${RATES_URL}${day}`, { headers: { accept: 'application/json' } });
+      if (!res.ok) return null;
+      body = await res.json();
+    } catch {
+      return null;
+    }
+    rates = new Map(stored.results.map((r) => [r.currency, r.per_eur]));
+    rates.set('EUR', 1);
+    for (const [cc, v] of Object.entries(body.rates ?? {})) if (isCode(cc) && v > 0) rates.set(cc, v);
+    // Only past days are final; today's rate may still change, so it is used but not stored.
+    if (past) await storeRates(db, day, rates);
+  }
+  const missing = [...new Set(need)].filter((cc) => isCode(cc) && !rates.has(cc));
+  if (missing.length) {
+    const extra = await extraRates(day, missing, fetchFn);
+    for (const [cc, v] of extra) rates.set(cc, v);
+    if (past) await storeRates(db, day, extra);
   }
   return rates;
+}
+
+/**
+ * Today's rates for amounts that add up across sites in one currency (the reporting currency, reporting.ts): the
+ * newest ECB day, read from fx_rates after the first call. Null when no rate source answers.
+ */
+export function currentRates(db: D1Database, need: Iterable<string>, fetchFn: typeof fetch = fetch, now = Date.now()): Promise<Rates | null> {
+  // Yesterday (UTC): a past day, so its rates are stored and later reads cost one indexed query. A weekend or holiday
+  // gets the last published rate.
+  return ratesFor(db, dayOf(now - 86_400_000), fetchFn, need);
+}
+
+/**
+ * `rates` from currentRates plus the currencies of `need` it lacks, from the extra feed, without reading the database
+ * again. A currency no source knows costs one request per isolate (extraMissed).
+ */
+export async function moreCurrentRates(db: D1Database, rates: Rates, need: Iterable<string>, fetchFn: typeof fetch = fetch, now = Date.now()): Promise<Rates> {
+  const day = dayOf(now - 86_400_000);
+  const missing = [...new Set(need)].filter((cc) => isCode(cc) && !rates.has(cc));
+  if (!missing.length) return rates;
+  const extra = await extraRates(day, missing, fetchFn, now);
+  if (!extra.size) return rates;
+  await storeRates(db, day, extra);
+  return new Map([...rates, ...extra]);
+}
+
+/**
+ * Moves amounts into `to`: `one` converts a single amount (null without a rate), `fold` a per-currency map, whose
+ * amounts without a rate keep their own currency. Rates from currentRates; null rates convert only `to` itself.
+ */
+export function inCurrency(to: string, rates: Rates | null) {
+  const one = (amount: number, from: string): number | null => (from === to ? amount : rates ? convert(amount, from, to, rates) : null);
+  const fold = (m: Record<string, number>): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const [from, v] of Object.entries(m)) {
+      const c = one(v, from);
+      const key = c === null ? from : to;
+      out[key] = (out[key] ?? 0) + (c ?? v);
+    }
+    return out;
+  };
+  return { one, fold };
 }
 
 /** `amount` (minor units of `from`) in minor units of `to`, or null when a rate is missing. */
@@ -112,7 +205,13 @@ async function run(db: D1Database, fetchFn: typeof fetch, reads: boolean): Promi
   }
   // Each day's rates, read together (one round trip on a batching binding), not one day after another.
   const days = [...new Set(rows.map((r) => dayOf(r.ts)))];
-  const rateList = await Promise.all(days.map((d) => ratesFor(db, d, fetchFn)));
+  const need = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const d = dayOf(r.ts);
+    if (!need.has(d)) need.set(d, new Set());
+    need.get(d)!.add(r.currency).add(r.to_currency);
+  }
+  const rateList = await Promise.all(days.map((d) => ratesFor(db, d, fetchFn, need.get(d))));
   const byDay = new Map(days.map((d, i) => [d, rateList[i]]));
   const updates: D1PreparedStatement[] = [];
   for (const r of rows) {
@@ -203,6 +302,22 @@ export async function rateLookup(
       else if (!done.has(span) && (await storeSeries(db, span, fetchFn, now))) {
         done.add(span);
         await read();
+      }
+    }
+    // A currency the ECB does not publish (KZT, AED, ...): one rate from the extra feed, for the range's last day,
+    // serves every day of the range.
+    const extra = list.filter((cc) => !known.has(cc));
+    if (extra.length) {
+      const day = from <= last ? last : dayOf(now);
+      const done = asked.get(rawDb(db)) ?? new Set<string>();
+      asked.set(rawDb(db), done);
+      const open = extra.filter((cc) => !done.has(`extra|${day}|${cc}`));
+      if (opts.fill === false) gap ||= open.length > 0;
+      else if (open.length) {
+        const got = await extraRates(day, open, fetchFn, now);
+        for (const cc of open) done.add(`extra|${day}|${cc}`);
+        if (day < dayOf(now)) await storeRates(db, day, got);
+        for (const [cc, v] of got) known.set(cc, [[day, v]]);
       }
     }
   }

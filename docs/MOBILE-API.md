@@ -541,6 +541,10 @@ working. Besides the totals, sites, sources, payments and `attention`, it uses t
 - `tz`: the timezone the answer counts days in. `tzSource`: `request` (the `tz` you sent), `setting` (picked in
   Settings), `sites` (every site uses it) or `default` (UTC). `reportingTz`: the deployment's reporting timezone,
   whatever you sent. Show "Days in <tz>" from `tz`.
+- `currency`: the reporting currency every amount is in ([API.md](API.md), "Reporting currency"). `currencySource`:
+  `request` (the `currency` you sent), `setting`, `sites` (the currency most sites use) or `default` (USD). Site rows
+  are in it too, and `sites[].siteCurrency` is the site's own. A money map such as `totals.current.revenue` then has
+  one key. A second key is an amount with no exchange rate: show it apart, never added.
 - `sites[].basis` and `totals.basis`: what the revenue adds up. `net_of_refunds` (payments, minus refunds, before
   provider fees), `app_store_gross` (App Store sales at the customer price, before Apple's cut) or `mixed`; null with no
   revenue. `current.appStoreRevenue` holds the App Store part, so "of which $4,225 App Store" is

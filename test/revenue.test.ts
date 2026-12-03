@@ -75,7 +75,7 @@ describe('revenue: Apple report and payments, counted once', () => {
   const APP_STORE = REPORT + 799;
 
   it('counts the report on imported days and payment rows on the others, never both, never sandbox', async () => {
-    const body = await home(w.db, { period: '30d', tz: 'UTC' }, now);
+    const body = await home(w.db, { period: '30d', tz: 'UTC', currency: 'EUR' }, now);
     const site = body.sites.find((s) => s.id === app.id)!;
     expect(site.current.revenue).toEqual({ EUR: 1000 + APP_STORE });
     expect(site.current.appStoreRevenue).toEqual({ EUR: APP_STORE });
@@ -83,14 +83,15 @@ describe('revenue: Apple report and payments, counted once', () => {
     expect(site.current.payments).toBe(1 + 1 + 4);
     // New customers stay payment based: every non-renewal payment row, Apple's included.
     expect(site.current.customers).toBe(4);
+    // The USD site's row keeps its currency; the totals add it up in EUR: 15.00 USD at 1.25 is 12.00 EUR.
     const other = body.sites.find((s) => s.id === web.id)!;
     expect(other.current.revenue).toEqual({ USD: 1500 });
     expect(other.current.appStoreRevenue).toEqual({});
-    expect(body.totals.current.revenue).toEqual({ EUR: 1000 + APP_STORE, USD: 1500 });
+    expect(body.totals.current.revenue).toEqual({ EUR: 1000 + APP_STORE + 1200 });
   });
 
   it('puts each report day into the chart, so the chart adds up to the tile', async () => {
-    const body = await home(w.db, { period: '30d', tz: 'UTC' }, now);
+    const body = await home(w.db, { period: '30d', tz: 'UTC', currency: 'EUR' }, now);
     const site = body.sites.find((s) => s.id === app.id)!;
     const byDay = Object.fromEntries(site.series.map((b) => [b.bucket, b.revenue]));
     expect(byDay[D1]).toBe(1000 + 998 - 499 + 400);
@@ -98,11 +99,11 @@ describe('revenue: Apple report and payments, counted once', () => {
     expect(byDay[ZERO]).toBe(0);
     expect(byDay[OPEN]).toBe(799);
     expect(site.series.reduce((n, b) => n + b.revenue, 0)).toBe(1000 + APP_STORE);
-    expect(body.series.reduce((n, b) => n + (b.revenue.EUR ?? 0), 0)).toBe(1000 + APP_STORE);
+    expect(body.series.reduce((n, b) => n + (b.revenue.EUR ?? 0), 0)).toBe(1000 + APP_STORE + 1200);
   });
 
   it('adds an App Store row to the sources, so the panel adds up to the revenue tile', async () => {
-    const body = await home(w.db, { period: '30d', tz: 'UTC' }, now);
+    const body = await home(w.db, { period: '30d', tz: 'UTC', currency: 'EUR' }, now);
     const google = body.sources.find((s) => s.label === 'Google')!;
     // Attribution stays per payment: the Stripe payment and the App Store notification credited to the visit.
     expect(google.revenue).toEqual({ EUR: 1000 + 499 });

@@ -8,6 +8,7 @@ import { ProSlot } from '../components/ProSlot';
 import { StripeImport } from '../components/PaymentProviders';
 import { PrimaryGoalSection } from '../components/PrimaryGoal';
 import { ProductTypeSection } from '../components/ProductType';
+import { ReportingCurrencySection } from '../components/ReportingCurrency';
 import { ReportingTimezoneSection } from '../components/ReportingTimezone';
 import { ShareSection } from '../components/ShareSection';
 import { CardLevel } from '../components/ui/Heading';
@@ -313,6 +314,7 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
                 <GeneralCard key={`${site.id}-${site.domain}-${site.app_bundle_id}-${site.app_store_id ?? ''}`} site={site} save={save} />
                 <ProductTypeSection site={site} onSaved={(product_type) => setSite({ ...site, product_type })} />
                 <ReportingTimezoneSection />
+                <ReportingCurrencySection />
                 <PrimaryGoalSection site={site} />
               </>
             )}

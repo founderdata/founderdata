@@ -61,6 +61,7 @@ const ALL_CARDS: CardDef[] = [
   { id: 'general', group: 'site', title: 'General' },
   { id: 'product-type', group: 'site', title: 'Product type' },
   { id: 'reporting-timezone', group: 'site', title: 'Reporting timezone' },
+  { id: 'reporting-currency', group: 'site', title: 'Reporting currency' },
   { id: 'primary-goal', group: 'site', title: 'Primary goal' },
   { id: 'stripe', group: 'payments', title: 'Stripe', tile: true },
   { id: 'dodo', group: 'payments', title: 'Dodo Payments', tile: true },

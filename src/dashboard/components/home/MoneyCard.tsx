@@ -69,10 +69,14 @@ function BasisLine({ total, appStore, currency }: { total: number; appStore: num
   );
 }
 
-/** Several currencies under the main amount, smaller, so they never read as one total. */
-function OtherCurrencies({ list }: { list: [string, number][] }) {
-  if (list.length < 2) return null;
-  return <div className="mt-1 text-sm font-medium text-stone-500">+ {list.slice(1).map(([cc, v]) => money(v, cc, true)).join(', ')}</div>;
+/**
+ * Amounts no exchange rate converts yet, under the main amount and smaller, so they never read as part of the total.
+ * Everything else is in the reporting currency already (src/worker/home.ts).
+ */
+function OtherCurrencies({ list, main }: { list: [string, number][]; main: string }) {
+  const rest = list.filter(([cc, v]) => cc !== main && v !== 0);
+  if (!rest.length) return null;
+  return <div className="mt-1 text-sm font-medium text-stone-500">+ {rest.map(([cc, v]) => money(v, cc, true)).join(', ')} without a rate</div>;
 }
 
 /**
@@ -157,20 +161,23 @@ export function MoneyCard({ data }: { data: HomeData }) {
   const c = data.totals.current;
   const p = data.totals.previous;
 
-  // Revenue: the largest currency is the number; the change compares that currency only.
+  // Revenue in the reporting currency. Only an amount with no exchange rate stays apart, under it.
   const revenue = currenciesOf(c.revenue);
-  const main = revenue[0]?.[0] ?? currenciesOf(p.revenue)[0]?.[0] ?? data.sites[0]?.currency ?? 'USD';
-  const several = revenue.length > 1;
+  const main = data.currency ?? revenue[0]?.[0] ?? currenciesOf(p.revenue)[0]?.[0] ?? data.sites[0]?.currency ?? 'USD';
+  const unrated = revenue.filter(([cc, v]) => cc !== main && v !== 0).map(([cc]) => cc);
+  // Sites whose own currency is another one: they count in `main` at today's rate.
+  const convertedSites = data.sites.filter((s) => s.siteCurrency && s.siteCurrency !== main && s.currency === main).length;
   const mrrList = data.totals.mrr ? currenciesOf(data.totals.mrr) : null;
-  const mrrMain = mrrList?.[0]?.[0] ?? data.sites[0]?.currency ?? 'USD';
+  const mrrMain = data.currency ?? mrrList?.[0]?.[0] ?? data.sites[0]?.currency ?? 'USD';
   const mrrSpark = useMemo(() => (data.totals.mrrSeries ?? []).map((m) => m[mrrMain] ?? 0), [data.totals.mrrSeries, mrrMain]);
 
   // The chart's currency: the largest over the series unless one is picked.
   const chartCurrencies = useMemo(() => {
     const t: Money = {};
     for (const b of data.series) for (const [cc, v] of Object.entries(b.revenue)) t[cc] = (t[cc] ?? 0) + v;
-    return currenciesOf(t).map(([cc]) => cc);
-  }, [data.series]);
+    const list = currenciesOf(t).map(([cc]) => cc);
+    return data.currency ? [data.currency, ...list.filter((cc) => cc !== data.currency)] : list;
+  }, [data.series, data.currency]);
   const [picked, setPicked] = useState<string | null>(null);
   // The chart bar opened in the dialog, by bucket label.
   const [opened, setOpened] = useState<string | null>(null);
@@ -189,7 +196,12 @@ export function MoneyCard({ data }: { data: HomeData }) {
               <>
                 <p>{REVENUE_NOTE}</p>
                 <BasisLine total={c.revenue[main] ?? 0} appStore={c.appStoreRevenue[main] ?? 0} currency={main} />
-                {several && <p>The change compares {main} only. Other currencies stay apart, never added up.</p>}
+                {convertedSites > 0 && (
+                  <p>
+                    {convertedSites === 1 ? '1 site uses' : `${convertedSites} sites use`} another currency and {convertedSites === 1 ? 'counts' : 'count'} in {main} at today's exchange rate. Settings, General, picks the currency.
+                  </p>
+                )}
+                {unrated.length > 0 && <p>{unrated.join(', ')} has no exchange rate yet, so it stays out of the total.</p>}
               </>
             }
           >
@@ -198,9 +210,9 @@ export function MoneyCard({ data }: { data: HomeData }) {
               <BasisChip basis={data.totals.basis} />
             </Label>
             <div className="mt-2 text-[40px] font-[520] leading-[1.05] tracking-[-0.045em] text-ink sm:text-hero">
-              <NumberTicker value={revenue[0]?.[1] ?? 0} format={fmtMain} countUp />
+              <NumberTicker value={c.revenue[main] ?? 0} format={fmtMain} countUp />
             </div>
-            <OtherCurrencies list={revenue} />
+            <OtherCurrencies list={revenue} main={main} />
             <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
               {revenue.length || Object.keys(p.revenue).length ? (
                 <Delta cur={c.revenue[main] ?? 0} prev={p.revenue[main] ?? 0} minBase={0} fmt={(v) => money(v, main, true)} />
@@ -224,7 +236,7 @@ export function MoneyCard({ data }: { data: HomeData }) {
               <Label info>MRR</Label>
               <div className="mt-2 flex items-end gap-4 sm:mt-3">
                 <div className="text-stat text-ink">
-                  <NumberTicker value={mrrList[0]?.[1] ?? 0} format={fmtMrr} countUp />
+                  <NumberTicker value={data.totals.mrr?.[mrrMain] ?? 0} format={fmtMrr} countUp />
                 </div>
                 {mrrSpark.length > 1 && mrrSpark.some((v) => v) && (
                   <AreaSpark
@@ -236,7 +248,7 @@ export function MoneyCard({ data }: { data: HomeData }) {
                   />
                 )}
               </div>
-              <OtherCurrencies list={mrrList} />
+              <OtherCurrencies list={mrrList} main={mrrMain} />
               <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <Delta cur={data.totals.mrr![mrrMain] ?? 0} prev={data.totals.mrrStart?.[mrrMain] ?? 0} minBase={0} fmt={(v) => money(v, mrrMain, true)} />
                 {data.totals.mrrStart?.[mrrMain] ? <span className="whitespace-nowrap text-xs text-stone-400">{money(data.totals.mrrStart[mrrMain], mrrMain, true)} at the start</span> : null}

@@ -2,7 +2,7 @@ import type { Site } from './env';
 import { countedAllSql } from './datacenter';
 import { TREND_RULES } from '../shared/trend-rules';
 import { bucketLabels, bucketSql, dayInTz, midnight, offsetsIn, previousRange, resolveRange, startOfDay, tzOffset } from './lib/time';
-import { convertPayments, PAY_AMOUNT, payCurrency, rateLookup } from './fx';
+import { convertPayments, currentRates, inCurrency, moreCurrentRates, PAY_AMOUNT, payCurrency, rateLookup } from './fx';
 import { currencyDecimals } from './payments';
 import { REAL } from './stats';
 import { refusedItems, stoppedItems, stoppedProviders } from './silence';
@@ -13,7 +13,7 @@ import { type ConvertedProceeds, type MoneyLine, APPLE_PAYMENT, appStoreLayerPla
 import { asaPrefetch, sinceYesterday } from './since-yesterday';
 import { goalCounts, siteGoal } from './primary-goal';
 import { COUNTED_SITES, productNumbers, productTrend, productType, quietWords, type ProductType } from './product-type';
-import { pickTimezone, savedTimezone, type TimezoneSource } from './reporting';
+import { pickCurrency, pickTimezone, savedCurrency, savedTimezone, type CurrencySource, type TimezoneSource } from './reporting';
 import { searchDropText } from './search-drop-text';
 import type { SearchDrop } from '../shared/seo-insights';
 // Last, so every module this file needs has loaded before Pro's tree (which imports them back) does.
@@ -28,9 +28,12 @@ import { allDataStartRows, applyDataStart } from './sources';
  * timezone every site shares, else UTC), so the combined chart lines up and web Home, the iPhone and the read API
  * show the same numbers. A site's own dashboard uses the site's timezone; a site in another one says so on its page.
  *
- * Revenue counts in each site's currency, with payments in other currencies converted (src/worker/fx.ts). A payment
- * not converted yet stays in its own currency, and totals add up amounts of the same currency only. App Store sales
- * come from Apple's report on the days it covers and from the payment rows on the others (src/worker/revenue.ts).
+ * Revenue counts in each site's currency, with payments in other currencies converted at the payment day's rate
+ * (src/worker/fx.ts). Home then adds every site up in the reporting currency (src/worker/reporting.ts: `?currency=`,
+ * else the setting, else the currency most sites use), converting a site in another currency at the newest ECB rate:
+ * a change against the period before then shows the business moving, not the exchange rate. Only an amount no rate
+ * source knows stays in its own currency. App Store sales come from Apple's report on the days it covers and from the
+ * payment rows on the others (src/worker/revenue.ts).
  */
 
 const PLATFORM = `(CASE WHEN s.hostname LIKE 'ios:%' THEN 'ios' ELSE 'web' END)`;
@@ -87,7 +90,7 @@ export async function home(db: D1Database, q: Record<string, string | undefined>
 }
 
 /** GET /api/home?parts=pulse: the totals and both charts of `home`, from the same statements (docs/MOBILE-API.md section 7). */
-export async function homePulse(db: D1Database, q: Record<string, string | undefined>, now = Date.now(), opts: Pick<HomeOptions, 'convert'> = {}): Promise<HomePulse> {
+export async function homePulse(db: D1Database, q: Record<string, string | undefined>, now = Date.now(), opts: Pick<HomeOptions, 'convert' | 'reportingRows'> = {}): Promise<HomePulse> {
   return (await homeData(db, q, now, opts, true)) as HomePulse;
 }
 
@@ -96,6 +99,12 @@ interface HomeOptions {
   changes?: boolean;
   /** Convert pending payments first (fx.ts convertPayments, with its quiet time), in the first round trip. The route sets it. */
   convert?: boolean;
+  /**
+   * Each site's row in the reporting currency too, not only the totals, the chart and the sources: GET /api/home, for
+   * web Home and the phone. Other callers (the portfolio, the weekly report) pair a row with per-site amounts in the
+   * site's currency (ad spend, top sources), so their rows stay in it.
+   */
+  reportingRows?: boolean;
 }
 type HomeResult = Awaited<ReturnType<typeof homeData>>;
 export type HomeFull = Exclude<HomeResult, { parts: 'pulse' }>;
@@ -110,7 +119,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   // On a GET route the binding sends these as one batch (lib/d1-trace.ts batchingDb).
   const span = ascPrefetchSpan(period, now, TREND_RULES.weeks);
   const wantsYesterday = !pulse && opts.sinceYesterday !== false;
-  const [siteRes, saved, , pre, refusedRows, stoppedRows, paidIds0, asa, proEarly, startRows] = await Promise.all([
+  const [siteRes, saved, , pre, refusedRows, stoppedRows, paidIds0, asa, proEarly, startRows, savedCc] = await Promise.all([
     db.prepare('SELECT * FROM sites ORDER BY created_at').all<Site>(),
     savedTimezone(db),
     opts.convert ? convertPayments(db, fetch, { reads: true }).catch(() => 0) : null,
@@ -123,6 +132,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     proHooks()?.home?.start(db, { pulse, changes: opts.changes !== false, now, span }) ?? null,
     // `all` starts on the first recorded day of any site (sources.ts withDataStart), in this round trip.
     period === 'all' ? allDataStartRows(db) : null,
+    savedCurrency(db),
   ]);
   const sites = siteRes.results;
   // The reporting timezone, or the caller's ?tz= (src/worker/reporting.ts). `reportingTz` is the deployment's either way.
@@ -130,6 +140,9 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   const tz = zone.timezone;
   const reporting = pickTimezone(null, saved, sites.map((s) => s.timezone));
   const tzInfo = { tzSource: zone.source as TimezoneSource, reportingTz: reporting.timezone };
+  // The reporting currency, or the caller's ?currency= (src/worker/reporting.ts). Every amount below adds up in it.
+  const money = pickCurrency(q.currency, savedCc, sites.map((s) => s.currency));
+  const cc = money.currency;
   // `all` starts on the first recorded day of any site, which can be older than the oldest site: imported history,
   // payments sent with their own dates. Read in round trip 1, for `all` only.
   const starts = startRows ? applyDataStart(sites, startRows.results) : sites;
@@ -147,7 +160,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   const labels = bucketLabels(range, offsets);
   // The comparison period's buckets, at the same granularity, so point i of both charts lines up.
   const beforeLabels = bucketLabels({ ...before, granularity: range.granularity }, offsets);
-  const head = { range, previousRange: before, compare, tz, ...tzInfo, period };
+  const head = { range, previousRange: before, compare, tz, ...tzInfo, currency: cc, currencySource: money.source as CurrencySource, period };
 
   if (!sites.length) {
     const totals = { current: emptyKpis(), basis: null, previous: emptyKpis(), online: 0 };
@@ -324,6 +337,8 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
       .bind(weeks.from, weeks.to, weeks.from, weeks.to),
   };
   const names = [...Object.keys(core), ...Object.keys(full)];
+  // Today's rates, only when some site counts in another currency, read in the same batch as the rest.
+  const ratesP = sites.some((s) => s.currency !== cc) ? currentRates(db, [cc, ...sites.map((s) => s.currency)]).catch(() => null) : null;
   const [results, layer, weekLayer, mrr] = await Promise.all([db.batch([...Object.values(core), ...Object.values(full)]), layerP, weekLayerP, mrrP]);
   const mrrSeries = mrr.size ? mrrSeriesP : null;
   const rowsOf = (name: string) => (results[names.indexOf(name)]?.results ?? []) as any[];
@@ -440,6 +455,36 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     }
   }
 
+  // Every amount in the reporting currency from here on: the totals, the chart, the sources, and each site's row when
+  // the caller asks (opts.reportingRows, GET /api/home). A site whose own currency has no rate keeps it (rowCurrency),
+  // and so does any amount no rate source knows.
+  const seen = new Set<string>(sites.map((s) => s.currency));
+  for (const m of [cur, prev]) for (const k of m.values()) for (const c of Object.keys(k.revenue)) seen.add(c);
+  let rates = ratesP ? await ratesP : null;
+  // A payment or an App Store sale still in a currency no site uses: the extra feed may know it (rare).
+  if ([...seen].some((c) => c !== cc && !rates?.has(c))) {
+    rates = rates ? await moreCurrentRates(db, rates, seen).catch(() => rates) : await currentRates(db, [cc, ...seen]).catch(() => null);
+  }
+  const { one: toCc, fold } = inCurrency(cc, rates);
+  const rowCurrency = new Map(sites.map((s) => [s.id, !opts.reportingRows || toCc(0, s.currency) === null ? s.currency : cc]));
+  const folders = new Map<string, (m: Money) => Money>([[cc, fold]]);
+  /** Folds a site's amounts into its row's currency. */
+  const foldRow = (id: string) => {
+    const to = rowCurrency.get(id) ?? cc;
+    if (!folders.has(to)) folders.set(to, inCurrency(to, rates).fold);
+    return folders.get(to)!;
+  };
+  /** A site's amount (minor units of its own currency) in its row's currency. */
+  const inRow = (s: { id: string; currency: string }, v: number) => (rowCurrency.get(s.id) === s.currency ? v : toCc(v, s.currency)!);
+  for (const m of [cur, prev]) {
+    for (const [id, k] of m) {
+      k.revenue = foldRow(id)(k.revenue);
+      k.appStoreRevenue = foldRow(id)(k.appStoreRevenue);
+    }
+  }
+  for (const m of points) for (const p of m.values()) p.revenue = fold(p.revenue);
+  for (const [id, bySite] of revenueSeries) for (const [b, m] of bySite) bySite.set(b, foldRow(id)(m));
+
   // Per site and week: visitors, and revenue in the site currency (Apple's report on the days it covers).
   const weekly = new Map<string, Map<string, WeekPoint>>();
   const point = (siteId: string, week: string) => {
@@ -455,6 +500,15 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     else if (r.currency === currencyOf.get(r.site_id)) point(r.site_id, r.w).revenue += Number(r.revenue);
   }
   if (weekLayer) for (const s of sites) for (const [day, t] of weekLayer.byDay(s.id, 0)) point(s.id, dayBucket(day, 'week')).revenue += appleNet(t);
+  for (const s of sites) for (const p of weekly.get(s.id)?.values() ?? []) p.revenue = inRow(s, p.revenue);
+  /** MRR in the row's currency. */
+  const mrrIn = (s: Site, m: SiteMrr | undefined): SiteMrr | null => {
+    if (!m) return null;
+    if (rowCurrency.get(s.id) === s.currency) return m;
+    const [now, start] = [inRow(s, m.mrr), inRow(s, m.mrrStart)];
+    const mv = m.movement;
+    return { ...m, mrr: now, mrrStart: start, movement: mv && { new: inRow(s, mv.new), expansion: inRow(s, mv.expansion), churned: inRow(s, mv.churned), net: now - start } };
+  };
 
   const sourcesBySite = new Map<string, any[]>();
   for (const r of rowsOf('sources')) {
@@ -479,7 +533,10 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
       id: s.id,
       name: s.name,
       domain: s.domain,
-      currency: s.currency,
+      /** The currency this row's amounts are in: the reporting currency (head.currency), or the site's own when no rate converts it. */
+      currency: rowCurrency.get(s.id)!,
+      /** The site's own currency, which its own dashboard counts in. */
+      siteCurrency: s.currency,
       /** The site's own timezone: its dashboard counts days in it, so its totals can differ from these (viewer's tz). */
       timezone: s.timezone,
       hasApp: !!s.app_bundle_id,
@@ -499,8 +556,8 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
       current: c,
       previous: p,
       topSource: top ? { label: top.source as string, domain: top.domain as string | null, visitors: top.visitors as number } : null,
-      series: labels.map((b) => ({ bucket: b, visitors: vs?.get(b) ?? 0, revenue: rs?.get(b)?.[s.currency] ?? 0 })),
-      /** The last TREND_RULES.weeks full weeks, oldest first: `week` is the Monday, revenue in minor units of the site currency. */
+      series: labels.map((b) => ({ bucket: b, visitors: vs?.get(b) ?? 0, revenue: rs?.get(b)?.[rowCurrency.get(s.id)!] ?? 0 })),
+      /** The last TREND_RULES.weeks full weeks, oldest first: `week` is the Monday, revenue in minor units of `currency`. */
       weekly: ws,
       /** Weekly revenue (or visitors, without revenue) falling TREND_RULES.fallingWeeks weeks in a row or more; else null. */
       falling: fallingWeeks(ws),
@@ -508,8 +565,8 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
       weeksDeclining: weeksDeclining(ws, paymentsConnected(s, paidIds.has(s.id)) ? weeklyMetric(ws) : 'visitors'),
       /** The primary goal in the period and the one before (src/worker/primary-goal.ts); null when none is picked. */
       goal: siteGoal(s, goalBy.get(s.id)?.cur ?? 0, goalBy.get(s.id)?.prev ?? 0),
-      /** MRR at the end of the period and at its start, in the site's currency; null without subscription rows. */
-      subscriptions: mrr.get(s.id) ?? null,
+      /** MRR at the end of the period and at its start, in `currency`; null without subscription rows. */
+      subscriptions: mrrIn(s, mrr.get(s.id)),
       /** False: no payment provider set up and no payment ever, so the card shows no revenue (paymentsConnected). */
       payments: paymentsConnected(s, paidIds.has(s.id)),
       /** What the revenue counts (revenueBasis): payments net of refunds, App Store at the customer price, or both. */
@@ -531,7 +588,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
           to,
           downloads: t?.downloads ?? 0,
           proceeds: t?.proceeds ?? [],
-          proceedsConverted: t?.proceedsConverted ?? { currency: r.currency, amount: 0, notConverted: [] },
+          proceedsConverted: t?.proceedsConverted ?? { currency: r.siteCurrency, amount: 0, notConverted: [] },
         };
       }
     }
@@ -560,6 +617,9 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     }
     t.bounceRate = t.sessions ? bounces / t.sessions : 0;
     t.avgDuration = t.sessions ? Math.round(duration / t.sessions) : 0;
+    // Rows in the sites' own currencies (without opts.reportingRows) still add up in the reporting currency.
+    t.revenue = fold(t.revenue);
+    t.appStoreRevenue = fold(t.appStoreRevenue);
     return t;
   };
 
@@ -577,9 +637,9 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     online: siteRows.reduce((n, r) => n + r.online, 0),
     // MRR per currency across the sites with subscriptions, now and at the start of the period, and the movement
     // between the two (new + expansion - churned = net = mrr - mrrStart); null with none.
-    ...mrrTotals(siteRows),
+    ...mrrTotals(siteRows, fold),
     /** MRR at 12 even steps through the period, per currency, oldest first; null without subscriptions. */
-    mrrSeries: mrrSeries ? seriesByCurrency(await mrrSeries, siteRows) : null,
+    mrrSeries: mrrSeries ? seriesByCurrency(await mrrSeries, siteRows, inRow).map(fold) : null,
     platforms: await platforms,
   };
   if (pulse) return { ...head, parts: 'pulse' as const, totals, series, previousSeries };
@@ -641,6 +701,8 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   if (noSourceSites) {
     sources.push({ label: APP_STORE_NO_SOURCE, domain: null, channel: 'App Store', visitors: 0, sites: noSourceSites, customers: 0, revenue: noSource, appStore: true });
   }
+
+  for (const e of sources) e.revenue = fold(e.revenue);
 
   const siteName = new Map(sites.map((s) => [s.id, s]));
   const payments = rowsOf('recent').map((r) => ({
@@ -735,16 +797,24 @@ export async function sitesWithPayments(db: D1Database): Promise<Set<string>> {
   return new Set(results.map((r) => r.id));
 }
 
-function seriesByCurrency(bySite: Map<string, number[]>, rows: { id: string; currency: string }[]): Money[] {
+function seriesByCurrency(
+  bySite: Map<string, number[]>,
+  rows: { id: string; currency: string; siteCurrency: string }[],
+  inRow: (s: { id: string; currency: string }, v: number) => number,
+): Money[] {
   const out: Money[] = Array.from({ length: 12 }, () => ({}));
-  for (const r of rows) bySite.get(r.id)?.forEach((v, i) => addMoney(out[i], r.currency, v));
+  // The series is in each site's own currency; the row's currency is the one it adds up in.
+  for (const r of rows) bySite.get(r.id)?.forEach((v, i) => addMoney(out[i], r.currency, inRow({ id: r.id, currency: r.siteCurrency }, v)));
   return out;
 }
 
 /** MRR movement per currency: each part of MrrMovement (subscription-metrics.ts) added up across sites. */
 type MoneyMovement = Record<keyof MrrMovement, Money>;
 
-function mrrTotals(rows: { currency: string; subscriptions: { mrr: number; mrrStart: number; movement?: MrrMovement } | null }[]): {
+function mrrTotals(
+  rows: { currency: string; subscriptions: { mrr: number; mrrStart: number; movement?: MrrMovement } | null }[],
+  fold: (m: Money) => Money = (m) => m,
+): {
   mrr: Money | null;
   mrrStart: Money | null;
   mrrMovement: MoneyMovement | null;
@@ -759,7 +829,11 @@ function mrrTotals(rows: { currency: string; subscriptions: { mrr: number; mrrSt
     const m = r.subscriptions!.movement;
     if (m) for (const k of ['new', 'expansion', 'churned', 'net'] as const) addMoney(mrrMovement[k], r.currency, m[k]);
   }
-  return { mrr, mrrStart, mrrMovement };
+  return {
+    mrr: fold(mrr),
+    mrrStart: fold(mrrStart),
+    mrrMovement: { new: fold(mrrMovement.new), expansion: fold(mrrMovement.expansion), churned: fold(mrrMovement.churned), net: fold(mrrMovement.net) },
+  };
 }
 
 // ---------- tiles per platform
@@ -1114,8 +1188,9 @@ const VISITOR_ALERTS = new Set<AttentionItem['kind']>(['no_data', 'apps_no_data'
 /**
  * The home page's numbers per site, in the read API's snake_case: revenue and MRR in the site's currency (minor
  * units), new customers, visitors against the period before, the top source, the trend verdict (siteTrend) and the
- * "Worth a look" items of the site. Built on `home`, so the numbers are the home page's. Totals add money per
- * currency. `showRevenue` false leaves out revenue, MRR, customers, the verdict and the money alerts.
+ * "Worth a look" items of the site. Built on `home`, so the numbers are the home page's. Totals add money up in the
+ * reporting currency (`currency`). `showRevenue` false leaves out revenue, MRR, customers, the verdict and the money
+ * alerts.
  */
 export async function portfolio(db: D1Database, q: Record<string, string | undefined>, showRevenue = true, now = Date.now()) {
   const h = await home(db, q, now, { sinceYesterday: false, changes: false });
@@ -1179,6 +1254,9 @@ export async function portfolio(db: D1Database, q: Record<string, string | undef
     timezone: h.tz,
     // 'request' (?tz=), 'setting', 'sites' (all sites share it) or 'default' (UTC): src/worker/reporting.ts.
     timezone_source: h.tzSource,
+    // The reporting currency the totals add up in (?currency=, the setting, else the one most sites use).
+    currency: h.currency,
+    currency_source: h.currencySource,
     period: h.period,
     from: new Date(h.range.from).toISOString(),
     to: new Date(h.range.to).toISOString(),

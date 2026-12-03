@@ -29,7 +29,10 @@ export interface SiteRow {
   id: string;
   name: string;
   domain: string;
+  /** The currency this row's amounts are in: the reporting currency, or the site's own when no rate converts it. */
   currency: string;
+  /** The site's own currency, which its own page counts in. */
+  siteCurrency?: string;
   hasApp: boolean;
   bundleId: string | null;
   kind: 'web' | 'app' | 'both';
@@ -89,6 +92,9 @@ export interface HomeData {
   /** The timezone the days are counted in: the reporting timezone (Settings, General) unless the URL sent ?tz=. */
   tz: string;
   tzSource?: 'request' | 'setting' | 'sites' | 'default';
+  /** The reporting currency every amount adds up in (Settings, General) unless the URL sent ?currency=. */
+  currency?: string;
+  currencySource?: 'request' | 'setting' | 'sites' | 'default';
   period: string;
   minBase: number;
   sites: SiteRow[];

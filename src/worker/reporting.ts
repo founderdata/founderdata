@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { requireAuth } from './auth';
 import { forgetSite, type AppEnv } from './env';
+import { isCurrencyCode } from './payments';
 
 /**
  * The reporting timezone: the one timezone the cross-site views count days in, so a number reads the same on web
@@ -115,4 +116,84 @@ settings.post('/reporting-timezone/apply', async (c) => {
       .run();
   }
   return c.json({ ...(await state(c.env.DB)), moved: before.differ.length });
+});
+
+// ---------- the reporting currency
+
+/**
+ * The reporting currency: the one currency the cross-site views add money up in, so web Home, the iPhone's Home and the
+ * read API show one revenue number, never a list of currencies (docs/API.md, "Reporting currency"). Each site keeps its
+ * own currency on its own pages. Home converts each site's amounts at the newest ECB rate (fx.ts currentRates).
+ *
+ * Order: a valid `?currency=` on the request, then the saved setting, then the currency most sites use (the oldest
+ * site's on a tie), then USD.
+ */
+
+export type CurrencySource = TimezoneSource;
+
+export interface ReportingCurrency {
+  currency: string;
+  source: CurrencySource;
+}
+
+const CURRENCY_KEY = 'reporting_currency';
+
+const upper = (v: unknown) => (typeof v === 'string' ? v.trim().toUpperCase() : '');
+
+/** The saved setting, or null. */
+export async function savedCurrency(db: D1Database): Promise<string | null> {
+  try {
+    const row = await db.prepare('SELECT value FROM deployment_settings WHERE key = ?').bind(CURRENCY_KEY).first<{ value: string }>();
+    return row && isCurrencyCode(row.value) ? row.value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Pick the currency from what the caller already loaded. `siteCurrencies` in the order the sites were created. */
+export function pickCurrency(asked: string | undefined | null, saved: string | null, siteCurrencies: (string | null | undefined)[]): ReportingCurrency {
+  const a = upper(asked);
+  if (a && isCurrencyCode(a)) return { currency: a, source: 'request' };
+  if (saved) return { currency: saved, source: 'setting' };
+  const count = new Map<string, number>();
+  for (const cc of siteCurrencies) if (cc && isCurrencyCode(cc)) count.set(cc, (count.get(cc) ?? 0) + 1);
+  // Map order is the order of first appearance, so the oldest site's currency wins a tie.
+  let best: string | null = null;
+  for (const [cc, n] of count) if (best === null || n > count.get(best)!) best = cc;
+  return best ? { currency: best, source: 'sites' } : { currency: 'USD', source: 'default' };
+}
+
+async function currencyState(db: D1Database) {
+  const [saved, sites] = await Promise.all([savedCurrency(db), db.prepare('SELECT currency FROM sites ORDER BY created_at').all<{ currency: string }>()]);
+  const picked = pickCurrency(null, saved, sites.results.map((s) => s.currency));
+  return {
+    currency: picked.currency,
+    source: picked.source,
+    saved,
+    /** Each currency the sites use, with how many sites use it, most used first. */
+    siteCurrencies: [...sites.results.reduce((m, s) => m.set(s.currency, (m.get(s.currency) ?? 0) + 1), new Map<string, number>())]
+      .map(([currency, sites]) => ({ currency, sites }))
+      .sort((a, b) => b.sites - a.sites),
+  };
+}
+
+settings.get('/reporting-currency', async (c) => c.json(await currencyState(c.env.DB)));
+
+/** `{ currency }` saves it; `{ currency: null }` goes back to the automatic choice. Admin only (requireAuth). */
+settings.put('/reporting-currency', async (c) => {
+  const b = await c.req.json<{ currency?: unknown }>().catch(() => null);
+  if (!b || !('currency' in b)) return c.json({ error: 'Send { "currency": "EUR" }, or null to follow the sites' }, 400);
+  if (b.currency === null || b.currency === '') {
+    await c.env.DB.prepare('DELETE FROM deployment_settings WHERE key = ?').bind(CURRENCY_KEY).run();
+  } else if (!isCurrencyCode(upper(b.currency))) {
+    return c.json({ error: 'Unknown currency. Use an ISO 4217 code, such as EUR or USD.' }, 400);
+  } else {
+    await c.env.DB.prepare(
+      `INSERT INTO deployment_settings (key, value, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    )
+      .bind(CURRENCY_KEY, upper(b.currency), Date.now())
+      .run();
+  }
+  return c.json(await currencyState(c.env.DB));
 });

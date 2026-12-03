@@ -66,6 +66,11 @@ function counting(db: D1Database, add: (m: Meta) => void): D1Database {
 /** ECB rates the tests convert with (units per 1 EUR): 1 EUR = 1.25 USD = 160 JPY = 0.9 CHF. */
 export const TEST_RATES: Record<string, number> = { USD: 1.25, JPY: 160, CHF: 0.9 };
 
+/** Rates the extra feed mock adds to TEST_RATES: currencies the ECB does not publish. AED is in neither. */
+export const EXTRA_RATES: Record<string, number> = { KZT: 500 };
+/** Every version (day or `latest`) the extra feed mock answered. */
+export const extraCalls: string[] = [];
+
 /** Every time-series range the rate API mock answered, oldest first. */
 export const seriesCalls: string[] = [];
 
@@ -106,6 +111,13 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     }
     seriesCalls.push(`${span[1]}..${span[2]}`);
     return Response.json({ amount: 1, base: 'EUR', start_date: span[1], end_date: span[2], rates });
+  }
+  // The extra feed for currencies the ECB does not publish (fx.ts EXTRA_URL): EXTRA_RATES, lowercase like the real one.
+  const extra = url.match(/^https:\/\/cdn\.jsdelivr\.net\/npm\/@fawazahmed0\/currency-api@([\w-]+)\/v1\/currencies\/eur\.min\.json$/);
+  if (extra) {
+    extraCalls.push(extra[1]);
+    const eur = Object.fromEntries(Object.entries({ ...TEST_RATES, ...EXTRA_RATES }).map(([cc, v]) => [cc.toLowerCase(), v]));
+    return Response.json({ date: extra[1], eur: { eur: 1, ...eur } });
   }
   return realFetch(input, init);
 }) as typeof fetch;

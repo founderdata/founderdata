@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { attention, fallingWeeks, home, siteTrend, TREND_RULES, weekWindow, type WeekPoint } from '../src/worker/home';
+import { attention, fallingWeeks, home, portfolio, siteTrend, TREND_RULES, weekWindow, type WeekPoint } from '../src/worker/home';
 import { startWorker, type TestWorker } from './helpers/worker';
 
 describe('home: every site with totals, sources, payments and alerts', () => {
@@ -43,31 +43,59 @@ describe('home: every site with totals, sources, payments and alerts', () => {
     expect(res.status).toBe(401);
   });
 
-  it('lists every site with its numbers, converted to each site currency', async () => {
-    const { status, body } = await w.admin('/api/home?period=today&tz=Europe/Berlin');
+  it('lists every site with its numbers, all in the reporting currency', async () => {
+    const { status, body } = await w.admin('/api/home?period=today&tz=Europe/Berlin&currency=EUR');
     expect(status).toBe(200);
     expect(body.tz).toBe('Europe/Berlin');
+    expect(body).toMatchObject({ currency: 'EUR', currencySource: 'request' });
     const byDomain = Object.fromEntries(body.sites.map((s: any) => [s.domain, s]));
     expect(byDomain['shop-home.com'].current.visitors).toBe(3);
     // 9.99 USD at 1.25 USD per EUR is 7.99 EUR.
     expect(byDomain['shop-home.com'].current.revenue).toEqual({ EUR: 4900 + 799 });
     expect(byDomain['shop-home.com'].topSource.label).toBe('Google');
-    expect(byDomain['blog-home.com'].current.revenue).toEqual({ USD: 1500 });
+    // The USD site counts in EUR too: 15.00 USD is 12.00 EUR.
+    expect(byDomain['blog-home.com']).toMatchObject({ currency: 'EUR', siteCurrency: 'USD', current: { revenue: { EUR: 1200 } } });
     expect(byDomain['empty-home.com'].current.visitors).toBe(0);
     expect(body.totals.current.visitors).toBe(4);
-    expect(body.totals.current.revenue).toEqual({ EUR: 5699, USD: 1500 });
+    expect(body.totals.current.revenue).toEqual({ EUR: 5699 + 1200 });
     expect(body.totals.current.payments).toBe(3);
     // The chart adds up to the totals.
     expect(body.series.reduce((n: number, b: any) => n + b.visitors, 0)).toBe(4);
-    expect(body.series.reduce((n: number, b: any) => n + (b.revenue.EUR ?? 0), 0)).toBe(5699);
+    expect(body.series.reduce((n: number, b: any) => n + (b.revenue.EUR ?? 0), 0)).toBe(5699 + 1200);
+  });
+
+  it('picks the currency most sites use, else the saved one', async () => {
+    const auto = (await w.admin('/api/home?period=today')).body;
+    // Three of the four sites count in USD (the default currency of a new site).
+    expect(auto).toMatchObject({ currency: 'USD', currencySource: 'sites' });
+    expect(auto.totals.current.revenue).toEqual({ USD: 1500 + 7124 });
+    const put = await w.admin('/api/settings/reporting-currency', { method: 'PUT', json: { currency: 'eur' } });
+    expect(put.status).toBe(200);
+    expect(put.body).toMatchObject({ currency: 'EUR', source: 'setting', saved: 'EUR' });
+    try {
+      expect((await w.admin('/api/home?period=today')).body).toMatchObject({ currency: 'EUR', currencySource: 'setting', totals: { current: { revenue: { EUR: 6899 } } } });
+      expect((await w.admin('/api/settings/reporting-currency', { method: 'PUT', json: { currency: 'EURO' } })).status).toBe(400);
+    } finally {
+      const back = await w.admin('/api/settings/reporting-currency', { method: 'PUT', json: { currency: null } });
+      expect(back.body).toMatchObject({ currency: 'USD', source: 'sites', saved: null });
+    }
+  });
+
+  it('keeps the portfolio rows in each site currency, with totals in the reporting one', async () => {
+    const p = await portfolio(w.db, { period: 'today', currency: 'EUR' });
+    expect(p).toMatchObject({ currency: 'EUR', currency_source: 'request' });
+    const byDomain = Object.fromEntries(p.sites.map((s: any) => [s.domain, s]));
+    expect(byDomain['blog-home.com']).toMatchObject({ currency: 'USD', revenue: 1500 });
+    expect(byDomain['shop-home.com']).toMatchObject({ currency: 'EUR', revenue: 5699 });
+    expect(p.totals.revenue).toEqual({ EUR: 5699 + 1200 });
   });
 
   it('credits money to the source of the visit across sites', async () => {
-    const { body } = await w.admin('/api/home?period=today');
+    const { body } = await w.admin('/api/home?period=today&currency=EUR');
     const google = body.sources.find((s: any) => s.label === 'Google');
     expect(google.visitors).toBe(3);
     expect(google.sites).toBe(2);
-    expect(google.revenue).toEqual({ EUR: 4900, USD: 1500 });
+    expect(google.revenue).toEqual({ EUR: 4900 + 1200 });
     expect(body.sources[0].label).toBe('Google');
   });
 
@@ -84,18 +112,19 @@ describe('home: every site with totals, sources, payments and alerts', () => {
   });
 
   it('opens one bar of the revenue chart: its total, by site and source, and its payments', async () => {
-    const { body: h } = await w.admin('/api/home?period=7d&tz=Europe/Berlin');
+    const { body: h } = await w.admin('/api/home?period=7d&tz=Europe/Berlin&currency=EUR');
     const bar = h.series.find((b: any) => Object.keys(b.revenue).length);
     expect((await w.fetch(`/api/home/bucket?period=7d&bucket=${bar.bucket}`, { headers: { cookie: '' } })).status).toBe(401);
-    const { status, body } = await w.admin(`/api/home/bucket?period=7d&tz=Europe/Berlin&bucket=${bar.bucket}`);
+    const { status, body } = await w.admin(`/api/home/bucket?period=7d&tz=Europe/Berlin&currency=EUR&bucket=${bar.bucket}`);
     expect(status).toBe(200);
-    // The same number as the bar.
+    // The same number as the bar, in the same currency.
+    expect(body.currency).toBe('EUR');
     expect(body.revenue).toEqual(bar.revenue);
     expect(body.payments).toBe(3);
     const sites = Object.fromEntries(body.sites.map((s: any) => [s.id, s.revenue]));
-    expect(sites).toEqual({ [shop.id]: { EUR: 5699 }, [blog.id]: { USD: 1500 } });
+    expect(sites).toEqual({ [shop.id]: { EUR: 5699 }, [blog.id]: { EUR: 1200 } });
     const sources = Object.fromEntries(body.sources.map((s: any) => [s.label, s.revenue]));
-    expect(sources).toEqual({ Google: { EUR: 4900, USD: 1500 }, 'App Store, no source': { EUR: 799 } });
+    expect(sources).toEqual({ Google: { EUR: 4900 + 1200 }, 'App Store, no source': { EUR: 799 } });
     expect(body.list.map((p: any) => p.id).sort()).toEqual(['apple_home_1', 'pi_home_1', 'pi_home_2']);
     expect(body.list.find((p: any) => p.id === 'pi_home_1')).toMatchObject({ source: 'Google', reported: false });
     expect(body.more).toBe(false);
@@ -133,12 +162,12 @@ describe('home: every site with totals, sources, payments and alerts', () => {
     expect(body.attention.filter((a: any) => a.siteId === shop.id).map((a: any) => a.kind)).toEqual(['first_sale']);
   });
 
-  it('gives each site a verdict and its revenue change in the site currency', async () => {
-    const { body } = await w.admin('/api/home?period=today');
+  it('gives each site a verdict and its revenue change in the reporting currency', async () => {
+    const { body } = await w.admin('/api/home?period=today&currency=EUR');
     const trend = Object.fromEntries(body.sites.map((s: any) => [s.domain, s.trend]));
     // Revenue after none before: growing. Shop's change is in EUR, with the App Store sale converted.
     expect(trend['shop-home.com']).toEqual({ status: 'growing', revenueChange: 4900 + 799 });
-    expect(trend['blog-home.com']).toEqual({ status: 'growing', revenueChange: 1500 });
+    expect(trend['blog-home.com']).toEqual({ status: 'growing', revenueChange: 1200 });
     // Never a visit and no revenue: quiet, whether payments are connected or not.
     expect(trend['empty-home.com'].status).toBe('quiet');
     expect(trend['apponly.invalid'].status).toBe('quiet');

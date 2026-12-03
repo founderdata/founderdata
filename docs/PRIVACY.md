@@ -207,7 +207,8 @@ Only when you turn the feature on. Each one receives what is listed, nothing els
 | Cloudflare R2 | `npm run setup -- --replay` (recordings) or `--mail` | The recording files: the page as the visitor saw it, with masked text and inputs, mouse moves, scrolls and clicks. Mail bodies and attachments for mail. In the EU when the database is |
 | Your AI agent's model provider | A key you give an agent, and the agent calling `get_recordings` | Click labels, form field names, page paths and error messages from recordings, as the agent's input. No video, no names or emails |
 | OpenAI, Anthropic or Google, the one you pick for mail's AI help (Pro) | Your own key as a Worker secret, AI help turned on in the Mail settings, and a press of an AI button | The newest 20 messages of the thread, 2,000 characters each, with their senders' names and addresses. A reply draft with the customer facts on also sends that customer's plan, MRR, money paid and refunds. See [Mail AI help](#mail-ai-help) |
-| Frankfurter (ECB rates) | Always, when a payment is in another currency | A currency code and a date |
+| Frankfurter (ECB rates) | Always, when a payment is in another currency or sites use different currencies | A currency code and a date |
+| currency-api on jsDelivr (exchange rates) | When a payment or a site is in a currency the ECB does not publish, such as KZT | A date |
 | Apple App Store search hints | Typing in the ASO tab's Add keywords box | The typed word and a country, from the Worker. No visitor data |
 | The websites you track | Opening the dashboard | A request for `/favicon.ico` from the Worker, with no visitor data |
 
