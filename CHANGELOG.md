@@ -6,6 +6,42 @@ contains the core release of the same version. The Swift package lists its own c
 
 This file is made from `release.json` by `npm run release` (docs/RELEASING.md). Edit `release.json`, not this file.
 
+## 1.6.0 (2026-12-03)
+
+- Home adds up the money of all your sites in one currency, instead of listing each currency apart. Pick it under Settings, General. Sites in another currency count at the newest ECB rate, and a currency the ECB does not publish, such as KZT, takes the rate from a free daily feed. Each site's own pages keep its currency.
+- The dashboard has a new design: one header on every page, one type scale, tables that fit a phone, and an error card with Try again wherever a part fails to load, instead of a skeleton that never ends.
+- Menus, dialogs and the command palette work from the keyboard. Arrow keys move through a menu, Escape closes it, and focus goes back to what opened it.
+- A chart over many sites names the 5 largest and folds the rest into a grey Other.
+- A range of days compares with the same days before it, up to the same time of day, so a morning is never measured against a whole day.
+- Settings says "Quiet since Nov 17" for a site that stopped sending visits, instead of Needs setup.
+- When one visitor arrives through two channels, a line under the Channel, Referrer and Campaign tables says why their rows add up to more than the visitors.
+- The read API answers 400 with the field's name for a bad date, filter or limit, and a key for one site gets 403 when it names another site.
+
+FounderData Pro:
+
+- Mail is a full mail client on the web. A rail holds Inbox, Needs reply, Waiting on them, Drafts, Sent, Archive and Trash, and Templates, Domains, API and Delivery move under Sending.
+- Every send from the dashboard, the iPhone app, an agent or a Today card waits 10 seconds, so Undo brings it back to edit. Mail settings sets it to off, 5, 10, 20 or 30 seconds. Mail your apps send through the API never waits.
+- Drafts save on the server as you type, so a reply you start on the web is there on the phone.
+- New message, reply and forward open beside the thread with To, Cc and Bcc chips, people you mailed as suggestions, bold, italic, links and lists, and a signature for each sending address. Forward keeps the files.
+- Search reads the subject, the people and the text of every message, and takes from:, to:, has:attachment and is:unread.
+- Beside each thread, the customer panel shows the sender's plan, MRR, what they paid, refunds, visits, app sessions and top pages. Press i to hide it.
+- AI help in Mail summarizes a thread and drafts a reply with your own Anthropic, OpenAI or Gemini key. It stays off until you turn it on, and it never sends.
+- Threads say Replied, Answered or Not delivered, quoted text folds behind a button, and new mail shows up every minute. The Mail button and the browser tab show the unread count.
+- Bring your old mail over from another provider with POST /api/mail-admin/import, and its threads continue where they stopped.
+- In the iPhone app, Mail writes new messages and forwards, edits recipients, shares drafts with the web, and has Undo, search, the customer card and AI help. It keeps a copy of your inbox for when you're offline.
+- Reply to a mail, archive it or mark it read from the iPhone lock screen. A full swipe in the iPhone inbox now archives instead of deleting.
+- Agents search mail, read Needs reply and Waiting on them, and stop a send that waits for undo with cancel_send.
+- AI visibility lists the searches each AI engine ran before it answered. Those are the questions your pages have to answer.
+- Every AI visibility rate comes with its range, and prompts that name your brand are counted apart, so the headline says how often buyers find you without asking for you.
+- AI visibility reads your robots.txt and says which AI bots may read your site.
+- A prompt settles to a weekly check after 8 answers that agree, up from 4, so a lucky streak no longer cuts its checks. Prompts that settled on 4 check more often for a few weeks after the update.
+- A verdict on an AI note says better or worse only when the change is bigger than chance, and inconclusive when every prompt moved the same way.
+- Link building: your agent finds pages worth a link from your tracked keywords and the pages AI answers cite, drafts each pitch and tracks it to a live link. You send every email yourself. It adds the link_building tool and skill, for 41 MCP tools.
+- The founderdata-ai-answers skill walks your agent through getting named in AI answers.
+- The Plan tab opens with how your site grew since the plan started: revenue, visitors and revenue per visitor against where they began, a mark on each change your agent shipped, and the last 7 days on autopilot.
+- Needs you has Undo on Mute 24 h, and muted cards stay listed with Unmute.
+- In Pro, ⌘K also finds pages inside a section, and the entry pages and campaigns of the site you're on.
+
 ## 1.5.1 (2026-11-26)
 
 - Your coding agent can set FounderData up from one prompt. It deploys, adds your sites, installs the tracker, connects your payment provider and connects itself over MCP. docs/AGENT-SETUP.md has the prompt.
