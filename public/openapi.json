@@ -20669,7 +20669,7 @@
           }
         ],
         "summary": "Sends that wait for undo (Pro)",
-        "description": "This key's sends and replies that wait out the undo window (Mail settings, undo_seconds), soonest first, at most 50. Needs a scoped key with mail:write. Not cached.",
+        "description": "This key's sends and replies that wait out the undo window (Mail settings, undo_seconds), soonest first, at most 50. Needs a scoped key with mail:read. Not cached.",
         "responses": {
           "200": {
             "description": "The outbox",

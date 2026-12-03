@@ -3966,9 +3966,9 @@ answer is `409`. A reply is held for undo like a send. A reply writes 24 rows.
 
 ### `GET /api/v1/mail/outbox` and `POST /api/v1/mail/outbox/<draft_id>/cancel`
 
-Need `mail:write`. The outbox lists this key's sends and replies that wait for undo, soonest first:
+The outbox needs `mail:read` and lists this key's sends and replies that wait for undo, soonest first:
 `{ "outbox": [{ "id", "state", "send_at", "message_id", "to", "subject", ... }] }`. Cancel stops one before it leaves
-and answers `{ "ok": true, "state": "canceled" }`. Once it left: `409` with `state` and the message `id`. A key cancels
+and needs `mail:write`. It answers `{ "ok": true, "state": "canceled" }`. Once it left: `409` with `state` and the message `id`. A key cancels
 only its own sends; another key's answers `404`.
 
 ### `POST /api/v1/mail/threads/<id>/read` and `/archive`
