@@ -1,4 +1,5 @@
 import { memo, useMemo, useState, type ReactNode } from 'react';
+import { Badge } from '../ui/Badge';
 import { navigate } from '../../App';
 import { prefetchProps } from '../../lib/prefetch';
 import { fmtAgo, fmtDuration, fmtNumber, fmtPct } from '../../lib/format';
@@ -38,7 +39,7 @@ function Metric({ label, dot, value, under, title, muted, zero = false }: { labe
         {dot && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />}
         {label}
       </div>
-      <div className={`mt-0.5 text-[17px] font-semibold leading-6 tracking-[-0.01em] tabular-nums ${zero ? 'text-stone-400' : muted ? 'text-stone-500' : 'text-ink'}`}>{value}</div>
+      <div className={`mt-0.5 text-title tabular-nums ${zero ? 'text-stone-400' : muted ? 'text-stone-500' : 'text-ink'}`}>{value}</div>
       <div className="mt-0.5 min-h-[18px]">{under}</div>
     </div>
   );
@@ -60,9 +61,7 @@ const SiteCard = memo(function SiteCard({ site: s, period, minBase, granularity 
   // A quiet site looks quiet: muted charts and numbers, so the live ones stand out.
   const quiet = s.trend.status === 'quiet';
   const tag = (children: ReactNode, title?: string) => (
-    <span className="shrink-0 rounded-md bg-stone-100 px-1.5 py-0.5 text-[11px] font-medium text-stone-500" title={title}>
-      {children}
-    </span>
+    <Badge title={title}>{children}</Badge>
   );
   return (
     <button {...prefetchProps(`/site/${s.id}?period=${period}`)} onClick={() => navigate(`/site/${s.id}?period=${period}`)} className={`card card-hover group flex h-full flex-col p-5 text-left ${quiet ? 'bg-stone-50/60' : ''}`}>
@@ -221,7 +220,7 @@ const SiteCard = memo(function SiteCard({ site: s, period, minBase, granularity 
       </div>
 
       {(s.subscriptions || (paid && s.goal)) && (
-        <div className="mt-3 w-full space-y-1.5 rounded-xl bg-stone-50 px-3 py-2">
+        <div className="mt-3 w-full space-y-1.5 rounded-inset bg-stone-50 px-3 py-2">
           {s.subscriptions && (
             <div className="flex items-baseline justify-between gap-2 text-xs text-stone-500" title={MRR_NOTE}>
               <span>

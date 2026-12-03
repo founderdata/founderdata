@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { Badge } from './ui/Badge';
 import { api, isViewer } from '../lib/api';
 import { useDash } from '../lib/context';
-import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtNumber, shortId, sourceText } from '../lib/format';
+import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtExact, fmtNumber, personLabel, sourceText } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { AsaName } from './AsaNameSlot';
 import { Avatar, BrowserIcon, DeviceIcon, Flag, OSIcon, SourceIcon } from './Icons';
@@ -11,6 +12,8 @@ import { ProSlot } from './ProSlot';
 import { Skeleton } from './ui/Skeleton';
 import { Spinner } from './ui/Spinner';
 import { StatStrip, StatTile } from './ui/StatTile';
+import { confirmDialog } from './ui/Confirm';
+import { ErrorState } from './ui/ErrorState';
 
 interface Profile {
   visitor: { id: string; first_seen: number; name: string | null; email: string | null; user_id: string | null } | null;
@@ -22,9 +25,11 @@ interface Profile {
 }
 
 export function VisitorModal({ visitorId, onClose }: { visitorId: string | null; onClose: () => void }) {
-  const { site, money } = useDash();
+  const { site, decimals } = useDash();
+  const money = (n: number) => fmtExact(n, site.currency, decimals);
   // The parent remounts this per visitor (key), so `data` always belongs to `visitorId`.
-  const { data: p } = useApi<Profile>(visitorId ? `/api/sites/${site.id}/visitors/${visitorId}` : null);
+  const [attempt, setAttempt] = useState(0);
+  const { data: p, error: loadError } = useApi<Profile>(visitorId ? `/api/sites/${site.id}/visitors/${visitorId}` : null, attempt);
   const [erased, setErased] = useState<string | null>(null);
   const last = p?.sessions[0];
   const firstSession = p?.sessions[p.sessions.length - 1];
@@ -52,7 +57,8 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
 
   return (
     <Modal open={!!visitorId} onClose={onClose} width="max-w-3xl" title="Visitor profile">
-      {!p && !erased && <ProfileSkeleton />}
+      {!p && !erased && loadError && <ErrorState compact title="This visitor did not load" message={loadError} retry={() => setAttempt((n) => n + 1)} />}
+      {!p && !erased && !loadError && <ProfileSkeleton />}
       {erased && (
         <div className="space-y-4 text-sm">
           <p>{erased}</p>
@@ -66,7 +72,7 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
           <div className="flex items-center gap-4">
             <Avatar id={visitorId!} name={p.visitor?.name || p.visitor?.email} size={56} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-title text-ink">{p.visitor?.name || p.visitor?.email || `Visitor ${shortId(visitorId!)}`}</div>
+              <div className="truncate text-title text-ink">{personLabel({ name: p.visitor?.name, email: p.visitor?.email, city: last?.city, country: last?.country })}</div>
               {p.visitor?.email && p.visitor.name && <div className="text-[13px] text-stone-500">{p.visitor.email}</div>}
               {/* identify() joined devices: say so, since the visits below come from all of them. */}
               {devices.length > 1 && <div className="text-[13px] text-stone-500">Visits from {andList(devices)}, joined by their sign-in</div>}
@@ -99,7 +105,7 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
               value={null}
               display={
                 firstSession ? (
-                  <span className="flex min-w-0 items-center gap-1.5 text-[17px] leading-7">
+                  <span className="flex min-w-0 items-center gap-1.5 text-title leading-7">
                     <SourceIcon source={firstSession.source} domain={firstSession.referrer_domain} size={16} />
                     <span className="truncate">{sourceText(firstSession.source)}</span>
                   </span>
@@ -140,20 +146,18 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
                     />
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
                       <span className="font-semibold text-ink">{fmtDateTime(s.started_at, site.timezone)}</span>
-                      <span className="flex items-center gap-1.5 rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-stone-600">
-                        <SourceIcon source={s.source} domain={s.referrer_domain} size={13} /> {sourceText(s.source)}
-                      </span>
+                      <Badge icon={<SourceIcon source={s.source} domain={s.referrer_domain} size={13} />}>{sourceText(s.source)}</Badge>
                       {s.utm_campaign && (
-                        <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">
+                        <Badge>
                           campaign: <AsaName kind="campaign" id={s.utm_campaign} />
-                        </span>
+                        </Badge>
                       )}
                       {s.utm_term && s.source === 'Apple Search Ads' && (
-                        <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">
+                        <Badge>
                           keyword: <AsaName kind="keyword" id={s.utm_term} />
-                        </span>
+                        </Badge>
                       )}
-                      {s.ref && <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">ref: {s.ref}</span>}
+                      {s.ref && <Badge>ref: {s.ref}</Badge>}
                       <span className="text-xs tabular-nums text-stone-400">{fmtDuration(s.duration)}</span>
                       {/* FounderData Pro: a Watch button when this visit was recorded. Nothing in core. */}
                       <ProSlot name="watchVisit" siteId={site.id} visitorId={s.visitor_id ?? visitorId} sessionId={s.id} startedAt={s.started_at} />
@@ -258,7 +262,7 @@ function EventIcon({ kind }: { kind: 'page' | 'goal' | 'out' | 'pay' }) {
     out: 'M9 5h10v10M19 5 6 18',
     pay: 'M12 3.5v17M16 7.5h-5.5a2.75 2.75 0 0 0 0 5.5h3a2.75 2.75 0 0 1 0 5.5H7.5',
   }[kind];
-  const tone = kind === 'pay' ? 'bg-revenueSoft text-revenue' : kind === 'goal' ? 'bg-stone-100 text-ink' : 'text-stone-400';
+  const tone = kind === 'pay' ? 'bg-revenueSoft text-revenueText' : kind === 'goal' ? 'bg-stone-100 text-ink' : 'text-stone-400';
   return (
     <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${tone}`} aria-hidden="true">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -279,7 +283,7 @@ function ProfileSkeleton() {
           <Skeleton className="h-3 w-64" />
         </div>
       </div>
-      <Skeleton className="mt-6 h-[92px] w-full rounded-2xl" />
+      <Skeleton className="mt-6 h-[92px] w-full rounded-inset" />
       <div className="mt-7 space-y-5">
         {[0, 1, 2].map((i) => (
           <div key={i} className="space-y-2 pl-7">
@@ -301,10 +305,13 @@ function EraseButton({ visitorId, visitor, onDone }: { visitorId: string; visito
   const { site } = useDash();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const who = visitor?.email || visitor?.user_id ? 'everyone with this email or user id' : 'this visitor';
+  const shared = !!(visitor?.email || visitor?.user_id);
+  const id = visitor?.email || visitor?.user_id;
+  const who = visitor?.name && id ? `${visitor.name} (${id})` : visitor?.name || id || 'this visitor';
   const run = async () => {
-    const ok = confirm(
-      `Erase ${who}? Their visits, pages, clicks and identity are deleted and can't be restored. Payments stay for your books, without their name, email or source.`,
+    const ok = await confirmDialog(
+      `${shared ? 'Every device with the same email or user id is erased with it. ' : ''}Visits, pages, clicks and identity are deleted and can't be restored. Payments stay for your books, without their name, email or source.`,
+      { title: `Erase ${who}?`, action: 'Erase' },
     );
     if (!ok) return;
     setBusy(true);

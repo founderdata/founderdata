@@ -4,6 +4,7 @@ import { fmtAgo } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { CheckResult, CopyButton, Disclosure, InlineError } from './setup/kit';
 import { Note, SkeletonRows, Spinner, StatusChip, type StatusTone } from './ui';
+import { CardSubtitle } from './ui/Heading';
 
 // The setup checklist (src/worker/setup-checklist.ts, docs/GUIDE.md "Setup checklist"): one row per integration with its
 // live status and the next step. Loading the rows calls nobody. A test runs only when its button is pressed. Only the
@@ -55,9 +56,9 @@ function RowView({ row, reload, lead }: { row: Row; reload: () => void; lead?: b
   const look = row.status === 'error' || row.status === 'warn';
   return (
     <li className={lead ? 'card-inset px-3.5 py-2.5' : look ? 'card-inset px-3.5 py-2.5' : 'py-0.5'}>
-      <button type="button" className="flex w-full items-center gap-2.5 rounded-lg py-1.5 text-left" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="flex w-full items-center gap-2.5 rounded-lg py-1.5 text-left max-sm:min-h-10" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)}>
         <StatusChip tone={b.tone}>{b.text}</StatusChip>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+        <span className="min-w-0 flex-1 text-sm font-medium text-ink [overflow-wrap:anywhere]">
           {row.label}
           {row.site && <span className="font-normal text-stone-500"> · {row.site.name}</span>}
         </span>
@@ -67,11 +68,10 @@ function RowView({ row, reload, lead }: { row: Row; reload: () => void; lead?: b
       </button>
       {look && (
         <div className="-mt-0.5 space-y-0.5 text-[13px]">
-          <p className={`text-stone-500 ${open ? '' : 'truncate'}`} title={open ? undefined : row.detail}>
-            {row.detail}
-          </p>
+          {/* Status text wraps: a line cut at "..." hides the part that says what to do. */}
+          <p className="text-stone-500">{row.detail}</p>
           {row.next && (
-            <p className={`text-stone-400 ${open ? '' : 'truncate'}`} title={open ? undefined : row.next}>
+            <p className="text-stone-500">
               Next: {row.next}
             </p>
           )}
@@ -158,7 +158,7 @@ export function SetupChecklist() {
 
       {look.length > 0 && (
         <section aria-label="Needs a look">
-          <h4 className="mb-2 text-micro uppercase text-stone-400">Needs a look</h4>
+          <CardSubtitle className="mb-2 text-micro uppercase text-stone-400">Needs a look</CardSubtitle>
           <ul className="space-y-2">
             {look.map((r, i) => (
               <RowView key={r.id} row={r} reload={again} lead={i === 0} />
@@ -168,7 +168,7 @@ export function SetupChecklist() {
       )}
       {ok.length > 0 && (
         <section aria-label="Working">
-          <h4 className="mb-1 text-micro uppercase text-stone-400">Working</h4>
+          <CardSubtitle className="mb-1 text-micro uppercase text-stone-400">Working</CardSubtitle>
           <ul className="divide-y divide-stone-200/60">
             {ok.map((r) => (
               <RowView key={r.id} row={r} reload={again} />

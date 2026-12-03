@@ -4,9 +4,10 @@ How the React dashboard (`src/dashboard`) looks and moves. Read this before you 
 live in `src/dashboard/styles.css` and `tailwind.config.js`; the components in `src/dashboard/components/ui/`
 (import them from `components/ui`).
 
-The look is quiet: dark is the main theme, light is equally finished, and depth comes from hairlines and small lifts
-rather than color. A screen earns attention with its numbers. Brand mint appears only where FounderData itself speaks
-(the logo, sign-in, live moments).
+The look is the one of founderdata.app, kept dense: a plain page, soft panels without borders or resting shadows, pill
+controls, large light titles and numbers, and one accent. Light and dark are equally finished. A screen earns attention
+with its numbers. Brand mint appears only where FounderData itself speaks (the logo, sign-in, live moments, the primary
+button in dark).
 
 ## Color
 
@@ -15,24 +16,33 @@ a `dark:` color variant for anything these cover.
 
 | Role | Class | Notes |
 |---|---|---|
-| Page | `bg-paper` | The bottom layer. A faint navy wash sits at the top of every page (`--backdrop`). |
-| Card | `bg-white` | In dark this is near-black. `.card` sets it with its border and shadow. |
-| Inset, hover | `bg-stone-50` | Row hover, a well inside a card. |
-| Raised control | `bg-stone-100` | Active tab chip, segmented thumb, menu item hover. |
-| Hairline | `border-stone-200/80` or plain `border` | Card edges and dividers. `border-stone-200/60` inside a card. |
+| Page | `bg-paper` | The bottom layer: white in light (#ffffff), #07080b in dark. No wash. |
+| Panel | `bg-white` | A card. Soft warm gray in light (#f5f5f2), #101116 in dark. `.card` sets it. |
+| Well, hover | `bg-stone-50` | A well inside a panel (#edede9 / #17181e), a row hover. |
+| Fill on the page | `bg-stone-100` | A fill that sits on the page, a skeleton. |
+| Raised | `bg-raised` | White in light, #18191f in dark: menus (`.pop`), inputs, the segmented thumb. |
+| Tint | `bg-ink/[0.055]` | The translucent ink of `.btn`, `.seg`, `.chip`; `bg-ink/[0.06]` marks the current tab or nav entry. It reads on the page and on a panel alike. |
+| Accent | `--btn-bg`, `--btn-fg` | The primary button: ink on light, mint on dark, as on the site. `.btn-dark` uses it. |
+| Hairline | `border-stone-200` or plain `border` | Only where two same-colored surfaces meet: table rows, tiles in a strip, the scrolled header. Panels have none. |
 | Text | `text-ink` | Headings, numbers, labels that matter. |
 | Secondary text | `text-stone-500` | Descriptions, column headers. |
 | Muted text | `text-stone-400` | The lightest shade that may carry text (AA 4.5:1 on card and page in both themes). |
 | Decoration | `text-stone-300`, `bg-stone-300` | Dashes for "not measured", off dots. Never text a person must read. |
 | On a fill | `text-onFill` | Text on a solid coral, blue or mint fill (live pills). Dark in both themes: white on these fills is 3:1 or less. Heatmap cells keep `text-ink` on a fill capped at 70 %. |
 | Visitors | `visitors`, `visitorsSoft` | Blue. Every visitor, session or traffic series. |
-| Revenue | `revenue`, `revenueSoft` | Coral. Every money series. |
+| Revenue | `revenue`, `revenueSoft`, `revenueText` | Coral. Every money series. `revenueText` is coral text on the `revenueSoft` tint (pills), 4.5:1 or more in both themes. |
 | Brand | `brand`, `brand-text`, `brand-soft`, `brand-navy` | Mint and navy from the logo. `brand-text` for mint text (AA), `brand` for dots and glows. |
 | Status | `emerald-*`, `amber-*`, `red-*`, `sky-*` | Good, warning, bad, info. `-50` chip background, `-700` chip text. |
 | Focus | `focus` | The ring color. Global `:focus-visible` already draws it. |
 
 Blue and coral are data colors and mean the same thing on every screen. A third series takes `stone-400` or a chart
 note color (`--note-*`), never brand mint. Brand mint never draws data, with one exception.
+
+**Where the globe lives.** Home opens with it: `LiveCard` is the live globe panel beside the money card (right after
+it on a phone), with the whole sphere in view, the online count across every site, the busiest sites and the latest
+arrivals; a click opens `/live`. Its code loads only when the panel nears the screen, and the globe stops drawing
+while it is off screen or the tab is hidden. `/live` keeps the globe large in the page column, between the count and
+the visitor feed.
 
 **The live globe may draw live visitors in brand mint.** `components/live/GlobeView.tsx` and its flat map fallback
 draw each person online now as a mint glow, and the places of the window picked on the live page (30 min, 1 h, 24 h)
@@ -47,21 +57,32 @@ nothing). Figures are tabular everywhere; add `normal-nums` to prose where tabul
 
 | Use | Class |
 |---|---|
-| Page title | `text-display` (28/34, 600, tight) |
-| Card or section title | `text-title` (17/24, 600) |
-| Headline number | `text-stat` (26/32, 600, tight) |
+| Page title | `text-display` (32/38, 540, -0.035em) |
+| Heading inside a page | `text-h2` (22/28, 540, -0.03em): a Settings group, a notice before sign-in |
+| Section title | `text-title` (17/24, 560, -0.02em) |
+| Card title | `CardHeader` (14/24, 560, -0.01em) |
+| The one large number of a card | `text-hero` (48/52, 520, -0.045em): Home's revenue (40 px below sm), Live's online count |
+| Headline number | `text-stat` (30/36, 520, -0.04em) |
+| A strong line | `text-[15px]`: a site name, a card's own heading, a field on a phone |
 | Body | `text-sm` (14) |
 | Controls, table cells | `text-[13px]` |
 | Fine print, axis labels | `text-xs` (12), `text-[11px]` |
 | Group labels | `text-micro uppercase text-stone-400` |
 
-Sentence case everywhere. One weight step between a label and its value: `font-medium` label, `font-semibold` number.
+These are the only sizes: 11, 12, 13, 14, 15, 17, 22, 30, 32, 48. Nothing is smaller than 11 except the 9 px Pro mark in
+the section row. The word marks keep their own sizes (16 in the bar, 17 on the logo link).
+
+Sentence case everywhere. Titles and headline numbers are lighter and tighter than body text; labels stay small and
+quiet; body (14) and table (13) sizes keep the density. A muted second line in a title takes `text-stone-400`.
+No serif: the site's Instrument Serif accent is not used in the dashboard.
 
 ## Icons and avatars
 
 No emoji anywhere in the dashboard. They render differently on each OS and ignore the theme. Channels, devices,
 browsers and platforms without a favicon use `Glyph` from `components/Icons.tsx`: 24-unit paths, a 1.75 stroke, in the
-text color. A visitor's avatar (`Avatar`, or `AvatarMark` inside an SVG chart) shows the person's initials when the
+text color. A domain's icon (`Favicon`) comes from `GET /api/favicon/:domain`, which answers `204 No Content` for a
+domain without one, so the console shows no failed request. The component reads the 204 as "no icon", draws the glyph
+and does not ask for that domain again for a day. A visitor's avatar (`Avatar`, or `AvatarMark` inside an SVG chart) shows the person's initials when the
 site named them, or a 5 by 5 pattern from the visitor id, in a stone tone. Country flags are the one exception: a flag
 names a country, so it stays, and an unknown country shows the globe glyph. `test/dashboard-ia.test.ts` fails on an
 emoji in `src/dashboard`.
@@ -69,16 +90,22 @@ emoji in `src/dashboard`.
 ## Space, radius, elevation
 
 - Spacing follows Tailwind's 4 px scale. Cards pad `p-5` (20) or `p-3` for a breakdown list; gaps between cards are `gap-4`.
-- Radii: card `rounded-2xl` (16), control `rounded-[10px]`, chip inside a control `rounded-[7px]` or `rounded-lg`, pill `rounded-full`.
-- Elevation, lowest first: `shadow-card` (resting card, button), `shadow-raised` (hover lift, `.card-hover`),
-  `shadow-pop` (menus, tooltips, `.pop`), `shadow-overlay` (dialogs). In dark each level is a lit top edge plus a
-  darker drop. Do not stack two levels on one element.
-- Surfaces nest one step at a time: page, card, inset (`bg-stone-50`), raised control (`bg-stone-100`). A `.card` inside
-  a `.card` drops to the inset shade by itself, and `.card-inset` is the well for a table frame, a setup row or a note
-  block. A card is never the same surface as its parent.
-- In dark a card also carries a faint white veil at its top (96 px, 2 % white) and a hairline a step brighter than the
-  ramp. It has no hue, so data cards stay flat: no glow, no colored gradient. Buttons, inputs, segmented controls and
-  menus share that hairline (`rgb(255 255 255 / 0.09)`), and hover lifts it to 0.16.
+- Radii, the only ones: panel `rounded-card` (22; dialogs and the palette too), menu `rounded-menu` (16), well
+  `rounded-inset` (14), field and 36 px icon tile `rounded-field` (12), a row inside a menu `rounded-[10px]` (concentric
+  with the menu's padding), a list row's hover or a bar `rounded-lg` (8), inline code and kbd `rounded-md` (6), a legend
+  swatch or a favicon `rounded-[3px]`, and `rounded-full` for every button, tab, segmented control, chip, badge and nav
+  entry. No `rounded-xl` or `rounded-2xl`.
+- Elevation: panels and buttons rest flat (`shadow-card` is `none`). Shadows are for what floats: `shadow-raised`
+  (a dragged or lifted item), `shadow-pop` (menus, tooltips, `.pop`), `shadow-overlay` (dialogs).
+- Surfaces nest one step at a time: page, panel (`bg-white`), well (`bg-stone-50`). A `.card` inside a `.card` drops to
+  the well by itself, and `.card-inset` is the well for a table frame, a setup row or a note block. A panel's border is
+  transparent, so it keeps its size; it separates from the page by fill alone.
+- `.card-hover` (a panel that is a link) deepens its fill one step on hover. Nothing moves.
+- **Cards whose lists differ in length** (the breakdown cards, a pair of tables) do not stretch to the taller one: a
+  stretched card leaves a gap inside itself. They sit in two columns that each stack their own cards, so every card
+  ends where its content ends and the columns finish within one row of each other (`Dashboard.tsx`). Below lg the
+  columns become one stack in the same order. Cards that are meant to match (two tiles with the same number of
+  figures) stay in a plain grid row.
 
 ## Motion
 
@@ -89,7 +116,7 @@ Fast, and only where it explains a change. Animate `transform` and `opacity` onl
 | `duration-fast`, `--dur-fast` | 120 ms | Hover, press, color changes |
 | `duration-base`, `--dur-base` | 180 ms | Menus, fades, tooltips |
 | `duration-slow`, `--dur-slow` | 240 ms | Entrances, sliding thumbs, theme crossfade |
-| `duration-slower`, `--dur-slower` | 320 ms | Dialogs, number ticks, bar growth, chart draw-in |
+| `duration-slower`, `--dur-slower` | 320 ms | Dialogs, number ticks, bar growth |
 | `ease-out`, `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | Default for everything that arrives |
 | `ease-spring`, `--ease-spring` | `cubic-bezier(0.34, 1.36, 0.64, 1)` | Dialogs and toasts, a slight overshoot |
 | `ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | Loops (shimmer, the sign-in glow) |
@@ -102,10 +129,21 @@ Rules:
 - `prefers-reduced-motion` collapses every animation and transition to its end state (a rule in `styles.css`). In
   JavaScript, check `prefersReducedMotion()` before you start one.
 - Two sanctioned exceptions to transform-only: the sliding thumb of `Tabs` and `Segmented` animates its width (one
-  small absolutely placed element), and Recharts animates the series shape on draw-in (`chartAnim()`).
+  small absolutely placed element), and the chart draw-in animates the chart svg's `clip-path`.
+- Recharts' own animation stays off (`chartAnim()`): under load or in a background tab it stuck on an empty plot. A
+  chart draws in with `ChartReveal` instead, a CSS wipe that always ends with the data on screen.
+
+| Motion | Use | What it does |
+|---|---|---|
+| Enter | `Reveal`, `Stagger`, `.fd-reveal`, `.fd-stagger` | A 6 px rise and fade, once, on first mount. `Stagger` spaces direct children 35 ms apart. Use it for a page's blocks and a list's first rows, never for rows that refresh. |
+| Count up | `NumberTicker countUp`, `StatTile` (on by default) | Counts from zero once per page visit, the first time the number scrolls into view (520 ms, an exponential ease that is at 88 % after a third of it, so no in-between amount reads as real). A refetch, a period or filter change and a return to the tab tick between values (320 ms) instead. `countUp={false}` on a tile that should not. |
+| Slide | `Tabs`, `TabRow`, `Segmented`, `SegTrack` | The active chip or thumb slides to the new choice (240 ms). |
+| Scale in | `.pop-in` with `origin-top-left` or `origin-top-right`; `Modal` | Menus and popovers fade and scale from 96 % out of the corner they open from (180 ms). Dialogs spring in (320 ms). |
+| Draw in | `ChartReveal`, `.fd-draw`; `.fd-grow` on inline SVG bars | A chart wipes in from the left once (640 ms); bars grow from their base, 18 ms apart. A refresh does not replay it. |
+| Skeleton | `Skeleton*` | The block fades in after 120 ms, so a fast answer never flashes grey; a soft band sweeps it every 1.6 s. |
 
 Ready-made animations: `animate-rise`, `animate-fade`, `animate-pop-in`, `animate-dialog-in`, `animate-spin`,
-`animate-shake`, and the classes `.fd-reveal`, `.fd-stagger`, `.pop-in`.
+`animate-shake`, and the classes `.fd-reveal`, `.fd-stagger`, `.pop-in`, `.fd-draw`, `.fd-grow`.
 
 ## Charts
 
@@ -131,30 +169,79 @@ import { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartAnim, 
 - Lines 2 px with a soft gradient area under them (`fd-visitors`, `fd-revenue`). Bars round their top corners 4 px.
 - One tooltip style (`ChartTooltip`): a muted title, rows with a square swatch and right-aligned tabular values.
 - Call `chartDefs()` as a function inside the chart; Recharts drops unknown components.
+- **Many series.** A chart that draws one line or column per site, source or other category names at most 5 of them,
+  the 5 largest, each in its own categorical color. From the sixth series on, the rest fold into one grey "Other"
+  line (`foldSeries`, `MAX_NAMED_SERIES`), in both themes; its legend entry and its tooltip row read "Other" in
+  `--stone-400`. A metric that does not add up (a rate, an average) cannot fold: the chart shows the 5 largest and
+  says how many lines it draws. Blue stays visitors, coral revenue and mint FounderData's own color, so the
+  categorical slots never use mint and never use coral for a name.
+- **Markers on the x axis** (notes, avatars on bars) never print over each other. The chart measures its plot width;
+  note markers closer than a 16 px disc and a 2 px gap share the first one's place and show the count of their notes
+  (the hover card lists them), and avatars on the bars keep 22 px apart, the days with the most new customers first
+  (`lib/chartMarks.ts`).
 - Inline SVG charts take the same CSS variables: `--chart-grid`, `--chart-axis`, `--chart-cursor`, `--chart-dot-ring`.
 
 ## Loading, empty, error
 
+Every block that loads data has these three states, and each has one look across the app.
+
 - **Loading.** Show the shape of what is coming: `SkeletonTile`, `SkeletonChart`, `SkeletonRows`, `SkeletonText`, sized
-  like the real content so nothing jumps. When old data is on screen and new data loads, keep the old data and dim it
-  to `opacity-60`. No spinners for page content; `Spinner` is for a button that is working.
+  like the real content so nothing jumps. Skeletons use the `--skeleton` token, which reads on the page and on a panel
+  in both themes; never draw a grey block of your own (`bg-stone-100` on a panel is invisible in light). When old data
+  is on screen and new data loads, keep the old data and dim it to `opacity-60`. No spinners for page content;
+  `Spinner` is for a button that is working.
 - **Empty.** `EmptyState`: say what is missing, then the one next step. "No visits in this period", "Connect Search
   Console to see queries". Never a bare 0 standing in for "not measured"; show a `–` in `text-stone-300` with a title.
-- **Error.** Next to its cause, in `text-red-600`, with the server's message. Forms use `FormError` (from
-  `ui/AuthShell`) and mark the field `aria-invalid`. A toast is for the result of an action, never for a lasting problem.
+- **Holding the height.** Loading and a failed load keep the loaded block's height (a breakdown card holds ten rows
+  and its footer, the Overview card 627 px from lg), so an answer or a Try again that works moves nothing below it. An
+  empty answer is the one state that may be shorter. When the request says how big the answer will be (a row limit, a
+  number of sites), size the skeleton from that, not from a fixed guess.
+- **A part that fails alone.** A part of a page whose answer has the wrong shape shows `ErrorState` with Try again
+  where that part goes, and the rest of the page stays. Wrap each independent part (a widget, a tab, a grid of cards)
+  in its own error boundary that resets when a fresh answer arrives, so one bad answer never takes the page down.
+- **A whole section that failed** shows one card with `ErrorState` ("The numbers did not load", the server's message,
+  Try again) where the section's content goes, not one error per card. A tile whose own request failed shows the muted
+  dash with "This number did not load" in its title, never a skeleton that waits forever.
+- **Error.** `ErrorState` where the content would be (`compact` inside a card): a title, the server's message and a
+  "Try again" button. `ErrorLine` (site/primitives) when older data stays on screen under it. `Note tone="error"` for a
+  problem inside a form or a setup row. All three use `.err-box` or the same red glyph. A failed request never shows
+  an empty state: "No payments in this period" after a 500 is a false claim. Forms use `FormError` (from
+  `ui/AuthShell`) and mark the field `aria-invalid` with `aria-describedby` pointing at the message, which sits under the field it is about; a failed submit moves focus to that field (or to the message when it names none). A toast is for the result of an action, never for a lasting problem: deleting a site, adding or removing a channel each end with one.
+  A signed-out address that is not a page (`/join/short`, `/share/`) ends on the same "does not work" card as a dead token, never on a skeleton; a signed-in address no page has opens Home and the address bar follows.
+
+## Detail pages inside a section
+
+A page for one thing inside a section (an experiment, an error issue, a form to start one) opens with a header outside
+its cards: a back link (`btn-ghost btn-sm -ml-3` with a left chevron, named after the list it returns to), then the
+thing's name as the page title (`text-display` for a short name, 22 px at weight 540 for a long one such as an error
+message), its chips, one muted line of facts, and its actions on the right (below on a phone).
 
 ## States every control has
 
 Hover, active (press scales to 0.97 on buttons), `focus-visible` (the global ring), disabled (`opacity-50`, no pointer
-events), and where it applies loading (`Spinner` plus a verb: "Saving") and error. The base classes `.btn`, `.btn-dark`,
-`.btn-ghost`, `.input`, `.tab`, `.seg` already carry all of them; add only what is specific to your control.
+events), and where it applies loading (`Spinner` plus a verb: "Saving") and error. The base classes carry all of them;
+add only what is specific to your control.
+
+| Family | Classes | Look |
+|---|---|---|
+| Button | `.btn` (secondary), `.btn-dark` (primary), `.btn-ghost`, `.btn-danger` (Delete, Remove), `.btn-danger-fill` (the confirming button of a destructive dialog); sizes `.btn-sm` (32 px), default (36 px), `.btn-lg` (40 px); `.btn-icon` for an icon-only round button; `.btn-xs` for a 24 px text button at a card's foot ("Show all 31", "Export CSV", a Last touch / First touch pair with `aria-pressed`) | Pills. Secondary is translucent ink, primary is ink on light and mint on dark, ghost is text until hovered, danger is red text on the ink tint, danger fill is white on a red that is the same in both themes (5.6:1). Owner decision: the confirming button of every delete or remove dialog stays `.btn-danger-fill`, not a ink or ghost button. 40 px hit area at every size. A disabled primary sits on the ink tint with muted text. A repeated Delete in a list is `.btn-ghost .btn-sm` that turns red on hover, so a column of rows is not a column of red. |
+| Tab | `.tabs`, `.tab`, `.tab-active` (`Tabs`, `TabRow`) | Pills of quiet text; the current one on an ink tint that slides. |
+| Segmented | `.seg` (`Segmented`, `SegTrack`) | A pill tray of translucent ink; the pressed option on a white thumb (a lit one in dark). |
+| Chip | `.chip` (28 px), `.chip-sm` (22 px), `.chip-dashed` (pending); `Badge` (20 px label), `StatusChip` (22 px state, `variant="dashed"`), `ChangeBadge`, `BasisChip` | Pills on the ink tint or a tone tint. A filter on the Overview is a `.chip` with a remove button. Never draw a chip from raw classes: what a thing is ("App", "New", "Customer") is a `Badge`, a state that changes ("Connected", "Paid") is a `StatusChip`. |
+| Select | `.select` (36 px pill on the ink tint, house chevron), `.select-sm` (32 px); `<select className="input">` inside a form | A filter among pill controls is a `.select`, never a bare native select. |
+| Input | `.input`; `.input-pill` (36 px pill for a toolbar search or filter), `.input-sm` (32 px); `.input-icon` on a leading icon | 12 px radius on the raised surface with a hairline. A `<select className="input">` gets the house chevron by itself; do not add your own arrow. |
+| Menu | `.menu` on the panel with `.pop-in`, `.menu-item` per row, `.menu-item-danger`, `.menu-sep`, `.menu-label`; `useMenu` from `ui/menu` for its keys, or `Dropdown` (Toolbar) which has it | A 16 px panel with a pop shadow; rows are 36 px (44 px below lg), the current one (`aria-current="page"`, `aria-checked`) on the ink tint. Opening moves focus onto the chosen row (`aria-checked`, `aria-current`) or the first. ArrowDown and ArrowUp move between rows (wrapping), Home and End jump, Tab walks the rows in page order and the menu closes when focus leaves it, Escape closes and focuses the trigger, an item's action runs after focus is back on the trigger, so a dialog it opens returns focus there. Every menu that says `aria-haspopup="menu"` has `role="menu"` on the panel and `menuitem` or `menuitemradio` on the rows; `Dropdown` does it for its panel, its rows carry the role. A popup that holds a form (the custom period range) passes `popup="dialog"` and is not a menu. |
+| Dialog | `Modal`, `confirmDialog` | A panel over a blurred page; it springs in, keeps focus inside and gives it back to the control that opened it however it closes: Escape, the x, a press on the backdrop (which must not take focus itself, so `preventDefault` on that mousedown), or an answer. The command palette is the same: Tab cycles between its field and Close, Escape closes it wherever focus is, and focus returns to what opened it. The close button is `.btn-ghost .btn-icon .btn-sm` with a 14 px x. A form dialog sits near the top (4 % of the screen down), so it does not jump while fields appear; a question (`confirmDialog`) is centered. A destructive question confirms with `.btn-danger-fill`. |
+| Table | `Table`, `Row`, `Num` (site/primitives), `.fd-table` in `ScrollX` | See Tables below. |
+| Tooltip, toast | `Tooltip`, `InfoTip`, `toast()` | See Components. |
 
 ## Do and don't
 
-- Do reuse `.card`, `.btn`, `.btn-dark`, `.btn-ghost`, `.input`, `.label`, `.tabs`, `.tab`, `.seg`, `.pop`, `.kbd`,
-  `.code` and the `ui/` components before writing a new style.
+- Do reuse `.card`, `.btn`, `.btn-dark`, `.btn-ghost`, `.btn-sm`, `.chip`, `.input`, `.label`, `.tabs`, `.tab`, `.seg`,
+  `.pop`, `.kbd`, `.code` and the `ui/` components before writing a new style. No page carries its own button, tab or
+  card styling.
 - Do keep blue for visitors and coral for money on every screen, including tooltips and legends.
-- Do put a page's header in `StickyBar`.
+- Do give every signed-in page the shared header (`Header`, see Header below). Never draw a top bar of your own.
 - Do show a row of headline numbers as one `StatStrip`, a card header as `CardHeader`, a thin share as `MeterBar`.
 - Do use `NumberTicker` for a headline number that changes with the period, and plain text for numbers in tables.
 - Keep glow for brand moments (sign-in, live). Data cards stay flat.
@@ -190,7 +277,7 @@ All in `src/dashboard/components/ui/`, exported from `components/ui/index.ts`.
 {data ? <Chart data={data} /> : <SkeletonChart height={240} />}
 ```
 
-**NumberTicker** counts to each new value in 320 ms, holds the wider of the old and new widths, skips the first paint and reduced motion.
+**NumberTicker** counts to each new value in 320 ms and holds the wider of the old and new widths. `countUp` counts from zero once per page visit (a new path starts a visit; a changed query or 2.5 s after the page's first number ends its count-ups); without it the first paint shows the value. Reduced motion and a background tab skip both.
 
 ```tsx
 <NumberTicker value={overview.visitors} format={fmtNumber} className="text-stat" />
@@ -268,11 +355,22 @@ at 36 px, rows are 40 px with a `border-stone-200/60` hairline and a `bg-stone-5
 tabular. `Row` mutes a cell that is `0` or `'0'` and shows a stone dash for `null`, `undefined` or `''`; `false` renders
 nothing. `Table align={['left', 'right', 'left']}` overrides a column. `Delta` takes `variant="tile"` inside a stat tile.
 
+On a phone (under 640 px) a table keeps the label and its answer columns, the money or the count the card is about.
+List the other columns in `stack`: each row shows them as "Header value" pairs under its label, and the label wraps
+instead of truncating. `sorted={{ col, dir }}` puts `aria-sort` on the sorted header; a sort arrow is `aria-hidden`
+and shows only on that column.
+
 ```tsx
-<Table head={['Page', 'Visitors', 'Revenue']}><Row cells={[path, <Num value={v} />, money(r)]} /></Table>
+<Table head={['Page', 'Visitors', 'Bounce', 'Revenue']} stack={[2]}><Row cells={[path, <Num value={v} />, pct(b), money(r)]} /></Table>
 ```
 
-**StatusChip** a state in a word or two: `ok`, `warn`, `error`, `info`, `neutral`, `live` (pulses in mint).
+**ScrollX** wraps anything that can be wider than its box. When it overflows, the hidden edge fades over 40 px, the box
+takes focus so arrow keys scroll it, and screen readers hear it as a region named by `label`. `sticky` pins the first
+column of a `.fd-table` inside it. `Table` and `Card` use it already; a hand-written table wraps itself in
+`<ScrollX sticky label="...">` and adds `fd-table` to the `<table>`.
+
+**StatusChip** a state in a word or two: `ok`, `warn`, `error`, `info`, `neutral`, `live` (pulses in mint), `revenue`
+(coral, a paying person or a payment state only). `variant="dashed"` for a state still measuring.
 
 ```tsx
 <StatusChip tone="ok">Connected</StatusChip>
@@ -296,6 +394,27 @@ nothing. `Table align={['left', 'right', 'left']}` overrides a column. `Delta` t
 <Tooltip content="Visitors in the last 5 minutes"><button className="btn-ghost">...</button></Tooltip>
 ```
 
+**Badge** a 20 px label inside a row: what a thing is. Tones `neutral`, `ok`, `warn`, `error`, `info`, `revenue`
+(money or a paying person), `visitors`; `icon` adds a 12 px glyph.
+
+```tsx
+<Badge>App</Badge>  <Badge tone="info">New</Badge>  <Badge tone="revenue">Customer</Badge>
+```
+
+**ErrorState** a failed load where the content would be: a red glyph in a soft circle, a title ("This did not load" by
+default), the server's message, and "Try again" (`retry`, which may return a promise; the button shows "Trying again"
+while it runs). `compact` inside a card. `children` adds a second action.
+
+```tsx
+{error && !data ? <ErrorState compact message={error} retry={reload} /> : ...}
+```
+
+**ChartReveal** wraps a chart so it draws in from the left once when it mounts with data.
+
+```tsx
+{data ? <ChartReveal><ResponsiveContainer ...>...</ResponsiveContainer></ChartReveal> : <SkeletonChart height={240} />}
+```
+
 **EmptyState** what is missing and the next step; `compact` inside a card (for a missing integration prefer `SetupRow`). Icons in `EmptyIcons`.
 
 ```tsx
@@ -314,14 +433,21 @@ toast('Copied the summary', 'ok');
 <LiveDot on={online > 0} />
 ```
 
-**Spinner** for a busy button. **StickyBar** a page header that stays on top with a translucent backing and a hairline after scrolling (in the flow on phones).
+**Spinner** for a busy button. **StickyBar** the earlier page header container, kept for pages outside this repository: it stays on top with an opaque backing and a hairline after scrolling. New pages use `Header`. **CardTitle** a card's title: an h2 under the page's h1, or an h3 inside `<CardLevel value={3}>` where the cards sit under h2 sections (Settings). `CardHeader` uses it.
 
 ```tsx
 <button className="btn-dark" disabled={busy}>{busy ? <><Spinner /> Saving</> : 'Save'}</button>
-<StickyBar><div className="flex items-center gap-2">...</div></StickyBar>
+<Header controls={<PeriodControl period={p} onChange={setP} />} />
 ```
 
-**AuthShell, FormError** the frame of the screens before sign-in (`pages/Login.tsx`, `pages/Join.tsx`).
+**AuthShell, FormError, PasswordField, AuthSubmit, AuthNotice** the screens before sign-in (`pages/Login.tsx`,
+`pages/Join.tsx`, a share link that no longer works). `AuthFrame` draws the backdrop (one drifting mint glow and the
+logo's trail) and the loading fallback paints the same one, so nothing jumps. The brand line (mark drawn in once, word
+mark) sits over one raised card. Fields are 44 px; `PasswordField` has Show and Hide and says when Caps Lock is on.
+`AuthSubmit` walks idle, busy ("Signing in") and done (a check, "Signed in") and keeps the primary fill while it works;
+only an empty form looks disabled. `authErrorMessage` keeps the server's words for a wrong password or a lockout and
+says "The server did not answer" for a 5xx or a lost connection. `AuthNotice` is a link that cannot go on: an icon, the
+title as the h1, why, one way on.
 
 **Charts** `chartDefs`, `chartGrid`, `chartXAxis`, `chartYAxis`, `chartTooltip`, `chartLineCursor`, `chartAnim`, `chartLine`, `ChartTooltip`, `SERIES`: see Charts above.
 
@@ -331,8 +457,40 @@ Shared components outside `ui/` follow the same rules: `Modal` (springs in, trap
 (fine print), `CommandPalette` (⌘K), `ThemeToggle` (crossfades the theme through a view transition), `LogoMark`
 (`animated` draws the trail in), `Panel` (breakdown rows whose bars grow by transform).
 
-**Section row** (`Toolbar.tsx`, `SectionNav`) the fifteen site sections in five groups on one line from 1280 px up. The first group, Agent, holds the Plan alone; a site still opens on the Overview. Inside a
-group the Paid tabs read "Overview", "Meta" and "Apple" (`SECTION_SHORT_LABELS`); the full name stays in the screen
-reader text, the tooltip and the command palette. Below 1280 px the row scrolls sideways under a 40 px fade on each cut
-edge and the current section is centered. New sections need a short label if the row would pass 1100 px.
+## Header
+
+One bar on every signed-in page, so nothing in it moves when you navigate. `components/Header.tsx` renders
+`components/ui/AppBar.tsx` with the real buttons; the loading skeleton (`RouteFallback`) renders the same `AppBar` with
+stand-ins of the same size, and `index.html` paints its logo and right cluster where the bar puts them.
+`HomeHeader`, `PageBar` and `Toolbar` keep their names and props and render `Header`.
+
+- **Bar row.** 56 px below lg, 64 px from lg. Left to right: the logo (`data-header="logo"`, the word mark from xl),
+  the nav (`data-header="nav"`), the `controls` slot, the right cluster (`data-header="right"`: Search, Theme, account
+  menu). It is sticky at every width; scrolling turns on a translucent backing and a hairline and changes nothing else.
+- **Nav.** One order, set by the edition and the role, never by the page: Sites, Needs you (Pro, owner), Dashboards
+  (Pro), Apps, Mail (Pro, owner), Live. Every site page marks Sites. Below lg the nav is one Pages button next to the
+  logo that opens the same list. Notifications (where alerts go) sits in the account menu with Support and Log out.
+- **Slots.** `controls` (a period, the live time window) fills the room between the nav and the right cluster and aligns
+  right; a page without controls leaves the room empty. Below lg the controls get their own row under the bar. The
+  page row under the bar is 48 px tall: `context` (the site switcher, a breadcrumb; 240 px), `tabs` (the section row)
+  and `aside` (online now; 104 px, empty when there is none). From lg it is one row and, with tabs, pins under the bar on
+  screens 800 px tall or more; below lg it stacks context, tabs, controls, so the section row sits right under the
+  switcher on every site page.
+- **Pro.** Pro adds nothing to the bar's code: the nav lists its pages when `proUi` is there, and Needs you's count
+  comes from the slot `needsYouLink`, drawn on the pill's corner so the pill keeps its width.
+- **Exception.** A share link (`/share/<token>`) is for people without a session: the same bar with the logo in place,
+  no nav, and the theme button as its right cluster.
+- Layout checks read the `data-header` boxes to prove this contract; keep the attributes.
+
+**Section row** (`Toolbar.tsx`, `SectionNav`) the site's sections in five groups, in the header's page row after the
+site switcher. The first group, Agent, holds the Plan alone; a site still opens on the Overview. The row shows every
+section that fits (`fitSections`), set-up ones first, and keeps room for one more tab; the rest go into a More menu
+pinned to the row's right end, under their group names, so every section stays one click away at any width. The row
+is the same on every section of a site: an open section that lives in More takes the kept room at its place in the
+row, so no tab leaves and More never moves. Below lg the row is a
+sideways strip of every section instead (`SectionStrip`): faded edges, an arrow on the hidden side, no More menu. The
+open section scrolls in full view on load and on change, clear of the arrows and their fade (`stripScrollFor`: 72 px
+from the edge that has an arrow). A tab already clear of both stays where it is. Inside a group the Paid tabs
+read "Overview", "Meta" and "Apple" (`SECTION_SHORT_LABELS`); the full name stays in the screen reader text, the
+tooltip and the command palette.
 

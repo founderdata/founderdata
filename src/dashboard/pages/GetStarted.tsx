@@ -201,7 +201,7 @@ export function GetStarted() {
           <Loading />
         )
       ) : (
-        <main className="mx-auto max-w-[760px] px-4 sm:px-6">
+        <div className="mx-auto max-w-[760px] px-4 sm:px-6">
           <div className="pt-10 text-center sm:pt-20">
             <p className="inline-flex h-8 items-center gap-2 rounded-full bg-stone-100 px-3.5 text-[13px] font-medium text-stone-600">
               {setup.sample && <StatusChip tone="info" dot={false} className="-ml-1.5">Sample</StatusChip>}
@@ -209,7 +209,7 @@ export function GetStarted() {
                 {done} of {live.length} steps done
               </span>
             </p>
-            <h1 className="mx-auto mt-6 max-w-[16ch] text-hero text-ink [text-wrap:balance] sm:mt-8">
+            <h1 className="mx-auto mt-6 max-w-[16ch] text-headline text-ink [text-wrap:balance] sm:mt-8">
               {first ? (
                 <>
                   Hand the setup to your <span className="font-serif text-[1.1em] font-normal italic tracking-[-0.02em]">agent.</span>
@@ -295,7 +295,7 @@ export function GetStarted() {
               I'll finish later
             </button>
           </div>
-        </main>
+        </div>
       )}
       <AddSite
         open={adding}

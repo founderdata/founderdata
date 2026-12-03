@@ -8,6 +8,7 @@ import { GumroadSetup, LemonSqueezySetup, PaddleSetup, PolarSetup } from '../Pay
 import { Note } from '../ui';
 import { Callout, CopyButton, Disclosure, Mark, SecretField, SettingRow, Step, Steps, Switch } from './kit';
 import { Integration } from './Integration';
+import { confirmDialog } from '../ui/Confirm';
 
 export type Save = (patch: Partial<Site>, msg?: string) => Promise<void>;
 
@@ -163,7 +164,7 @@ function ApiSetup({ site, origin, onKey }: { site: Site; origin: string; onKey: 
             className="btn"
             disabled={busy}
             onClick={async () => {
-              if (!confirm('Rotate the API key? The old key stops working immediately.')) return;
+              if (!(await confirmDialog('Rotate the API key? The old key stops working immediately.', { action: 'Rotate key' }))) return;
               setBusy(true);
               try {
                 const r = await api<{ api_key: string }>(`/api/sites/${site.id}/rotate-key`, { method: 'POST' });

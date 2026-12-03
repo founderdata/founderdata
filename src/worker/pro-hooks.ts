@@ -182,7 +182,14 @@ export interface Pro {
   /** Builds the tools the MCP server adds to core's ten (mcp.ts calls it once, at load). Each names the tool it follows in `after`, so tools/list keeps one order. */
   mcpTools?(): McpTool[];
   /** MCP prompts: Pro's agent skills (each skills/NAME/SKILL.md, bundled by pro/scripts/sync-skills.mjs). They join core's (src/worker/core-skills.ts); one with a core skill's name replaces it. */
-  skills?: { name: string; title: string; description: string; body: string }[];
+  skills?: {
+    name: string;
+    title: string;
+    description: string;
+    body: string;
+    /** Tools the skill cannot run without: prompts/list leaves it out for a key that does not see one of them. */
+    needs?: string[];
+  }[];
 
   /** MRR of one site at `at` and at `from`, and its paying subscriptions: the Overview's MRR (share.ts siteMrr). Undefined without subscriptions. Core has no MRR. */
   mrrForSite?(db: D1Database, siteId: string, at: number, from: number, now: number): Promise<{ mrr: number; mrrStart: number; active: number } | undefined>;

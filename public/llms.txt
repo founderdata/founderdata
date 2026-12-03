@@ -25,7 +25,7 @@ Send one key on every call: `Authorization: Bearer fdk_...`. The owner makes one
 - `dashboards:write` (FounderData Pro): create, change and delete custom dashboards with the MCP tool `dashboards`. It writes no data.
 - `aso:write`: ASO keywords, countries and competitors, plus snapshots and reviews, on `/api/sites/<id>/aso/...` and `GET /api/aso/collect`.
 
-A missing scope answers 403 and names it. `GET /api/v1/whoami` lists the key's scopes and the sites it covers, for any key. A key for one site reads that site. A key for several or all sites names the site with `?site=<id>` on each route, writes included. A missing, expired or revoked key gets 401. Names, emails and user ids are always null.
+A missing scope answers 403 and names it. `GET /api/v1/whoami` lists the key's scopes and the sites it covers, for any key. A key for one site reads and writes that site. A key for several or all sites names the site with `?site=<id>` on each route, writes included; a write may name it with `site_id` in its JSON body instead. A call that names a site the key does not cover answers 403 and writes nothing, also for a key for one site. A missing, expired or revoked key gets 401. Names, emails and user ids are always null.
 
 Older keys still work. A read key (`rtr_...`) has `read`, plus `read:revenue` when it shows revenue. The site API key (`rt_...`) has `payments:write`, `notes:write` and `alerts:write`.
 
@@ -33,6 +33,9 @@ Older keys still work. A read key (`rtr_...`) has `read`, plus `read:revenue` wh
 
 - Range: `period` (`today`, `yesterday`, `24h`, `48h`, `7d`, `30d` by default, `90d`, `12m`, `thisquarter`, `lastquarter`, `all`), or `from` and `to` as `YYYY-MM-DD` in the site's timezone, both days included.
 - Filters: `filters` is JSON, for example `{"country":"DE","utm_campaign":"launch"}`.
+- A bad value answers 400 and names the parameter: a day not in the calendar, `from` after `to` or in the future, `to` without `from`, a filter key outside the list, a `limit` or `offset` that is not a whole number, a value outside a parameter's list (such as `model=zz` or `view=zzz`; the message lists the values the route answers and the paths of the others). A `limit` above a route's maximum is cut to it on every route; the MCP tools refuse it. A route called with the wrong method answers 405.
+- The period before a range of days is as many days right before it, starting at a midnight, so every call on one day starts it at the same moment. A finished range (`yesterday`, or `from` and `to` in the past) ends it at `from`. A range that runs to now compares with the same length, so at 09:00 `previous_to` is 15 hours before `from`. `today`, `24h` and `48h` compare with the hours right before them. `period=all` starts on the first recorded day.
+- `GET /api/v1/definitions?topic=money,revenue` answers only those definitions; all of them come to about 28,000 characters.
 - Money is an integer in minor units of the site's currency: 2999 with USD is $29.99.
 - Answers are cached for 60 seconds. One key gets 120 new answers a minute, then 429 with Retry-After.
 - Read `/api/v1/whoami` first, then `/api/v1/definitions`, which says how each number is computed.
@@ -47,7 +50,7 @@ Older keys still work. A read key (`rtr_...`) has `read`, plus `read:revenue` wh
 - `GET /api/v1/stats/timeseries`: the chart, per hour, day, week or month.
 - `POST /api/v1/query`: one question across sites. Body `{"sites":["*"],"metrics":["customers","revenue"],"dimensions":["channel","week"],"period":"90d"}`: metrics (visitors, sessions, pageviews, bounce_rate, avg_duration, customers, payments, revenue, refunds, conversion_rate, rpv, goal:<name>) by up to 2 dimensions plus day, week or month, with `filters`, `compare` (`previous` or `year`), `order_by` and `limit`. Each site answers apart: `totals` equal the overview, rows add up to them (payments with no visit get `note: "no_visit"`, imported history `note: "imported"`). `truncated: true` means a statement hit the row cap: ask for fewer sites, a shorter range or a coarser bucket.
 - `GET /api/v1/content?prefix=/blog/`: entry pages by revenue, with visitors, customers, revenue per visitor, the primary goal per page (`goal`, when the site has one) and the period before.
-- `GET /api/v1/customers`: paying customers with their source and entry page, newest first, with `kind`, `product`, `subscription_id`, `matched_by` and `visits`. `kind=all` adds refunds. Pages with `offset` and `limit`, and `X-Next-Offset`.
+- `GET /api/v1/customers`: paying customers with their source and entry page, newest first, with `kind`, `product`, `subscription_id`, `matched_by` and `visits`. `kind=all` adds refunds. Pages with `offset` and `limit`, and `X-Next-Offset`. With App Store Connect, revenue from Apple's sales report has no rows: the `X-App-Store-Report` header carries it in minor units, and the rows of `kind=all` plus it add up to the overview's revenue.
 - `GET /api/v1/export/<table>`: raw rows as CSV (`sessions`, `events`, `payments`, `subscriptions`) with emails, payer names and customer ids empty. Event and goal names stay. Needs `read:rows`. Follow `X-Next-Cursor` for the next part.
 - `GET /api/v1/subscriptions?split=channel`: MRR, trials, churn and LTV, in total and per channel, source, campaign, product or provider.
 - `GET /api/v1/asa`: Apple Search Ads spend, installs, paid conversions, cost per paid conversion and ROAS per campaign and keyword. `changed_since=YYYY-MM-DD` reads from that day to now and keeps the campaigns and keywords that spent money.

@@ -1,12 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Badge } from './ui/Badge';
 import { api, type Site } from '../lib/api';
 import { fmtAgo, fmtDateTime } from '../lib/format';
 import { Code } from './Code';
 import { CopyButton, CopyField, InlineError, SettingsCard } from './setup/kit';
 import { SetupIcons } from './setup/icons';
-import { useCardStatus, useSetup } from './setup/status';
+import { statusFor, useSetup } from './setup/status';
 import { InfoTip } from './InfoTip';
 import { SetupRow, SkeletonRows, Spinner, StatusChip, Tabs, toast } from './ui';
+import { confirmDialog } from './ui/Confirm';
 
 /**
  * Settings, "Agents" (src/worker/keys.ts, docs/API.md "API keys", docs/MCP.md): one key per agent or script, with the
@@ -104,13 +106,7 @@ const writes = (s: Scope) => s.endsWith(':write') || s.startsWith('spend:');
 
 function ScopeChip({ scope }: { scope: Scope }) {
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-        writes(scope) ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-stone-100 text-stone-600 ring-stone-200'
-      }`}
-    >
-      {SCOPE_LABEL[scope]}
-    </span>
+    <Badge tone={writes(scope) ? 'warn' : 'neutral'}>{SCOPE_LABEL[scope]}</Badge>
   );
 }
 
@@ -176,7 +172,7 @@ function Tools({ names }: { names: string[] }) {
   return (
     <span className="mt-0.5 flex flex-wrap gap-1">
       {names.map((n) => (
-        <code key={n} className="rounded bg-stone-100 px-1 py-px font-mono text-[11px] text-stone-500">
+        <code key={n} className="rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[11px] text-stone-500">
           {n}
         </code>
       ))}
@@ -218,7 +214,7 @@ function CreateForm({
 
   return (
     <form
-      className="space-y-5 rounded-xl border border-stone-200/80 bg-stone-50/60 p-4 sm:p-5"
+      className="card-inset space-y-5 p-4 sm:p-5"
       aria-label="New key"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -238,7 +234,7 @@ function CreateForm({
         <label className="label" htmlFor={ids.name}>
           Name the agent
         </label>
-        <input ref={first} id={ids.name} className="input max-w-sm bg-white" placeholder="growth-agent" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required />
+        <input ref={first} id={ids.name} className="input max-w-sm" placeholder="growth-agent" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required />
         <p className="mt-1.5 text-xs text-stone-500">Use the name it writes as the actor of its notes, and its changes show on its row.</p>
       </div>
 
@@ -248,7 +244,7 @@ function CreateForm({
           {PRESETS.map((p) => (
             <label
               key={p.id}
-              className={`flex cursor-pointer items-start gap-3 rounded-xl border bg-white px-3.5 py-3 transition-[border-color,box-shadow] duration-fast ${
+              className={`flex cursor-pointer items-start gap-3 rounded-inset border bg-raised px-3.5 py-3 transition-[border-color,box-shadow] duration-fast ${
                 preset === p.id ? 'border-focus/60 ring-[3px] ring-focus/15' : 'border-stone-200/80 hover:border-stone-300'
               }`}
             >
@@ -276,7 +272,7 @@ function CreateForm({
             {SCOPES.map((s) => (
               <label
                 key={s.id}
-                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border bg-white px-3 py-2.5 transition-colors duration-fast ${scopes.includes(s.id) ? 'border-stone-400' : 'border-stone-200/80 hover:border-stone-300'}`}
+                className={`flex cursor-pointer items-start gap-2.5 rounded-inset border bg-raised px-3 py-2.5 transition-colors duration-fast ${scopes.includes(s.id) ? 'border-stone-400' : 'border-stone-200/80 hover:border-stone-300'}`}
               >
                 <input type="checkbox" className="mt-0.5" checked={scopes.includes(s.id)} onChange={() => toggle(s.id)} />
                 <span className="min-w-0">
@@ -296,7 +292,7 @@ function CreateForm({
           <label className="label" htmlFor={ids.sites}>
             Sites
           </label>
-          <select id={ids.sites} className="input bg-white" value={reach} onChange={(e) => setReach(e.target.value as typeof reach)}>
+          <select id={ids.sites} className="input" value={reach} onChange={(e) => setReach(e.target.value as typeof reach)}>
             <option value="this">This site only</option>
             <option value="some">Choose sites</option>
             <option value="all">All sites, also new ones</option>
@@ -306,7 +302,7 @@ function CreateForm({
           <label className="label" htmlFor={ids.expiry}>
             Expiry
           </label>
-          <select id={ids.expiry} className="input bg-white" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          <select id={ids.expiry} className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
             {EXPIRY.map((x) => (
               <option key={x.days} value={x.days}>
                 {x.label}
@@ -329,7 +325,7 @@ function CreateForm({
       )}
 
       {scopes.length > 0 && (
-        <div className="rounded-xl border border-stone-200/80 bg-white p-4">
+        <div className="rounded-inset bg-raised p-4 ring-1 ring-inset ring-stone-200/70">
           <div className="mb-3 text-micro uppercase text-stone-400">With this key, the agent can</div>
           <Abilities scopes={scopes} allSites={reach !== 'this' && (reach === 'all' || picked.length > 1)} />
         </div>
@@ -401,7 +397,7 @@ function NewKey({ made, site, onDone }: { made: ApiKey & { key: string }; site: 
   const siteParam = made.sites && made.sites.length === 1 ? null : site.id;
   const snip = connectSnippets(window.location.origin, made.key, siteParam)[client];
   return (
-    <div className="space-y-4 rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-4 sm:p-5 animate-fade">
+    <div className="animate-fade space-y-4 rounded-inset bg-emerald-50/60 p-4 ring-1 ring-inset ring-emerald-200/60 sm:p-5">
       <div>
         <h4 ref={heading} tabIndex={-1} className="text-[15px] font-semibold text-ink outline-none">
           {made.name} is ready. Copy the key now.
@@ -415,7 +411,7 @@ function NewKey({ made, site, onDone }: { made: ApiKey & { key: string }; site: 
         <p className="mb-2 text-[13px] text-stone-600">{snip.where}</p>
         <Code>{snip.code}</Code>
       </div>
-      <div className="rounded-xl bg-white p-3.5 text-[13px] ring-1 ring-inset ring-stone-200/80">
+      <div className="rounded-inset bg-raised p-3.5 text-[13px] ring-1 ring-inset ring-stone-200/70">
         <div className="font-medium text-ink">Then ask it something</div>
         <ul className="mt-1 list-disc space-y-0.5 pl-5 text-stone-600">
           <li>Where did this week's paying customers come from, compared with last week?</li>
@@ -443,8 +439,8 @@ interface LegacyKey {
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
 /** "1 change, 0 better, 0 worse", plus what is still measuring or inconclusive. */
-function verdictLine(a: ActorRow | undefined) {
-  if (!a) return 'No changes on this site in 90 days';
+function verdictLine(a: ActorRow | undefined, siteName: string) {
+  if (!a) return `No changes on ${siteName} in 90 days`;
   const extra = [a.inconclusive ? `${a.inconclusive} inconclusive` : null, a.measuring ? `${a.measuring} measuring` : null].filter(Boolean);
   return `${plural(a.changes, 'change')}, ${a.better} better, ${a.worse} worse${extra.length ? `, ${extra.join(', ')}` : ''}`;
 }
@@ -462,11 +458,11 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 function AgentRow({ name, k, actor, site, siteName, onRevoke }: { name: string; k: ApiKey | null; actor: ActorRow | undefined; site: Site; siteName: (id: string) => string; onRevoke: () => void }) {
   const [more, setMore] = useState(false);
   const reach = !k ? null : !k.sites ? 'All sites' : k.sites.map(siteName).join(', ');
-  const verdict = verdictLine(actor);
+  const verdict = verdictLine(actor, site.name);
   return (
     <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-stone-50 text-stone-500 ring-1 ring-inset ring-stone-200/80" aria-hidden="true">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/[0.055] text-stone-500" aria-hidden="true">
           {SetupIcons.agents}
         </span>
         <div className="min-w-0 flex-1 basis-56">
@@ -502,7 +498,7 @@ function AgentRow({ name, k, actor, site, siteName, onRevoke }: { name: string; 
             </button>
           )}
           {k && more && (
-            <div className="mt-2 rounded-xl bg-stone-50 p-3">
+            <div className="card-inset mt-2 p-3">
               <Abilities scopes={k.scopes} allSites={!k.sites || k.sites.length > 1} />
             </div>
           )}
@@ -515,7 +511,7 @@ function AgentRow({ name, k, actor, site, siteName, onRevoke }: { name: string; 
         {/* The same width with or without a key, so the numbers line up from row to row. */}
         <div className="w-full text-right sm:w-16">
           {k && (
-            <button className="btn-ghost h-8 hover:text-red-600" onClick={onRevoke}>
+            <button className="btn-ghost h-8 hover:text-red-600" aria-label={`Revoke ${name}`} onClick={onRevoke}>
               Revoke
             </button>
           )}
@@ -546,7 +542,7 @@ function LegacyRow({ t, site, onRevoke }: { t: LegacyKey; site: Site; onRevoke: 
           </div>
         </div>
         <CopyButton value={t.token} className="btn h-8" />
-        <button className="btn-ghost h-8 hover:text-red-600" onClick={onRevoke}>
+        <button className="btn-ghost h-8 hover:text-red-600" aria-label={`Revoke ${t.label || `the read key ending ${t.token.slice(-4)}`}`} onClick={onRevoke}>
           Revoke
         </button>
       </div>
@@ -569,7 +565,9 @@ export function ApiKeysSection({ site }: { site: Site }) {
   const [error, setError] = useState<string | null>(null);
   const [n, setN] = useState(0);
   const setup = useSetup();
-  const status = useCardStatus('agents', site);
+  // The header chip counts from this list once it has loaded, so a revoke or a new key shows in it at once
+  // instead of after the Settings page reads every status again.
+  const status = setup ? statusFor('agents', site, keys ? { ...setup.data, keys } : setup.data) : null;
   const origin = window.location.origin;
   const newButton = useRef<HTMLButtonElement>(null);
 
@@ -597,9 +595,12 @@ export function ApiKeysSection({ site }: { site: Site }) {
     for (const a of actors) if (!keyed.has(a.actor)) list.push({ name: a.actor, k: null, actor: a });
     return list;
   }, [keys, actors]);
+  // This site's keys first (a key for every site, or one that names this site), then the keys that cover only other sites.
+  const here = rows.filter((r) => !r.k || !r.k.sites || r.k.sites.includes(site.id));
+  const elsewhere = rows.filter((r) => !here.includes(r));
 
   const revoke = async (k: ApiKey) => {
-    if (!confirm(`Revoke ${k.name}? Calls with it stop working within a minute.`)) return;
+    if (!(await confirmDialog(`Revoke ${k.name}? Calls with it stop working within a minute.`, { action: 'Revoke key' }))) return;
     try {
       await api(`/api/v1/keys/${k.id}`, { method: 'DELETE' });
       setKeys((x) => (x ?? []).filter((y) => y.id !== k.id));
@@ -610,7 +611,7 @@ export function ApiKeysSection({ site }: { site: Site }) {
     }
   };
   const revokeLegacy = async (t: LegacyKey) => {
-    if (!confirm(`Revoke the read key${t.label ? ` ${t.label}` : ''}? It stops working within a minute.`)) return;
+    if (!(await confirmDialog(`Revoke the read key${t.label ? ` ${t.label}` : ''}? It stops working within a minute.`, { action: 'Revoke key' }))) return;
     try {
       await api(`${t.kind === 'all' ? '/api/read-keys' : `/api/sites/${site.id}/share`}/${t.token}`, { method: 'DELETE' });
       setLegacy((x) => x.filter((y) => y.token !== t.token));
@@ -621,6 +622,9 @@ export function ApiKeysSection({ site }: { site: Site }) {
   };
 
   const worse = actors.reduce((sum, a) => sum + a.worse, 0);
+  // The Agents chip counts the keys that work on this site and have not expired; the list below holds every key.
+  const total = keys?.length ?? 0;
+  const forThisSite = (keys ?? []).filter((k) => !k.expired && (!k.sites || k.sites.includes(site.id))).length;
   const startNew = () => {
     setMade(null);
     setCreating(true);
@@ -693,18 +697,32 @@ export function ApiKeysSection({ site }: { site: Site }) {
         {rows.length > 0 && (
           <div>
             <p className="mb-3 flex items-center gap-1.5 text-xs text-stone-400">
-              {plural(keys?.length ?? 0, 'key')} · {plural(actors.length, 'actor')} with changes in 90 days
+              {forThisSite === total ? plural(total, 'key') : `${plural(forThisSite, 'key')} for ${site.name}, ${total} in all`} · {plural(actors.length, 'actor')} with changes in 90 days
               {worse ? ` · ${plural(worse, 'change')} came out worse` : ''}
               <InfoTip label="How agent changes are counted" className="text-stone-400">
                 Changes are the notes each actor logged on {site.name} in the last 90 days, judged 7 days after each. Usage is saved at most once a minute per key. The site API
                 key under Payments keeps working too. Four workflows (weekly review, log a change, SEO opportunities, ASO check) come with the server as MCP prompts.
               </InfoTip>
             </p>
-            <ul className="divide-y divide-stone-200/60">
-              {rows.map((r) => (
-                <AgentRow key={r.k?.id ?? `actor:${r.name}`} name={r.name} k={r.k} actor={r.actor} site={site} siteName={siteName} onRevoke={() => r.k && revoke(r.k)} />
-              ))}
-            </ul>
+            {here.length > 0 ? (
+              <ul className="divide-y divide-stone-200/60">
+                {here.map((r) => (
+                  <AgentRow key={r.k?.id ?? `actor:${r.name}`} name={r.name} k={r.k} actor={r.actor} site={site} siteName={siteName} onRevoke={() => r.k && revoke(r.k)} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-stone-500">No key reaches {site.name} yet.</p>
+            )}
+            {elsewhere.length > 0 && (
+              <>
+                <h4 className="mb-1 mt-5 text-xs font-semibold uppercase tracking-wide text-stone-400">Other sites</h4>
+                <ul className="divide-y divide-stone-200/60">
+                  {elsewhere.map((r) => (
+                    <AgentRow key={r.k?.id ?? `actor:${r.name}`} name={r.name} k={r.k} actor={r.actor} site={site} siteName={siteName} onRevoke={() => r.k && revoke(r.k)} />
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
         )}
 

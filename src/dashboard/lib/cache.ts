@@ -11,8 +11,11 @@ import { api, ApiError } from './api';
  *   the next mount refetches while the old answer still shows.
  */
 
-/** Younger than this, a mount does not revalidate. Short, because the numbers move all day. */
-const FRESH_MS = 5_000;
+/**
+ * Younger than this, a mount does not revalidate. Long enough that moving between a site's sections and back does not
+ * ask the server again for the same answer; a tab that comes back after a minute away reloads (pages/Dashboard.tsx).
+ */
+export const FRESH_MS = 30_000;
 /** prefetch() skips a URL answered more recently than this, so hovering a link twice does not call twice. */
 const PREFETCH_TTL_MS = 30_000;
 /** The most answers kept; the oldest go first. */

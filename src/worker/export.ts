@@ -301,7 +301,7 @@ export async function exportForKey(c: Context<AppEnv>, name: string) {
   return { status: 200 as const, ...out };
 }
 
-/** The columns of a breakdown CSV. Money in major units of the site currency. */
+/** The columns of a breakdown CSV. The first is named after the dimension (`page`, `source`). Money in major units of the site currency. */
 export const BREAKDOWN_COLUMNS = ['value', 'visitors', 'pageviews', 'revenue', 'currency', 'customers', 'conversion_rate', 'revenue_per_visitor', 'note'];
 
 /** GET /api/sites/:id/breakdown?dim=...&format=csv: the panel's rows, up to 500. */
@@ -310,7 +310,7 @@ export async function exportBreakdown(c: Context<AppEnv>) {
   const dim = c.req.query('dim') ?? 'source';
   const rows = await breakdown(ctx, dim, Number(c.req.query('limit')) || 500);
   const cur = ctx.site.currency;
-  let out = csvRow(BREAKDOWN_COLUMNS);
+  let out = csvRow([dim, ...BREAKDOWN_COLUMNS.slice(1)]);
   for (const r of rows) {
     const note = r.appStore ? 'App Store revenue no linked visit explains' : r.noVisit ? 'payments with no linked visit' : null;
     out += csvRow([

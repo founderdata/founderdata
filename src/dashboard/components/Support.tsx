@@ -50,7 +50,7 @@ export function SupportButton({ compact = false }: { compact?: boolean }) {
   return (
     <>
       <button
-        className={`btn group text-stone-600 hover:border-revenue/40 hover:bg-revenueSoft/40 hover:text-ink ${compact ? 'h-9 w-9 px-0' : ''}`}
+        className={`btn group text-stone-600 hover:border-revenue/40 hover:bg-revenueSoft/40 hover:text-ink ${compact ? 'h-10 w-10 px-0 sm:h-9 sm:w-9' : ''}`}
         onClick={() => setOpen(true)}
         aria-label="Support FounderData"
         title="Support FounderData"
@@ -69,7 +69,7 @@ export function SupportButton({ compact = false }: { compact?: boolean }) {
 export function SupportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Modal open={open} onClose={onClose} width="max-w-md">
-      <div className="-m-6 overflow-hidden rounded-2xl">
+      <div className="-m-6 overflow-hidden rounded-card">
         <div className="relative flex justify-center bg-gradient-to-b from-revenueSoft/70 to-white px-6 pb-2 pt-8">
           <button
             className="absolute right-3 top-3 rounded-lg p-1 text-stone-400 hover:bg-white/70 hover:text-stone-700"

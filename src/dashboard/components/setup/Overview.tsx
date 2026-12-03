@@ -11,6 +11,7 @@ import { Skeleton, StatusChip, Stagger } from '../ui';
 import { SetupIcons } from './icons';
 import { SettingsCard, type CardStatus } from './kit';
 import { statusFor, useSetup, type SetupData } from './status';
+import { CardTitle } from '../ui/Heading';
 
 const PROVIDERS: [string, string][] = [
   ['stripe', 'Stripe'],
@@ -53,7 +54,7 @@ export function stepStatus(step: Step): CardStatus {
  * Payments as one tile. With the setup state it is done only once a payment links to a visit: a saved secret is
  * Waiting. Without it (an older Worker), the providers that took a payment, or the one that refuses deliveries.
  */
-function paymentsTile(site: Site, d: SetupData, state: SetupState | null): Tile {
+export function paymentsTile(site: Site, d: SetupData, state: SetupState | null = null): Tile {
   const all = PROVIDERS.map(([id, name]) => ({ id, name, s: statusFor(id, site, d)! }));
   const bad = all.find((p) => p.s.tone === 'error');
   const on = all.filter((p) => p.s.tone === 'ok');
@@ -71,7 +72,10 @@ function paymentsTile(site: Site, d: SetupData, state: SetupState | null): Tile 
       ? { tone: 'ok', label: 'Connected', detail: on.map((p) => p.name).join(', ') }
       : waiting.length
         ? { tone: 'info', label: 'Waiting', detail: `${waiting.map((p) => p.name).join(', ')}, no payment yet` }
-        : { tone: 'warn', label: 'Needs setup', detail: 'No provider connected' };
+        : site.last_payments?.app_store
+          ? // Revenue that arrives from the app (the SDK, RevenueCat or Apple's notifications) has its own card below.
+            { tone: 'ok', label: 'Connected', detail: 'App Store purchases' }
+          : { tone: 'warn', label: 'Needs setup', detail: 'No provider connected' };
   return { id, title: 'Payments', icon: SetupIcons.payments, status };
 }
 
@@ -137,6 +141,7 @@ function legacyNext(site: Site, d: SetupData, tiles: Tile[]): { title: string; t
   const broken = tiles.find((x) => x.status?.tone === 'error');
   if (broken) return { title: `Fix ${broken.title}`, text: broken.status!.detail ?? broken.status!.label, href: `#${broken.id}`, cta: 'Open' };
   const install = tiles.find((x) => (x.id === 'tracker' || x.id === 'ios-sdk') && x.status?.tone !== 'ok');
+  if (install?.status?.label === 'Quiet') return { title: 'Check the tracker', text: `${install.status.detail}. Check that the ${install.id === 'ios-sdk' ? 'SDK' : 'script'} still runs.`, href: '#install', cta: 'Check' };
   if (install) return { title: 'Install the tracker', text: 'Paste one tag, or let a coding agent add it.', href: '#install', cta: 'Install' };
   const pay = tiles.find((x) => x.title === 'Payments');
   if (pay && pay.status?.tone !== 'ok') return { title: 'Connect payments', text: 'Each sale then links to the visitor and source behind it.', href: '#payments', cta: 'Connect' };
@@ -217,7 +222,7 @@ export function OverviewGroup({ site }: { site: Site }) {
               <span
                 key={x.id + x.title}
                 className={`h-1.5 flex-1 rounded-full transition-colors duration-slow ${
-                  !x.status ? 'bg-stone-100' : x.status.tone === 'ok' ? 'bg-emerald-500' : x.status.tone === 'error' ? 'bg-red-500' : x.status.tone === 'warn' ? 'bg-amber-400' : x.status.tone === 'info' ? 'bg-sky-200' : 'bg-stone-200'
+                  !x.status ? 'bg-ink/[0.07]' : x.status.tone === 'ok' ? 'bg-emerald-500' : x.status.tone === 'error' ? 'bg-red-500' : x.status.tone === 'warn' ? 'bg-amber-400' : x.status.tone === 'info' ? 'bg-sky-200' : 'bg-stone-200'
                 }`}
               />
             ))}
@@ -231,7 +236,7 @@ export function OverviewGroup({ site }: { site: Site }) {
             </span>
             <div className="min-w-0 flex-1 basis-60">
               <div className="text-sm font-semibold text-ink">{next.title}</div>
-              <div className="truncate text-[13px] text-stone-500" title={next.text}>
+              <div className="text-[13px] text-stone-500">
                 {next.text}
               </div>
             </div>
@@ -244,18 +249,24 @@ export function OverviewGroup({ site }: { site: Site }) {
 
       {groups.map((g) => (
         <section key={g.label} aria-label={g.label}>
-          <h3 className="mb-2 mt-2 px-1 text-micro uppercase text-stone-400">{g.label}</h3>
-          <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <CardTitle className="mb-2 mt-2 text-micro uppercase text-stone-400">{g.label}</CardTitle>
+          {/* Phones: one compact row per tile (icon, title and detail, chip), so eleven tiles do not stack into 1,800 px.
+              From sm: tiles in a grid whose column count never exceeds the group's tiles, so no row ends in a hole. */}
+          <Stagger className={`grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4 ${g.tiles.length >= 4 ? 'xl:grid-cols-4' : g.tiles.length === 3 ? 'xl:grid-cols-3' : ''}`}>
             {g.tiles.map((x) => (
-              <a key={x.id + x.title} href={`#${x.id}`} className="card card-hover group flex min-w-0 flex-col p-4">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-stone-50 text-stone-500 ring-1 ring-inset ring-stone-200/80 transition-colors duration-fast group-hover:text-ink" aria-hidden="true">
-                    {x.icon}
-                  </span>
+              <a
+                key={x.id + x.title}
+                href={`#${x.id}`}
+                className="card card-hover group grid min-w-0 grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 [grid-template-areas:'icon_title_chip'_'icon_detail_chip'] sm:grid-cols-[32px_minmax(0,1fr)] sm:items-start sm:p-4 sm:[grid-template-areas:'icon_chip'_'title_title'_'detail_detail']"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[0.055] text-stone-500 transition-colors duration-fast [grid-area:icon] group-hover:text-ink" aria-hidden="true">
+                  {x.icon}
+                </span>
+                <span className="justify-self-end [grid-area:chip] sm:self-center">
                   {x.status ? <StatusChip tone={x.status.tone}>{x.status.label}</StatusChip> : <Skeleton className="h-[22px] w-20 rounded-full" />}
                 </span>
-                <span className="mt-3 truncate text-sm font-semibold text-ink">{x.title}</span>
-                <span className="mt-0.5 block h-5 truncate text-[13px] text-stone-500" title={x.status?.detail}>
+                <span className="truncate text-sm font-semibold text-ink [grid-area:title] sm:mt-3">{x.title}</span>
+                <span className="min-h-5 truncate text-[13px] text-stone-500 [grid-area:detail] sm:mt-0.5 sm:whitespace-normal">
                   {x.status ? (x.status.detail ?? ' ') : <Skeleton className="mt-1 h-3.5 w-28" />}
                 </span>
               </a>

@@ -10,7 +10,7 @@ import { LiveDot, Note, Skeleton, Tabs, toast } from '../ui';
 import { SetupIcons } from './icons';
 import { Integration } from './Integration';
 import { CopyButton, Mark, Step, Steps } from './kit';
-import { useSetup } from './status';
+import { quietSince as statusQuiet, useSetup } from './status';
 
 const GUIDE = 'https://github.com/founderdata/founderdata/blob/main/docs/GUIDE.md';
 const REPO = 'https://github.com/founderdata/founderdata';
@@ -26,9 +26,9 @@ export function AiPromptPanel({ site, origin }: { site: Site; origin: string }) 
   const [open, setOpen] = useState(false);
   const prompt = buildAiPrompt(site, origin);
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-brand/25 bg-brand-soft/60 p-4">
+    <div className="relative overflow-hidden rounded-inset border border-brand/25 bg-brand-soft/60 p-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white text-brand-text shadow-card ring-1 ring-inset ring-brand/20" aria-hidden="true">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field bg-white text-brand-text shadow-card ring-1 ring-inset ring-brand/20" aria-hidden="true">
           {SetupIcons.sparkle}
         </span>
         <div className="min-w-0 flex-1 basis-56">
@@ -172,28 +172,32 @@ export function useFirstData(siteId: string, already: boolean) {
   return { arrived, gaveUp, retry: () => ((started.current = Date.now()), setGaveUp(false)) };
 }
 
-/** "Waiting for the first visit", then the moment it arrives. */
-export function FirstData({ site, already = false, compact = false }: { site: Site; already?: boolean; compact?: boolean }) {
+/**
+ * "Waiting for the first visit", then the moment it arrives. `quietSince` (ms) is the newest session of a site that had
+ * data before: it never waits for a first visit, it is quiet.
+ */
+export function FirstData({ site, already = false, compact = false, quietSince = null }: { site: Site; already?: boolean; compact?: boolean; quietSince?: number | null }) {
   const { arrived, gaveUp, retry } = useFirstData(site.id, already);
   const web = hasWebsite(site);
   const type = typeOf(site);
   const thing = type === 'extension' ? 'install event' : type === 'newsletter' ? 'subscriber event' : web ? 'visit' : 'app session';
   const announce = useRef<HTMLDivElement>(null);
   const wasWaiting = useRef(!arrived);
+  const had = quietSince !== null;
   useEffect(() => {
-    if (arrived && wasWaiting.current) toast(`The first ${thing} arrived`, 'ok');
+    if (arrived && wasWaiting.current) toast(had ? `A ${thing} arrived` : `The first ${thing} arrived`, 'ok');
   }, [arrived]);
 
   if (arrived) {
     return (
-      <div ref={announce} role="status" className={`flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-50 ring-1 ring-inset ring-emerald-200/60 ${compact ? 'px-4 py-3' : 'px-4 py-4'}`}>
+      <div ref={announce} role="status" className={`flex flex-wrap items-center gap-3 rounded-inset bg-emerald-50 ring-1 ring-inset ring-emerald-200/60 ${compact ? 'px-4 py-3' : 'px-4 py-4'}`}>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[#fff] animate-pop-in" aria-hidden="true">
           <svg width="16" height="16" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="m2.5 6.5 2.5 2.5 4.5-6" />
           </svg>
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-ink">{wasWaiting.current ? `The first ${thing} arrived` : 'Data is arriving'}</div>
+          <div className="text-sm font-semibold text-ink">{wasWaiting.current ? (had ? `A ${thing} arrived` : `The first ${thing} arrived`) : 'Data is arriving'}</div>
           <div className="text-[13px] text-stone-500">Revenue shows once a payment provider is connected.</div>
         </div>
         <button type="button" className="btn-dark" onClick={() => navigate(`/site/${site.id}`)}>
@@ -203,13 +207,13 @@ export function FirstData({ site, already = false, compact = false }: { site: Si
     );
   }
   return (
-    <div role="status" className={`flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 ${compact ? 'px-4 py-3' : 'px-4 py-4'}`}>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white ring-1 ring-inset ring-stone-200" aria-hidden="true">
-        <LiveDot on={!gaveUp} size={8} />
+    <div role="status" className={`flex flex-wrap items-center gap-3 rounded-inset border border-dashed border-stone-300 bg-stone-50/60 ${compact ? 'px-4 py-3' : 'px-4 py-4'}`}>
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ${had ? 'bg-amber-50 ring-amber-300/70' : 'bg-white ring-stone-200'}`} aria-hidden="true">
+        <LiveDot on={!gaveUp || had} tone={had ? 'warn' : 'brand'} size={8} />
       </span>
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
-          {gaveUp ? `No ${thing} in 30 minutes` : `Waiting for the first ${thing}`}
+          {had ? statusQuiet(quietSince!, site.timezone) : gaveUp ? `No ${thing} in 30 minutes` : `Waiting for the first ${thing}`}
           {web && type === 'website' && (
             <InfoTip label="About localhost" className="text-stone-400">
               The script skips localhost unless the tag has <code>data-allow-localhost</code>.
@@ -217,7 +221,9 @@ export function FirstData({ site, already = false, compact = false }: { site: Si
           )}
         </div>
         <div className="text-[13px] text-stone-500">
-          {web ? (type === 'website' ? `Open ${site.domain} once the script is live.` : 'Open it once with the code in place.') : 'Run the app on a phone or in the Simulator.'}
+          {had
+            ? `No ${thing} in the last 24 hours. ${web ? (type === 'website' ? `Open ${site.domain} to check that the script still runs.` : 'Open it once to check that the code still runs.') : 'Run the app on a phone or in the Simulator to check.'}`
+            : web ? (type === 'website' ? `Open ${site.domain} once the script is live.` : 'Open it once with the code in place.') : 'Run the app on a phone or in the Simulator.'}
         </div>
       </div>
       {gaveUp ? (
@@ -246,7 +252,7 @@ export function InstallGroup({ site, origin }: { site: Site; origin: string }) {
     <div className="space-y-4">
       <AiPromptPanel site={site} origin={origin} />
       {/* Wait for the site's row, so a site that already has data never plays the arrival. */}
-      {row ? <FirstData site={site} already={(row.visitors24h ?? 0) > 0} compact /> : <Skeleton className="h-[64px] w-full rounded-2xl" />}
+      {row ? <FirstData site={site} already={(row.visitors24h ?? 0) > 0} quietSince={row.last_session_at ?? null} compact /> : <Skeleton className="h-[64px] w-full rounded-inset" />}
       {web && (
         <Integration
           id="tracker"

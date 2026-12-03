@@ -338,14 +338,18 @@ describe('GET /api/favicon/:domain', () => {
     expect(fetched).toContain('https://link-only.com/static/i.png?v=2');
   });
 
-  it('answers 404 for no icon, a too large one or a non-image, and caches the miss for a day', async () => {
+  it('answers 204 with no body for no icon, a too large one or a non-image, and caches the miss for a day', async () => {
     for (const d of ['no-icon.com', 'huge-icon.com', 'html-icon.com']) {
-      expect((await w.fetch(`/api/favicon/${d}`)).status, d).toBe(404);
+      const res = await w.fetch(`/api/favicon/${d}`);
+      expect(res.status, d).toBe(204);
+      expect(await res.text(), d).toBe('');
+      expect(res.headers.get('cache-control'), d).toBe('private, max-age=86400');
     }
     await w.flush();
     expect(store.get('https://favicon.founderdata.internal/no-icon.com')?.headers.get('cache-control')).toBe('public, max-age=86400');
     const calls = fetched.length;
-    expect((await w.fetch('/api/favicon/no-icon.com')).status).toBe(404);
+    // The cached miss answers 204 too, without a second fetch.
+    expect((await w.fetch('/api/favicon/no-icon.com')).status).toBe(204);
     expect(fetched.length).toBe(calls);
   });
 

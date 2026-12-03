@@ -2,7 +2,9 @@ import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { Area, Bar, CartesianGrid, ComposedChart, LabelList, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { qs, type Coverage, type Kpis, type Overview } from '../lib/api';
 import { useDash } from '../lib/context';
+import { navigate } from '../lib/nav';
 import { useApi } from '../lib/useApi';
+import { bucketsPerMarker, spreadBuckets } from '../lib/chartMarks';
 import { CoverageLine } from './Coverage';
 import { isAppOnly } from '../lib/siteKind';
 import { bucketLabel, dayInTz, fmtDuration, fmtNumber, fmtPct } from '../lib/format';
@@ -16,10 +18,13 @@ import { chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartToolt
 import { Skeleton, SkeletonChart } from './ui/Skeleton';
 import { StatStrip, StatTile } from './ui/StatTile';
 import { Delta, Key } from './site/primitives';
+import { Badge } from './ui/Badge';
 
 type Metric = 'visitors' | 'revenue';
 
 /** The tiles a site without payments leaves out (home.ts paymentsConnected). */
+/** Tiles that divide by visits or visitors: with none in the period they have no value. */
+const PER_VISIT = new Set<string>(['conversionRate', 'revenuePerVisitor', 'bounceRate', 'avgDuration']);
 const MONEY_TILES = new Set(['revenue', 'conversionRate', 'revenuePerVisitor']);
 
 /** What an app's visitor count is without consent (docs/APP-API.md section 3). */
@@ -33,6 +38,16 @@ export const NEW_INSTALLS_NOTE =
 /** The app numbers the Overview leads with, from the same routes as the Subscriptions, App and Search Ads views. */
 interface SubsLead { hasData: boolean; current: { mrr: number; mrrStart: number } }
 interface TrialLead { trialToPaid: number | null; trialsPaid: number; trialsEnded: number }
+/** "Oct 24 to Nov 22" from two YYYY-MM-DD days; the year comes along outside this year. */
+function dayRange(from: string, to: string): string {
+  const a = new Date(`${from}T00:00:00Z`);
+  const b = new Date(`${to}T00:00:00Z`);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return `${from} to ${to}`;
+  const year = a.getUTCFullYear() !== b.getUTCFullYear() || a.getUTCFullYear() !== new Date().getUTCFullYear();
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year ? { year: 'numeric' } : {}) };
+  return `${a.toLocaleDateString('en', opts)} to ${b.toLocaleDateString('en', opts)}`;
+}
+
 interface AsaLead { hasSpend: boolean; from: string; to: string; totals: { spend: number | null; paid: number; cpa: number | null; roas: number | null } }
 
 /**
@@ -103,14 +118,19 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
   // An app that takes payments leads with what pays: revenue, MRR, trial to paid and the Search Ads cost per paid user.
   // Visit numbers (visitors, bounce rate, session time) move to a smaller row under them.
   const lead = !!site.app_bundle_id && site.payments_connected !== false && (data?.kind === 'app' || isAppOnly(site) || q.filters.platform === 'iOS');
-  const subs = useApi<SubsLead>(lead ? `/api/sites/${site.id}/subscriptions?${qs(q)}` : null, reloadKey).data;
-  const trial = useApi<TrialLead>(lead ? `/api/sites/${site.id}/app/paywall?${qs(q, { split: 'source' })}` : null, reloadKey).data;
+  const subsRes = useApi<SubsLead>(lead ? `/api/sites/${site.id}/subscriptions?${qs(q)}` : null, reloadKey);
+  const trialRes = useApi<TrialLead>(lead ? `/api/sites/${site.id}/app/paywall?${qs(q, { split: 'source' })}` : null, reloadKey);
   const trialBefore = useApi<TrialLead>(lead ? `/api/sites/${site.id}/app/paywall?${qs(q, { split: 'source', compare: 'previous' })}` : null, reloadKey).data;
-  const asa = useApi<AsaLead>(lead ? `/api/sites/${site.id}/asa?${qs(q)}` : null, reloadKey).data;
+  const asaRes = useApi<AsaLead>(lead ? `/api/sites/${site.id}/asa?${qs(q)}` : null, reloadKey);
+  const [subs, trial, asa] = [subsRes.data, trialRes.data, asaRes.data];
   // An extension or a newsletter leads with its own numbers instead of bounce rate and session time (ProductType.tsx).
   const ptype = typeOf(site);
   const counted = ptype === 'extension' || ptype === 'newsletter' ? ptype : null;
-  const product = useApi<{ product: ProductNumbers | null }>(counted ? `/api/sites/${site.id}/product?${qs(q)}` : null, reloadKey).data?.product;
+  const productRes = useApi<{ product: ProductNumbers | null }>(counted ? `/api/sites/${site.id}/product?${qs(q)}` : null, reloadKey);
+  const product = productRes.data?.product;
+  // A tile whose own request failed shows a muted dash that says so, never a skeleton that waits forever.
+  const pending = (res: { data: unknown; error: string | null }) =>
+    res.error && !res.data ? { num: null, display: <span className="text-stone-300" title={`This number did not load: ${res.error}`}>–</span> } : { loading: true };
 
   // Without sessions before, visit-based numbers had nothing to measure.
   const noSessions = !!p && p.sessions === 0;
@@ -121,7 +141,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
   const installs = app && c?.newInstalls !== undefined;
   const noConsent = installs && !c!.consentedInstalls && !p!.consentedInstalls;
   const convDigits = c && c.conversionRate >= 0.1 ? 0 : 2;
-  const kpis: {
+  const kpiList: {
     key: keyof Kpis;
     label: string;
     chip?: ReactNode;
@@ -166,7 +186,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
         {
           key: 'revenue',
           label: 'Revenue',
-          chip: line ? <span className="rounded-md bg-stone-100 px-1 text-[11px] font-normal text-stone-500">native only</span> : <BasisChip basis={data?.basis} />,
+          chip: line ? <Badge>native only</Badge> : <BasisChip basis={data?.basis} />,
           num: c.revenue,
           show: (n) => money(n, true),
           metric: 'revenue',
@@ -189,6 +209,8 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
         { key: 'avgDuration', label: 'Session time', num: c.avgDuration, show: fmtDuration, fmt: fmtDuration, noData: noSessions },
       ]
     : [];
+  // A rate over no visits is not 0: with no visitor in the period the tile shows a dash.
+  const kpis = c?.visitors === 0 ? kpiList.map((k) => (PER_VISIT.has(k.key) ? { ...k, num: undefined, value: '–', note: 'No visits in this period' } : k)) : kpiList;
 
   const g = data?.range.granularity ?? 'day';
   // The revenue strip under the line, unless revenue is hidden or the site has no payments.
@@ -240,7 +262,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
         return {
           key,
           label,
-          ...(m ? { num: m.value, fmt: fmtNumber } : { loading: true }),
+          ...(m ? { num: m.value, fmt: fmtNumber } : pending(productRes)),
           title: METRIC_NOTE[key],
           meta: m ? <Delta cur={m.value} prev={m.previous} invert={DOWN_IS_GOOD.has(key)} fmt={fmtNumber} before={key === 'subscribers' ? 'at the start of the period' : 'before'} /> : null,
         };
@@ -257,7 +279,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                 {
                   key: 'mrr',
                   label: 'MRR',
-                  ...(subs ? { num: subs.current.mrr, fmt: (n: number) => money(n, true) } : { loading: true }),
+                  ...(subs ? { num: subs.current.mrr, fmt: (n: number) => money(n, true) } : pending(subsRes)),
                   title: 'Monthly recurring revenue of the paying subscriptions at the end of the period, as in the Subscriptions tab. A yearly plan counts as a twelfth.',
                   meta: subs ? <Delta cur={subs.current.mrr} prev={subs.current.mrrStart} fmt={(n) => money(n, true)} before="at the start of the period" /> : null,
                 },
@@ -265,7 +287,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
           {
             key: 'trialToPaid',
             label: 'Trial to paid',
-            ...(trial ? (trial.trialToPaid === null ? { num: null, display: <span className="text-stone-300" title="No trial decided yet">–</span> } : { num: trial.trialToPaid, fmt: (n: number) => fmtPct(n) }) : { loading: true }),
+            ...(trial ? (trial.trialToPaid === null ? { num: null, display: <span className="text-stone-300" title="No trial decided yet">–</span> } : { num: trial.trialToPaid, fmt: (n: number) => fmtPct(n) }) : pending(trialRes)),
             title: `Trials that paid by the end of the trial plus 3 days, over the trials that paid or ended, as in the App tab.${trial ? ` ${trial.trialsPaid} of ${decided} decided.` : ''}`,
             meta: trial && trial.trialToPaid !== null ? <Delta cur={trial.trialToPaid} prev={trialBefore?.trialToPaid ?? 0} noData={trialBefore?.trialToPaid == null} fmt={pts} /> : null,
           },
@@ -275,12 +297,12 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                 {
                   key: 'asaCpp',
                   label: 'Search Ads cost per paid',
-                  ...(asa ? (asa.totals.cpa === null ? { num: null, display: <span className="text-stone-300" title="No paid user from Search Ads yet">–</span> } : { num: asa.totals.cpa, fmt: (n: number) => money(n) }) : { loading: true }),
-                  title: `Apple Search Ads spend over the users it brought who paid${asa ? `, ${asa.from} to ${asa.to}` : ''}. Apple reports a day late, so a period up to today counts the same number of days up to yesterday, as the iPhone does. ROAS is revenue to date from those users over the spend.`,
+                  ...(asa ? (asa.totals.cpa === null ? { num: null, display: <span className="text-stone-300" title="No paid user from Search Ads yet">–</span> } : { num: asa.totals.cpa, fmt: (n: number) => money(n) }) : pending(asaRes)),
+                  title: `Apple Search Ads spend over the users it brought who paid${asa ? `, ${asa.from} to ${asa.to}` : ''}. Apple reports a day late, so a period up to today counts the same number of days up to yesterday, as the iPhone does. ROAS is the revenue to date from those users, before Apple's cut, over the spend. The Paid overview's MER divides all revenue after the cut by all spend, so the two differ.`,
                   sub: asa ? (
                     <>
-                      {money(asa.totals.spend ?? 0, true)} spend
-                      {asa.totals.roas !== null && <>, ROAS {fmtPct(asa.totals.roas)}</>}
+                      {money(asa.totals.spend ?? 0, true)} spend, {dayRange(asa.from, asa.to)}
+                      {asa.totals.roas !== null && <>, gross ROAS {fmtPct(asa.totals.roas)}</>}
                     </>
                   ) : undefined,
                 },
@@ -349,7 +371,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
           )}
         </>
       ) : (
-        <TilesSkeleton />
+        <TilesSkeleton payments={site.payments_connected !== false} />
       )}
       {data && !noPay && coverage && coverage.payments > 0 && coverage.linked / coverage.payments < 0.9 && (
         <CoverageLine data={coverage} settingsHref={`/site/${site.id}/settings#payments`} />
@@ -366,7 +388,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                     Connect payments to see revenue
                   </a>
                 ) : (
-                  <div className="hidden sm:block">
+                  <div className="min-w-0">
                     <NoteLegend notes={notes.list} />
                   </div>
                 )}
@@ -394,6 +416,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                 Revenue line includes {money(data.imported?.revenue ?? 0)} imported. Totals above are native only.
               </p>
             )}
+            {data.series.every((d) => !d.visitors && !d.revenue) && <QuietChart siteId={site.id} never={data.lastVisitAt == null} filtered={Object.keys(q.filters).length > 0} />}
             <OverviewChart
               data={data}
               notes={notes.list}
@@ -415,7 +438,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
               <Skeleton className="h-3 w-16" />
               <Skeleton className="h-3 w-16" />
             </div>
-            <SkeletonChart height={CHART_H - 24} className="px-[52px]" />
+            <SkeletonChart height={CHART_H} className="px-[52px]" />
           </>
         )}
       </div>
@@ -423,14 +446,53 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
   );
 }
 
-/** The KPI strip while the first answer loads: six tiles of the real tile's size. */
-function TilesSkeleton() {
+/**
+ * Over a chart with nothing in it: what is missing and, for a site that never had a visit, the one next step. It sits
+ * over the empty axes (which keep the card's height) and lets clicks through to them.
+ */
+function QuietChart({ siteId, never, filtered }: { siteId: string; never: boolean; filtered: boolean }) {
   return (
-    <StatStrip flat label="Loading">
-      {Array.from({ length: 6 }, (_, i) => (
+    <div className="pointer-events-none absolute inset-x-0 bottom-10 top-12 z-[2] flex items-center justify-center">
+      <div className="pointer-events-auto fd-reveal rounded-card bg-white/85 px-6 py-5 text-center backdrop-blur-sm">
+        <div className="text-sm font-medium text-ink">{filtered ? 'No visits match these filters' : never ? 'No visits yet' : 'No visits in this period'}</div>
+        <div className="mt-1 max-w-xs text-[13px] text-stone-500">
+          {filtered ? 'Remove a filter to see more.' : never ? 'The chart fills in once the tracker sends its first visit.' : 'Pick a longer period to see earlier visits.'}
+        </div>
+        {never && !filtered && (
+          <a
+            className="btn btn-sm mt-3"
+            href={`/site/${siteId}/settings#install`}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              navigate(`/site/${siteId}/settings#install`);
+            }}
+          >
+            Install the tracker
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The KPI strip while the first answer loads, in the loaded strip's shape: four tiles, and under them the row of three
+ * a site with payments gets (bounce rate, session time, signups), so the chart does not jump when the numbers land.
+ */
+function TilesSkeleton({ payments }: { payments: boolean }) {
+  const row = (n: number, label: string) => (
+    <StatStrip flat label={label}>
+      {Array.from({ length: n }, (_, i) => (
         <StatTile key={i} label={<Skeleton className="h-3.5 w-20" />} value={undefined} loading />
       ))}
     </StatStrip>
+  );
+  return (
+    <>
+      {row(4, 'Loading')}
+      {payments && row(3, 'Loading more numbers')}
+    </>
   );
 }
 
@@ -472,6 +534,19 @@ const OverviewChart = memo(function OverviewChart({
   const wrap = useRef<HTMLDivElement>(null);
   // The note hover card: set straight from the markers' handlers, so the charts themselves never re-render for it.
   const hover = useRef<NoteHoverFn>(() => {});
+  // The plot's width (the box less the y axis and the right margin), so markers that would overlap can share a place.
+  const [plotWidth, setPlotWidth] = useState(0);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setPlotWidth(Math.max(0, Math.round(el.clientWidth) - 52 - 8)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const order = useMemo(() => series.map((d) => d.bucket), [series]);
+  const fit = useMemo(() => ({ order, plotWidth }), [order, plotWidth]);
+  // Avatars on the bars keep 22 px between them: the days with the most new customers first, the rest only in the hover card.
+  const spreadDays = useMemo(() => new Set(spreadBuckets([...avatarDays], order, bucketsPerMarker(plotWidth, order.length, 22))), [avatarDays, order, plotWidth]);
   const onNoteHover = useMemo<NoteHoverFn>(() => (h) => hover.current(h), []);
 
   const lineSeries = useMemo(() => importLine(series), [series]);
@@ -543,7 +618,7 @@ const OverviewChart = memo(function OverviewChart({
   // One avatar on a day's bar for its first new customer.
   const buyerLabel = (props: { x?: number | string; y?: number | string; width?: number | string; index?: number }) => {
     const d = series[props.index ?? -1];
-    const who = d && avatarDays.has(d.bucket) ? byDay.get(d.bucket) : undefined;
+    const who = d && spreadDays.has(d.bucket) ? byDay.get(d.bucket) : undefined;
     if (!who?.length || !d.revenue) return null;
     const cx = Number(props.x) + Number(props.width) / 2;
     const cy = Number(props.y) - 13;
@@ -558,7 +633,7 @@ const OverviewChart = memo(function OverviewChart({
 
   return (
     // While a note's card is open, the day's tooltip steps aside so the two never overlap.
-    <div ref={wrap} className="relative [&[data-note]_.recharts-tooltip-wrapper]:!invisible">
+    <div ref={wrap} className="fd-draw relative [&[data-note]_.recharts-tooltip-wrapper]:!invisible">
       {rpv && (
         <div style={{ height: CHART_H - 24 }}>
           <ResponsiveContainer width="100%" height="100%">
@@ -586,7 +661,7 @@ const OverviewChart = memo(function OverviewChart({
                 }}
               />
               <Area yAxisId="p" type="monotone" dataKey="rpv" fill="url(#fd-revenue)" {...chartLine(SERIES.revenue)} {...anim} />
-              {noteLines(notes, 'p', true, onNoteHover)}
+              {noteLines(notes, 'p', true, onNoteHover, fit)}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -602,7 +677,7 @@ const OverviewChart = memo(function OverviewChart({
               {tip(true)}
               {importedBuckets && <ReferenceArea yAxisId="v" x1={importedBuckets.from} x2={importedBuckets.to} fill="var(--chart-cursor)" fillOpacity={0.6} ifOverflow="visible" />}
               <Area yAxisId="v" type="monotone" dataKey="visitors" fill="url(#fd-visitors)" {...chartLine(SERIES.visitors)} {...anim} />
-              {noteLines(notes, 'v', true, onNoteHover)}
+              {noteLines(notes, 'v', true, onNoteHover, fit)}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -635,7 +710,7 @@ const OverviewChart = memo(function OverviewChart({
                   {daily && <LabelList dataKey="revenue" content={buyerLabel} />}
                 </Bar>
               )}
-              {noteLines(notes, 'r', !showV, onNoteHover)}
+              {noteLines(notes, 'r', !showV, onNoteHover, fit)}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -727,7 +802,8 @@ function QuietLine({ since, app, settingsHref, timezone }: { since: number; app:
       <span>
         No {app ? 'app sessions' : 'visits'} for {gap}. {app ? 'Check that the app still sends events.' : 'Check the tracking script.'}
       </span>
-      <a className="ml-auto font-medium underline underline-offset-2 hover:text-ink" href={settingsHref}>
+      {/* 40 px high inside the banner itself: the card's overflow-hidden would clip a hit area that reached above it. */}
+      <a className="-my-2 ml-auto inline-flex min-h-10 items-center font-medium underline underline-offset-2 hover:text-ink" href={settingsHref}>
         Settings & install
       </a>
     </div>

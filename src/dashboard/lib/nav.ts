@@ -98,9 +98,25 @@ const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matc
 function commit(): void {
   const send = () => void window.dispatchEvent(new PopStateEvent('popstate'));
   const start = (document as any).startViewTransition?.bind(document);
-  if (!start || reduced()) return send();
+  // A hidden tab has nothing to fade, and the browser refuses a transition there ("InvalidStateError: Document hidden").
+  if (!start || reduced() || document.hidden) return send();
   // The callback runs after the browser has taken the old frame; flushSync makes the new page render inside it.
-  start(() => flushSync(send));
+  let sent = false;
+  const run = () => {
+    sent = true;
+    flushSync(send);
+  };
+  try {
+    const t = start(run);
+    // A transition the browser drops (the tab went hidden, another one started) rejects these promises, and the
+    // browser still runs the callback, so the page changes all the same. Nothing is left unhandled.
+    const ignore = () => undefined;
+    t?.ready?.catch(ignore);
+    t?.finished?.catch(ignore);
+    t?.updateCallbackDone?.catch(ignore);
+  } catch {
+    if (!sent) send();
+  }
 }
 
 /** Go to a path inside the app. Same signature as before; the pages import it from App.tsx, which re-exports it. */

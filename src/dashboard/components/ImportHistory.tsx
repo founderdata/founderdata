@@ -4,6 +4,7 @@ import { aggregate, type DayRow, type ImportPreview } from '../../shared/plausib
 import { readZip } from '../../shared/zip';
 import { DataFastImport } from './DataFastImport';
 import { Note } from './ui';
+import { confirmDialog } from './ui/Confirm';
 
 interface ImportItem {
   id: string;
@@ -166,7 +167,7 @@ export function ImportHistory({ site }: { site: Site }) {
   }
 
   async function remove(i: ImportItem) {
-    if (!confirm(`Delete the import of ${i.from} to ${i.to}? Its days leave the charts and panels.`)) return;
+    if (!(await confirmDialog(`Delete the import of ${i.from} to ${i.to}? Its days leave the charts and panels.`, { action: 'Delete import' }))) return;
     setBusy('Deleting');
     try {
       await api(`${base}/${i.id}`, { method: 'DELETE' });

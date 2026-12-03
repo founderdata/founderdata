@@ -29,7 +29,7 @@ function Tip({ detail, pos = 'left-0', className = '', children }: { detail?: Re
   const id = useId();
   if (!detail) return <div className={className}>{children}</div>;
   return (
-    <div tabIndex={0} aria-describedby={id} className={`group/tip relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-focus ${className}`}>
+    <div tabIndex={0} aria-describedby={id} className={`group/tip relative rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-focus ${className}`}>
       {children}
       <div
         id={id}
@@ -116,14 +116,14 @@ const RevenueChart = memo(function RevenueChart({
   onPick: (bucket: string) => void;
 }) {
   const rows = useMemo(() => series.map((b) => ({ bucket: b.bucket, revenue: currency ? b.revenue[currency] ?? 0 : 0, any: Object.values(b.revenue).some((v) => v !== 0) })), [series, currency]);
-  if (!currency) return <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-stone-200 text-[13px] text-stone-400">No payments in this period.</div>;
+  if (!currency) return <div className="card-inset flex h-full items-center justify-center text-[13px] text-stone-500">No payments in this period.</div>;
   // A click anywhere in a bar's column opens it, so a short bar is as easy to hit as a tall one.
   const pick = (s: { activeLabel?: string | number } | null) => {
     const row = s?.activeLabel !== undefined ? rows.find((r) => r.bucket === String(s.activeLabel)) : undefined;
     if (row?.any) onPick(row.bucket);
   };
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height="100%" className="fd-draw">
       <BarChart data={rows} margin={{ top: 4, right: 0, left: 0, bottom: 0 }} barCategoryGap="22%" onClick={pick} className="cursor-pointer">
         {chartDefs()}
         <CartesianGrid {...chartGrid} />
@@ -197,8 +197,8 @@ export function MoneyCard({ data }: { data: HomeData }) {
               Revenue
               <BasisChip basis={data.totals.basis} />
             </Label>
-            <div className="mt-2 text-[40px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[48px]">
-              <NumberTicker value={revenue[0]?.[1] ?? 0} format={fmtMain} />
+            <div className="mt-2 text-[40px] font-[520] leading-[1.05] tracking-[-0.045em] text-ink sm:text-hero">
+              <NumberTicker value={revenue[0]?.[1] ?? 0} format={fmtMain} countUp />
             </div>
             <OtherCurrencies list={revenue} />
             <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -223,8 +223,8 @@ export function MoneyCard({ data }: { data: HomeData }) {
             >
               <Label info>MRR</Label>
               <div className="mt-2 flex items-end gap-4 sm:mt-3">
-                <div className="text-[30px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink">
-                  <NumberTicker value={mrrList[0]?.[1] ?? 0} format={fmtMrr} />
+                <div className="text-stat text-ink">
+                  <NumberTicker value={mrrList[0]?.[1] ?? 0} format={fmtMrr} countUp />
                 </div>
                 {mrrSpark.length > 1 && mrrSpark.some((v) => v) && (
                   <AreaSpark
@@ -282,6 +282,9 @@ export function PulseStrip({ data }: { data: HomeData }) {
   // No web sessions before: rates and times had nothing to measure, so there is nothing to compare.
   const webNoSessions = web.previous.sessions === 0;
   const conversion = hasWeb ? web : app;
+  // A site's row counts every visitor of the site. These app visitors sit in a website's row but in the App tile, so the
+  // tiles and the rows differ by exactly this many.
+  const appInWebsites = data.sites.filter((s) => s.kind !== 'app').reduce((n, s) => n + s.appVisitors, 0);
   // No tile has a sparkline: the only series Home has is every visitor on every platform, which the chart below it draws.
   return (
     <StatStrip label="Visitors, customers and conversion">
@@ -294,6 +297,11 @@ export function PulseStrip({ data }: { data: HomeData }) {
           info={
             <InfoTip label="How web visitors are counted">
               <p>{VISITOR_SUM_NOTE}</p>
+              {appInWebsites > 0 && (
+                <p>
+                  {fmtNumber(appInWebsites)} app {appInWebsites === 1 ? 'visitor' : 'visitors'} of these websites count in the App visitors tile, so the site rows below add up to {fmtNumber(appInWebsites)} more than this tile.
+                </p>
+              )}
               <p>
                 Bounce rate {fmtPct(web.current.bounceRate)}
                 {webNoSessions ? '' : `, ${fmtPct(web.previous.bounceRate)} before`}. Session time {fmtDuration(web.current.avgDuration)}
@@ -318,6 +326,11 @@ export function PulseStrip({ data }: { data: HomeData }) {
                 </p>
               )}
               <p>Each app's visitors, added up. {APP_VISITORS_NOTE}</p>
+              {appInWebsites > 0 && (
+                <p>
+                  Includes {fmtNumber(appInWebsites)} {appInWebsites === 1 ? 'visitor' : 'visitors'} of a website that also sent app sessions. That website's row counts them in its own visitors.
+                </p>
+              )}
               <p>{NEW_INSTALLS_NOTE}</p>
             </InfoTip>
           }

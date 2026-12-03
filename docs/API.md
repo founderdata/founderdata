@@ -6,6 +6,9 @@ only the scopes it needs. The older keys below keep working as they did.
 
 Routes marked (Pro) answer 404 in core. FounderData Pro adds them ([PRO.md](PRO.md)).
 
+An agent can start with `/llms.txt` on your deployment instead of this file. It is 21 KB and lists each route with
+the scope it needs and a link to its section here.
+
 | Key | Looks like | Where it comes from | What it can do |
 | --- | --- | --- | --- |
 | Scoped API key | `fdk_...` | Settings, Agents, or [`POST /api/v1/keys`](#api-keys) | What its [scopes](#scopes) allow, on its sites |
@@ -28,7 +31,14 @@ you can give each tool its own key. A read key can also be made without revenue.
 
 Money is always an integer in the minor unit of the currency the response names: `2999` with `"currency": "USD"` is
 $29.99, and `500` with `"currency": "JPY"` is ¥500. `currency_decimals` says how many digits that is (2 for USD, 0
-for JPY). Times are ISO 8601 in UTC.
+for JPY). Times are ISO 8601 in UTC and field names are snake_case, apart from these older answers. They stay as they
+are so scripts that read them keep working:
+
+- Epoch milliseconds instead of ISO times: `ts` in `GET /api/v1/customers`, `first_at`, `last_seen` and `last_paid`
+  in `GET /api/v1/people`, and `range.from`, `range.to` and `lastEventAt` in `GET /api/v1/subscriptions`.
+- camelCase names and `decimals` instead of `currency_decimals`: `GET /api/v1/subscriptions`, `asa`, `meta`,
+  `appstore` and `app/<report>`, such as `trialDays`, `hasData`, `importedAt`, `appSessions` and `completionRate`.
+- Days as `YYYY-MM-DD` instead of times: `GET /api/v1/paid`.
 
 ## API keys
 
@@ -59,18 +69,21 @@ only replaced. Revoking a key stops it within a minute and leaves the others alo
 | `dashboards:write` | FounderData Pro custom dashboards: create, change and delete them (`POST`, `PATCH`, `DELETE /api/v1/dashboards` and the MCP tool `dashboards`). It writes no data, and reads dashboards too | `403` |
 
 A `403` names the missing scope and the key's scopes. A key for one site acts on that site. A key for several sites
-or all sites names the site with `?site=<id>` on every route, reads and writes alike; a site it doesn't cover gets
-`403`. The portfolio and the weekly report list only the key's sites. `GET /api/v1/definitions` answers the key's
+or all sites names the site with `?site=<id>` on every route, reads and writes alike. A write can name it with
+`site_id` in its JSON body instead. A call that names a site the key doesn't cover gets `403` "This key does not cover
+the site ...", and a write stores nothing. This holds for a key for one site too: it never falls back to its own site.
+A write that names one site in `?site=` and another in `site_id` gets `400`. The portfolio and the weekly report list only the key's sites. `GET /api/v1/definitions` answers the key's
 `scopes`, and [`GET /api/v1/whoami`](#get-apiv1whoami) answers the key itself. An unknown, expired or revoked key gets `401`.
 
 The older keys have fixed scopes. A read key (`rtr_...`) has `read`, plus `read:revenue` when it shows revenue. The
 site API key (`rt_...`) has `payments:write`, `notes:write` and `alerts:write` for its site, and reads nothing, so its
-alert rules can't watch revenue.
+alert rules can't watch revenue. Both belong to one site: a call with either that names another site gets `403`.
 
 #### Who paid
 
-Whether someone paid is revenue data, so a key without `read:revenue` never learns it. In FounderData Pro, its
-answers are built as if payments did not exist:
+Whether someone paid is revenue data, so a key without `read:revenue` never learns it. Ad spend is not revenue, so a key
+without `read:revenue` gets the spend in `GET /api/v1/paid`, `meta` and the portfolio. Apple Search Ads answers `403` instead, because almost every number in it is revenue over
+spend. In FounderData Pro, a key without `read:revenue` gets answers built as if payments did not exist:
 
 - Experiments leave out each arm's `customers`, `paid_rate`, `mrr`, `mrr_per_visitor` and paying `people`, and the
   experiment's `run_payments`.
@@ -83,6 +96,8 @@ answers are built as if payments did not exist:
 - People: `known_by` is never `payment`, and `show=known` lists nobody for a payment alone. A person answer leaves out
   the `cancel_reason` trait, which a Stripe or Polar cancellation sets.
 - Paths with `seq` leave out `paid` and `paid_rate`, on the answer and on each `next` page.
+- The [weekly report](#weekly-report) leaves out the new error issue's `customers`, and its line names people only:
+  "4 people", not "4 people, 2 paying customers".
 - These filters and orders answer `403` naming `read:revenue`: `outcome=paid` and `customer=1` on
   `/api/v1/recordings`, `customer=1` on `/api/v1/recordings/patterns`, `show=customers` on `/api/v1/people`,
   `customers=1` on `/api/v1/web/retention` and `/api/v1/web/lifecycle`, and `sort=customers` on `/api/v1/errors`.
@@ -160,7 +175,8 @@ is the key as the list shows it, plus `key`, the secret, this once:
 ```
 
 `GET /api/v1/keys` lists every key without the secret. `DELETE /api/v1/keys/<id>` revokes one. A deployment has 50
-keys at most.
+keys at most. All three routes answer `401` "This route takes the dashboard login" to a request with an API key or
+without the cookie.
 
 ## Write
 
@@ -178,18 +194,31 @@ curl -X POST https://founderdata.example.com/api/v1/payments \
 | Field | Type | |
 | --- | --- | --- |
 | `transaction_id` | string, required | Your id for the payment. |
-| `amount` | number, required | In major units: `29.99`. |
+| `amount` | number, required | In major units: `29.99`. It is rounded to the currency's minor unit: `29.999` USD is stored as `30.00`. `0` is stored and counts as a customer, such as an order with a 100% coupon. |
 | `currency` | string | ISO code. Default: the site's currency. |
 | `visitor_id`, `session_id` | string | From `window.founderdata.attribution()`. `rt_visitor_id` and `rt_session_id` work too, so you can pass that object through. |
 | `email`, `name`, `customer_id` | string | Used to link the payment when there is no visitor id, and to link later renewals. |
-| `timestamp` | string | ISO 8601. Default: now. |
+| `timestamp` | string | ISO 8601. Default: now. At most one day ahead. |
 | `renewal` | boolean | A repeat payment of a subscription. It adds revenue, not a new customer. |
 | `refunded` | boolean | A refund of `transaction_id`, for the amount refunded. Stored as a negative amount. |
 | `product` | string | What was sold, up to 200 characters. Shown with the payment and in alerts. |
-| `kind` | string | `payment` (the default) or `income`. See below. Anything else gets `400`. |
+| `kind` | string | `payment` (the default) or `income`. `other` is the same as `income`. See below. Anything else gets `400`. |
 
 Answer: `{ "ok": true, "attributed": true, "visitor_id": "..." }`. `attributed` is false when no visit could be
 linked. A wrong key gets `401`.
+
+These answer `400` with the field named, and store nothing:
+
+- A negative `amount` without `"refunded": true`. Send a refund as the positive amount refunded.
+- A `currency` that is not an ISO 4217 code, such as `ZZZ`. Leave it out for the site's currency.
+- A `timestamp` that is not an ISO 8601 time, such as `yesterday` or a number.
+- A `timestamp` on a day that is not in the calendar, such as `2026-02-30T10:00:00Z`. `Date.parse` reads it as March 2,
+  so earlier versions stored it there.
+- A `timestamp` more than one day ahead of now. Such a payment showed in no range until its day, and a range that
+  reached it was refused as the future, so nobody could read it back.
+
+Earlier versions stored them: a negative payment counted as a new customer and took money off revenue, and an unknown
+currency counted as a customer with no revenue.
 
 **Sending a `transaction_id` again.** The same amount again changes nothing. Another amount:
 
@@ -273,10 +302,10 @@ curl -X POST https://founderdata.example.com/api/v1/notes \
 | Field | Type | |
 | --- | --- | --- |
 | `text` | string, required | 280 characters at most. Runs of spaces and line breaks become one space. |
-| `timestamp` | string or number | ISO 8601, or milliseconds since 1970. Default: now. At most one day ahead. |
+| `timestamp` | string or number | ISO 8601, or milliseconds since 1970. Default: now. At most one day ahead. A day that is not in the calendar, such as `2026-02-30T10:00:00Z`, answers `400`; earlier versions moved it to March 2. |
 | `kind` | string | The kind of change: `copy`, `pricing`, `aso`, `seo`, `ads`, `ai`, `release`, `launch`, `outage` or `other`. Anything else gets `400`. |
 | `actor` | string | Who made the change, such as `landing-agent` or `founder`. 64 characters at most. |
-| `target` | string | What changed. 200 characters at most. The targets below pick what the verdict judges. |
+| `target` | string | What changed. 200 characters at most. The targets below pick what the verdict judges. With `kind` `seo` it is a page path that starts with `/` or `keyword:<term>`; anything else, such as `pricing` for `/pricing`, gets `400`. |
 | `before`, `after` | string | The old and the new value, such as `$19` and `$24`. 280 characters each. |
 | `idempotency_key` | string | Your id for this note, 128 characters at most. A site keeps one note per key. |
 | `metric` | string | What the verdict judges, when the default for the kind and target is not the one you want. See below. |
@@ -336,7 +365,8 @@ entered on that page ([the verdict](#the-verdict)).
 ### `POST /api/v1/notes/<id>/review`
 
 Records what happened to a change once you have read its verdict. The note then leaves the due list
-(`GET /api/v1/notes?due=true`). It takes the site API key, like `POST /api/v1/notes`; a read key gets `401`.
+(`GET /api/v1/notes?due=true`). It takes a scoped key with `notes:write` or the site API key, like
+`POST /api/v1/notes`. A scoped key without `notes:write` gets `403`, and a read key (`rtr_...`) gets `401`.
 
 ```bash
 curl -X POST https://founderdata.example.com/api/v1/notes/534k3k2z4q/review \
@@ -384,7 +414,7 @@ curl -X POST https://founderdata.example.com/api/v1/spend \
 | `day` | yes | `YYYY-MM-DD`, at most 800 days back. Send the day in the site's timezone so it lines up with visits and payments. |
 | `channel` | yes | `google_ads`, `microsoft_ads`, `tiktok_ads`, `x_ads`, `linkedin_ads`, `reddit_ads`, `snapchat_ads`, `pinterest_ads`, or a name of your own such as `newsletter`: letters, digits and `_`, up to 32. `Google Ads`, `bing` and `tiktok` are read as the slugs above. |
 | `spend` or `spend_micros` | one of them | `spend` in minor units of `currency` (`2999` is 29.99), `spend_micros` in millionths (Google's `cost_micros`). |
-| `currency` | no | 3-letter code. Default: the site currency. Other currencies convert at the ECB rate of the day. |
+| `currency` | no | ISO 4217 code, such as `USD`. Default: the site currency. Other currencies convert at the ECB rate of the day. A code that is not one, such as `ZZZ`, answers `400`. |
 | `account_id`, `campaign_id`, `adgroup_id`, `ad_id` | no | Up to 100 characters each. A row without `campaign_id` takes its `campaign_name` as the id. |
 | `campaign_name` | no | Up to 200 characters. |
 | `impressions`, `clicks`, `installs`, `conversions` | no | The platform's own numbers. |
@@ -438,9 +468,54 @@ Each read route takes the range the dashboard uses:
 
 | Parameter | |
 | --- | --- |
-| `period` | `today`, `yesterday`, `24h`, `48h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. Days start at midnight in the site's timezone. Any other value answers `400` with this list, on every `/api/v1` route. |
-| `from`, `to` | `YYYY-MM-DD` in the site's timezone, both days included. Either one replaces `period`. |
+| `period` | `today`, `yesterday`, `24h`, `48h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. Days start at midnight in the site's timezone. `all` starts on the first recorded day: the first visit, imported day, payment or App Store sales day. A site with nothing older starts on the day it was added. Any other value answers `400` with this list, on every `/api/v1` route. |
+| `from`, `to` | `YYYY-MM-DD` in the site's timezone, both days included. `from` alone, or both, replace `period`. `from` alone runs to now. `to` alone answers `400`. A `to` after today ends the range now. |
 | `filters` | JSON, the dashboard's filters: `{"country":"DE","utm_campaign":"launch"}`. Keys: `channel`, `source`, `referrer_domain`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `ref`, `country`, `region`, `city`, `browser`, `os`, `device`, `entry_page`, `exit_page`, `hostname`, `app_version`, `language` (`de`), `click_network` (`google_ads`, see below), `platform` (`Web` or `iOS`), `page`, `goal`, `prop:<name>`. An empty string matches "none". |
+
+Every `/api/v1` route answers `400` with a message that names the parameter when:
+
+- `from` or `to` is not a `YYYY-MM-DD` day in the calendar (`2026-13-45`, `2026-02-30`).
+- `from` comes after `to`, or `from` is in the future.
+- `to` comes without `from`. Earlier versions ignored it and answered today.
+- `filters` is not a JSON object, has a key outside the list above, or has a value that is not text. The message lists
+  the keys.
+- `granularity` is not `hour`, `day`, `week` or `month`.
+- `limit` or `offset` is not a whole number, or `limit` is `0`. Only [`GET /api/v1/ai-answers`](#get-apiv1ai-answers)
+  takes `limit=0`.
+
+A `limit` above a route's maximum is cut to that maximum on every route, so `limit=100000` answers a full page. Each
+route lists its maximum. The MCP tools are stricter: a `limit` argument above the tool's maximum is refused, and the
+message names the range.
+- `tz` is not an IANA timezone such as `Europe/Berlin`.
+- A parameter with a fixed list of values gets a value outside it, such as `model=zz` on `stats/breakdown`, `split`,
+  `view` or `money` on `subscriptions`, `platform` or `split` on `dropoff`, `view` on `seo`, `asa` and `portfolio`, or
+  `due=maybe` on `notes`. The message lists the values this route answers. The views the MCP tool takes that another
+  route answers come after them with their paths, such as `view is one of summary. Other views have their own paths:
+  cohorts (GET /api/v1/cohorts), ...`. Sending one of those gets `view cohorts has its own path: GET /api/v1/cohorts`. Earlier versions answered the
+  default for these, and the owner's routes below still do.
+
+A query parameter a route does not take is ignored, as on most HTTP APIs. A filter belongs inside `filters`:
+`?country=US` alone answers the unfiltered number, and `?filters={"country":"US"}` the filtered one.
+
+Earlier versions read these leniently. A day that does not exist became the default range, `from` after `to` became a
+one-day range, and an unknown filter was dropped, so the answer was the unfiltered number.
+
+[`POST /api/v1/query`](#post-apiv1query-pro) checks `from` and `to` in its body the same way. The owner's read routes
+under `/api/sites/<site id>/`, which take the dashboard login, answer the same `400`s for the same parameters.
+
+A route called with a method it does not take answers `405` with an `Allow` header, for example `POST
+/api/v1/stats/overview`.
+
+**The period before.** A range of days compares with the same number of days right before it. `previous_from` is
+always a midnight, so every call on one day starts the period before at the same moment. A finished range
+(`yesterday`, or `from` and `to` in the past) ends its period before exactly at `from`. It counts local days, so a
+clock change inside the period before makes it one hour longer or shorter than the range, with no gap. A range that
+runs to now has a period before of the same length. At 09:00, `7d` holds six whole days plus today until 09:00, so it
+compares with the seven days before it until 09:00 on the last of them. `previous_to` then sits 15 hours before
+`from`, and the rest of that last day belongs to neither period. `today`, `24h` and `48h` compare with the hours right
+before them, because they roll by the hour. `lastquarter` compares with all of the quarter before, so 92 days can meet
+91. `thisquarter` compares with the same stretch from the first day of the quarter before. Answers name the period
+with `previous_from` and, where they have it, `previous_to`.
 
 Every answer has these fields first, after `dashboard_url` when the answer has one ([Dashboard links](#dashboard-links)):
 
@@ -449,8 +524,15 @@ Every answer has these fields first, after `dashboard_url` when the answer has o
   "currency": "USD", "currency_decimals": 2 }
 ```
 
-A missing, revoked or expired key gets `401`, and a scoped key without `read` gets `403`. The site's API key
-(`rt_...`) and share link tokens don't work here.
+A request without a usable key gets `401`, and a scoped key without `read` gets `403`. The site's API key (`rt_...`)
+and share link tokens don't work here. The `401` message says which of these it is:
+
+| Message starts with | Cause |
+| --- | --- |
+| `Send an API key` | No `Authorization` header. |
+| `The Authorization header holds no FounderData key` | The header is not `Bearer fdk_...` or `Bearer rtr_...`, such as another service's token. |
+| `The site API key (rt_...) can't do this` | The site's API key, which writes payments, goals and notes only. |
+| `This API key does not exist, expired or was revoked` | A key in the right form that this deployment does not have, or no longer has. |
 
 ### Dashboard links
 
@@ -515,7 +597,7 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
   "revenue": 432900, "payments": 31, "customers": 27, "conversion_rate": 0.0224, "revenue_per_visitor": 360,
   "online": 3,
   "previous": { "visitors": 980, "...": "the same fields" },
-  "previous_from": "2026-09-03T00:00:00.000Z", "previous_reason": null,
+  "previous_from": "2026-09-03T00:00:00.000Z", "previous_to": "2026-10-03T10:15:00.000Z", "previous_reason": null,
   "data_since": { "visitors": "2025-06-14T09:12:40.000Z", "revenue": "2025-07-02T15:01:12.000Z" }
 }
 ```
@@ -535,7 +617,7 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
   `both`. The numbers have a gap there, so a drop between the two periods may be the gap. Empty when there is none.
 - A read key made without revenue leaves out `revenue`, `payments`, `customers`, `conversion_rate` and
   `revenue_per_visitor`.
-- `previous` covers `previous_from` up to `from`. Zeros from before tracking started mean "not tracked yet", not
+- `previous` covers `previous_from` up to `previous_to` ([the period before](#read)). Zeros from before tracking started mean "not tracked yet", not
   "nothing happened", so they come back as `null`. When the site's first visit (or first imported day) came after
   `previous_from`, `visitors`, `sessions`, `pageviews`, `bounce_rate` and `avg_duration_seconds` are `null`. When its
   first payment or App Store day came after it, `revenue`, `payments` and `customers` are. `conversion_rate` and
@@ -579,6 +661,16 @@ revenue add up to the overview: `note: "no_visit"` is payments with no linked vi
 `note: "app_store_no_source"` is App Store revenue no linked payment explains. A key without revenue leaves out
 `revenue`, `customers` and those two rows. An unknown `dim` gets `400`.
 
+The other dimensions (location, technology, `entry_page`, `page`, `goal`) have no such rows. A payment counts there
+only through its visit, so payments with no visit and App Store revenue no payment explains are left out, and their
+rows add up to less revenue and fewer customers than the overview. A `source` or `channel` breakdown of the same range
+shows the gap in its two extra rows. [`POST /api/v1/query`](#post-apiv1query-pro) by a visit dimension carries the same
+two rows on every dimension.
+
+A customer counts once per row, as in [`query`](#post-apiv1query-pro). A buyer whose new payments came from visits on
+two rows counts on both, so the rows' `customers` can add up to more than the overview's. On `page` and `goal` a buyer
+counts on every page they viewed and every goal they reached.
+
 On those source dimensions, without filters and with a revenue key, `attribution` says how much of the revenue any row
 can explain ([Attribution coverage](#attribution-coverage)). Read a ranking of sources as covering `attributed_share`
 of the revenue, not all of it.
@@ -588,7 +680,9 @@ On dates before the site's first own visit, imported days ([IMPORT.md](IMPORT.md
 ### `GET /api/v1/stats/timeseries`
 
 The chart. `granularity` is `hour`, `day`, `week` or `month`; by default it follows the range (hours up to 2 days,
-days up to 120 days, then weeks, then months). Hours work for ranges up to 7 days.
+days up to 120 days, then weeks, then months). Hours work for ranges up to 7 days. On a longer range
+`granularity=hour` gets that default instead, and the answer's `granularity` says which one you got: `day` for `90d`,
+`week` for `12m`.
 
 ```json
 { "site_id": "SITE_ID", "...": "...", "granularity": "day",
@@ -613,7 +707,8 @@ curl -X POST https://founderdata.example.com/api/v1/query -H "Authorization: Bea
 ```
 
 ```json
-{ "metrics": ["customers", "revenue"], "dimensions": ["channel", "week"], "filters": {}, "compare": null, "model": "last",
+{ "period": "90d", "from": null, "to": null,
+  "metrics": ["customers", "revenue"], "dimensions": ["channel", "week"], "filters": {}, "compare": null, "model": "last",
   "sites": [ { "site_id": "SITE_ID", "name": "Acme", "timezone": "Europe/Berlin", "currency": "EUR", "currency_decimals": 2,
                "from": "2026-08-17T22:00:00.000Z", "to": "2026-11-15T09:12:00.000Z",
                "totals": { "customers": 41, "revenue": 198400 }, "previous": null, "imported": null,
@@ -643,7 +738,12 @@ visitors and pageviews per bucket, as on the chart. A split by `product` or `pro
 `provider` `app_store`, with `note: "app_store_report"` and `product` `null`. Visitors count once per row, so the rows
 of a split can add up to more visitors than the total. Customers count once per row too: a buyer with first payments
 on two rows, such as two products in two weeks, counts on both. `compare` adds `previous` to `totals` and to each row;
-a time bucket compares with the bucket at the same place in the period before.
+a time bucket compares with the bucket at the same place in the period before. When a site's visits or payments start
+after `previous_from`, its zeros there mean "not tracked yet", so the metrics they feed are `null` in `previous`, by
+the rule of `stats/overview` above: visitor and goal metrics when visits started later, `customers`, `payments`,
+`revenue` and `refunds` when payments did, `conversion_rate` and `rpv` with either. When no asked metric is left,
+`previous` is `null`. Each site's `previous_reason` says why in one sentence, else `null`. It names only the data the
+asked metrics read: a question about `visitors` gets no sentence about revenue. Earlier versions answered `0` there.
 
 Limits: a day bucket covers at most 400 days. Every site's statements run in one D1 batch. The grouped statements of
 one query return at most 2,000 rows together. The visit, payment and goal statements of each site and each period
@@ -651,7 +751,12 @@ share them evenly, and one statement returns at most 3 times `limit` rows. The c
 enough for the free plan's 10 ms of CPU.
 `truncated: true` says a statement was cut, and `rows_total` then counts the rows read. Ask for fewer sites, a shorter
 range or a coarser bucket to get every row.
-An unknown metric, dimension, filter or field gets `400` with the list it takes.
+An unknown metric, dimension, filter or field gets `400` with the list it takes. `from` and `to` get the checks of the
+GET routes: a day not in the calendar, `from` after `to`, `from` in the future and `to` without `from` answer `400`.
+Earlier versions answered these with `200` and the numbers of another range.
+
+The answer starts with the range you asked for: `period` (`custom` when you sent days), and `from` and `to` as you sent
+them, or `null`. Each site's `from` and `to` are the instants its range covers in that site's timezone.
 
 ### Dashboards (Pro)
 
@@ -670,7 +775,7 @@ view, and the page runs it when it opens. The MCP tool `dashboards` calls these 
 A widget is `{ id, title, view, width, query, note }`: `view` is `number`, `line`, `column`, `bar`, `map`, `funnel`,
 `table`, `goal` or `search`, `width` is `third`, `half`, `two_thirds` or `full`, and `query` takes the body of `POST /api/v1/query`. A
 funnel's `query` is `{ sites: [one site], steps, period }` instead, with 2 to 8 steps of
-`{ type: "page" | "goal", value, label }`. A goal widget has `goal: { target, currency, basis, fees }` and a `query` of
+`{ type: "page" | "goal", value, label }`. A goal widget has `goal: { target, currency, basis, fees }`, `currency` an ISO 4217 code, and a `query` of
 `{ sites }` or `{}`. Running it answers `goal`, `month`, `day`, `days_in_month`, `days_left`, `current`, `projected`,
 `last_month`, `best`, `sites`, `months`, `not_converted` and `fees`, with every amount in minor units of the goal's
 currency. [MCP.md](MCP.md#custom-dashboards-pro) explains how profit is counted. A search widget's `query` is
@@ -729,7 +834,7 @@ Three rules hold for all of them:
 | `GET /api/v1/seo/decay` (Pro) | `limit` (1 to 100, default 20) | (new, see below) |
 | `GET /api/v1/seo/opportunities` (Pro) | `days` (7, 28, 91, 182 or 365, default 28), `limit` (1 to 100, default 10) | (new, see below) |
 | `GET /api/v1/seo/cannibalization` (Pro) | `limit` (1 to 100, default 20) | (new, see below) |
-| `GET /api/v1/aso` (Pro) | `days` (7 to 90, default 90), `changed_since` | `GET /api/sites/<id>/aso` ([ASO.md](ASO.md)) |
+| `GET /api/v1/aso` (Pro) | `days` (7 to 90, default 90), `changed_since`. It answers every country; `country` gets `400` and points to `aso/keywords?country=` | `GET /api/sites/<id>/aso` ([ASO.md](ASO.md)) |
 | `GET /api/v1/aso/keywords` (Pro) | `changed_since`, `country` | (new, see below) |
 | `GET /api/v1/aso/reviews` (Pro) | `country`, `stars` (1 to 5), `since` (`YYYY-MM-DD`), `limit` (1 to 100, default 20), `offset` | (new, see below) |
 | `GET /api/v1/appstore` (Pro) | `period`, or `from` and `to` | `GET /api/sites/<id>/appstore`, the App Store tab, with amounts in minor units. Needs `read:revenue`. See below. |
@@ -834,8 +939,9 @@ reads it that way.
 reviewed them, and they are from the last 90 days. Oldest first, `limit` at most (1 to 20, default 10). Each note has
 its impact inline under `impact`, the answer of the impact route below without `note`, `site_id` and `timezone`. The
 range parameters don't apply. `actor` and `kind` filter as above. Each note waits for its own window; `window` (1 to
-28) sets one for every note instead. Outage notes never show. A group shows once, as its first note, with the ids of
-the others under `group_notes`.
+28) sets one for every note instead. Outage notes never show. Notes an experiment writes when it starts or stops
+(`actor` `experiments`) show only with `actor=experiments`: their verdict is `null`, and the experiment's results judge
+them. A group shows once, as its first note, with the ids of the others under `group_notes`.
 
 ```bash
 curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/notes?due=true&actor=pricing-agent"
@@ -1062,7 +1168,7 @@ sites, or the dashboard login. A read key for one site gets `403`.
 
 | Parameter | |
 | --- | --- |
-| `period` | `today`, `yesterday`, `24h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. |
+| `period` | `today`, `yesterday`, `24h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. `all` starts on the first recorded day of any site, as on Home. Another value, such as `48h`, gets `400`, and so do `from` and `to`. |
 | `tz` | The timezone the days start in, such as `Europe/Berlin`. Default: the reporting timezone (below). All sites share it, as on Home. |
 
 ```bash
@@ -1357,7 +1463,7 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
   for notes made 7 to 14 days before the week ended, and SEO and AI ones for notes made about a month before. A group
   is judged once, as its first note. `due` counts the notes from the last 90 days whose window closed and that nobody
   reviewed, the same rule as `GET /api/v1/notes?due=true`: a group counts once, and not at all once any of its notes
-  is reviewed. `worst` is the worse change whose metric fell the most, with its verdict reason, or `null`. At most 10
+  is reviewed. An experiment's start and stop notes are never due, so `due` equals the length of that list. `worst` is the worse change whose metric fell the most, with its verdict reason, or `null`. At most 10
   verdicts are counted, the newest first, and at most 2 of them on ads. A key without revenue gets verdicts on
   visitors only.
   `text` carries the same summary as a `Changes:` line and a `Worse:` line. Home shows it under Worth a look, for the
@@ -1404,7 +1510,9 @@ comes from the Meta and Apple Ads imports and from [`POST /api/v1/spend`](#ad-sp
 - `totals` need no attribution: `new_customers` and `revenue` count every buyer and payment in the period, from any
   source. `mer` is revenue over spend, `amer` first-purchase revenue over spend, `cac` spend per new customer. `mer`,
   `amer` and `roas` are net of Apple's cut on App Store payments ([Apple's cut](GUIDE.md#apples-cut-pro)). `*_gross` is
-  what customers paid. Web revenue includes VAT when the provider includes it.
+  what customers paid. Web revenue includes VAT when the provider includes it. `revenue` here is payment rows only:
+  App Store sales that only Apple's sales report holds have no row, so on an app with App Store Connect it can be
+  less than the overview's revenue ([`customers`](#customers) gives that part as `X-App-Store-Report`).
 - `channels` lists every channel that spent in either period or brought a paid visit. FounderData's side follows the
   Meta and Apple Search Ads reports: `visits` from that channel that started in the period, and the `customers`
   (first purchases) and `revenue` credited to those visits up to now. A visit belongs to Meta by its ad id, to Apple
@@ -1742,7 +1850,7 @@ all of them. It can also be made without revenue.
 
 - On `/api/v1/portfolio` it needs nothing else.
 - On every other read route, add `?site=<site id>`. The ids are in the portfolio's `sites`. Without `site` the
-  answer is `400`, with an unknown id `404`. A key for one site ignores `site`.
+  answer is `400`, with an unknown id `404`. A key for one site that names another site gets `403`.
 - Four routes also answer without `site`, for every site the key covers: `/api/v1/definitions`,
   `/api/v1/notes?due=true`, `/api/v1/research` and `/api/v1/alerts/rules`. Each row then has its `site_id`.
 - Caching and limits work per key, so the 120 new answers a minute cover all sites together.
@@ -2079,6 +2187,10 @@ the health of each integration. An agent can call it first.
 ([PRIVACY.md](PRIVACY.md#keep-the-database-in-the-eu)). `retention_days` is how long the daily cron keeps visits and
 events (`RETENTION_MONTHS`, 730 by default). `pii_retention_days` is when it clears names and emails
 (`PII_RETENTION_MONTHS`), or `null` when it keeps them.
+
+`?topic=money,revenue` answers only those definitions, plus `topics`, the names of all of them. Every definition
+together is about 28,000 characters, which an agent pays for each time it starts here, so ask for the numbers you read.
+A name that is not a definition answers `400` with the list.
 
 `definitions` also explains `attribution_coverage`, `tracking_since`, `sources`, `roas`, `cpa`, `hook_rate`,
 `gsc_position`, `mention_rate` and `verdict`. The `attribution` entry says when a buyer's earlier visit gets the credit:
@@ -2661,10 +2773,10 @@ Needs a key with `research:write`. A key for more than one site adds `?site=<id>
 | `title` | Required. One line, 200 characters at most |
 | `body` | 4,000 characters at most. Put longer material behind a URL in `source_urls` |
 | `source_urls` | Up to 20 `http` or `https` URLs |
-| `cost_minor`, `cost_currency` | What the data cost, in minor units: `150` with `USD` is $1.50. Both or neither. Leave them out when it was free |
+| `cost_minor`, `cost_currency` | What the data cost, in minor units: `150` with `USD` is $1.50. Both or neither. `cost_currency` is an ISO 4217 code; `ZZZ` gets `400`. Leave them out when it was free |
 | `actor` | Who wrote it, 64 characters at most |
 | `tags` | Up to 10, 40 characters each, stored lowercase |
-| `valid_until` | When the finding goes stale: a day (valid through its end, UTC) or an ISO 8601 time. Leave it out for no end |
+| `valid_until` | When the finding goes stale: a day (valid through its end, UTC) or an ISO 8601 time. A day not in the calendar, such as `2026-02-30`, gets `400`. Leave it out for no end |
 | `idempotency_key` | One per site. Sent again, it stores nothing and answers the first entry with `"created": false` |
 
 ```json
@@ -3024,7 +3136,7 @@ one.
 | --- | --- |
 | `summary` | 300 characters: one line the owner reads in the timeline. Required unless `status` is `failed` |
 | `status` | `ok` (the default) or `failed`: the run could not finish |
-| `cause` | 300 characters: why it failed, in plain words, such as "stopped after 40 steps". The owner reads it |
+| `cause` | 300 characters: why it failed, in plain words, such as "stopped after 40 steps". The owner reads it. Required when `status` is `failed` |
 | `link` | An `https` URL, such as the scheduler's page for the run |
 | `body` | Markdown, 6,000 characters: what the agent checked, did and learned |
 | `next` | 1,000 characters: what it will do next time |
@@ -3687,9 +3799,12 @@ one function in the Pro repository: an unknown key gets `401`, a scoped key with
 
 ### `POST /api/v1/alerts/rules`
 
+This rule watches revenue per visitor, so its key needs `alerts:write` and `read:revenue`. The site API key (`rt_...`)
+has no `read:revenue` and gets `403` for it. It can make the same rule on `visitors`.
+
 ```bash
 curl -X POST https://founderdata.example.com/api/v1/alerts/rules \
-  -H "Authorization: Bearer rt_..." -H "Content-Type: application/json" \
+  -H "Authorization: Bearer fdk_..." -H "Content-Type: application/json" \
   -d '{"metric":"revenue_per_visitor","comparison":"falls_pct","threshold":15,"window":"7d",
        "webhook_url":"https://agent.example.com/hooks/founderdata","push":true}'
 ```
@@ -3700,7 +3815,7 @@ curl -X POST https://founderdata.example.com/api/v1/alerts/rules \
 | `site_id` | string | `"*"` for a rule for all sites, also sites added later. It fires per site, and compares money in percent only. Other values are ignored: the key names the site. |
 | `path` | string or null | `page_google_clicks`, `page_decay` and `new_error` only. A page path such as `/blog/launch`, or `null` for any page. For `new_error` it is a prefix: `/checkout` also covers `/checkout/done`. |
 | `comparison` | string | Required for the metrics with a line: `falls_pct`, `rises_pct`, `drops_below` or `rises_above`. `note_verdict` is always `turns_worse`. |
-| `threshold` | number | A percent for `falls_pct` and `rises_pct` (`15` is 15%). For `drops_below` and `rises_above`, the metric's own unit: minor units for money, a fraction for `conversion_rate`, `asa_roas` and `meta_roas` (`0.5` is 50%), a count otherwise. |
+| `threshold` | number | A percent for `falls_pct` and `rises_pct` (`15` is 15%). `falls_pct` takes 100 at most, since a number falls by 100% at most. For `drops_below` and `rises_above`, the metric's own unit: minor units for money, a fraction for `conversion_rate`, `asa_roas` and `meta_roas` (`0.5` is 50%), a count otherwise. |
 | `window` | string | `24h` or `7d`, the default; `28d` for the Search Console metrics (`page_google_clicks`, `page_decay`, `site_google_clicks`, `site_google_impressions`). The window ends at the start of the cron's hour and is compared with the same length before it. Search Console metrics use whole days that end on the last Search Console day. Search Ads use whole days in the site timezone up to yesterday, as Apple reports once a day. |
 | `check_every` | string | `1h`, the default, or `1d` for the 07:00 UTC run only. Rules made before `check_every` existed have `1d`. |
 | `actor` | string or null | `note_verdict` only: changes whose note names this actor, or `null` for any. |
@@ -3756,14 +3871,16 @@ Three metrics have a fixed condition. For `page_decay` and `note_verdict` the bo
 { "site_id": "SITE_ID", "currency": "USD",
   "rules": [ { "id": "ar_k3j2l1m0", "name": "Revenue per visitor falls 15% in 7 days", "metric": "revenue_per_visitor",
                "path": null, "comparison": "falls_pct", "threshold": 15, "threshold_text": "15%", "window": "7d",
-               "min_volume": 50, "volume_of": "visitors", "webhook_url": "agent.example.com/••••ider", "signed": true,
+               "min_volume": 50, "volume_of": "visitors", "webhook_url": "agent.example.com/••••data", "signed": true,
                "channels": false, "push": true, "enabled": true, "crossed": [],
                "deliveries": [ { "id": "dlv_8f2k1l0p", "at": "2026-11-03T07:00:02.114Z", "kind": "alert", "to": "webhook",
                                  "ok": true, "code": 200, "attempts": 1 } ],
                "sample": { "...": "the payload below, with made-up numbers" } } ] }
 ```
 
-`webhook_url` is masked and the secret never comes back. Each rule also has `all_sites`, `check_every`, `actor` and
+`webhook_url` is masked: the host, then `••••` and the last 4 characters of a path longer than 8, such as
+`agent.example.com/••••data`. A shorter path shows nothing, so `http://localhost:9/x` reads `localhost:9/••••`. The
+secret never comes back. Each rule also has `all_sites`, `check_every`, `actor` and
 `kind`. `crossed` lists what is over the line now: `"*"` for a site metric, page paths for a page rule,
 `<site id>|*` or `<site id>|<path>` for a rule for all sites, and the judged note ids for `note_verdict`. `deliveries` holds the last 20 sends, newest first. `to` is `webhook`, `channels`
 or `push`, `code` is the last HTTP status (0 when nothing answered), `kind` is `alert` or `test`.
@@ -4239,8 +4356,56 @@ instances within 60 seconds. Cached answers are stored per revenue setting, so n
 
 ## The tracker
 
-`/js/script.js` posts each event to `POST /api/event` as `text/plain` JSON, so the browser sends no preflight. The fields
-below are the ones the People and recordings work added. The rest is in `src/worker/collect.ts`.
+`/js/script.js` posts each event to `POST /api/event` as `text/plain` JSON, so the browser sends no preflight. You can
+send the same events yourself, from a browser extension, a server or curl. [Events](#events) has the format, and the
+sections after it cover the fields the People and recordings work added.
+
+### Events
+
+`POST /api/event` takes one event as a JSON object, at most 8,192 bytes. It needs no key: the site id is public, and
+`u` must be a page on the site's domain. Send it as `text/plain` from a browser to skip the CORS preflight.
+`application/json` works too.
+
+```bash
+curl -X POST https://founderdata.example.com/api/event -H "Content-Type: text/plain" \
+  -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/129 Safari/537.36" \
+  -d '{"w":"SITE_ID","t":"pageview","u":"https://acme.example/pricing?utm_source=newsletter","r":"https://news.example/"}'
+```
+
+curl and library user agents (`curl/8.4.0`, `python-requests/2.31`) count as bots and store nothing, with the same
+`202`. Send a browser user agent, as above, or your own name such as `newsletter-relay/1.0`.
+
+| Field | Type | |
+| --- | --- | --- |
+| `w` | string, required | The site id. |
+| `t` | string, required | `pageview`, `goal`, `outbound`, `ping`, `identify` or `survey`. |
+| `u` | string, required | The full page URL. Its host is the site's domain or a subdomain of it; `www.` does not matter. UTM tags and click ids in it set the source. |
+| `vid`, `sid` | string | Visitor and session id, 8 to 64 letters, digits, `-` or `_`. Send both or neither. Without them the server makes cookieless ids (a daily hash of IP address and user agent) and answers them. |
+| `r` | string | The referrer URL, on a pageview. |
+| `sw` | number | Screen width in pixels. It tells phone, tablet and desktop apart. |
+| `n` | string | `goal`: the goal name, required. The server keeps its first 64 characters, so two longer names that start alike count as one goal. `outbound`: the URL the visitor left for, required. `survey`: the survey's key. |
+| `p` | object | `goal`: properties, up to 20 keys with text, number or true/false values. `identify`: `user_id`, `email`, `name` and up to 20 traits ([`identify()` and traits](#identify-and-traits)). `survey`: the answer ([Survey answers](#survey-answers)). |
+| `d` | number | `ping`: milliseconds the page was visible since the last ping, up to 600,000. It adds to the visit's duration. |
+
+Other fields belong to features with their own sections: `m` and `fbp` (marketing consent), `v` (Core Web Vitals),
+`a` ([Page activity](#page-activity)), `h` ([Click maps and scroll](#click-maps-and-scroll)) and `xp`
+([Experiments in the tracker](#experiments-in-the-tracker)).
+
+A `pageview`, `goal` or `outbound` with a new `sid` starts a visit, and later events with the same `sid` belong to it.
+A `ping` only adds to a visit the server already has.
+
+| Status | Body | When |
+| --- | --- | --- |
+| `202` | empty, or `{ "cfg": {...} }` | Stored. A pageview gets `cfg` when the site records visits or remembers visitors ([Tracker config](#tracker-config)). Also the answer for a bot's user agent and for a site past its daily write cap, which store nothing. |
+| `202` | `{ "vid": "...", "sid": "..." }` | Stored, without `vid` and `sid` in the event: the ids the server made, for the next events. |
+| `400` | `{ "error": "..." }` | The body is not JSON, or a field is missing or wrong. The error names the field, such as `n is the goal name, and a goal needs one`. |
+| `403` | `{ "error": "..." }` | `u` is not on the site's domain. |
+| `404` | `{ "error": "..." }` | No site has the id in `w`. |
+| `413` | `{ "error": "..." }` | The body is larger than 8,192 bytes. |
+| `405` | `{ "error": "..." }` | A method other than `POST`, such as `GET`. The `Allow` header says `POST`. |
+
+The tracker reads the body of a `202` only, so the error bodies are for events you send yourself. Earlier versions
+answered a refusal with an empty body, and a goal without a name with `202`, storing nothing.
 
 ### `identify()` and traits
 
@@ -4695,7 +4860,9 @@ With experiments, click maps and surveys, round 7 ended at 15,554 bytes minified
 
 Logged-in routes, so they need the dashboard cookie. The viewer login gets `403` for the three raw files unless
 `VIEWER_PII` is on, and a phone token always does, because they hold buyer emails and names. The dashboard's Export
-CSV buttons call them with the period and filters on screen. They take `period`, `from`, `to` and `filters` like the read API.
+CSV buttons call them with the period and filters on screen. They take `period`, `from`, `to` and `filters` like the
+read API, and refuse a bad value with `400` the same way ([Read](#read)): `period=bad` names the periods instead of
+exporting the last 30 days.
 
 | Route | One row per |
 | --- | --- |
@@ -4703,7 +4870,7 @@ CSV buttons call them with the period and filters on screen. They take `period`,
 | `GET /api/sites/<id>/export/events.csv` | Pageview, goal, outbound click or page activity: time, type, name, path, props (JSON), session and visitor id. `activity` rows hold a recorded page's clicks and errors ([Page activity](#page-activity)). |
 | `GET /api/sites/<id>/export/payments.csv` | Payment or refund: provider, kind, renewal, amount and currency, amount in the site's currency, product, customer, subscription, email, name, visitor and session, `matched_by`, and the source, channel, UTMs, ref, landing page, country and device of the credited visit. After that visit is deleted (`RETENTION_MONTHS`), the source, channel and campaign come from the copy the payment keeps. Sandbox purchases are included; `provider` says `app_store_sandbox`. |
 | `GET /api/sites/<id>/export/subscriptions.csv` | Subscription, oldest first, every one whatever the period (the rows behind MRR; sandbox ones are left out): id, provider, product, `status` (`trialing`, `active`, `past_due`, `canceled` for auto-renew off, `expired`, `incomplete`), `mrr` and `first_mrr` in the site's currency, the price per period with its currency, interval and count, `started_at`, `trial_start`, `trial_end`, `first_paid_at`, `last_paid_at`, `paid_until`, `canceled_at`, `ended_at`, `end_inferred` (1 when no renewal and no end event came for 30 days after the paid period, so it counts as ended when that period ran out), `past_due_since`, `customer_id`, `email` (from the customer's latest payment; empty for a viewer login without `VIEWER_PII`), `visitor_id`, and the `source`, `channel`, `campaign` and `referrer_domain` of the credited visit. The channel, source and campaign filters apply, as on the Subscriptions tab. The Export CSV button on that tab calls it. |
-| `GET /api/sites/<id>/breakdown?dim=...&format=csv` | Row of a panel: value, visitors, pageviews, revenue, currency, customers, conversion rate, revenue per visitor, and a note on the two revenue-only rows. Up to 500 rows. |
+| `GET /api/sites/<id>/breakdown?dim=...&format=csv` | Row of a panel: the value under the dimension's name (`page`, `source`), visitors, pageviews, revenue, currency, customers, conversion rate, revenue per visitor, and a note on the two revenue-only rows. Up to 500 rows. |
 
 Amounts in CSV files are in major units (`29.99`), unlike the JSON routes, so a spreadsheet adds them up as they are.
 
@@ -4736,6 +4903,7 @@ curl -H "Authorization: Bearer fdk_..." -o payments.csv \
   "https://founderdata.example.com/api/v1/export/payments?from=2026-10-01&to=2026-10-31&site=SITE_ID"
 ```
 
+- Amounts are in major units, as in every CSV file: `amount` is `299` where `GET /api/v1/customers` says `29900` for the same payment.
 - The columns are the ones above. A key gets some of them empty:
   - `payments`: `email`, `name` and `customer_id`.
   - `subscriptions`: `email` and `customer_id`.
@@ -4757,7 +4925,12 @@ amount), `amount`, `currency`, `provider`, `product`, `subscription_id`, `renewa
   visitor.
 - `visits` counts that visitor's visits up to the payment.
 
-`kind=all` gives payments and refunds together, so the amounts add up to revenue net of refunds.
+`kind=all` gives payments and refunds together. On a site without App Store Connect the amounts add up to the
+overview's revenue. With App Store Connect, the revenue counts Apple's sales report on the days it covers, and the
+report has no rows to list. The `X-App-Store-Report` header carries that part: the report's net in minor units, less
+the App Store payment rows of those days, which the report replaces. The rows of `kind=all` plus the header add up to
+the overview's revenue. The header is missing when that part is 0. The MCP tool `get_customers` answers it as
+`app_store_report`.
 
 ## Lists
 

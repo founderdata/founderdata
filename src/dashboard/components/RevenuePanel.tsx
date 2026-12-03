@@ -6,6 +6,9 @@ import { useApi } from '../lib/useApi';
 import { ErrorLine, useSiteApi } from './site/primitives';
 import { CardHeader } from './ui/CardHeader';
 import { Skeleton, SkeletonRows } from './ui/Skeleton';
+import { confirmDialog } from './ui/Confirm';
+import { ErrorState } from './ui/ErrorState';
+import { Badge } from './ui/Badge';
 
 /** GET /api/sites/:id/income: other revenue rows in the period (src/worker/payments.ts listIncome). */
 interface IncomeRow {
@@ -24,12 +27,12 @@ function IncomeList({ onChange }: { onChange: () => void }) {
   const { site, q, reloadKey } = useDash();
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const { data } = useApi<IncomeRow[]>(`/api/sites/${site.id}/income?${qs(q)}`, reloadKey + version);
+  const { data, error: loadError } = useApi<IncomeRow[]>(`/api/sites/${site.id}/income?${qs(q)}`, reloadKey + version);
   const viewer = isViewer();
 
   const remove = async (r: IncomeRow) => {
     const what = `${r.product ?? r.transactionId}, ${fmtMoney(r.amount, r.currency, r.decimals)}`;
-    if (!window.confirm(`Delete ${r.kind === 'refund' ? 'the refund of ' : ''}${what}? Revenue changes at once, and the row can't be restored.`)) return;
+    if (!(await confirmDialog(`Delete ${r.kind === 'refund' ? 'the refund of ' : ''}${what}? Revenue changes at once, and the row can't be restored.`, { action: 'Delete' }))) return;
     setError(null);
     try {
       await api(`/api/sites/${site.id}/income/${encodeURIComponent(r.transactionId)}${r.kind === 'refund' ? '?refunded=true' : ''}`, { method: 'DELETE' });
@@ -40,6 +43,7 @@ function IncomeList({ onChange }: { onChange: () => void }) {
     }
   };
 
+  if (loadError && !data) return <ErrorLine error={loadError} retry={() => setVersion((v) => v + 1)} className="mx-1 mb-1" />;
   if (!data)
     return (
       <div className="card-inset mx-1 mb-1 space-y-2 px-3 py-3">
@@ -89,8 +93,9 @@ interface ProviderRevenue {
 
 export const PROVIDER_NAMES: Record<string, string> = {
   stripe: 'Stripe',
-  app_store: 'App Store',
-  app_store_sandbox: 'App Store sandbox',
+  // The same name as Settings' "App Store purchases" card and the footer. "App Store sales import" is Apple's daily report.
+  app_store: 'App Store purchases',
+  app_store_sandbox: 'App Store sandbox purchases',
   revenuecat: 'RevenueCat',
   dodo: 'Dodo Payments',
   api: 'Payments API',
@@ -124,9 +129,9 @@ export function RevenuePanel() {
 
   const info = data && data.length > 0 && (
     <>
-      Net of refunds. App Store amounts are gross: what the customer paid, tax included, before Apple's commission. On days FounderData has imported
-      Apple's daily sales report, the App Store line comes from that report. On other days, such as today, it comes from the purchases FounderData
-      recorded.
+      Net of refunds. App Store amounts are gross: what the customer paid, tax included, before Apple's commission. On days the App Store sales import
+      has brought in Apple's daily sales report, the App Store line comes from that report. On other days, such as today, it comes from the App Store
+      purchases FounderData recorded.
       {converted && ` Payments in other currencies count in ${site.currency} at the ECB rate of the payment day.`}
       {outside && ` Lines with no rate yet stay out of the total.`}
     </>
@@ -135,7 +140,7 @@ export function RevenuePanel() {
   const empty = !!data && data.length === 0;
 
   return (
-    <div className={`card fd-reveal flex flex-col ${empty ? 'self-start' : ''}`}>
+    <div className={`card fd-reveal flex min-w-0 flex-col ${empty ? 'self-start' : ''}`}>
       <CardHeader
         title="Revenue by provider"
         info={info || undefined}
@@ -148,8 +153,8 @@ export function RevenuePanel() {
         </p>
       ) : (
         <div className={`flex-1 space-y-0.5 px-3 pb-3 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''}`}>
-          {error && <ErrorLine error={error} retry={retry} className="mb-2" />}
-          {!data && !error && <SkeletonRows rows={2} />}
+          {error && (data ? <ErrorLine error={error} retry={retry} className="mb-2" /> : <ErrorState compact title="Revenue did not load" message={error} retry={retry} />)}
+          {!data && !error && <SkeletonRows rows={3} />}
           {data?.map((r) => {
             const income = r.provider === 'income';
             const w = r.counted && shown(r) > 0 ? shown(r) / max : 0;
@@ -179,14 +184,12 @@ export function RevenuePanel() {
                   <div className="absolute inset-0 rounded-lg bg-stone-900/[0.035] opacity-0 transition-opacity duration-fast group-hover:opacity-100 dark:bg-white/[0.04]" />
                   <div className="relative flex min-w-0 flex-1 items-center gap-2 px-2.5 text-sm">
                     <span className="h-2 w-2 shrink-0 rounded-[3px] bg-revenue" style={{ opacity: r.counted ? 1 : 0.3 }} aria-hidden="true" />
-                    <span className="truncate">
+                    <span className="max-w-[70%] shrink-0 truncate">
                       {PROVIDER_NAMES[r.provider] ?? r.provider}
                       {(lines.get(r.provider) ?? 0) > 1 ? `, ${r.currency}` : ''}
                     </span>
                     {isGross(r.provider) && (
-                      <span className="rounded-md bg-stone-100 px-1.5 text-[11px] font-medium text-stone-500" title={GROSS_HINT}>
-                        gross
-                      </span>
+                      <Badge title={GROSS_HINT}>gross</Badge>
                     )}
                     {income && (
                       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className={`shrink-0 text-stone-400 transition-transform duration-fast ${incomeOpen ? 'rotate-180' : ''}`}>

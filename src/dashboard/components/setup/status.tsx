@@ -123,7 +123,10 @@ interface KeyRow {
 }
 interface AsaStatus {
   configured: boolean;
+  /** Days of Apple Search Ads numbers are stored, whatever the secrets say now. */
+  hasData?: boolean;
   importedAt: number | null;
+  lastDay?: string | null;
   error: string | null;
 }
 interface XStatus {
@@ -136,6 +139,7 @@ interface XStatus {
 interface MetaReport {
   configured: boolean;
   settings: { adAccountId: string | null; capiLastError: string | null };
+  account?: { imported_at: number | null; last_day: string | null } | null;
 }
 
 export interface SetupData {
@@ -155,6 +159,31 @@ const EMPTY: SetupData = { row: null, google: null, keys: null, devices: null, r
 
 /** "2 hours ago", from milliseconds. */
 export const agoMs = (ts: number) => (Date.now() - ts < 60_000 ? 'just now' : `${fmtAgo(Math.max(0, Date.now() - ts))} ago`);
+
+/** "Quiet since Nov 17", in the site's timezone. */
+export function quietSince(ts: number, timezone: string): string {
+  let day: string;
+  try {
+    day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: timezone }).format(ts);
+  } catch {
+    day = new Date(ts).toDateString().slice(4, 10);
+  }
+  return `Quiet since ${day}`;
+}
+
+/** "Nov 22" from a YYYY-MM-DD day. */
+const dayLabel = (day: string) => {
+  const d = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? day : d.toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+};
+
+/**
+ * An import that has numbers stored but no credentials to fetch more: the data is on the pages, so the chip says
+ * where it came from instead of "Not connected" (UX round 3, J1).
+ */
+function importedNotSyncing(through: string | null | undefined, needs: string): CardStatus {
+  return { tone: 'neutral', label: 'Imported, not syncing', detail: `${through ? `Numbers through ${dayLabel(through)}. ` : ''}${needs} to import more` };
+}
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
@@ -178,7 +207,9 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
       if (row.capped_at) return { tone: 'warn', label: 'Capped', detail: `Write cap hit ${agoMs(row.capped_at)}` };
       const v = row.visitors24h ?? 0;
       if (v > 0) return { tone: 'ok', label: 'Receiving data', detail: `${plural(v, 'visitor')} in 24 hours${row.online ? `, ${row.online} online` : ''}` };
-      return { tone: 'warn', label: 'Needs setup', detail: 'No visits in 24 hours' };
+      // Setup is only missing for a site that never sent anything. One that did and went quiet needs a look, not setup.
+      if (row.last_session_at) return { tone: 'warn', label: 'Quiet', detail: quietSince(row.last_session_at, site.timezone) };
+      return { tone: 'warn', label: 'Needs setup', detail: id === 'ios-sdk' ? 'No app session yet' : 'No visit yet' };
     }
     case 'stripe':
       return providerStatus(site, 'stripe', !!site.stripe_webhook_secret);
@@ -210,7 +241,7 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
       const a = d.asa;
       if (!a) return null;
       if (a.error) return { tone: 'error', label: 'Import failed', detail: a.error };
-      if (!a.configured) return { tone: 'neutral', label: 'Not connected', detail: 'Needs ASA_* secrets' };
+      if (!a.configured) return a.hasData ? importedNotSyncing(a.lastDay, 'Needs ASA_* secrets') : { tone: 'neutral', label: 'Not connected', detail: 'Needs ASA_* secrets' };
       return { tone: 'ok', label: 'Connected', detail: a.importedAt ? `Imported ${agoMs(a.importedAt)}` : 'Waiting for the first daily import' };
     }
     case 'google': {
@@ -227,7 +258,7 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
     case 'meta-ads': {
       const m = d.meta;
       if (!m) return null;
-      if (!m.configured) return { tone: 'neutral', label: 'Not connected', detail: 'Needs META_ACCESS_TOKEN' };
+      if (!m.configured) return m.account?.imported_at ? importedNotSyncing(m.account.last_day, 'Needs META_ACCESS_TOKEN') : { tone: 'neutral', label: 'Not connected', detail: 'Needs META_ACCESS_TOKEN' };
       if (!m.settings.adAccountId) return { tone: 'warn', label: 'Needs setup', detail: 'Pick the ad account' };
       if (m.settings.capiLastError) return { tone: 'warn', label: 'Check', detail: m.settings.capiLastError };
       return { tone: 'ok', label: 'Connected', detail: `Ad account ${m.settings.adAccountId}` };
@@ -265,6 +296,9 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
       return n ? { tone: 'ok', label: plural(n, 'link'), detail: `${plural(n, 'link')} open` } : { tone: 'neutral', label: 'None', detail: 'No share link yet' };
     }
     case 'team': {
+      // Team logins are FounderData Pro's (pro/worker/team.ts): core has no /api/team, so the tile says so instead
+      // of waiting for an answer that never comes.
+      if (!isPro) return { tone: 'neutral', label: 'Pro', detail: 'Teammates with their own login' };
       if (!d.team) return null;
       const n = d.team.filter((m) => m.status !== 'expired').length;
       return n ? { tone: 'ok', label: plural(n, 'person', 'people'), detail: `${plural(n, 'teammate')} besides you` } : { tone: 'neutral', label: 'Just you', detail: 'Invite with a link' };
@@ -313,7 +347,7 @@ export function SetupProvider({ site, children }: { site: Site; children: ReactN
     get<KeyRow[]>('/api/v1/keys').then(put('keys'), () => undefined);
     if (isPro) get<{ devices: { id: string; lastSeenAt: number }[] }>('/api/mobile/devices').then((r) => put('devices')(r.devices), () => undefined);
     if (isPro) get<{ rules: { site_id: string }[] }>('/api/alerts/rules').then((r) => put('rules')(r.rules), () => undefined);
-    get<{ members: { status: string }[] }>('/api/team').then((r) => put('team')(r.members), () => undefined);
+    if (isPro) get<{ members: { status: string }[] }>('/api/team').then((r) => put('team')(r.members), () => undefined);
     get<{ kind: string; expires_at: number | null }[]>(`/api/sites/${site.id}/share`).then(put('shares'), () => undefined);
     if (isPro && app(site)) get<AsaStatus>('/api/asa/status').then(put('asa'), () => undefined);
     if (isPro && web(site)) {

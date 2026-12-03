@@ -23,13 +23,22 @@ export type Route =
   | { page: 'live' }
   | { page: 'getStarted' }
   | { page: 'settings'; siteId: string }
-  | { page: 'dashboard'; siteId: string; view: View };
+  | { page: 'dashboard'; siteId: string; view: View }
+  // An address under /site/<id>/ that no section has: a typo or an old link. The page says so and links back.
+  | { page: 'notFound'; siteId: string };
+
+/**
+ * The sections that draw the overview's numbers (the KPI row and chart, the App headline, Content's totals, Drop-off's
+ * app check). The others never ask for /overview: the toolbar works the period out itself.
+ */
+export const overviewViews: View[] = ['overview', 'app', 'content', 'dropoff'];
 
 // Order matters: the first pattern that fits wins, as in the router this replaced.
 const DASHBOARD: [RegExp, View][] = [
   // The agent's growth plan (FounderData Pro). /seo/plan below is the SEO tab's own view, a different page.
   [/^\/site\/([\w-]+)\/plan\/?$/, 'plan'],
-  [/^\/site\/([\w-]+)\/dropoff\/?$/, 'dropoff'],
+  // The tab reads "Drop-off", so /drop-off is the natural guess: it opens the same page (App.tsx then shows /dropoff).
+  [/^\/site\/([\w-]+)\/drop-?off\/?$/, 'dropoff'],
   // Recordings (FounderData Pro): the list, and /recordings/<session id> opens the player. /people/recordings, where the
   // list used to be, opens it too; the section moves the address to /recordings.
   [/^\/site\/([\w-]+)\/(?:people\/)?recordings(?:\/[\w-]+)?\/?$/, 'recordings'],
@@ -54,7 +63,8 @@ const DASHBOARD: [RegExp, View][] = [
   [/^\/site\/([\w-]+)\/appstore\/?$/, 'appstore'],
   [/^\/site\/([\w-]+)\/aso\/?$/, 'aso'],
   [/^\/site\/([\w-]+)\/app\/?$/, 'app'],
-  [/^\/site\/([\w-]+)\/?$/, 'overview'],
+  // The tab reads "Overview", so /overview opens it too (App.tsx then shows the site's own address).
+  [/^\/site\/([\w-]+)(?:\/overview)?\/?$/, 'overview'],
 ];
 
 export function matchRoute(path: string, viewer: boolean = isViewer()): Route {
@@ -78,6 +88,8 @@ export function matchRoute(path: string, viewer: boolean = isViewer()): Route {
     const m = re.exec(path);
     if (m) return { page: 'dashboard', siteId: m[1], view };
   }
+  const site = /^\/site\/([\w-]+)\//.exec(path);
+  if (site) return { page: 'notFound', siteId: site[1] };
   return { page: 'home' };
 }
 
@@ -92,7 +104,11 @@ export function kindOf(route: Route): FallbackKind {
       return 'site';
     case 'settings':
       return 'settings';
+    // An unknown address under a site keeps the site's header and section row.
+    case 'notFound':
+      return 'site';
     case 'live':
+      return 'live';
     case 'getStarted':
       return 'plain';
     default:
@@ -123,6 +139,8 @@ function chunksOf(route: Route) {
       return [Pages.Settings];
     case 'dashboard':
       return route.view === 'overview' ? [Pages.Dashboard] : [Pages.Dashboard, Views[route.view]];
+    case 'notFound':
+      return [Pages.Dashboard];
   }
 }
 
@@ -145,10 +163,13 @@ export function dataOf(route: Route, search: string): string[] {
     const period = p && HOME_PERIODS.includes(p) ? p : '30d';
     return [`/api/home?period=${period}`, `/api/home/growth?period=${period}`];
   }
+  // An unknown address under a site draws the site's header, which needs the site list.
+  if (route.page === 'notFound') return ['/api/sites'];
   if (route.page !== 'dashboard') return [];
   const base = `/api/sites/${route.siteId}`;
   const q = readQuery(search);
-  const urls = ['/api/sites', `${base}/overview?${qs(q)}`];
+  const urls = ['/api/sites'];
+  if (overviewViews.includes(route.view)) urls.push(`${base}/overview?${qs(q)}`);
   switch (route.view) {
     case 'overview':
       urls.push(`${base}/notes?${qs({ ...q, filters: {} })}`, `${base}/revenue?${qs(q)}`, `${base}/email?${qs(q)}`, `${base}/x`);

@@ -11,7 +11,7 @@ export function Skeleton({ className = 'h-4 w-24', style }: { className?: string
 /** A busy region: wraps skeletons with aria-busy and one spoken label. */
 function Busy({ label = 'Loading', className = '', children }: { label?: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className={className} role="status" aria-busy="true" aria-live="polite">
+    <div className={`fd-skeleton-group ${className}`} role="status" aria-busy="true" aria-live="polite">
       <span className="sr-only">{label}</span>
       {children}
     </div>

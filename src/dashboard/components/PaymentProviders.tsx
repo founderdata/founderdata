@@ -4,6 +4,7 @@ import { fmtAgo } from '../lib/format';
 import { Code } from './Code';
 import { InlineError, SecretField, SecretInput, Step, Steps } from './setup/kit';
 import { Note, SkeletonText, Spinner, StatusChip } from './ui';
+import { confirmDialog } from './ui/Confirm';
 
 /** Setup cards for Lemon Squeezy, Polar, Paddle and Gumroad, and the Stripe history import (Settings, Payments). */
 
@@ -167,11 +168,11 @@ export function GumroadSetup({ site, origin, save }: Props) {
             <div className="mt-2 flex gap-2">
               <button
                 className="btn"
-                onClick={() => confirm('Make a new URL? The old one stops working right away.') && save({ gumroad_new_token: true }, 'New ping URL made')}
+                onClick={async () => (await confirmDialog('Make a new URL? The old one stops working right away.', { action: 'Make a new URL' })) && save({ gumroad_new_token: true }, 'New ping URL made')}
               >
                 New URL
               </button>
-              <button className="btn-ghost hover:text-red-600" onClick={() => confirm('Turn Gumroad off for this site?') && save({ gumroad_token: '' }, 'Gumroad turned off')}>
+              <button className="btn-ghost hover:text-red-600" onClick={async () => (await confirmDialog('Turn Gumroad off for this site?', { action: 'Turn off' })) && save({ gumroad_token: '' }, 'Gumroad turned off')}>
                 Turn off
               </button>
             </div>

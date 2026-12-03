@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { ReferenceLine } from 'recharts';
 import { api, isViewer, qs, type ChartNote, type NoteImpact } from '../lib/api';
 import { useDash } from '../lib/context';
+import { bucketsPerMarker, clusterBuckets } from '../lib/chartMarks';
 import { fmtDateTime } from '../lib/format';
 import { navigate } from '../lib/nav';
 import { useApi } from '../lib/useApi';
@@ -9,6 +10,12 @@ import { Modal } from './Modal';
 import { Skeleton } from './ui/Skeleton';
 import { StatusChip, type StatusTone } from './ui/StatusChip';
 import { EmptyState } from './ui/EmptyState';
+import { ErrorState } from './ui/ErrorState';
+import { Badge } from './ui/Badge';
+import { Spinner } from './ui/Spinner';
+import { FormError } from './ui/AuthShell';
+import { confirmDialog } from './ui/Confirm';
+import { CardTitle } from './ui/Heading';
 
 /**
  * Chart notes on the overview chart (src/worker/notes.ts, docs/GUIDE.md "Chart notes"): a marker per bucket that has
@@ -20,14 +27,16 @@ import { EmptyState } from './ui/EmptyState';
 export interface ChartNotes {
   list: ChartNote[];
   reload: () => void;
+  /** The notes request failed and nothing is on screen: the Changes tab says so instead of "None in this period". */
+  error?: string | null;
 }
 
 /** The notes in the dashboard's current range. */
 export function useChartNotes(): ChartNotes {
   const { site, q, reloadKey } = useDash();
   const [bump, setBump] = useState(0);
-  const { data } = useApi<ChartNote[]>(`/api/sites/${site.id}/notes?${qs({ ...q, filters: {} })}`, reloadKey * 1000 + bump);
-  return { list: data ?? [], reload: () => setBump((b) => b + 1) };
+  const { data, error } = useApi<ChartNote[]>(`/api/sites/${site.id}/notes?${qs({ ...q, filters: {} })}`, reloadKey * 1000 + bump);
+  return { list: data ?? [], reload: () => setBump((b) => b + 1), error: data ? null : error };
 }
 
 /** The verdict fields of the impact (docs/API.md, "The verdict"). Each is optional, so an older server still renders. */
@@ -274,7 +283,7 @@ function StatusPill({ impact, note }: { impact: ImpactState | undefined; note: C
   if (status === 'measuring') {
     const days = Math.floor(i.days_covered);
     // Outlined and dashed: still measuring, so it must not read like the filled Inconclusive pill.
-    const open = 'inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-stone-300 px-2 text-xs font-medium text-stone-500';
+    const open = 'chip chip-sm chip-dashed gap-1.5';
     return (
       <span className={open} title={`${title}\nThe ${i.window_days} days close on ${shortDate(reviewAt(i, note), site.timezone)}.`}>
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-stone-400" aria-hidden="true" />
@@ -303,7 +312,7 @@ function ExperimentLink({ to, reason }: { to: string; reason?: string }) {
         navigate(to);
       }}
       title={reason}
-      className="inline-flex h-[22px] items-center whitespace-nowrap rounded-full bg-stone-100 px-2 text-xs font-medium text-stone-600 underline-offset-2 hover:text-ink hover:underline"
+      className="chip chip-sm transition-colors duration-fast hover:bg-ink/[0.09] hover:text-ink"
     >
       See results
     </a>
@@ -355,7 +364,7 @@ export interface NoteHover {
 }
 export type NoteHoverFn = (h: NoteHover | null) => void;
 
-function Flag({ viewBox, label, kind, notes, onHover }: { viewBox?: { x: number; y: number }; label: string; kind: Kind; notes: ChartNote[]; onHover?: NoteHoverFn }) {
+function Flag({ viewBox, label, kind, notes, onHover, hit = 20 }: { viewBox?: { x: number; y: number }; label: string; kind: Kind; notes: ChartNote[]; onHover?: NoteHoverFn; hit?: number }) {
   if (!viewBox) return null;
   const { color } = KIND[kind];
   const count = notes.length;
@@ -381,7 +390,7 @@ function Flag({ viewBox, label, kind, notes, onHover }: { viewBox?: { x: number;
       onBlur={hide}
     >
       {!onHover && <title>{label}</title>}
-      <circle cx={viewBox.x} cy={y} r={14} fill="transparent" />
+      <circle cx={viewBox.x} cy={y} r={hit} fill="transparent" />
       <g className="transition-transform duration-fast ease-out [.fd-note-flag:focus-visible_&]:scale-[1.15] [.fd-note-flag:hover_&]:scale-[1.15]" style={{ transformOrigin: `${viewBox.x}px ${y}px` }}>
         <circle cx={viewBox.x} cy={y} r={8} fill="rgb(var(--stone-100))" stroke="var(--chart-dot-ring)" strokeWidth={2} />
         <circle cx={viewBox.x} cy={y} r={8} fill="none" stroke={color} strokeWidth={1.25} strokeOpacity={0.55} />
@@ -412,17 +421,31 @@ function Flag({ viewBox, label, kind, notes, onHover }: { viewBox?: { x: number;
   );
 }
 
+/** Width of a marker's disc and the gap kept between two, in px. */
+export const FLAG_SIZE = 16;
+const FLAG_GAP = 2;
+
 /**
  * The note markers, as children of a chart (Recharts reads its children by type, so this is a function, not a
  * component). One marker per bucket; several notes in a bucket share it and show their count. `flags` false draws
  * nothing, for the revenue strip under the chart. `onHover` opens the hover card.
+ *
+ * `fit` keeps markers apart on a narrow chart: `order` is the chart's buckets and `plotWidth` the width of its plot.
+ * Markers closer than a disc and a gap would overlap, so the notes of those buckets share the first one's marker,
+ * which shows their count, and its hover card lists them all.
  */
-export function noteLines(notes: ChartNote[], yAxisId: string, flags = true, onHover?: NoteHoverFn) {
+export function noteLines(notes: ChartNote[], yAxisId: string, flags = true, onHover?: NoteHoverFn, fit?: { order: string[]; plotWidth: number }) {
   // Without markers a line has nothing to belong to: the revenue strip under the chart draws none.
   if (!flags) return [];
   const byBucket = new Map<string, ChartNote[]>();
   for (const n of notes) byBucket.set(n.bucket, [...(byBucket.get(n.bucket) ?? []), n]);
-  return [...byBucket].map(([bucket, list]) => {
+  const per = fit ? bucketsPerMarker(fit.plotWidth, fit.order.length, FLAG_SIZE + FLAG_GAP) : 1;
+  const groups = fit && per > 1 ? clusterBuckets([...byBucket.keys()], fit.order, per) : [...byBucket.keys()].map((b) => [b]);
+  // The hover area stops halfway to the next marker (never under a disc, never over 20 px).
+  const hit = fit && fit.plotWidth > 0 ? Math.min(20, Math.max(FLAG_SIZE / 2 + 1, Math.floor((per * fit.plotWidth) / fit.order.length / 2))) : 20;
+  return groups.map((bucketsOfGroup) => {
+    const bucket = bucketsOfGroup[0];
+    const list = bucketsOfGroup.flatMap((b) => byBucket.get(b) ?? []);
     const kinds = new Set(list.map(kindOf));
     const kind: Kind = kinds.size === 1 ? kindOf(list[0]) : 'other';
     return (
@@ -434,7 +457,7 @@ export function noteLines(notes: ChartNote[], yAxisId: string, flags = true, onH
         strokeDasharray="2 4"
         // The drop line shows only for the marker under the pointer or the keyboard.
         className="[&>line]:opacity-0 [&>line]:transition-opacity [&>line]:duration-fast [&:focus-within>line]:opacity-100 [&:hover>line]:opacity-100"
-        label={<Flag label={list.map(hoverText).join('\n\n')} kind={kind} notes={list} onHover={onHover} />}
+        label={<Flag label={list.map(hoverText).join('\n\n')} kind={kind} notes={list} onHover={onHover} hit={hit} />}
       />
     );
   });
@@ -457,7 +480,7 @@ export function NoteHoverCard({ notes }: { notes: ChartNote[] }) {
             <p className="mt-1.5 line-clamp-3 leading-snug text-ink">{n.text}</p>
             {(n.target || ba) && (
               <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                {n.target && <code className="max-w-full truncate rounded bg-stone-100 px-1 py-px font-mono text-[11px] text-stone-600">{n.target}</code>}
+                {n.target && <code className="max-w-full truncate rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[11px] text-stone-600">{n.target}</code>}
                 {ba && (
                   <span className="min-w-0 break-words">
                     {n.before && <span className="text-stone-400 line-through decoration-stone-300">{n.before}</span>}
@@ -551,7 +574,7 @@ function KindChip({ kind }: { kind: Kind }) {
   const { color, label } = KIND[kind];
   const style: CSSProperties = { background: tint(color, 12), color: chipText(color) };
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium" style={kind === 'note' ? undefined : style}>
+    <span className="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-medium" style={kind === 'note' ? undefined : style}>
       {kind === 'note' ? <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden="true" /> : <Glyph kind={kind} size={12} color={color} />}
       <span className={kind === 'note' ? 'text-stone-500' : ''}>{label}</span>
     </span>
@@ -580,7 +603,7 @@ export function NoteLegend({ notes }: { notes: ChartNote[] }) {
 function Actor({ name }: { name: string }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-stone-600" title={name}>
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[10px] font-semibold uppercase text-stone-500" aria-hidden="true">
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink/[0.055] text-[11px] font-semibold uppercase text-stone-500" aria-hidden="true">
         {name.slice(0, 1)}
       </span>
       <span className="truncate">{name}</span>
@@ -603,12 +626,10 @@ function Details({ note, impact }: { note: ChartNote; impact: ImpactState | unde
       {(review?.outcome || note.target || ba) && (
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
           {review?.outcome && (
-            <span className="shrink-0 rounded bg-stone-100 px-1 py-px text-[11px] font-medium text-stone-600" title={review.comment ?? undefined}>
-              {OUTCOME[review.outcome]}
-            </span>
+            <Badge title={review.comment ?? undefined}>{OUTCOME[review.outcome]}</Badge>
           )}
           {note.target && (
-            <code className="min-w-0 max-w-full truncate rounded bg-stone-100 px-1 py-px font-mono text-[11px] text-stone-600" title={note.target}>
+            <code className="min-w-0 max-w-full truncate rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[11px] text-stone-600" title={note.target}>
               {note.target}
             </code>
           )}
@@ -688,6 +709,8 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
   const [text, setText] = useState('');
   const [when, setWhen] = useState(() => localInput(Date.now()));
   const [error, setError] = useState('');
+  // A save can take seconds on a busy server: the button waits, so a second click cannot add the note twice.
+  const [adding, setAdding] = useState(false);
   const sorted = newestFirst(notes.list);
   const shown = all ? sorted : sorted.slice(0, FIRST_ROWS);
   const n = sorted.length;
@@ -696,24 +719,32 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
   useEffect(() => load(shownIds ? shownIds.split(',') : []), [shownIds, load]);
 
   async function add() {
+    if (adding) return;
     setError('');
+    setAdding(true);
     try {
       await api(`/api/sites/${site.id}/notes`, { method: 'POST', json: { text, ts: new Date(when).getTime() } });
       setText('');
       notes.reload();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setAdding(false);
     }
   }
 
-  async function remove(id: string) {
-    await api(`/api/sites/${site.id}/notes/${id}`, { method: 'DELETE' }).catch((e) => setError(e.message));
+  async function remove(note: ChartNote) {
+    const ok = await confirmDialog(`Delete the note "${note.text}"? It leaves the chart and the changes list, with its before and after verdict.`, {
+      action: 'Delete note',
+    });
+    if (!ok) return;
+    await api(`/api/sites/${site.id}/notes/${note.id}`, { method: 'DELETE' }).catch((e) => setError(e.message));
     notes.reload();
   }
 
   const manage = !isViewer() && (
     <button
-      className="btn-ghost h-8 px-2.5 text-xs"
+      className="btn-ghost btn-sm"
       onClick={() => {
         setWhen(localInput(Date.now()));
         setOpen(true);
@@ -733,7 +764,7 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
       ) : (
         <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-3">
           <div className="flex items-baseline gap-2">
-            <h3 className="text-sm font-semibold text-ink">Changes</h3>
+            <CardTitle className="text-sm font-semibold text-ink">Changes</CardTitle>
             <span className="text-xs text-stone-400">
               {n ? `${n} in this period` : 'None in this period'}
               {n > 0 && <span className="hidden sm:inline">. SEO and AI changes get 28 days, the rest 7.</span>}
@@ -742,7 +773,9 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
           {manage}
         </div>
       )}
-      {n === 0 ? (
+      {n === 0 && notes.error ? (
+        <ErrorState compact title="Changes did not load" message={notes.error} retry={notes.reload} />
+      ) : n === 0 ? (
         <EmptyState
           compact
           icon={
@@ -763,7 +796,7 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
           </ul>
           {n > FIRST_ROWS && (
             <div className="flex justify-end pt-2">
-              <button className="rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setAll((a) => !a)}>
+              <button className="btn-xs" onClick={() => setAll((a) => !a)}>
                 {all ? 'Show fewer' : `Show all ${n}`}
               </button>
             </div>
@@ -777,19 +810,25 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
         </p>
         <div className="mt-4 space-y-3">
           <div>
-            <label className="label">Note</label>
-            <input className="input" maxLength={280} placeholder="Launched on Product Hunt" value={text} onChange={(e) => setText(e.target.value)} />
+            <label className="label" htmlFor="note-text">Note</label>
+            <input id="note-text" className="input" maxLength={280} placeholder="Launched on Product Hunt" value={text} onChange={(e) => setText(e.target.value)} />
           </div>
           <div>
-            <label className="label">When (your local time)</label>
-            <input className="input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            <label className="label" htmlFor="note-when">When (your local time)</label>
+            <input id="note-when" className="input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
           </div>
           <div className="flex items-center gap-3">
-            <button className="btn-dark" disabled={!text.trim() || !when} onClick={add}>
-              Add note
+            <button className="btn-dark" disabled={!text.trim() || !when || adding} aria-busy={adding} onClick={add}>
+              {adding ? (
+                <>
+                  <Spinner /> Adding
+                </>
+              ) : (
+                'Add note'
+              )}
             </button>
-            {error && <span className="text-sm text-red-600">{error}</span>}
           </div>
+          {error && <FormError>{error}</FormError>}
         </div>
         {n > 0 && (
           <ul className="mt-6 divide-y divide-stone-100 border-t border-stone-100 text-sm">
@@ -802,7 +841,11 @@ export function ChangesList({ notes, impacts, bare = false }: { notes: ChartNote
                     {fmtDateTime(note.ts, site.timezone)}, {actorOf(note)}
                   </div>
                 </div>
-                <button className="rounded-lg px-2 py-1 text-xs text-stone-500 hover:bg-stone-100 hover:text-red-600" onClick={() => remove(note.id)}>
+                <button
+                  className="btn-ghost btn-sm text-stone-500 hover:bg-red-50 hover:text-red-700"
+                  aria-label={`Delete the note ${note.text}`}
+                  onClick={() => remove(note)}
+                >
                   Delete
                 </button>
               </li>

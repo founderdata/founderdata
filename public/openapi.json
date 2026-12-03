@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "description": "Web and iOS analytics with revenue attribution, on your own Cloudflare deployment. Every route takes one key in Authorization: Bearer. A scoped key (fdk_..., Settings, API keys) reaches the routes its scopes allow: read, read:revenue, read:rows, notes:write, alerts:write, payments:write, seo:write, aso:write, research:write, spend:write, spend:ai, spend:seo, mail:read and mail:write. GET /api/v1/whoami tells a key what it may do. The older keys still work: a read key (rtr_...) reads, and the site API key (rt_...) writes. Money in every answer is an integer in minor units of the currency the answer names: 2999 with USD is $29.99. Read answers are cached for 60 seconds, and one key gets 120 new answers a minute. docs/API.md has the details. docs/MCP.md covers the MCP server at /mcp."
+    "description": "Web and iOS analytics with revenue attribution, on your own Cloudflare deployment. Every route takes one key in Authorization: Bearer. A scoped key (fdk_..., Settings, API keys) reaches the routes its scopes allow: read, read:revenue, read:rows, notes:write, alerts:write, payments:write, seo:write, aso:write, research:write, spend:write, spend:ai, spend:seo, mail:read, mail:write, mail:templates and dashboards:write. GET /api/v1/whoami tells a key what it may do. The older keys still work: a read key (rtr_...) reads, and the site API key (rt_...) writes. Money in every answer is an integer in minor units of the currency the answer names: 2999 with USD is $29.99. Read answers are cached for 60 seconds, and one key gets 120 new answers a minute. docs/API.md has the details. docs/MCP.md covers the MCP server at /mcp."
   },
   "servers": [
     {
@@ -681,6 +681,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -949,6 +952,10 @@
                   "actor": {
                     "type": "string",
                     "maxLength": 64
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "additionalProperties": false
@@ -1046,6 +1053,9 @@
                 }
               }
             }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "409": {
             "description": "The plan changed while you saved it",
@@ -1301,6 +1311,10 @@
                     "type": "string",
                     "maxLength": 64,
                     "description": "Who made the change, for every task in the call that names none."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -1438,6 +1452,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "409": {
             "description": "The site has no plan yet, or another run claimed a task in the call",
             "content": {
@@ -1526,6 +1543,10 @@
                   "idempotency_key": {
                     "type": "string",
                     "maxLength": 128
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "additionalProperties": false
@@ -1561,6 +1582,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "409": {
             "description": "The site has no plan yet",
@@ -1623,6 +1647,10 @@
                   "idempotency_key": {
                     "type": "string",
                     "maxLength": 128
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -1664,6 +1692,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "409": {
             "description": "The site has no plan yet",
@@ -1724,6 +1755,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -1855,6 +1889,9 @@
               }
             }
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "409": {
             "description": "The site has no plan yet",
             "content": {
@@ -1943,7 +1980,12 @@
                       "payment",
                       "income",
                       "other"
-                    ]
+                    ],
+                    "description": "payment (the default), or income for revenue that is not a purchase (ads, affiliate commissions, sponsorships). other is the same as income."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -1989,6 +2031,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "409": {
             "description": "The transaction_id is stored with another amount or kind.",
@@ -2058,11 +2103,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -2101,6 +2152,10 @@
                     "type": "object",
                     "description": "Up to 20 keys.",
                     "additionalProperties": true
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -2131,6 +2186,9 @@
                 }
               }
             }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -2172,15 +2230,17 @@
                   },
                   "kind": {
                     "type": "string",
-                    "description": "What kind of change.",
+                    "description": "What kind of change. outage marks a gap in the data and needs ends_at.",
                     "enum": [
                       "copy",
                       "pricing",
                       "aso",
                       "seo",
                       "ads",
+                      "ai",
                       "release",
                       "launch",
+                      "outage",
                       "other"
                     ]
                   },
@@ -2205,6 +2265,46 @@
                   "idempotency_key": {
                     "type": "string",
                     "maxLength": 128
+                  },
+                  "metric": {
+                    "type": "string",
+                    "enum": [
+                      "visits",
+                      "keyword_rank",
+                      "search_clicks",
+                      "google_rank",
+                      "ai_mention_rate",
+                      "ai_citation_rate",
+                      "cpa",
+                      "roas",
+                      "paywall_conversion",
+                      "trial_rate",
+                      "app_downloads",
+                      "trial_to_paid"
+                    ],
+                    "description": "What the verdict judges. The kind and target pick it when it is left out, and limit what it may be."
+                  },
+                  "window_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 28,
+                    "description": "Days on each side of the note the verdict compares. Default from the metric."
+                  },
+                  "group": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "Notes with the same group are one change, such as the copies of one text in several languages."
+                  },
+                  "ends_at": {
+                    "type": [
+                      "string",
+                      "number"
+                    ],
+                    "description": "kind outage only, and required there: when the gap ended, as ISO 8601 or ms since 1970. At most 90 days after timestamp."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -2249,6 +2349,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -2412,6 +2515,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           }
@@ -2462,6 +2568,10 @@
                   "comment": {
                     "type": "string",
                     "maxLength": 280
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -2506,6 +2616,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -2543,6 +2656,10 @@
                     "type": "string",
                     "description": "For the erase log. No name or email.",
                     "maxLength": 200
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "additionalProperties": false
@@ -2559,6 +2676,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -2602,11 +2722,17 @@
           "200": {
             "$ref": "#/components/responses/Erased"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -2630,6 +2756,15 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/site"
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "required": false,
+            "description": "Definitions to answer, comma-separated, such as money,revenue. The answer then has only those under definitions, and topics lists every name. Default: all of them, about 28,000 characters. A name that is not a definition answers 400 with the list.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2711,6 +2846,13 @@
                         "type": "object",
                         "additionalProperties": true
                       }
+                    },
+                    "topics": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Every definition name. Only with topic."
                     }
                   },
                   "additionalProperties": true
@@ -2718,8 +2860,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -2826,7 +2974,10 @@
                       "type": "integer"
                     },
                     "previous": {
-                      "type": "object",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
                       "properties": {
                         "visitors": {
                           "type": "integer"
@@ -2890,6 +3041,78 @@
                           "description": "With a revenue key: revenue a DataFast import reported for the imported days. Not part of revenue."
                         }
                       }
+                    },
+                    "previous_from": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Where the period before starts."
+                    },
+                    "previous_to": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Where the period before stops: at from, or hours earlier for a range that ends now."
+                    },
+                    "previous_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Why previous, or some of its fields, is null; else null."
+                    },
+                    "data_since": {
+                      "type": "object",
+                      "description": "Where visitors and revenue start.",
+                      "properties": {
+                        "visitors": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "revenue": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "outages": {
+                      "type": "array",
+                      "description": "Outage notes that overlap the range or the period before.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "in": {
+                            "type": "string",
+                            "enum": [
+                              "current",
+                              "previous",
+                              "both"
+                            ]
+                          }
+                        }
+                      }
                     }
                   },
                   "additionalProperties": true
@@ -2902,8 +3125,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -3101,6 +3330,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           }
@@ -3257,8 +3489,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -3461,8 +3699,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -3841,6 +4085,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           }
@@ -4030,14 +4277,26 @@
               },
               "X-Dashboard-Url": {
                 "$ref": "#/components/headers/DashboardUrl"
+              },
+              "X-App-Store-Report": {
+                "description": "Revenue from Apple's sales report that no payment row stands for, net, in minor units of the site currency. The rows of kind=all plus it add up to the overview's revenue. Missing when 0.",
+                "schema": {
+                  "type": "integer"
+                }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
             "$ref": "#/components/responses/NoRevenue"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -4192,6 +4451,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -4307,11 +4569,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -4642,6 +4910,12 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -5246,6 +5520,12 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -5390,8 +5670,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "404": {
             "description": "No recording with this id: it was deleted, or it expired. GET /api/v1/recordings lists the recordings that exist."
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -5778,6 +6064,9 @@
           },
           "401": {
             "description": "No key, or a key without read"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -6230,8 +6519,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "404": {
             "description": "No error of this issue in the period"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -6401,11 +6696,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
             "$ref": "#/components/responses/NoRevenue"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -6661,11 +6962,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
             "$ref": "#/components/responses/NoRevenue"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -6795,6 +7102,9 @@
           },
           "403": {
             "$ref": "#/components/responses/NoRevenue"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -6942,6 +7252,9 @@
           },
           "403": {
             "$ref": "#/components/responses/NoRevenue"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -7307,6 +7620,9 @@
           "403": {
             "$ref": "#/components/responses/NoRevenue"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           }
@@ -7388,7 +7704,10 @@
                       "type": "integer"
                     },
                     "completionRate": {
-                      "type": "number"
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "steps": {
                       "type": "array",
@@ -7408,8 +7727,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -7490,7 +7815,10 @@
                       "type": "integer"
                     },
                     "conversionRate": {
-                      "type": "number"
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "trialToPaid": {
                       "type": [
@@ -7519,8 +7847,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -7601,8 +7935,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -7760,8 +8100,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -7893,8 +8239,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -7983,6 +8335,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           }
@@ -8064,8 +8419,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -8135,8 +8496,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -8219,8 +8586,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -8298,11 +8671,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -8382,8 +8761,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -8472,6 +8857,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -8591,11 +8979,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -8865,6 +9259,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           }
@@ -9000,8 +9397,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -9164,6 +9567,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -10051,6 +10457,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           }
@@ -10149,8 +10558,23 @@
                       "additionalProperties": true
                     },
                     "reviewCounts": {
-                      "type": "object",
-                      "additionalProperties": true
+                      "type": "array",
+                      "description": "Written reviews per country and rating: [country, rating, count].",
+                      "items": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "integer"
+                          }
+                        ],
+                        "items": false
+                      }
                     }
                   },
                   "additionalProperties": true
@@ -10168,6 +10592,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -10254,6 +10681,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -10458,11 +10888,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
             "$ref": "#/components/responses/NoRevenue"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -10533,7 +10969,10 @@
                       "type": "integer"
                     },
                     "window_days": {
-                      "type": "integer"
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
                     },
                     "truncated": {
                       "type": "boolean",
@@ -10601,6 +11040,9 @@
           "403": {
             "$ref": "#/components/responses/NoRevenue"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           }
@@ -10643,12 +11085,20 @@
                           "enum": [
                             "read",
                             "read:revenue",
+                            "read:rows",
                             "notes:write",
                             "alerts:write",
                             "payments:write",
                             "seo:write",
                             "aso:write",
-                            "spend:ai"
+                            "research:write",
+                            "spend:write",
+                            "spend:ai",
+                            "spend:seo",
+                            "mail:read",
+                            "mail:write",
+                            "mail:templates",
+                            "dashboards:write"
                           ]
                         }
                       },
@@ -10696,8 +11146,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -10732,12 +11188,20 @@
                       "enum": [
                         "read",
                         "read:revenue",
+                        "read:rows",
                         "notes:write",
                         "alerts:write",
                         "payments:write",
                         "seo:write",
                         "aso:write",
-                        "spend:ai"
+                        "research:write",
+                        "spend:write",
+                        "spend:ai",
+                        "spend:seo",
+                        "mail:read",
+                        "mail:write",
+                        "mail:templates",
+                        "dashboards:write"
                       ]
                     }
                   },
@@ -10793,12 +11257,20 @@
                         "enum": [
                           "read",
                           "read:revenue",
+                          "read:rows",
                           "notes:write",
                           "alerts:write",
                           "payments:write",
                           "seo:write",
                           "aso:write",
-                          "spend:ai"
+                          "research:write",
+                          "spend:write",
+                          "spend:ai",
+                          "spend:seo",
+                          "mail:read",
+                          "mail:write",
+                          "mail:templates",
+                          "dashboards:write"
                         ]
                       }
                     },
@@ -10854,6 +11326,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -10881,11 +11356,17 @@
           "200": {
             "$ref": "#/components/responses/Ok"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -11115,6 +11596,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           }
@@ -11324,6 +11808,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           }
@@ -11377,8 +11864,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -11418,7 +11911,12 @@
                       "ai_visits",
                       "asa_spend",
                       "asa_roas",
-                      "note_verdict"
+                      "meta_spend",
+                      "meta_roas",
+                      "meta_cpa",
+                      "meta_cac",
+                      "note_verdict",
+                      "new_error"
                     ]
                   },
                   "site_id": {
@@ -11573,6 +12071,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -11607,11 +12108,17 @@
           "200": {
             "$ref": "#/components/responses/Ok"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -11669,11 +12176,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -11800,8 +12313,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "description": "The key is unknown, expired or revoked."
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -12257,6 +12776,12 @@
                 "$ref": "#/components/headers/DashboardUrl"
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -12527,8 +13052,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "403": {
             "description": "The key hides revenue: it needs read:revenue."
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -12704,6 +13235,12 @@
                 "$ref": "#/components/headers/DashboardUrl"
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -12922,6 +13459,9 @@
           },
           "403": {
             "description": "The key hides revenue."
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -13064,6 +13604,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -13148,6 +13691,10 @@
                   "idempotency_key": {
                     "type": "string",
                     "maxLength": 128
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -13187,6 +13734,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -13392,6 +13942,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -13809,6 +14362,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -14070,6 +14626,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -14280,8 +14839,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -14318,6 +14883,10 @@
                       "maxLength": 100
                     },
                     "maxItems": 100
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -14378,6 +14947,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -14434,6 +15006,10 @@
                   "refresh": {
                     "type": "boolean",
                     "description": "true buys fresh data and skips the research log."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -14550,6 +15126,9 @@
           },
           "402": {
             "description": "The monthly cap is reached, or the DataForSEO account has no funds."
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -14588,6 +15167,10 @@
                   "refresh": {
                     "type": "boolean",
                     "description": "true buys fresh data and skips the research log."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "additionalProperties": false
@@ -14686,8 +15269,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -14883,6 +15472,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -15073,6 +15665,9 @@
           },
           "401": {
             "description": "No valid key"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -15201,6 +15796,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -15253,6 +15851,10 @@
                     },
                     "maxItems": 100,
                     "description": "Prompt ids to stop checking (prompt_id on get_ai_answers rows). Their past answers stay."
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "additionalProperties": false
@@ -15297,6 +15899,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -15592,11 +16197,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "403": {
             "description": "The key lacks read:rows, or read:revenue for payments and subscriptions."
           },
           "404": {
             "description": "No such table."
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -15671,8 +16282,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -15743,8 +16360,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -15831,8 +16454,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -15960,17 +16589,118 @@
                       }
                     },
                     "exits": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Where sessions that started the flow and did not buy ended, per platform; null for a platform the site does not have.",
+                      "properties": {
+                        "scope": {
+                          "type": "string"
+                        },
+                        "web": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "sessions": {
+                              "type": "integer"
+                            },
+                            "pages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "page": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "sessions": {
+                                    "type": "integer"
+                                  },
+                                  "share": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "smallSample": {
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        "app": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "sessions": {
+                              "type": "integer"
+                            },
+                            "pages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "page": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "sessions": {
+                                    "type": "integer"
+                                  },
+                                  "share": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "smallSample": {
+                              "type": "boolean"
+                            }
+                          }
+                        }
                       }
                     },
                     "flowExits": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "App only: the flow steps sessions left from, with how many still bought. null without an app.",
+                      "properties": {
+                        "sessions": {
+                          "type": "integer"
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "step": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "sessions": {
+                                "type": "integer"
+                              },
+                              "bought": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "smallSample": {
+                          "type": "boolean"
+                        }
                       }
                     }
                   },
@@ -15979,8 +16709,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -16076,11 +16812,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -16271,8 +17013,14 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -16312,6 +17060,10 @@
                       "maxLength": 100
                     },
                     "maxItems": 200
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -16353,6 +17105,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -16473,6 +17228,24 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "period": {
+                      "type": "string",
+                      "description": "The period asked for, or custom when the body had from or to."
+                    },
+                    "from": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "from as sent, YYYY-MM-DD, or null."
+                    },
+                    "to": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "to as sent, YYYY-MM-DD, or null."
+                    },
                     "metrics": {
                       "type": "array",
                       "items": {
@@ -16572,6 +17345,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -16681,6 +17457,12 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -16828,6 +17610,10 @@
                       ]
                     },
                     "maxItems": 500
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "description": "The site, instead of ?site=. A key that does not cover it gets 403. With ?site= naming another site, 400."
                   }
                 },
                 "required": [
@@ -16887,6 +17673,12 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -16959,6 +17751,12 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -17093,6 +17891,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -17263,6 +18064,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -17382,6 +18186,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -17402,6 +18209,9 @@
                 }
               }
             }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -17529,6 +18339,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -17639,6 +18452,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -17662,6 +18478,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -17854,6 +18673,9 @@
                 }
               }
             }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -17938,6 +18760,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -17958,6 +18783,9 @@
                 }
               }
             }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -18214,6 +19042,9 @@
                 }
               }
             }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "413": {
             "description": "The request is larger than 25 MB.",
@@ -18489,6 +19320,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "413": {
             "description": "The request is larger than 25 MB.",
             "content": {
@@ -18708,6 +19542,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -18782,6 +19619,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -18926,6 +19766,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "409": {
             "description": "Nothing to decide: the thread has no received message, or it was answered after its newest one. Or a newer message than message_id arrived: message_id names it.",
             "content": {
@@ -19068,6 +19911,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           },
           "409": {
             "description": "Agent drafts are off, or there is nothing to answer (no received message, or an answer after the newest one), or a newer message than message_id arrived: message_id names it.",
@@ -19276,6 +20122,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -19855,6 +20704,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "422": {
             "$ref": "#/components/responses/BadRequest"
           }
@@ -20108,6 +20960,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -20491,6 +21346,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
           "422": {
             "$ref": "#/components/responses/BadRequest"
           }
@@ -20557,6 +21415,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -20808,6 +21669,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -21079,6 +21943,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -21218,6 +22085,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -21338,6 +22208,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -21564,6 +22437,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       }
@@ -21721,6 +22597,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -22020,6 +22899,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
           }
         }
       },
@@ -22084,6 +22966,246 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/event": {
+      "post": {
+        "operationId": "sendEvent",
+        "tags": [
+          "Write"
+        ],
+        "summary": "Send one tracker event",
+        "description": "What /js/script.js sends: one event as a JSON object, at most 8,192 bytes, as text/plain or application/json. It needs no key: w is the public site id and u must be a page on the site's domain. curl and library user agents count as bots and store nothing, with 202. docs/API.md, Events, has every field.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/plain": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackerEvent"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackerEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Stored, or dropped as a bot or past the daily write cap. The body is empty, or holds vid and sid the server made, or cfg.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "vid": {
+                      "type": "string"
+                    },
+                    "sid": {
+                      "type": "string"
+                    },
+                    "cfg": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not JSON, or a field is missing or wrong. The error names the field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "u is not on the site's domain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No site has the id in w.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "413": {
+            "description": "The body is larger than 8,192 bytes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/events": {
+      "post": {
+        "operationId": "sendAppEvents",
+        "tags": [
+          "App"
+        ],
+        "summary": "Send a batch of app events",
+        "description": "What the Swift SDK sends: w, vid, ctx and 1 to 50 events. ctx.bundle_id must be the site's app bundle id. docs/APP-API.md has every event type.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "w": {
+                    "type": "string",
+                    "description": "The site id."
+                  },
+                  "vid": {
+                    "type": "string",
+                    "description": "The install id, 8 to 64 letters, digits, - or _."
+                  },
+                  "ctx": {
+                    "type": "object",
+                    "properties": {
+                      "bundle_id": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "events": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "t": {
+                          "type": "string"
+                        },
+                        "sid": {
+                          "type": "string"
+                        },
+                        "ts": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "t"
+                      ],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "w",
+                  "vid",
+                  "events"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Stored. rejected counts the events that were skipped.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "rejected": {
+                      "type": "integer"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad JSON, or a frame field is wrong: w, vid, or an events list that is empty or longer than 50. The error names it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ctx.bundle_id is missing or is not the site's bundle id, or the site has none set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No site has the id in w.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "413": {
+            "description": "The body is over 64 KB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The site's daily write cap is reached. Retry-After says when it resets.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -23566,6 +24688,62 @@
           "command",
           "cost"
         ]
+      },
+      "TrackerEvent": {
+        "type": "object",
+        "properties": {
+          "w": {
+            "type": "string",
+            "description": "The site id."
+          },
+          "t": {
+            "type": "string",
+            "enum": [
+              "pageview",
+              "goal",
+              "outbound",
+              "ping",
+              "identify",
+              "survey"
+            ]
+          },
+          "u": {
+            "type": "string",
+            "description": "The full page URL, on the site's domain."
+          },
+          "vid": {
+            "type": "string"
+          },
+          "sid": {
+            "type": "string"
+          },
+          "r": {
+            "type": "string",
+            "description": "The referrer URL, on a pageview."
+          },
+          "sw": {
+            "type": "number",
+            "description": "Screen width in pixels."
+          },
+          "n": {
+            "type": "string",
+            "description": "goal: the goal name; the server keeps its first 64 characters. outbound: the URL left for. survey: the survey key."
+          },
+          "p": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "d": {
+            "type": "number",
+            "description": "ping: milliseconds visible since the last ping, up to 600,000."
+          }
+        },
+        "required": [
+          "w",
+          "t",
+          "u"
+        ],
+        "additionalProperties": true
       }
     },
     "responses": {
@@ -23620,7 +24798,7 @@
         }
       },
       "BadRequest": {
-        "description": "A parameter is wrong",
+        "description": "A parameter or field is wrong. The error names it: a day not in the calendar, from after to, from in the future, to without from, unknown filters, a limit or offset that is not a whole number",
         "content": {
           "application/json": {
             "schema": {
@@ -23666,6 +24844,24 @@
             "schema": {
               "type": "integer"
             }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "The path does not take this method. The Allow header lists the ones it takes.",
+        "headers": {
+          "Allow": {
+            "schema": {
+              "type": "string"
+            },
+            "description": "The methods the path takes, such as GET."
           }
         },
         "content": {

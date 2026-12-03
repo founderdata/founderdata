@@ -21,8 +21,8 @@ export function ChangeBadge({
   title?: string;
 }) {
   if (change === null || change === undefined || Number.isNaN(change)) return null;
-  const text = size === 'xs' ? 'text-[11px] h-[18px] px-1' : 'text-xs h-5 px-1.5';
-  const base = `inline-flex shrink-0 items-center gap-0.5 rounded-md font-medium tabular-nums ${text} ${className}`;
+  const text = size === 'xs' ? 'text-[11px] h-[18px] px-1.5' : 'text-xs h-5 px-2';
+  const base = `inline-flex shrink-0 items-center gap-0.5 rounded-full font-medium tabular-nums ${text} ${className}`;
   if (!Number.isFinite(change)) return <span className={`${base} bg-brand-soft text-brand-text`} title={title ?? 'Nothing in the period before'}>new</span>;
   const up = change > 0;
   const isFlat = Math.abs(change) < flat;

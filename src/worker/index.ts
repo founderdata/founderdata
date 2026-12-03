@@ -27,7 +27,7 @@ import { pro } from './edition';
 import { installPro, proHooks } from './pro-hooks';
 import { handleFavicon } from './favicon';
 import { randomId } from './lib/crypto';
-import { deleteIncome, handleDeletePaymentApi, handleGoalApi, handlePaymentApi, listIncome, rematchPayments } from './payments';
+import { deleteIncome, handleDeletePaymentApi, handleGoalApi, handlePaymentApi, isCurrencyCode, listIncome, rematchPayments } from './payments';
 import { handleDodoWebhook } from './dodo';
 import { pruneClickIds, pruneOldData, retentionOf } from './retention';
 import { dataLocation } from './location';
@@ -47,8 +47,9 @@ import { attributionCoverage, breakdown, customers, funnel, makeCtx, overview, p
 import { erasePerson, eraseVisitor } from './erase';
 import { exportBreakdown, exportTable } from './export';
 import { refreshTrackingSince } from './sources';
-import { readKeyAnySite, registerShareRoutes } from './share';
+import { readKeyAnySite, registerShareRoutes, siteForRead } from './share';
 import { checkPeriod, registerAgentRoutes } from './agent-api';
+import { namesFile, wrongMethod } from './http-errors';
 import { keyOrLogin, registerKeyRoutes } from './keys';
 import { registerMcpRoutes } from './mcp';
 import { keepErasures, registerPrivacyRoutes } from './privacy';
@@ -127,9 +128,15 @@ const timed = async (c: Context<AppEnv>, next: Next) => {
 app.use('/api/*', timed);
 // A read answer the dashboard shows says where: X-Dashboard-Url and a dashboard_url field (dashboard-url.ts). No I/O.
 app.use('/api/v1/*', dashboardLinks);
-// A period outside the documented list answers 400 on every /api/v1 route (agent-api.ts checkPeriod).
+// A route that exists for another method answers 405 with Allow, before a route's middleware answers for it.
+app.use('/api/v1/*', (c, next) => wrongMethod(app, c, next));
+// A period outside the documented list, a day that is not one, from after to, unknown filters or a limit that is not a
+// whole number answer 400 on every /api/v1 route (agent-api.ts checkPeriod and queryError).
 app.use('/api/v1/*', checkPeriod);
 app.use('/api/event', cors({ origin: '*', allowMethods: ['POST', 'OPTIONS'], maxAge: 86400 }));
+// GET /api/event and GET /api/app/events answer 405 with Allow: POST, as /api/v1 does, instead of 404.
+app.use('/api/event', (c, next) => wrongMethod(app, c, next));
+app.use('/api/app/events', (c, next) => wrongMethod(app, c, next));
 app.post('/api/event', handleEvent);
 // An app batch for a site without a bundle id gets a 403 (app.ts). Note it, at most every 10 minutes, so the
 // dashboard can show a banner. Hono keeps the body the handler read.
@@ -241,7 +248,7 @@ app.use('/api/mail-admin/*', requireAuth, sameOriginWrites);
 const loadSite = async (c: Context<AppEnv>, next: Next) => {
   const site = await c.env.DB.prepare('SELECT * FROM sites WHERE id = ?').bind(c.req.param('id')).first<Site>();
   if (!site) return c.json({ error: 'site not found' }, 404);
-  c.set('site', site);
+  c.set('site', await siteForRead(c, site));
   await next();
 };
 // A site's overview, the first call of a site's dashboard: start the reads that need only the site id together with
@@ -266,6 +273,10 @@ const overviewPrefetch = async (c: Context<AppEnv>, next: Next) => {
 app.use('/api/sites/:id/overview', overviewPrefetch);
 app.use('/api/sites/:id', loadSite);
 app.use('/api/sites/:id/*', loadSite);
+// The owner's read routes take the range, filters and paging of /api/v1 and answer the same 400s (agent-api.ts
+// queryError): a script on the owner's login got a wrong 200 for a day not in the calendar or unknown filters. The
+// dashboard sends only valid ones.
+app.use('/api/sites/:id/*', async (c, next) => (c.req.method === 'GET' || c.req.method === 'HEAD' ? checkPeriod(c, next) : next()));
 
 // /api/home and the overview convert in their own first round trip instead (home.ts opts.convert, overviewPrefetch).
 
@@ -301,7 +312,7 @@ const publicSite = (s: Site) => ({
 app.get('/api/sites', async (c) => {
   const now = Date.now();
   // One round trip: the batch and the two summaries run at the same time.
-  const [[sites, stats, subs, meta, spent], usage, paid] = await Promise.all([
+  const [[sites, stats, subs, meta, spent, newest, asaRows], usage, paid] = await Promise.all([
     c.env.DB.batch([
       c.env.DB.prepare('SELECT * FROM sites ORDER BY created_at'),
       c.env.DB.prepare(
@@ -316,6 +327,11 @@ app.get('/api/sites', async (c) => {
       c.env.DB.prepare('SELECT site_id FROM meta_settings WHERE ad_account_id IS NOT NULL'),
       // Sites with spend sent from another channel (ad_spend): the Paid overview is not muted. A seek per site.
       c.env.DB.prepare('SELECT st.id AS site_id FROM sites st WHERE EXISTS (SELECT 1 FROM ad_spend a WHERE a.site_id = st.id)'),
+      // The newest session per site, a seek on sessions_site_time: Settings tells a quiet site from one that never had a visit.
+      c.env.DB.prepare('SELECT st.id AS site_id, (SELECT MAX(started_at) FROM sessions WHERE site_id = st.id) AS last FROM sites st'),
+      // Whether Apple Search Ads numbers were ever imported (asa_daily, one seek): the section shows them even when the
+      // ASA_* secrets are gone, instead of reading "not set up" over data.
+      c.env.DB.prepare('SELECT 1 AS x FROM asa_daily LIMIT 1'),
     ]),
     usageSummary(c.env.DB, now),
     sitesWithPayments(c.env.DB),
@@ -323,18 +339,21 @@ app.get('/api/sites', async (c) => {
   const withSubs = new Set((subs.results as { site_id: string }[]).map((r) => r.site_id));
   const withMeta = new Set((meta.results as { site_id: string }[]).map((r) => r.site_id));
   const withSpend = new Set((spent.results as { site_id: string }[]).map((r) => r.site_id));
-  const asa = !!pro?.asaConfigured?.(c.env);
+  const asa = !!pro?.asaConfigured?.(c.env) || asaRows.results.length > 0;
   const by = new Map((stats.results as any[]).map((r) => [r.site_id, r]));
+  const lastSession = new Map((newest.results as { site_id: string; last: number | null }[]).map((r) => [r.site_id, r.last]));
   return c.json(
     (sites.results as unknown as Site[]).map((s) => ({
       ...publicSite(s),
       visitors24h: by.get(s.id)?.visitors ?? 0,
       online: by.get(s.id)?.online ?? 0,
+      // When the newest session started, whatever its age; null for a site that never had one.
+      last_session_at: lastSession.get(s.id) ?? null,
       // The site has subscription rows, so the dashboard shows its Subscriptions tab.
       has_subscriptions: withSubs.has(s.id),
       // The site names a Meta ad account (meta_settings); without one the Meta ads section is muted.
       has_meta: withMeta.has(s.id),
-      // An app on a deployment with the ASA_* secrets; without them the Apple Search Ads section is muted. No I/O.
+      // An app on a deployment with the ASA_* secrets or with imported Apple Search Ads days; with neither, the Apple Search Ads section is muted.
       has_asa: !!s.app_bundle_id && asa,
       // Spend sent through POST /api/v1/spend or a CSV; with Meta or Apple Search Ads, the Paid overview is not muted.
       has_spend: withSpend.has(s.id),
@@ -359,6 +378,8 @@ app.post('/api/sites', async (c) => {
     return c.json({ error: bundle || b.domain?.trim() ? 'Enter a domain like example.com' : 'Enter a domain like example.com or a bundle id like com.example.app' }, 400);
   }
   const tz = b.timezone && validTimezone(b.timezone) ? b.timezone : 'UTC';
+  const currency = typeof b.currency === 'string' && b.currency.trim() ? b.currency.trim().toUpperCase() : 'USD';
+  if (b.currency !== undefined && b.currency !== null && b.currency !== '' && !isCurrencyCode(currency)) return c.json({ error: currencyError(b.currency) }, 400);
   // website, app, extension or newsletter (src/worker/product-type.ts); none means automatic.
   const typed = typeOnCreate((b as { type?: unknown }).type, bundle || null);
   if ('error' in typed) return c.json({ error: typed.error }, 400);
@@ -367,7 +388,7 @@ app.post('/api/sites', async (c) => {
     name: (b.name?.trim() || (b.domain?.trim() ? domain : bundle || domain)).slice(0, 100),
     domain,
     timezone: tz,
-    currency: (b.currency || 'USD').toUpperCase().slice(0, 3),
+    currency,
     api_key: 'rt_' + randomId(16),
     dodo_webhook_secret: null,
     created_at: Date.now(),
@@ -426,6 +447,9 @@ app.get('/api/sites/:id', async (c) => {
   });
 });
 
+/** The 400 text for a site currency that is not an ISO 4217 code the runtime knows. */
+const currencyError = (v: unknown) => `Currency ${typeof v === 'string' ? v.slice(0, 20) : String(v)} is not an ISO 4217 code, such as USD or EUR`;
+
 app.patch('/api/sites/:id', async (c) => {
   const site = c.get('site');
   const b = await c.req.json<Partial<Site>>().catch(() => ({}) as Partial<Site>);
@@ -440,7 +464,12 @@ app.patch('/api/sites/:id', async (c) => {
     if (!validTimezone(b.timezone)) return c.json({ error: 'Unknown timezone' }, 400);
     next.timezone = b.timezone;
   }
-  if (typeof b.currency === 'string' && /^[A-Za-z]{3}$/.test(b.currency)) next.currency = b.currency.toUpperCase();
+  if (b.currency !== undefined && b.currency !== null) {
+    const cc = typeof b.currency === 'string' ? b.currency.trim().toUpperCase() : '';
+    // A code stored before this check (a site saved as ZZZ) stays valid for edits that do not change it.
+    if (cc !== site.currency && !isCurrencyCode(cc)) return c.json({ error: currencyError(b.currency) }, 400);
+    next.currency = cc;
+  }
   if (typeof b.dodo_webhook_secret === 'string' && !b.dodo_webhook_secret.includes('•')) {
     next.dodo_webhook_secret = b.dodo_webhook_secret.trim() || null;
   }
@@ -597,7 +626,8 @@ app.get('/api/sites/:id/breakdown', async (c, next) => {
     return c.json({ error: (e as Error).message }, 400);
   }
 });
-app.get('/api/sites/:id/export/:table', exportTable);
+// The CSV export takes the read API's range, so it refuses what the read API refuses (agent-api.ts queryError).
+app.get('/api/sites/:id/export/:table', checkPeriod, exportTable);
 app.delete('/api/sites/:id/visitors/:vid', eraseVisitor);
 app.post('/api/sites/:id/erase', erasePerson);
 registerShareRoutes(app);
@@ -747,8 +777,14 @@ pro?.routes?.(app);
 
 app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
 
-// Everything else is the dashboard (static files).
-app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
+// Everything else is the dashboard (static files). The assets answer the dashboard page for any path they have no file
+// for, so a path that names a file (robots.txt, /.well-known/..., see run_worker_first in wrangler.jsonc) that comes
+// back as the page does not exist: 404, not a 200 HTML page a crawler or an agent reads as the file.
+app.all('*', async (c) => {
+  const res = await c.env.ASSETS.fetch(c.req.raw);
+  if (namesFile(c.req.path) && (res.headers.get('content-type') ?? '').startsWith('text/html')) return c.text('Not found', 404, { 'cache-control': 'no-store' });
+  return res;
+});
 
 export { app };
 

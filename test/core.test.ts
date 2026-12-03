@@ -106,7 +106,7 @@ describe('time ranges', () => {
     expect(resolveRange({ period: 'lastquarter' }, 'Europe/Berlin', 0, turn).from).toBe(Date.UTC(2026, 5, 30, 22));
     expect(resolveRange({ period: 'lastquarter' }, 'UTC', 0, turn).from).toBe(Date.UTC(2026, 3, 1));
   });
-  it('compares a quarter with the quarter before, and a rolling period with the same length before', () => {
+  it('compares a quarter with the quarter before, and a range of days with the same days before, up to the same time', () => {
     const lastQ = resolveRange({ period: 'lastquarter' }, 'UTC', 0, now);
     expect(previousRange(lastQ, 'lastquarter', 'UTC')).toEqual({ from: Date.UTC(2026, 3, 1), to: Date.UTC(2026, 6, 1) });
     // Q1 (90 days) against all of Q4 (92 days).
@@ -115,8 +115,47 @@ describe('time ranges', () => {
     // This quarter so far (1 Oct to 23 Oct 12:00) against the same stretch of Q3.
     const thisQ = resolveRange({ period: 'thisquarter' }, 'UTC', 0, now);
     expect(previousRange(thisQ, 'thisquarter', 'UTC')).toEqual({ from: Date.UTC(2026, 6, 1), to: Date.UTC(2026, 6, 23, 12) });
+    // 30 days to 23 Oct 12:00 (24 Sep to 23 Oct noon) against 25 Aug to 23 Sep noon: the same days, the same length,
+    // from a midnight that does not move during the day.
     const d30 = resolveRange({ period: '30d' }, 'UTC', 0, now);
-    expect(previousRange(d30, '30d', 'UTC')).toEqual({ from: d30.from - (d30.to - d30.from), to: d30.from });
+    expect(previousRange(d30, '30d', 'UTC')).toEqual({ from: Date.UTC(2026, 7, 25), to: Date.UTC(2026, 8, 23, 12) });
+    const later = resolveRange({ period: '30d' }, 'UTC', 0, now + 3 * 3_600_000);
+    expect(previousRange(later, '30d', 'UTC')).toEqual({ from: Date.UTC(2026, 7, 25), to: Date.UTC(2026, 8, 23, 15) });
+    // A custom range through today stops at the same time of day too.
+    const toToday = resolveRange({ period: 'custom', from: '2026-10-20', to: '2026-10-23' }, 'UTC', 0, now);
+    expect(previousRange(toToday, 'custom', 'UTC')).toEqual({ from: Date.UTC(2026, 9, 16), to: Date.UTC(2026, 9, 19, 12) });
+    // In Berlin, across the clock change of 25 Oct: 7 days from midnight, the 7 days before from their midnight.
+    const berlin = resolveRange({ period: '7d' }, 'Europe/Berlin', 0, Date.UTC(2026, 9, 27, 12));
+    expect(previousRange(berlin, '7d', 'Europe/Berlin').from).toBe(Date.UTC(2026, 9, 13, 22));
+    // Whole days (from and to in the past) end where the range starts; today and 24h still compare with the hours before.
+    const days = resolveRange({ period: 'custom', from: '2026-10-01', to: '2026-10-10' }, 'UTC', 0, now);
+    expect(previousRange(days, 'custom', 'UTC')).toEqual({ from: Date.UTC(2026, 8, 21), to: Date.UTC(2026, 9, 1) });
+    const today = resolveRange({ period: 'today' }, 'UTC', 0, now);
+    expect(previousRange(today, 'today', 'UTC')).toEqual({ from: Date.UTC(2026, 9, 22, 12), to: Date.UTC(2026, 9, 23) });
+    const day = resolveRange({ period: '24h' }, 'UTC', 0, now);
+    expect(previousRange(day, '24h', 'UTC')).toEqual({ from: now - 2 * 86_400_000, to: now - 86_400_000 });
+  });
+  it('ends the period before a finished range at from when a clock change falls inside it', () => {
+    const tz = 'Europe/Berlin';
+    const at = Date.UTC(2026, 10, 23, 7);
+    // 2 to 11 Nov: ten local days. The ten days before (23 Oct to 1 Nov) hold the 25-hour 25 Oct, so they are 241 hours
+    // and still end at the range's first midnight, not an hour before it.
+    const nov = resolveRange({ period: 'custom', from: '2026-11-02', to: '2026-11-11' }, tz, 0, at);
+    expect(nov.from).toBe(Date.UTC(2026, 10, 1, 23));
+    expect(previousRange(nov, 'custom', tz)).toEqual({ from: Date.UTC(2026, 9, 22, 22), to: Date.UTC(2026, 10, 1, 23) });
+    const oct = resolveRange({ period: 'custom', from: '2026-10-26', to: '2026-11-04' }, tz, 0, at);
+    expect(previousRange(oct, 'custom', tz)).toEqual({ from: Date.UTC(2026, 9, 15, 22), to: Date.UTC(2026, 9, 25, 23) });
+    // The spring change makes the period before 239 hours; it still ends at from.
+    const apr = resolveRange({ period: 'custom', from: '2026-04-01', to: '2026-04-10' }, tz, 0, at);
+    expect(previousRange(apr, 'custom', tz)).toEqual({ from: Date.UTC(2026, 2, 21, 23), to: Date.UTC(2026, 2, 31, 22) });
+    // yesterday right after the autumn change compares with the 25-hour day itself.
+    const yday = resolveRange({ period: 'yesterday' }, tz, 0, Date.UTC(2026, 9, 27, 9));
+    expect(previousRange(yday, 'yesterday', tz)).toEqual({ from: Date.UTC(2026, 9, 24, 22), to: Date.UTC(2026, 9, 25, 23) });
+    // A range through now keeps its rule: the same length from a midnight.
+    const running = resolveRange({ period: '7d' }, tz, 0, Date.UTC(2026, 10, 1, 8));
+    const before = previousRange(running, '7d', tz);
+    expect(before.from).toBe(Date.UTC(2026, 9, 18, 22));
+    expect(before.to - before.from).toBe(running.to - running.from);
   });
 });
 

@@ -1,11 +1,19 @@
 import { useState } from 'react';
+import { BreakableWords } from './ui/Breakable';
 
-/** A dark code block with a Copy button that confirms in place. */
+/**
+ * A dark code block with a Copy button that confirms in place. Long lines wrap at a space; a word wider than the box wraps after a "/" or "_" (ui/Breakable). The
+ * first line flows around the button, so a command reads to its end before you copy it.
+ */
 export function Code({ children }: { children: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="group relative">
-      <code className="code pr-20">{children}</code>
+      <code className="code whitespace-pre-wrap [overflow-wrap:break-word]">
+        {/* Room for the button beside the first line only; the lines under it use the full width. */}
+        <span className="float-right -mr-2 -mt-2 h-8 w-[76px] select-none" aria-hidden="true" />
+        <BreakableWords text={children} />
+      </code>
       <button
         className="absolute right-2 top-2 inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#24262c] px-2 text-xs font-medium text-[#e8e8e6] shadow-[-8px_0_12px_4px_#141518] ring-1 ring-inset ring-[#ffffff14] transition-[background-color,transform] duration-fast hover:bg-[#2e3037] active:scale-95"
         onClick={() => {

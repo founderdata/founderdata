@@ -167,7 +167,7 @@ describe('section row on the page', () => {
         const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)];
         expect(links.map((l) => l[1]), `${s.domain} ${view}`).toEqual(ALL_VIEWS.map((v) => sectionUrl(s.id, v, '?period=7d')));
         expect(links.filter((l) => l[0].includes('aria-current="page"')).map((l) => l[1])).toEqual([sectionUrl(s.id, view, '?period=7d')]);
-        const muted = links.filter((l) => l[2].includes('(not set up)')).length;
+        const muted = links.filter((l) => /\((not set up|needs a website|needs an app)\)/.test(l[2])).length;
         expect(muted).toBe(ALL_VIEWS.filter((v) => sectionState(s, v).muted).length);
       }
     }
@@ -175,10 +175,11 @@ describe('section row on the page', () => {
 
   it('puts the section row on every site page, whatever the section', () => {
     const toolbar = fs.readFileSync(path.join(ROOT, 'src/dashboard/components/Toolbar.tsx'), 'utf8');
-    expect(toolbar).toMatch(/<SectionNav site=\{site\} view=\{view\} \/>\s*<\/StickyBar>/);
+    // The shared header's page row carries the section row on every site page (docs/DESIGN.md, Header).
+    expect(toolbar).toMatch(/<Header controls=\{period\} context=\{switcher\} tabs=\{<SectionNav site=\{site\} view=\{view\} \/>\}/);
     const page = fs.readFileSync(path.join(ROOT, 'src/dashboard/pages/Dashboard.tsx'), 'utf8');
     // The Toolbar is the first thing inside the page, with no condition on the view.
-    expect(page).toMatch(/<div className="mx-auto max-w-\[1240px\][^"]*">\s*<Toolbar\b/);
+    expect(page).toMatch(/<div className=\{SITE_PAGE\}>\s*<Toolbar\b/);
   });
 });
 
@@ -419,7 +420,9 @@ describe('dashboard_url', () => {
     expect(u('stats/breakdown?dim=source&period=7d&limit=5')).toBe(`${o}/site/SITE?period=7d&tab=source`);
     // Goals have their own tab in the customers card.
     expect(u('stats/breakdown?dim=goal')).toBe(`${o}/site/SITE?tab=goal`);
-    expect(u('stats/breakdown?dim=utm_medium')).toBe(`${o}/site/SITE`);
+    // UTM source and medium have their own tabs in the sources card; utm_content has none, so it opens the Overview.
+    expect(u('stats/breakdown?dim=utm_medium')).toBe(`${o}/site/SITE?tab=utm_medium`);
+    expect(u('stats/breakdown?dim=utm_content')).toBe(`${o}/site/SITE`);
     expect(u('customers?from=2026-11-01&to=2026-11-07')).toBe(`${o}/site/SITE?period=custom&from=2026-11-01&to=2026-11-07&tab=journey`);
     expect(u(`stats/overview?filters=${encodeURIComponent('{"country":"DE"}')}`)).toBe(`${o}/site/SITE?filters=${encodeURIComponent('{"country":"DE"}')}`);
     expect(u('stats/overview?filters=nope')).toBe(`${o}/site/SITE`);

@@ -15,20 +15,20 @@ import type { Context, Hono } from 'hono';
 import openapi from '../../public/openapi.json';
 import type { AppEnv } from './env';
 import { FIRST_TOUCH_DIM_NAMES } from './stats';
-import { bearerSecret } from './keys';
+import { bearerSecret, noKeyText } from './keys';
 import { proHooks } from './pro-hooks';
 import type { Pro } from './pro-hooks';
 import {
   ACTION_OUT,
   ACTION_VIEWS,
   ArgError,
+  checkArgs,
+  toolScopes,
   BREAKDOWN_DIMS,
   COVERAGE_OUT,
-  DAY,
   NOTE_MODES,
   NOTE_OUT,
   NOTE_VIEWS,
-  PERIODS,
   RANGE,
   RANGE_OUT,
   RANGE_PROPS,
@@ -87,8 +87,9 @@ export const MAX_CHARS = 60_000;
 
 const INSTRUCTIONS_HEAD =
   'FounderData is web and iOS app analytics with revenue attribution for one site (or every site, with an all-sites key). ' +
-  'Call whoami to see what this key may do and which sites it covers, then get_definitions: it gives the site currency, ' +
-  'currency_decimals and timezone, and how each number is computed. ' +
+  'Call whoami to see what this key may do and which sites it covers. get_definitions gives the site currency, ' +
+  'currency_decimals and timezone, and how a number is computed: pass topic (money, revenue, attribution, ...) for the ' +
+  'numbers you read, since all of them come to about 28,000 characters. ' +
   'Money is always an integer in minor units of the currency the answer names: 2999 with USD is $29.99. ' +
   'Rates are fractions from 0 to 1. Ranges are a period (7d, 30d, ...) or from and to as YYYY-MM-DD in the site timezone, both days included. ' +
   'Each answer compares with the period before where the route does. Analytics answers never hold names, emails or user ids. Those fields are always null. ' +
@@ -166,10 +167,10 @@ const coreTools = (pro: Pro | null): Tool[] => [
     name: 'get_definitions',
     title: 'Definitions and site settings',
     description:
-      'How each number is computed (revenue, attribution and its coverage, MRR, churn, ROAS, CPA, hook rate, Search Console position, ' +
-      'AI mention rate, the verdict rule, tracking start), plus the site\'s currency, currency_decimals, timezone and app. One site also ' +
-      'gets tracking_since and sources in full. An all-sites key may leave out site to get every site in short form. Call it first.',
-    inputSchema: schema({}),
+      'How each number is computed (revenue, attribution and its coverage, MRR, churn, ROAS, CPA, hook rate, the verdict rule, ' +
+      'tracking start), plus the site\'s currency, currency_decimals, timezone and app. One site also gets tracking_since and ' +
+      'sources in full; an all-sites key without site gets every site in short form.',
+    inputSchema: schema({ topic: { type: 'string', description: 'Such as money,revenue. Default all.' } }),
     outputSchema: out(
       {
         site_id: nstr,
@@ -188,12 +189,13 @@ const coreTools = (pro: Pro | null): Tool[] => [
         scopes: strs,
         data_location: anyObj,
         definitions: anyObj,
+        topics: strs,
         docs: str,
       },
       ['site_id', 'definitions'],
     ),
     annotations: READ,
-    route: () => ({ path: '/api/v1/definitions' }),
+    route: () => ({ path: '/api/v1/definitions', query: ['topic'] }),
   },
   {
     name: 'get_overview',
@@ -204,7 +206,7 @@ const coreTools = (pro: Pro | null): Tool[] => [
       'previous_from; previous_reason says why.' + (pro ? ' view actions: next actions, as in get_portfolio.' : ''),
     // Next actions (/api/v1/actions) are a Pro route, so core's get_overview takes no view.
     inputSchema: schema({ ...RANGE_PROPS, ...(pro ? { view: { type: 'string', enum: ACTION_VIEWS, description: 'Default summary.' } } : {}) }),
-    outputSchema: out({ ...RANGE_OUT, visitors: num, sessions: num, pageviews: num, bounce_rate: num, avg_duration_seconds: num, revenue: num, payments: num, customers: num, conversion_rate: num, revenue_per_visitor: num, online: num, imported: nobj, previous: nobj, previous_from: str, previous_reason: nstr, data_since: anyObj, outages: arr(), actions: arr(ACTION_OUT), computed: arr() }, [], 'summary: the numbers. actions: actions and computed.'),
+    outputSchema: out({ ...RANGE_OUT, visitors: num, sessions: num, pageviews: num, bounce_rate: num, avg_duration_seconds: num, revenue: num, payments: num, customers: num, conversion_rate: num, revenue_per_visitor: num, online: num, imported: nobj, previous: nobj, previous_from: str, previous_to: str, previous_reason: nstr, data_since: anyObj, outages: arr(), actions: arr(ACTION_OUT), computed: arr() }, [], 'summary: the numbers. actions: actions and computed.'),
     annotations: READ,
     route: (a) => {
       const view = pro ? oneOf(a, 'view', ACTION_VIEWS, 'summary')! : 'summary';
@@ -233,7 +235,6 @@ const coreTools = (pro: Pro | null): Tool[] => [
         limit: limitProp(500, 100, 'Rows, sorted by visitors.'),
         ...RANGE_PROPS,
       },
-      ['dim'],
     ),
     outputSchema: out({ ...RANGE_OUT, dim: str, model: str, attribution: COVERAGE_OUT, rows: arr(out({ value: nstr, visitors: num, pageviews: num, revenue: num, customers: num, note: str }, [])) }, ['dim', 'rows']),
     annotations: READ,
@@ -272,13 +273,14 @@ const coreTools = (pro: Pro | null): Tool[] => [
       'Payments in the range, newest first, each with the visit it is credited to. A refund is negative. matched_by says how it found its visitor ' +
       '(null: none); visits counts that visitor\'s visits before it. next_offset pages. Needs read:revenue.',
     inputSchema: schema({
-      kind: { type: 'string', enum: ['payment', 'refund', 'all'], description: 'payment (default), refund, or all, which sums to revenue.' },
+      kind: { type: 'string', enum: ['payment', 'refund', 'all'], description: 'payment (default), refund, or all: plus app_store_report, revenue.' },
       offset: { type: 'integer', minimum: 0, description: 'Rows to skip.' },
       limit: limitProp(1000, 50, 'Rows to return.'),
       ...RANGE_PROPS,
     }),
-    outputSchema: out({ rows: arr(out({ id: str, ts: num, kind: str, amount: num, currency: str, provider: str, product: nstr, matched_by: nstr, name: alwaysNull, email: alwaysNull, user_id: alwaysNull }, ['id', 'amount', 'currency'])), next_offset: nnum }, ['rows', 'next_offset']),
+    outputSchema: out({ rows: arr(out({ id: str, ts: num, kind: str, amount: num, currency: str, provider: str, product: nstr, matched_by: nstr, name: alwaysNull, email: alwaysNull, user_id: alwaysNull }, ['id', 'amount', 'currency'])), next_offset: nnum, app_store_report: num }, ['rows', 'next_offset', 'app_store_report']),
     annotations: READ,
+    scopes: ['read:revenue'],
     route: (a) => {
       if (a.limit === undefined) a.limit = 50;
       oneOf(a, 'kind', ['payment', 'refund', 'all']);
@@ -286,7 +288,8 @@ const coreTools = (pro: Pro | null): Tool[] => [
     },
     shape: (body, res) => {
       const next = res.headers.get('x-next-offset');
-      return { rows: body, next_offset: next === null ? null : Number(next) };
+      // Revenue in Apple's sales report that no row stands for, net, in minor units (stats.ts appStoreWithoutRows).
+      return { rows: body, next_offset: next === null ? null : Number(next), app_store_report: Number(res.headers.get('x-app-store-report') ?? 0) };
     },
     more: 'Call again with offset set to the rows already read, or a smaller limit.',
   },
@@ -312,7 +315,7 @@ const coreTools = (pro: Pro | null): Tool[] => [
       from: RANGE_PROPS.from,
       to: RANGE_PROPS.to,
     }),
-    outputSchema: out({ rows: arr(NOTE_OUT), truncated: bool, site_id: str, days: num, window_days: { type: ['number', 'null'] }, actors: arr(out({ actor: str, changes: num }, ['actor', 'changes'])) }, [], 'rows for list and due; actors for view actors.'),
+    outputSchema: out({ rows: arr(NOTE_OUT), truncated: bool, more: str, site_id: str, days: num, window_days: { type: ['number', 'null'] }, actors: arr(out({ actor: str, changes: num }, ['actor', 'changes'])) }, [], 'rows for list and due; actors for view actors.'),
     annotations: READ,
     route: (a) => {
       const view = oneOf(a, 'view', NOTE_VIEWS, 'list')!;
@@ -345,7 +348,11 @@ const coreTools = (pro: Pro | null): Tool[] => [
       if (a.limit === undefined) a.limit = NOTES_AGENT_LIMIT;
       return { path: '/api/v1/notes', query: ['actor', 'kind', 'granularity', 'limit', 'compact', 'period', 'from', 'to'] };
     },
-    shape: (body, res) => (Array.isArray(body) ? { rows: body, ...(res.headers.get('x-truncated') ? { truncated: true } : {}) } : body),
+    // truncated alone left an agent with 2 of 11 notes and no way on: say what brings the older ones.
+    shape: (body, res, a) =>
+      Array.isArray(body)
+        ? { rows: body, ...(res.headers.get('x-truncated') ? { truncated: true, more: Number(a.limit) < NOTES_MAX_LIMIT ? `Older notes were left out. Raise limit (up to ${NOTES_MAX_LIMIT}), or narrow the range with from and to.` : 'Older notes were left out. Narrow the range with from and to.' } : {}) }
+        : body,
     more: 'Use a smaller limit, compact true, a shorter range, or filter by actor or kind.',
   },
   {
@@ -435,8 +442,19 @@ function toolSet() {
 /** Every tool, core's and Pro's, in tools/list order. Built on first use, after the entry installed the edition. */
 export const tools = (): Tool[] => toolSet().tools;
 
-const toolList = () =>
-  tools().map(({ name, title, description, inputSchema, outputSchema, annotations }) => ({ name, title, description, inputSchema, outputSchema, annotations }));
+/**
+ * tools/list: the tools a key can run. A scoped key (fdk_...) gets the tools one of its scopes opens (toolScopes), so a
+ * read-only key does not carry mail, the plan's writes or add_ai_prompts in every turn's context. A legacy read key
+ * (rtr_..., `scopes` null) may write notes with the site API key in X-FounderData-Api-Key, so it gets every tool. A tool
+ * left out still answers tools/call, with the scope it needs.
+ */
+const toolList = (scopes: readonly string[] | null) =>
+  tools()
+    .filter((t) => {
+      const need = toolScopes(t);
+      return !scopes || !need || need.some((s) => scopes.includes(s));
+    })
+    .map(({ name, title, description, inputSchema, outputSchema, annotations }) => ({ name, title, description, inputSchema, outputSchema, annotations }));
 
 // ---------- prompts: core's skills in skills/*/SKILL.md (scripts/sync-core-skills.mjs bundles them into core-skills.ts)
 // and FounderData Pro's (pro/scripts/sync-skills.mjs). A Pro skill with a core skill's name replaces it.
@@ -453,8 +471,18 @@ export function mergeSkills<T extends { name: string }>(core: T[], extra: T[] = 
   }
   return out;
 }
-const skills = () => mergeSkills(CORE_SKILLS, proHooks()?.skills);
-const promptList = () => skills().map(({ name, title, description }) => ({ name, title, description, arguments: PROMPT_ARGS }));
+const skills = () => mergeSkills<{ name: string; title: string; description: string; body: string; needs?: string[] }>(CORE_SKILLS, proHooks()?.skills);
+
+/**
+ * prompts/list: the skills a key can follow. A skill that needs a tool the key's tools/list leaves out (toolList) is
+ * left out too, the way tools/list leaves out the tool. prompts/get still answers it.
+ */
+const promptList = (scopes: readonly string[] | null) => {
+  const seen = new Set(toolList(scopes).map((t) => t.name));
+  return skills()
+    .filter((s) => (s.needs ?? []).every((t) => seen.has(t)))
+    .map(({ name, title, description }) => ({ name, title, description, arguments: PROMPT_ARGS }));
+};
 
 function getPrompt(name: unknown, args: unknown): Json | null {
   const skill = skills().find((s) => s.name === name);
@@ -468,12 +496,15 @@ function getPrompt(name: unknown, args: unknown): Json | null {
 
 // ---------- fitting an answer into MAX_CHARS
 
+/** What fit cut: per array path ("rows", "sites[0].pages"), its length before and the rows kept. */
+export type Cut = Map<string, { total: number; kept: number }>;
+
 /** Halves the longest arrays until the JSON fits, and says what was cut. */
-export function fit(value: unknown, max = MAX_CHARS, more?: string): { value: unknown; text: string } {
+export function fit(value: unknown, max = MAX_CHARS, more?: string, note?: (cut: Cut, out: Json) => string): { value: unknown; text: string; cut: Cut } {
   let text = JSON.stringify(value);
-  if (text.length <= max || !value || typeof value !== 'object') return { value, text };
+  const cut: Cut = new Map();
+  if (text.length <= max || !value || typeof value !== 'object') return { value, text, cut };
   const out = structuredClone(value) as Json;
-  const cut = new Map<string, { total: number; kept: number }>();
   for (let i = 0; i < 40 && text.length > max; i++) {
     let best: { holder: Json | unknown[]; key: string | number; path: string; size: number; arr: unknown[] } | null = null;
     const walk = (v: unknown, holder: Json | unknown[] | null, key: string | number, path: string, depth: number) => {
@@ -498,11 +529,30 @@ export function fit(value: unknown, max = MAX_CHARS, more?: string): { value: un
   }
   if (cut.size) {
     const what = [...cut.entries()].map(([p, c]) => `${p} kept ${c.kept} of ${c.total}`).join('; ');
-    out.trimmed = `This answer was cut to about ${max} characters: ${what}. ${more ?? 'Use a shorter range, a lower limit or a filter for the rest.'}`;
+    // A paged answer says where the next page starts (note), so following it reads the rows cut here.
+    const paging = note?.(cut, out);
+    out.trimmed = `This answer was cut to about ${max} characters: ${what}. ${paging || more || 'Use a shorter range, a lower limit or a filter for the rest.'}`;
     text = JSON.stringify(out);
   }
   if (text.length > max * 2) text = text.slice(0, max) + '... (cut: the answer is too large for one tool result)';
-  return { value: out, text };
+  return { value: out, text, cut };
+}
+
+/** The arrays a paged answer pages through: get_customers and list_research rows, ASO reviews, mail lists. */
+const PAGED = ['rows', 'reviews', 'threads', 'messages', 'templates'];
+
+/**
+ * A paged answer that fit cut: next_offset becomes the offset plus the rows kept, so following it reads the rows cut
+ * here instead of skipping them, and a last page cut in half still has a next page. Returns the sentence for `trimmed`.
+ */
+export function pageAfterCut(a: Args) {
+  return (cut: Cut, out: Json): string => {
+    const key = PAGED.find((k) => cut.has(k));
+    if (!key || !('next_offset' in out)) return '';
+    const next = (typeof a.offset === 'number' ? a.offset : 0) + cut.get(key)!.kept;
+    out.next_offset = next;
+    return `next_offset is ${next}: call again with offset ${next} for the rest, or a lower limit.`;
+  };
 }
 
 // ---------- calling the app
@@ -551,9 +601,14 @@ function nextStep(res: Response, msg: string): string {
   if (res.status === 403 && /does not cover/.test(msg)) return '';
   if (res.status === 404 && /No site has the id|site not found/.test(msg)) return /get_portfolio|whoami/.test(forAgents(msg)) ? '' : ' Call whoami or get_portfolio for the site ids.';
   if (res.status === 404 && msg === 'not found') return ' This deployment does not have that route yet; the owner needs to update FounderData.';
+  // A deployment setting (DataForSEO, Google, a provider key) is the owner's to fix: no argument changes the answer.
+  if (res.status === 400 && SETUP_FAULT.test(msg)) return ' The owner has to set this up. Other arguments give the same answer.';
   if (res.status === 400) return ' Fix the argument named above and call again.';
   return '';
 }
+
+/** A 400 about the deployment's setup, not the call (dataforseo.ts NOT_CONFIGURED, gsc-connect.ts). */
+const SETUP_FAULT = /as Worker secrets|^Set [A-Z_]+ and [A-Z_]+ first/;
 
 /** The breakdown dimensions with a first-touch column (model first). */
 const FIRST_MODEL_DIMS = FIRST_TOUCH_DIM_NAMES;
@@ -569,29 +624,23 @@ async function callTool(app: App, c: Context<AppEnv>, tool: Tool, a: Args) {
     if (extra.length) {
       // Personal data never comes back, so a name or email argument says so (the wording of pro/shared/recordings.ts).
       const pii = extra.some((k) => /^(name|email|e-?mail|user_?id|user|visitor_?id|visitor|ip|phone)$/i.test(k));
+      const takes = Object.keys(known.properties ?? {});
       return toolError(
-        `Unknown argument ${extra.join(', ')}. ${pii ? `${tool.name} never returns names, emails or user ids. ` : ''}${tool.name} takes ${Object.keys(known.properties ?? {}).join(', ')}.`,
+        `Unknown argument ${extra.join(', ')}. ${pii ? `${tool.name} never returns names, emails or user ids. ` : ''}${tool.name} ${takes.length ? `takes ${takes.join(', ')}` : 'takes no arguments'}.`,
       );
     }
   }
-  // from and to are days wherever a tool declares them as days. FounderData Pro's mail tool takes addresses under the same names.
-  const props = ((tool.inputSchema as { properties?: Record<string, { pattern?: string }> }).properties ?? {});
-  for (const k of ['from', 'to']) {
-    if (props[k]?.pattern !== DAY.source) continue;
-    if (a[k] !== undefined && (typeof a[k] !== 'string' || !DAY.test(a[k] as string))) return toolError(`${k} is a day as YYYY-MM-DD`);
-  }
-  if (a.period !== undefined) {
-    try {
-      oneOf(a, 'period', PERIODS);
-    } catch (e) {
-      return toolError((e as Error).message);
-    }
-  }
+  // Every argument as its schema states it (mcp-kit.ts checkArgs): types, enums, ranges, lengths and days. from and to
+  // are days wherever a tool declares them as days; FounderData Pro's mail tool takes addresses under the same names.
+  // An argument refused here reads like one the route refuses: the tool, 400, the fault, then what to do.
+  const argError = (msg: string) => toolError(`${tool.name} failed (400): ${msg}${/[.!?:]$/.test(msg) ? '' : '.'} Fix the argument named above and call again.`);
+  const bad = checkArgs(tool.inputSchema, a);
+  if (bad) return argError(bad);
   let r: ReturnType<Tool['route']>;
   try {
     r = tool.route(a);
   } catch (e) {
-    if (e instanceof ArgError) return toolError(e.message);
+    if (e instanceof ArgError) return argError(e.message);
     throw e;
   }
   let auth = c.req.header('authorization') ?? '';
@@ -608,26 +657,39 @@ async function callTool(app: App, c: Context<AppEnv>, tool: Tool, a: Args) {
       );
     }
   }
-  const path = r.path + queryOf(a, r.query);
-  const res = await internal(app, c, path, { method: r.method, auth, body: r.body });
-  const raw = await res.text();
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    body = raw;
+  const route = r;
+  const call = async (args: Args) => {
+    const res = await internal(app, c, route.path + queryOf(args, route.query), { method: route.method, auth, body: route.body });
+    const raw = await res.text();
+    let body: unknown;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      body = raw;
+    }
+    if (!res.ok) {
+      const msg = body && typeof body === 'object' && 'error' in body ? String((body as { error: unknown }).error) : raw.slice(0, 300);
+      const said = forAgents(msg, tool.name).trim();
+      return { ok: false as const, error: toolError(`${tool.name} failed (${res.status}): ${said}${/[.!?:]$/.test(said) ? '' : '.'}${nextStep(res, msg)}`) };
+    }
+    const shaped = tool.shape ? tool.shape(body, res, args) : body;
+    let structured = (shaped && typeof shaped === 'object' && !Array.isArray(shaped) ? shaped : { result: shaped }) as Json;
+    // The dashboard screen with the same numbers (dashboard-url.ts). A shaped or array answer gets it from the header.
+    const link = res.headers.get('x-dashboard-url');
+    if (link && !('dashboard_url' in structured)) structured = { ...structured, dashboard_url: link };
+    return { ok: true as const, structured, ...fit(structured, MAX_CHARS, tool.more, pageAfterCut(args)) };
+  };
+  let done = await call(a);
+  // A list paged by cursor (the mail tool) cannot start its next page inside a cut one: ask again for as many rows as
+  // fit, so next_cursor follows the last row the agent reads. Twice at most; rows differ in length.
+  for (let i = 0; i < 2 && done.ok && typeof done.structured.next_cursor === 'string' && route.query?.includes('limit'); i++) {
+    const cut = done.cut;
+    const key = PAGED.find((k) => cut.has(k));
+    if (!key) break;
+    done = await call({ ...a, limit: cut.get(key)!.kept });
   }
-  if (!res.ok) {
-    const msg = body && typeof body === 'object' && 'error' in body ? String((body as { error: unknown }).error) : raw.slice(0, 300);
-    return toolError(`${tool.name} failed (${res.status}): ${forAgents(msg, tool.name)}${nextStep(res, msg)}`);
-  }
-  const shaped = tool.shape ? tool.shape(body, res, a) : body;
-  let structured = (shaped && typeof shaped === 'object' && !Array.isArray(shaped) ? shaped : { result: shaped }) as Json;
-  // The dashboard screen with the same numbers (dashboard-url.ts). A shaped or array answer gets it from the header.
-  const link = res.headers.get('x-dashboard-url');
-  if (link && !('dashboard_url' in structured)) structured = { ...structured, dashboard_url: link };
-  const { value, text } = fit(structured, MAX_CHARS, tool.more);
-  return { content: [{ type: 'text', text }], structuredContent: value };
+  if (!done.ok) return done.error;
+  return { content: [{ type: 'text', text: done.text }], structuredContent: done.value };
 }
 
 // ---------- JSON-RPC
@@ -664,7 +726,7 @@ function decodeHeader(v: string): string {
   }
 }
 
-async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: boolean): Promise<Reply> {
+async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: boolean, scopes: readonly string[] | null = null): Promise<Reply> {
   if (!m || typeof m !== 'object' || Array.isArray(m)) return { status: 400, body: rpcError(null, -32600, 'Invalid Request: send a JSON-RPC 2.0 object') };
   if (m.method === undefined && (m.result !== undefined || m.error !== undefined)) return { status: 202, body: null };
   if (m.jsonrpc !== '2.0' || typeof m.method !== 'string') {
@@ -698,13 +760,13 @@ async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: bo
     return { status: 400, body: rpcError(id, -32600, `Unsupported MCP-Protocol-Version ${headerVersion}. Supported: ${SUPPORTED.join(', ')}`) };
   }
 
-  const ok = (result: Json, cache?: boolean): Reply => ({
+  const ok = (result: Json, cache?: 'public'): Reply => ({
     status: 200,
     body: {
       jsonrpc: '2.0',
       id,
       result: modern
-        ? { resultType: 'complete', ...result, ...(cache ? { ttlMs: 3_600_000, cacheScope: 'public' } : {}), _meta: { 'io.modelcontextprotocol/serverInfo': SERVER_INFO } }
+        ? { resultType: 'complete', ...result, ...(cache ? { ttlMs: 3_600_000, cacheScope: cache } : {}), _meta: { 'io.modelcontextprotocol/serverInfo': SERVER_INFO } }
         : result,
     },
   });
@@ -721,23 +783,26 @@ async function handleMessage(app: App, c: Context<AppEnv>, m: Message, batch: bo
       });
     }
     case 'server/discover':
-      return ok({ supportedVersions: SUPPORTED, capabilities, ...(modern ? {} : { serverInfo: SERVER_INFO }), instructions: instructions(proHooks()) }, true);
+      return ok({ supportedVersions: SUPPORTED, capabilities, ...(modern ? {} : { serverInfo: SERVER_INFO }), instructions: instructions(proHooks()) }, 'public');
     case 'ping':
       return ok({});
     case 'tools/list':
-      return ok({ tools: toolList() }, true);
+      // The list depends on the key's scopes, so it carries no shared cache hint.
+      return ok({ tools: toolList(scopes) });
     case 'prompts/list':
-      return ok({ prompts: promptList() }, true);
+      // Like tools/list, the list depends on the key's scopes, so it carries no shared cache hint.
+      return ok({ prompts: promptList(scopes) });
     case 'prompts/get': {
       const prompt = getPrompt(params.name, params.arguments);
       if (!prompt) return { status: 200, body: rpcError(id, -32602, `Unknown prompt: ${String(params.name)}. prompts/list names the prompts.`) };
       return ok(prompt);
     }
     case 'tools/call': {
-      const tool = typeof params.name === 'string' ? toolSet().byName.get(params.name) : undefined;
-      const moved = typeof params.name === 'string' && !tool ? RETIRED[params.name] : undefined;
+      if (typeof params.name !== 'string' || !params.name) return { status: 200, body: rpcError(id, -32602, 'name is required. tools/list names the tools.') };
+      const tool = toolSet().byName.get(params.name);
+      const moved = !tool ? RETIRED[params.name] : undefined;
       if (moved) return ok(toolError(`${params.name} was folded into another tool. Call ${moved}, with the same arguments otherwise. tools/list names every tool.`));
-      if (!tool) return { status: 200, body: rpcError(id, -32602, `Unknown tool: ${String(params.name)}. tools/list names the tools.`) };
+      if (!tool) return { status: 200, body: rpcError(id, -32602, `Unknown tool: ${params.name}. tools/list names the tools.`) };
       const args = params.arguments ?? {};
       if (typeof args !== 'object' || Array.isArray(args)) return { status: 200, body: rpcError(id, -32602, 'arguments is an object') };
       return ok(await callTool(app, c, tool, { ...(args as Args) }));
@@ -761,12 +826,16 @@ async function handleMcp(app: App, c: Context<AppEnv>): Promise<Response> {
   // A live key: a read key (rtr_...) or a scoped key (fdk_...) of any scopes. Each tool's route checks the scope. The
   // lookup is cached per isolate (share.ts, keys.ts) and does not count as a call of the key.
   const auth = c.req.header('authorization') ?? '';
+  // The four texts of /api/v1 (keys.ts noKeyText): no header, a header without a FounderData key, the site API key,
+  // and a key this deployment does not have.
   const refused = () =>
-    json(401, rpcError(null, -32001, 'Send an API key: Authorization: Bearer fdk_... (Settings, Agents) or a read key rtr_....'), {
+    json(401, rpcError(null, -32001, noKeyText(c, 'an API key')), {
       'www-authenticate': 'Bearer realm="founderdata"',
     });
   if (!/^Bearer\s+\S+$/i.test(auth)) return refused();
-  if (!(await readKeyOf(c, { count: false }))) return refused();
+  const tok = await readKeyOf(c, { count: false });
+  if (!tok) return refused();
+  const scopes = tok.scopes ?? null;
 
   let msg: unknown;
   try {
@@ -780,12 +849,12 @@ async function handleMcp(app: App, c: Context<AppEnv>): Promise<Response> {
       if (!msg.length) return json(400, rpcError(null, -32600, 'Invalid Request: empty batch'));
       const replies = [];
       for (const m of msg) {
-        const r = await handleMessage(app, c, m as Message, true);
+        const r = await handleMessage(app, c, m as Message, true, scopes);
         if (r.body) replies.push(r.body);
       }
       return replies.length ? json(200, replies) : new Response(null, { status: 202 });
     }
-    const r = await handleMessage(app, c, msg as Message, false);
+    const r = await handleMessage(app, c, msg as Message, false, scopes);
     return r.body ? json(r.status, r.body) : new Response(null, { status: 202 });
   } catch (e) {
     console.error('MCP request failed', e);

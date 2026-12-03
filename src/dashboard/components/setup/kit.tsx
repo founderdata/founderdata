@@ -1,6 +1,9 @@
 import { useId, useState, type ReactNode } from 'react';
+import { BreakableWords } from '../ui/Breakable';
 import { InfoTip } from '../InfoTip';
 import { Spinner, StatusChip, type StatusTone } from '../ui';
+import { CardTitle } from '../ui/Heading';
+import { currencyChoices, currencyLabel } from '../../../shared/currency';
 
 /**
  * Small pieces every setup card shares: a copy button, a secret field with a reveal toggle, numbered steps for work a
@@ -34,18 +37,30 @@ export function CopyButton({ value, label = 'Copy', className = 'btn', onCopied 
   );
 }
 
-/** A read-only value with a copy button: a URL, a key, a command on one line. */
+/**
+ * A read-only value with a copy button: a URL, a key, a command. The whole value shows: a long one wraps instead of
+ * running under the edge, so two commands that start the same never look identical. One click selects all of it.
+ */
 export function CopyField({ value, label, mono = true }: { value: string; label?: string; mono?: boolean }) {
   const id = useId();
   return (
     <div>
       {label && (
-        <label className="label" htmlFor={id}>
+        <div className="label" id={id}>
           {label}
-        </label>
+        </div>
       )}
-      <div className="flex gap-2">
-        <input id={id} className={`input min-w-0 py-1.5 text-[13px] ${mono ? 'font-mono' : ''}`} readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
+      <div className="flex items-start gap-2">
+        <div
+          role="textbox"
+          aria-readonly="true"
+          aria-labelledby={label ? id : undefined}
+          aria-label={label ? undefined : 'Value to copy'}
+          tabIndex={0}
+          className={`input min-h-9 min-w-0 select-all whitespace-pre-wrap py-1.5 text-[13px] leading-5 [overflow-wrap:break-word] ${mono ? 'font-mono [font-variant-ligatures:none]' : ''}`}
+        >
+          <BreakableWords text={value} />
+        </div>
         <CopyButton value={value} />
       </div>
     </div>
@@ -98,7 +113,7 @@ export function SecretInput({
       />
       <button
         type="button"
-        className="absolute right-1 top-1/2 flex h-7 w-8 -translate-y-1/2 items-center justify-center rounded-[7px] text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink"
+        className="absolute right-1 top-1/2 flex h-7 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink"
         aria-label={shown ? 'Hide the value' : 'Show the value'}
         aria-pressed={shown}
         onClick={() => setShown((s) => !s)}
@@ -191,7 +206,7 @@ export function Step({ n, title, children, done }: { n: number; title?: ReactNod
       </span>
       <div className="min-w-0 pt-1">
         {title && <div className="font-medium text-ink">{title}</div>}
-        {children && <div className={`${title ? 'mt-1' : ''} text-stone-600 [&_code:not(.code)]:rounded [&_code:not(.code)]:bg-stone-100 [&_code:not(.code)]:px-1 [&_code:not(.code)]:text-[12.5px]`}>{children}</div>}
+        {children && <div className={`${title ? 'mt-1' : ''} text-stone-600 [&_code:not(.code)]:rounded-md [&_code:not(.code)]:bg-stone-100 [&_code:not(.code)]:px-1 [&_code:not(.code)]:text-[13px]`}>{children}</div>}
       </div>
     </li>
   );
@@ -202,7 +217,7 @@ export function CheckResult({ ok, title, children, onRetry }: { ok: boolean; tit
   return (
     <div
       role="status"
-      className={`flex items-start gap-3 rounded-xl px-3.5 py-3 text-sm ring-1 ring-inset animate-fade ${
+      className={`flex items-start gap-3 rounded-inset px-3.5 py-3 text-sm ring-1 ring-inset animate-fade ${
         ok ? 'bg-emerald-50 text-emerald-700 ring-emerald-200/60' : 'bg-red-50 text-red-800 ring-red-200/60'
       }`}
     >
@@ -224,7 +239,33 @@ export function CheckResult({ ok, title, children, onRetry }: { ok: boolean; tit
   );
 }
 
+/** The options of a currency select: the common codes first, then every ISO 4217 code, and `current` if it is outside both. */
+export function CurrencyOptions({ current }: { current?: string }) {
+  return (
+    <>
+      {currencyChoices(current).map((c) => (
+        <option key={c} value={c}>
+          {currencyLabel(c)}
+        </option>
+      ))}
+    </>
+  );
+}
+
 /** An error next to its cause, with a retry. */
+/** A site name's limit: the Worker keeps the first 100 characters (POST and PATCH /api/sites). */
+export const SITE_NAME_MAX = 100;
+
+/** Under a site name field: how much of the limit is used, once the name gets close to it. */
+export function NameCount({ length }: { length: number }) {
+  if (length < SITE_NAME_MAX - 20) return null;
+  return (
+    <p className={`mt-1 text-xs ${length >= SITE_NAME_MAX ? 'text-amber-700 dark:text-amber-400' : 'text-stone-500'}`} aria-live="polite">
+      {length} of {SITE_NAME_MAX} characters
+    </p>
+  );
+}
+
 export function InlineError({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-red-600">
@@ -246,7 +287,7 @@ export function Callout({ tone = 'neutral', children }: { tone?: 'neutral' | 'wa
     error: 'bg-red-50 text-red-800 ring-red-200/60',
     info: 'bg-sky-50 text-sky-800 ring-sky-200/60',
   }[tone];
-  return <div className={`rounded-xl px-3.5 py-3 text-sm ring-1 ring-inset ${cls}`}>{children}</div>;
+  return <div className={`rounded-inset px-3.5 py-3 text-sm ring-1 ring-inset ${cls}`}>{children}</div>;
 }
 
 export interface CardStatus {
@@ -291,9 +332,9 @@ export function SettingsCard({
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 pb-4 pt-4">
         <div className="min-w-0 flex-1">
           <div className="flex min-h-6 flex-wrap items-center gap-2">
-            <h3 id={id ? `${id}-title` : undefined} className="text-[15px] font-semibold leading-6 text-ink">
+            <CardTitle id={id ? `${id}-title` : undefined} className="text-[15px] font-semibold leading-6 text-ink">
               {title}
-            </h3>
+            </CardTitle>
             {status && <StatusChip tone={status.tone}>{status.label}</StatusChip>}
             {more && (
               <InfoTip label={`More about ${typeof title === 'string' ? title.toLowerCase() : 'this card'}`} className="text-stone-400">
@@ -328,7 +369,7 @@ export function Disclosure({
 }) {
   return (
     <details className={`group ${className}`} open={open ?? (defaultOpen || undefined)} onToggle={onOpenChange ? (e) => onOpenChange((e.currentTarget as HTMLDetailsElement).open) : undefined}>
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink [&::-webkit-details-marker]:hidden">
+      <summary className="fd-hit inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink [&::-webkit-details-marker]:hidden">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="transition-transform duration-base ease-out group-open:rotate-90" aria-hidden="true">
           <path d="m9 6 6 6-6 6" />
         </svg>
@@ -339,21 +380,40 @@ export function Disclosure({
   );
 }
 
-/** An on/off switch with a visible state in both themes: a filled track and a knob on the right when on. */
-export function Switch({ checked, onChange, label, disabled, className = '' }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; className?: string }) {
+/**
+ * An on/off switch with a visible state in both themes: a filled track and a knob on the right when on. `disabled` is a
+ * passing state (a save under way) and dims the switch. `locked` is a switch that cannot be changed now, on or off: a pale
+ * track and a grey knob, so it never reads as a live one. `idle` is a switch that is on and can still be changed, but
+ * does nothing now (a channel switch with no channel behind it): the track is amber, not green, so it never reads as a working one. Say why in the row's text.
+ */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled,
+  locked,
+  idle,
+  className = '',
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  disabled?: boolean;
+  locked?: boolean;
+  idle?: boolean;
+  className?: string;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      disabled={disabled}
+      disabled={disabled || locked}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full ring-1 ring-inset transition-colors duration-fast disabled:pointer-events-none disabled:opacity-50 ${
-        checked ? 'bg-emerald-500 ring-emerald-600/30' : 'bg-stone-200 ring-stone-300'
-      } ${className}`}
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full ring-1 ring-inset before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] transition-colors duration-fast disabled:pointer-events-none ${locked ? 'bg-stone-100 ring-stone-300/70' : `disabled:opacity-50 ${checked ? (idle ? 'bg-amber-500/45 ring-amber-600/50' : 'bg-emerald-500 ring-emerald-600/30') : 'bg-stone-200 ring-stone-300'}`} ${className}`}
     >
-      <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-[#fff] shadow-[0_1px_2px_rgb(0_0_0/0.3)] transition-transform duration-fast ease-out ${checked ? 'translate-x-4' : ''}`} />
+      <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full transition-transform duration-fast ease-out ${locked ? 'bg-stone-400' : 'bg-[#fff] shadow-[0_1px_2px_rgb(0_0_0/0.3)]'} ${checked ? 'translate-x-4' : ''}`} />
     </button>
   );
 }
@@ -409,11 +469,11 @@ export function IntegrationCard({
   const body = `${id}-body`;
   return (
     <section id={id} className={`card scroll-mt-24 transition-[box-shadow,border-color] duration-base ${open ? 'shadow-raised' : 'card-hover'}`}>
-      <h3 className="m-0">
+      <CardTitle className="m-0">
         <button
           type="button"
           id={`${id}-toggle`}
-          className="flex w-full items-center gap-3.5 rounded-2xl px-5 py-4 text-left"
+          className="flex w-full items-center gap-3.5 rounded-card px-5 py-4 text-left"
           aria-expanded={open}
           aria-controls={body}
           onClick={onToggle}
@@ -421,7 +481,7 @@ export function IntegrationCard({
           {mark}
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-semibold text-ink">{title}</span>
-            <span className="mt-0.5 block truncate text-[13px] font-normal text-stone-500" title={typeof (status?.detail ?? desc) === 'string' ? (status?.detail ?? (desc as string)) : undefined}>
+            <span className="mt-0.5 block text-pretty text-[13px] font-normal text-stone-500" title={typeof (status?.detail ?? desc) === 'string' ? (status?.detail ?? (desc as string)) : undefined}>
               {status?.detail ?? splitDesc(desc).line}
             </span>
           </span>
@@ -446,7 +506,7 @@ export function IntegrationCard({
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
-      </h3>
+      </CardTitle>
       {open && (
         <div id={body} role="region" aria-labelledby={`${id}-toggle`} className="border-t border-stone-200/60 px-5 pb-5 pt-4 animate-fade">
           {status?.detail && <p className="mb-4 text-[13px] text-stone-500">{splitDesc(desc).line}</p>}
@@ -461,7 +521,7 @@ export function IntegrationCard({
 export function Mark({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'brand' }) {
   return (
     <span
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[13px] font-semibold ring-1 ring-inset ${
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-field text-[13px] font-semibold ring-1 ring-inset ${
         tone === 'brand' ? 'bg-brand-soft text-brand-text ring-brand/20' : 'bg-stone-50 text-stone-600 ring-stone-200/80'
       }`}
       aria-hidden="true"

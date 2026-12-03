@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, apiPage, isViewer, qs, type BreakdownRow } from '../lib/api';
 import { useDash } from '../lib/context';
-import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtNumber, fmtPct, shortId } from '../lib/format';
+import { countryName, currencyDecimals, fmtAgo, fmtDateTime, fmtDuration, fmtExact, fmtNumber, fmtPct, personLabel } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { useUrlTab } from '../lib/urlState';
 import { CUSTOMER_TABS, type CustomerTab } from '../../shared/dashboard-tabs';
@@ -12,6 +12,7 @@ import { GROSS_HINT, isGross, PROVIDER_NAMES } from './RevenuePanel';
 import { ChangesList, type ChartNotes, type NoteImpacts } from './ChartNotes';
 import { GoalIcon, Row, SkeletonTable, Table } from './site/primitives';
 import { EmptyIcons, EmptyState } from './ui/EmptyState';
+import { ErrorState } from './ui/ErrorState';
 import { MeterBar } from './ui/MeterBar';
 import { Note } from './ui/Note';
 import { ProSlot } from './ProSlot';
@@ -19,6 +20,9 @@ import { SetupRow } from './ui/SetupRow';
 import { TabRow } from './ui/Tabs';
 import { Spinner } from './ui/Spinner';
 import { Skeleton } from './ui/Skeleton';
+import { confirmDialog } from './ui/Confirm';
+import { ScrollX } from './ui/ScrollX';
+import { Badge } from './ui/Badge';
 
 type Tab = CustomerTab;
 const TABS: { key: Tab; label: string }[] = [
@@ -38,7 +42,7 @@ export function GoalsPanel({ totalVisitors, notes, impacts }: { totalVisitors: n
   return (
     <div className="card fd-reveal min-w-0 p-3">
       <div className="flex min-h-[32px] flex-wrap items-center justify-between gap-2 pb-2">
-        <TabRow className="min-w-0 overflow-x-auto [scrollbar-width:none]" activeKey={tab} label="Customers and goals">
+        <TabRow activeKey={tab} label="Customers and goals">
           {TABS.map((t) => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} className={`tab whitespace-nowrap ${tab === t.key ? 'tab-active' : ''}`} onClick={() => setTab(t.key)}>
               {t.label}
@@ -69,20 +73,28 @@ export function GoalsPanel({ totalVisitors, notes, impacts }: { totalVisitors: n
   );
 }
 
+/** Under the Goals tab: why goal revenue adds up to more than the site's revenue. */
+export const GOAL_REVENUE_NOTE = 'A customer counts under every goal they completed, so the goals add up to more than total revenue.';
+
 function Goals({ totalVisitors }: { totalVisitors: number }) {
   const { site, q, reloadKey, money, addFilter } = useDash();
-  const { data, loading } = useApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, { dim: 'goal' })}`, reloadKey);
+  const [retries, setRetries] = useState(0);
+  const { data, loading, error } = useApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, { dim: 'goal' })}`, reloadKey + retries);
+  if (error && !data) return <ErrorState compact title="Goals did not load" message={error} retry={() => setRetries((n) => n + 1)} />;
   if (!data) return <SkeletonTable rows={4} cols={5} />;
   if (!data.length)
     return (
       <EmptyState compact icon={<GoalIcon size={18} />} title="No goals yet" className="!py-6">
-        Add <code className="rounded bg-stone-100 px-1 text-[12px]">data-rt-goal="signup"</code> to a button to count it.
+        Add <code className="rounded-md bg-ink/[0.055] px-1 text-[12px]">data-rt-goal="signup"</code> to a button to count it.
       </EmptyState>
     );
   const top = Math.max(1, ...data.map((g) => g.visitors));
+  // A goal can complete more than once per visitor. With no row where it did, a Completions column repeats Visitors.
+  const repeats = data.some((g) => (g.pageviews ?? 0) > g.visitors);
+  const paid = data.some((g) => g.revenue);
   return (
     <div className={`transition-opacity duration-base ${loading ? 'opacity-60' : ''}`}>
-      <Table head={['Goal', 'Visitors', 'Completions', 'Conversion', 'Revenue']}>
+      <Table head={repeats ? ['Goal', 'Visitors', 'Completions', 'Conversion', 'Revenue'] : ['Goal', 'Visitors', 'Conversion', 'Revenue']}>
         {data.map((g) => (
           <Row
             key={g.label}
@@ -99,13 +111,14 @@ function Goals({ totalVisitors }: { totalVisitors: number }) {
                 </div>
               </div>,
               <span className="font-medium text-ink">{fmtNumber(g.visitors)}</span>,
-              g.pageviews ? fmtNumber(g.pageviews) : null,
+              ...(repeats ? [g.pageviews ? fmtNumber(g.pageviews) : null] : []),
               totalVisitors ? fmtPct(g.visitors / totalVisitors, 1) : null,
               g.revenue ? money(g.revenue) : null,
             ]}
           />
         ))}
       </Table>
+      {paid && <p className="px-2.5 pt-2 text-xs text-stone-500">{GOAL_REVENUE_NOTE}</p>}
     </div>
   );
 }
@@ -119,15 +132,16 @@ interface FunnelDef {
 function Funnels() {
   const { site, q, reloadKey } = useDash();
   const [version, setVersion] = useState(0);
-  const { data: funnels } = useApi<FunnelDef[]>(`/api/sites/${site.id}/funnels`, version);
+  const { data: funnels, error: funnelsError } = useApi<FunnelDef[]>(`/api/sites/${site.id}/funnels`, version);
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const current = funnels?.find((f) => f.id === selected) ?? funnels?.[0];
-  const { data: stats } = useApi<(FunnelDef['steps'][0] & { visitors: number })[]>(
+  const { data: stats, error: statsError } = useApi<(FunnelDef['steps'][0] & { visitors: number })[]>(
     current ? `/api/sites/${site.id}/funnels/${current.id}/stats?${qs(q)}` : null,
     reloadKey + version,
   );
 
+  if (funnelsError && !funnels) return <ErrorState compact title="Funnels did not load" message={funnelsError} retry={() => setVersion((v) => v + 1)} />;
   if (!funnels) return <FunnelSkeleton />;
   if (creating || !funnels.length)
     return (
@@ -145,7 +159,7 @@ function Funnels() {
   return (
     <div className="px-3 pb-3">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <select className="input h-9 w-auto py-1.5" value={current?.id} onChange={(e) => setSelected(e.target.value)} aria-label="Funnel">
+        <select className="select" value={current?.id} onChange={(e) => setSelected(e.target.value)} aria-label="Funnel">
           {funnels.map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}
@@ -153,15 +167,15 @@ function Funnels() {
           ))}
         </select>
         {!isViewer() && (
-          <button className="btn h-9 py-1.5" onClick={() => setCreating(true)}>
+          <button className="btn" onClick={() => setCreating(true)}>
             New funnel
           </button>
         )}
         {current && !isViewer() && (
           <button
-            className="btn-ghost ml-auto h-9 py-1.5 text-stone-500 hover:text-red-600"
+            className="btn-danger ml-auto"
             onClick={async () => {
-              if (!confirm(`Delete funnel "${current.name}"?`)) return;
+              if (!(await confirmDialog(`Delete funnel "${current.name}"?`, { action: 'Delete funnel' }))) return;
               await api(`/api/sites/${site.id}/funnels/${current.id}`, { method: 'DELETE' });
               setSelected(null);
               setVersion((v) => v + 1);
@@ -171,7 +185,9 @@ function Funnels() {
           </button>
         )}
       </div>
-      {!stats ? (
+      {statsError && !stats ? (
+        <ErrorState compact title="This funnel did not load" message={statsError} retry={() => setVersion((v) => v + 1)} />
+      ) : !stats ? (
         <FunnelSkeleton steps={current?.steps.length ?? 3} bare />
       ) : (
         <FunnelSteps stats={stats} top={top} siteId={site.id} funnelId={current?.id ?? ''} />
@@ -228,7 +244,7 @@ function FunnelSkeleton({ steps = 3, bare = false }: { steps?: number; bare?: bo
   return (
     <div className={bare ? '' : 'px-3 pb-3'} role="status" aria-busy="true">
       <span className="sr-only">Loading</span>
-      {!bare && <Skeleton className="mb-4 h-9 w-48 rounded-[10px]" />}
+      {!bare && <Skeleton className="mb-4 h-9 w-48 rounded-full" />}
       {Array.from({ length: steps }, (_, i) => (
         <div key={i} className={`flex items-center gap-3 ${i ? 'mt-7' : ''}`}>
           <Skeleton className="h-6 w-6 rounded-full" />
@@ -295,13 +311,17 @@ function FunnelForm({ onDone, canCancel }: { onDone: (id?: string) => void; canC
   );
 }
 
-function VisitorCell({ id, name, email, country, city, device, os, browser, badge }: Record<string, any>) {
+/**
+ * A person in a Customers or Visitors row: avatar, name, and where they were. On a phone the device line gives way to
+ * `phone`, the columns the table hides at that width (source, time, date), so the row keeps its answer column in view.
+ */
+function VisitorCell({ id, name, email, country, city, device, os, browser, badge, phone }: Record<string, any>) {
   return (
     <div className="flex items-center gap-3">
       <Avatar id={id} name={name || email} size={36} />
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className="truncate font-medium text-ink">{name || email || `Visitor ${shortId(id)}`}</span>
+          <span className="font-medium text-ink max-sm:[overflow-wrap:anywhere] sm:truncate">{personLabel({ name, email, city, country })}</span>
           {badge}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-stone-500">
@@ -309,16 +329,17 @@ function VisitorCell({ id, name, email, country, city, device, os, browser, badg
             <Flag cc={country} size={13} /> {city ? `${city}, ` : ''}
             {countryName(country)}
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 max-sm:hidden">
             <DeviceIcon name={device} size={13} /> {device}
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 max-sm:hidden">
             <OSIcon name={os} size={13} /> {os}
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 max-sm:hidden">
             <BrowserIcon name={browser} size={13} /> {browser}
           </span>
         </div>
+        {phone && <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-stone-500 sm:hidden">{phone}</div>}
       </div>
     </div>
   );
@@ -337,16 +358,20 @@ function usePaged(url: string, reloadKey: number) {
   const [rows, setRows] = useState<any[] | null>(null);
   const [next, setNext] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  // A failed first page is an error, never an empty list: "No payments" after a 500 would be a false claim.
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
+    setError(null);
     apiPage(url).then(
       (r) => alive && (setRows(r.rows), setNext(r.next)),
-      () => alive && setRows([]),
+      (e: unknown) => alive && (setRows(null), setError(e instanceof Error ? e.message : 'The request failed.')),
     );
     return () => {
       alive = false;
     };
-  }, [url, reloadKey]);
+  }, [url, reloadKey, attempt]);
   const more = async () => {
     if (next === null || loading) return;
     setLoading(true);
@@ -358,17 +383,18 @@ function usePaged(url: string, reloadKey: number) {
       setLoading(false);
     }
   };
-  return { rows, hasMore: next !== null, more, loading };
+  return { rows, hasMore: next !== null, more, loading, error, retry: () => setAttempt((n) => n + 1) };
 }
 
-function ShowAll({ total, shown, hasMore, loading, onClick, onMore }: { total: number; shown: number; hasMore: boolean; loading: boolean; onClick: () => void; onMore: () => void }) {
-  const cls = 'flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink disabled:opacity-60';
+function ShowAll({ total, shown, hasMore, loading, onClick, onMore, unit }: { unit?: string; total: number; shown: number; hasMore: boolean; loading: boolean; onClick: () => void; onMore: () => void }) {
+  const cls = 'btn-xs';
   if (total > shown) {
     return (
       <div className="flex justify-end pt-2">
         <button className={cls} onClick={onClick}>
           Show all {total}
           {hasMore ? '+' : ''}
+          {unit ? ` ${unit}` : ''}
         </button>
       </div>
     );
@@ -394,16 +420,17 @@ const MATCH_LABELS: Record<string, string> = {
 
 /** A payment's amount in the site's currency; one paid in another currency shows converted once it is. */
 export function PaymentAmount({ amount, currency, amountConv }: { amount: number; currency: string; amountConv?: number | null }) {
-  const { site, money, moneyIn } = useDash();
-  return <>{currency !== site.currency && amountConv != null ? money(amountConv) : moneyIn(amount, currency)}</>;
+  const { site, decimals } = useDash();
+  // A payment keeps its cents (fmtExact), so it reads the same here, on the person's page and in Customers.
+  return <>{currency !== site.currency && amountConv != null ? fmtExact(amountConv, site.currency, decimals) : fmtExact(amount, currency, currency === site.currency ? decimals : currencyDecimals(currency))}</>;
 }
 
 /** Under an amount: where the payment came from, what was paid in another currency, and whether it counts as revenue. */
 export function PaymentSource({ provider, currency, amount, amountConv }: { provider: string; currency: string; amount?: number; amountConv?: number | null }) {
-  const { site, moneyIn } = useDash();
+  const { site } = useDash();
   const notes = [PROVIDER_NAMES[provider] ?? provider];
   if (isGross(provider)) notes.push('gross');
-  if (currency !== site.currency && amountConv != null && amount !== undefined) notes.push(`paid ${moneyIn(amount, currency)}`);
+  if (currency !== site.currency && amountConv != null && amount !== undefined) notes.push(`paid ${fmtExact(amount, currency, currencyDecimals(currency))}`);
   if (provider === 'app_store_sandbox') notes.push('test, not revenue');
   else if (currency !== site.currency && amountConv == null) notes.push('not converted yet, not in totals');
   return (
@@ -419,7 +446,8 @@ function Journey({ search }: { search: string }) {
   const [version, setVersion] = useState(0);
   const [rematch, setRematch] = useState<string | null>(null);
   const [reasons, setReasons] = useState<{ id: string; name: string | null; matched: boolean; reason: string | null }[]>([]);
-  const { rows: data, hasMore, more, loading } = usePaged(`/api/sites/${site.id}/customers?${qs(q)}`, reloadKey + version);
+  const { rows: data, hasMore, more, loading, error, retry } = usePaged(`/api/sites/${site.id}/customers?${qs(q)}`, reloadKey + version);
+  if (error && !data) return <ErrorState compact title="Payments did not load" message={error} retry={retry} />;
   if (!data) return <PeopleSkeleton />;
   if (!data.length)
     return site.payments_connected === false ? (
@@ -433,7 +461,7 @@ function Journey({ search }: { search: string }) {
     );
   const unmatched = data.filter((r) => !r.visitor_id).length;
   return (
-    <div className="overflow-x-auto">
+    <div>
       {unmatched > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-2 pb-2">
           <Note tone="warn">
@@ -469,14 +497,15 @@ function Journey({ search }: { search: string }) {
           )}
         </div>
       )}
-      <table className="w-full min-w-[760px] text-[13px]">
+      <ScrollX sticky label="Customers">
+      <table className="fd-table w-full text-[13px] sm:min-w-[680px]">
         <thead>
           <tr className="text-left text-xs text-stone-400">
             <th className="h-9 pl-2 pr-3 font-medium">Visitor</th>
-            <th className="font-medium">Source</th>
-            <th className="font-medium">Spent</th>
-            <th className="font-medium">Time to complete</th>
-            <th className="pr-2 font-medium">Completed at</th>
+            <th className="font-medium max-sm:hidden">Source</th>
+            <th className="pr-2 font-medium max-sm:text-right">Spent</th>
+            <th className="font-medium max-sm:hidden">Time to complete</th>
+            <th className="pr-2 font-medium max-sm:hidden">Completed at</th>
           </tr>
         </thead>
         <tbody>
@@ -497,14 +526,22 @@ function Journey({ search }: { search: string }) {
                     name={r.name ?? r.pay_name}
                     email={r.email ?? r.pay_email}
                     country={r.country}
-                    city={null}
+                    city={r.city}
                     device={r.device}
                     os={r.os}
                     browser={r.browser}
-                    badge={r.renewal ? <span className="rounded-md bg-stone-100 px-1.5 py-px text-[11px] font-medium text-stone-500">Renewal</span> : undefined}
+                    badge={r.renewal ? <Badge>Renewal</Badge> : undefined}
+                    phone={
+                      <>
+                        <span className="flex items-center gap-1">
+                          {r.session_id ? <><SourceIcon source={r.source} domain={r.referrer_domain} /> {r.source}</> : 'Not attributed'}
+                        </span>
+                        <span className="tabular-nums">{fmtDateTime(r.ts, site.timezone)}</span>
+                      </>
+                    }
                   />
                 </td>
-                <td className="py-2">
+                <td className="py-2 max-sm:hidden">
                   {r.session_id ? (
                     <div className="flex items-center gap-2">
                       <SourceIcon source={r.source} domain={r.referrer_domain} />
@@ -524,42 +561,45 @@ function Journey({ search }: { search: string }) {
                     </span>
                   )}
                 </td>
-                <td className="py-2 font-semibold tabular-nums text-ink">
+                <td className="py-2 pr-2 font-semibold tabular-nums text-ink max-sm:text-right">
                   <PaymentAmount amount={r.amount} currency={r.currency} amountConv={r.amount_conv} />
                   <PaymentSource provider={r.provider} currency={r.currency} amount={r.amount} amountConv={r.amount_conv} />
                 </td>
-                <td className="py-2 tabular-nums">
+                <td className="py-2 tabular-nums max-sm:hidden">
                   {r.first_seen ? fmtAgo(r.ts - r.first_seen) : <span className="text-stone-300">–</span>}
                   {r.visits > 0 && <div className="text-xs text-stone-500">{r.visits} visit{r.visits > 1 ? 's' : ''}</div>}
                 </td>
-                <td className="whitespace-nowrap py-2 pr-2 tabular-nums text-stone-500">{fmtDateTime(r.ts, site.timezone)}</td>
+                <td className="whitespace-nowrap py-2 pr-2 tabular-nums text-stone-500 max-sm:hidden">{fmtDateTime(r.ts, site.timezone)}</td>
               </tr>
             ))}
         </tbody>
       </table>
-      {!search && <ShowAll total={data.length} shown={all ? data.length : 10} hasMore={hasMore} loading={loading} onClick={() => setAll(true)} onMore={more} />}
+      </ScrollX>
+      {!search && <ShowAll unit={data.length === 1 ? 'payment' : 'payments'} total={data.length} shown={all ? data.length : 10} hasMore={hasMore} loading={loading} onClick={() => setAll(true)} onMore={more} />}
     </div>
   );
 }
 
 function Users({ search }: { search: string }) {
-  const { site, q, reloadKey, money, openVisitor } = useDash();
+  const { site, q, reloadKey, decimals, openVisitor } = useDash();
   const [all, setAll] = useState(false);
-  const { rows: data, hasMore, more, loading } = usePaged(`/api/sites/${site.id}/visitors?${qs(q)}`, reloadKey);
+  const { rows: data, hasMore, more, loading, error, retry } = usePaged(`/api/sites/${site.id}/visitors?${qs(q)}`, reloadKey);
+  if (error && !data) return <ErrorState compact title="Visitors did not load" message={error} retry={retry} />;
   if (!data) return <PeopleSkeleton />;
   if (!data.length) return <EmptyState compact icon={EmptyIcons.chart} title="No visitors in this period" />;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-[13px]">
+    <div>
+      <ScrollX sticky label="Visitors">
+      <table className="fd-table w-full text-[13px] sm:min-w-[680px]">
         <thead>
           <tr className="text-left text-xs text-stone-400">
             <th className="h-9 pl-2 pr-3 font-medium">Visitor</th>
-            <th className="font-medium">Source</th>
+            <th className="font-medium max-sm:hidden">Source</th>
             <th className="text-right font-medium">Visits</th>
-            <th className="text-right font-medium">Pages</th>
-            <th className="text-right font-medium">Time</th>
-            <th className="text-right font-medium">Spent</th>
-            <th className="pl-3 pr-2 text-right font-medium">Last seen</th>
+            <th className="text-right font-medium max-sm:hidden">Pages</th>
+            <th className="text-right font-medium max-sm:hidden">Time</th>
+            <th className="text-right font-medium max-sm:pr-2">Spent</th>
+            <th className="pl-3 pr-2 text-right font-medium max-sm:hidden">Last seen</th>
           </tr>
         </thead>
         <tbody>
@@ -584,23 +624,32 @@ function Users({ search }: { search: string }) {
                     device={r.device}
                     os={r.os}
                     browser={r.browser}
-                    badge={r.spent > 0 ? <span className="rounded-md bg-revenueSoft px-1.5 py-px text-[11px] font-medium text-revenue">Customer</span> : null}
+                    badge={r.spent > 0 ? <Badge tone="revenue">Customer</Badge> : null}
+                    phone={
+                      <>
+                        <span className="flex items-center gap-1">
+                          <SourceIcon source={r.source} domain={r.referrer_domain} /> {r.source}
+                        </span>
+                        <span>Seen {fmtAgo(Date.now() - r.last_seen)} ago</span>
+                      </>
+                    }
                   />
                 </td>
-                <td className="py-2">
+                <td className="py-2 max-sm:hidden">
                   <div className="flex items-center gap-2">
                     <SourceIcon source={r.source} domain={r.referrer_domain} /> {r.source}
                   </div>
                 </td>
                 <td className="py-2 text-right">{r.sessions}</td>
-                <td className="py-2 text-right">{r.pageviews}</td>
-                <td className="py-2 text-right">{fmtDuration(r.duration)}</td>
-                <td className="py-2 text-right font-medium text-ink">{r.spent ? money(r.spent) : <span className="font-normal text-stone-300">–</span>}</td>
-                <td className="whitespace-nowrap py-2 pl-3 pr-2 text-right text-stone-500">{fmtAgo(Date.now() - r.last_seen)} ago</td>
+                <td className="py-2 text-right max-sm:hidden">{r.pageviews}</td>
+                <td className="py-2 text-right max-sm:hidden">{fmtDuration(r.duration)}</td>
+                <td className="py-2 text-right font-medium text-ink max-sm:pr-2">{r.spent ? fmtExact(r.spent, site.currency, decimals) : <span className="font-normal text-stone-300">–</span>}</td>
+                <td className="whitespace-nowrap py-2 pl-3 pr-2 text-right text-stone-500 max-sm:hidden">{fmtAgo(Date.now() - r.last_seen)} ago</td>
               </tr>
             ))}
         </tbody>
       </table>
+      </ScrollX>
       {!search && <ShowAll total={data.length} shown={all ? data.length : 10} hasMore={hasMore} loading={loading} onClick={() => setAll(true)} onMore={more} />}
     </div>
   );

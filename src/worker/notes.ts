@@ -4,7 +4,7 @@ import type { AppEnv, Site } from './env';
 import { addDays, pagePath, queriesForPage, type GscPageQuery } from '../shared/seo-insights';
 import { convertPayments } from './fx';
 import { randomId } from './lib/crypto';
-import { previousRange, resolveRange, tzOffset, type Granularity } from './lib/time';
+import { hasCalendarDay, previousRange, resolveRange, tzOffset, type Granularity } from './lib/time';
 import { writeSiteOf } from './keys';
 import { currencyDecimals } from './payments';
 import { allSitesOf, cacheKey, cached, SHARE_TTL, tokenOf } from './share';
@@ -32,6 +32,7 @@ import {
   type VerdictMetric as MetricName,
 } from './note-metrics';
 import { proHooks } from './pro-hooks';
+import { limitParam } from './lib/limit';
 
 /**
  * Chart notes (docs/GUIDE.md, "Chart notes"): a launch, a deploy or a price change, drawn as a marker on the site's
@@ -163,10 +164,11 @@ function readNote(
   if (!text) return { error: 'text is required' };
   if (text.length > NOTE_MAX) return { error: `A note has at most ${NOTE_MAX} characters` };
   const raw = b?.ts ?? b?.timestamp;
+  if (typeof raw === 'string' && !hasCalendarDay(raw)) return { error: `timestamp ${raw.trim().slice(0, 40)} has a day that is not in the calendar` };
   const ts = raw === undefined || raw === null || raw === '' ? now : parseTs(raw);
   if (ts === null) return { error: 'timestamp must be an ISO 8601 time or milliseconds' };
   // Ten years back to one day ahead: anything outside is a typo.
-  if (ts < now - 3650 * DAY || ts > now + DAY) return { error: 'timestamp is out of range' };
+  if (ts < now - 3650 * DAY || ts > now + DAY) return { error: 'timestamp is out of range: from 10 years ago to one day ahead of now' };
   const kind = b?.kind;
   if (kind !== undefined && kind !== null && kind !== '' && !CHANGE_KINDS.includes(kind as ChangeKind)) {
     return { error: `kind is one of ${CHANGE_KINDS.join(', ')}` };
@@ -190,13 +192,26 @@ function readNote(
     annotation[col] = v;
   }
   const given = (k: string) => b?.[k] !== undefined && b?.[k] !== null && b?.[k] !== '';
+  // An SEO change is judged on a page or a keyword. A target that is neither ("pricing" for /pricing) would be judged
+  // on the whole site's Search Console clicks, so it is refused.
+  if (annotation.change_kind === 'seo' && annotation.target && parseTarget(annotation.target).type === 'none') {
+    const t = annotation.target;
+    let page = `/${t.replace(/^\/+/, '').split(/\s+/)[0]}`;
+    try {
+      if (/^https?:\/\//i.test(t)) page = new URL(t).pathname;
+    } catch {
+      page = '/pricing';
+    }
+    return { error: `target for kind seo is a page path that starts with /, such as ${page}, or keyword:<term>` };
+  }
   // An outage marks a gap from its time to ends_at. It has no metric and no verdict.
   if (annotation.change_kind === 'outage') {
     if (given('metric') || given('window_days')) return { error: 'An outage has no verdict, so it takes no metric or window_days' };
+    if (typeof b?.ends_at === 'string' && !hasCalendarDay(b.ends_at)) return { error: `ends_at ${b.ends_at.trim().slice(0, 40)} has a day that is not in the calendar` };
     const end = given('ends_at') ? parseTs(b!.ends_at) : null;
     if (end === null) return { error: 'ends_at is required for kind outage: when the gap ended, as ISO 8601 or milliseconds' };
     if (end <= ts) return { error: 'ends_at must be after the timestamp' };
-    if (end > now + DAY) return { error: 'ends_at is out of range' };
+    if (end > now + DAY) return { error: 'ends_at is out of range: at most one day ahead of now' };
     if (end - ts > OUTAGE_MAX_DAYS * DAY) return { error: `An outage covers ${OUTAGE_MAX_DAYS} days at most` };
     annotation.ends_at = end;
     return { text, ts, annotation };
@@ -398,8 +413,8 @@ export async function listNotesApi(c: Context<AppEnv>) {
   const q = c.req.query();
   const f = noteFilters(q);
   if ('error' in f) return c.json({ error: f.error }, 400);
-  const limit = q.limit === undefined || q.limit === '' ? NOTES_MAX_LIMIT : Number(q.limit);
-  if (!Number.isInteger(limit) || limit < 1 || limit > NOTES_MAX_LIMIT) return c.json({ error: `limit is a whole number from 1 to ${NOTES_MAX_LIMIT}` }, 400);
+  const limit = limitParam(q.limit, NOTES_MAX_LIMIT, NOTES_MAX_LIMIT);
+  if (typeof limit !== 'number') return c.json({ error: limit.error }, 400);
   if (q.compact !== undefined && q.compact !== 'true' && q.compact !== 'false') return c.json({ error: 'compact is true or false' }, 400);
   const { results } = await ctx.db
     .prepare(
@@ -1098,7 +1113,9 @@ export const GROUP_SPAN_MS = 30 * DAY;
 /**
  * Notes whose impact window has closed and that nobody reviewed, oldest first, from the last DUE_LOOKBACK_DAYS days.
  * The window is `days` when given, else each note's own (window_days, 7 for a note from before migration 0066), plus
- * the days its data comes late (verdicts.ts WAIT_DAYS). Outage notes need no review. A group (several notes with one
+ * the days its data comes late (verdicts.ts WAIT_DAYS). Outage notes need no review, and neither do the notes the
+ * experiments write (actor experiments): their verdict is null and the experiment's own results judge them. actor
+ * experiments still lists them. A group (several notes with one
  * `group` key, such as locale copies) shows once, as its first note, and leaves once any of its notes is reviewed.
  * One query on the notes_site_time index; the rest is checked on those rows. `f.since` keeps only the notes created at or
  * after that time, plus the ones `f.ids` names (FounderData Pro's plan: the notes its tasks link, and the newer ones);
@@ -1118,6 +1135,7 @@ export async function dueNotes(
          AND (n.change_kind IS NULL OR n.change_kind != 'outage')
          AND n.ts + (COALESCE(?7, n.window_days, ?8) + ${WAIT_SQL}) * ${DAY} <= ?9
          AND (?4 IS NULL OR n.actor = ?4) AND (?5 IS NULL OR n.change_kind = ?5)
+         AND (?4 IS NOT NULL OR n.actor IS NULL OR n.actor != '${EXPERIMENT_ACTOR}')
          AND (?11 IS NULL OR (CASE WHEN n.created_at >= ?11 OR n.id IN (SELECT value FROM json_each(?12)) THEN 1 ELSE 0 END) != ?13)
          AND (n.group_key IS NULL OR NOT EXISTS (
            SELECT 1 FROM notes g WHERE g.site_id = n.site_id AND g.ts >= n.ts - ?10 AND g.ts <= n.ts + ?10 AND g.group_key = n.group_key AND g.id != n.id
@@ -1145,6 +1163,7 @@ export async function dueNotesOf(
          AND (n.change_kind IS NULL OR n.change_kind != 'outage')
          AND n.ts + (COALESCE(?7, n.window_days, ?8) + ${WAIT_SQL}) * ${DAY} <= ?9
          AND (?4 IS NULL OR n.actor = ?4) AND (?5 IS NULL OR n.change_kind = ?5)
+         AND (?4 IS NOT NULL OR n.actor IS NULL OR n.actor != '${EXPERIMENT_ACTOR}')
          AND (n.group_key IS NULL OR NOT EXISTS (
            SELECT 1 FROM notes g WHERE g.site_id = n.site_id AND g.ts >= n.ts - ?10 AND g.ts <= n.ts + ?10 AND g.group_key = n.group_key AND g.id != n.id
              AND (g.reviewed_at IS NOT NULL OR g.ts < n.ts OR (g.ts = n.ts AND g.id < n.id))))
@@ -1186,8 +1205,8 @@ export async function dueNotesRoute(c: Context<AppEnv>) {
   if (days !== null && typeof days !== 'number') return c.json({ error: days.error }, 400);
   const many = allSitesOf(c);
   const max = many ? DUE_ALL_MAX_LIMIT : DUE_MAX_LIMIT;
-  const limit = q.limit === undefined || q.limit === '' ? (many ? DUE_MAX_LIMIT : DUE_DEFAULT_LIMIT) : Number(q.limit);
-  if (!Number.isInteger(limit) || limit < 1 || limit > max) return c.json({ error: `limit is a whole number from 1 to ${max}` }, 400);
+  const limit = limitParam(q.limit, many ? DUE_MAX_LIMIT : DUE_DEFAULT_LIMIT, max);
+  if (typeof limit !== 'number') return c.json({ error: limit.error }, 400);
   const now = Date.now();
   if (many) {
     // Every site: the due notes with their site, oldest first, and no impact. One impact runs the overview queries

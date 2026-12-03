@@ -5,7 +5,10 @@ import type { AppEnv } from './env';
  * Site icons for the dashboard, fetched by the Worker so the browser never sends a tracked or referring domain to a
  * third party. GET /api/favicon/:domain (login required) tries the site's own /favicon.ico, then the first
  * <link rel="icon"> in the first 64 KB of its home page. Icons are cached for 7 days and misses for 1 day with the
- * Cache API, in the Cloudflare data center. Nothing is written to D1.
+ * Cache API, in the Cloudflare data center. A domain with no icon (none found, too large, not an image) answers
+ * 204 No Content, not 404, so the browser logs no failed request for it. A name that is not a public domain still
+ * answers 404. A fetch that failed or timed out (or a 5xx) is not a miss: it answers 503 and caches nothing, so a
+ * slow moment does not hide an icon for a day. Nothing is written to D1.
  *
  * Every URL it fetches, the start and each redirect (at most 3, followed by hand), must name a public host by name:
  * no IP literal in any spelling, no localhost or private-use name, no port other than 80 and 443, no user:password.
@@ -117,11 +120,16 @@ export function iconHref(html: string): string | null {
   return null;
 }
 
+/** Set when a fetch failed for a reason that may pass (network error, timeout, 5xx), so a miss is not cached. */
+export interface IconTrace {
+  failed: boolean;
+}
+
 /**
  * GET `url`, following up to 3 redirects by hand so each hop's host is checked (safeIconUrl). The response, with the
  * URL it came from, or null when a hop is refused, there are too many, or the fetch fails. One 4 s timeout covers all hops.
  */
-async function get(url: string, fetchFn: typeof fetch): Promise<{ res: Response; url: string } | null> {
+async function get(url: string, fetchFn: typeof fetch, trace?: IconTrace): Promise<{ res: Response; url: string } | null> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   let next = safeIconUrl(url);
   for (let hop = 0; next && hop <= MAX_REDIRECTS; hop++) {
@@ -133,8 +141,10 @@ async function get(url: string, fetchFn: typeof fetch): Promise<{ res: Response;
         signal,
       });
     } catch {
+      if (trace) trace.failed = true;
       return null;
     }
+    if (res.status >= 500 && trace) trace.failed = true;
     if (res.status < 300 || res.status > 399) return { res, url: next.toString() };
     const location = res.headers.get('location');
     await res.body?.cancel();
@@ -145,8 +155,8 @@ async function get(url: string, fetchFn: typeof fetch): Promise<{ res: Response;
 }
 
 /** An image response from `url`, or null when it is not an image, too large or fails. */
-async function image(url: string, fetchFn: typeof fetch): Promise<{ type: string; body: Uint8Array<ArrayBuffer> } | null> {
-  const got = await get(url, fetchFn);
+async function image(url: string, fetchFn: typeof fetch, trace?: IconTrace): Promise<{ type: string; body: Uint8Array<ArrayBuffer> } | null> {
+  const got = await get(url, fetchFn, trace);
   const res = got?.res;
   if (!res?.ok) {
     await res?.body?.cancel();
@@ -162,10 +172,10 @@ async function image(url: string, fetchFn: typeof fetch): Promise<{ type: string
 }
 
 /** Find a domain's icon: /favicon.ico first, then the first icon link on its home page. */
-export async function findIcon(domain: string, fetchFn: typeof fetch = fetch): Promise<{ type: string; body: Uint8Array<ArrayBuffer> } | null> {
-  const ico = await image(`https://${domain}/favicon.ico`, fetchFn);
+export async function findIcon(domain: string, fetchFn: typeof fetch = fetch, trace?: IconTrace): Promise<{ type: string; body: Uint8Array<ArrayBuffer> } | null> {
+  const ico = await image(`https://${domain}/favicon.ico`, fetchFn, trace);
   if (ico) return ico;
-  const got = await get(`https://${domain}/`, fetchFn);
+  const got = await get(`https://${domain}/`, fetchFn, trace);
   if (!got) return null;
   const page = got.res;
   if (!page.ok || !(page.headers.get('content-type') ?? '').toLowerCase().includes('html')) {
@@ -176,7 +186,7 @@ export async function findIcon(domain: string, fetchFn: typeof fetch = fetch): P
   if (!href || href.startsWith('data:')) return null;
   // Checked again in get(): an icon link to another host must name a public host too.
   const url = safeIconUrl(href, got.url);
-  return url ? image(url.toString(), fetchFn) : null;
+  return url ? image(url.toString(), fetchFn, trace) : null;
 }
 
 /** The Cache API in the data center, or none (tests, local runs without it). */
@@ -194,7 +204,10 @@ export async function handleFavicon(c: Context<AppEnv>, fetchFn: typeof fetch = 
   const hit = await cache?.match(key);
   if (hit) return withPrivate(hit);
 
-  const icon = await findIcon(domain, fetchFn);
+  const trace: IconTrace = { failed: false };
+  const icon = await findIcon(domain, fetchFn, trace);
+  // A failed or timed-out fetch may work on the next try: answer 503 and cache nothing.
+  if (!icon && trace.failed) return c.json({ error: 'icon fetch failed, try again later' }, 503, { 'cache-control': 'no-store' });
   const res = icon
     ? new Response(icon.body, {
         headers: {
@@ -205,18 +218,16 @@ export async function handleFavicon(c: Context<AppEnv>, fetchFn: typeof fetch = 
           'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         },
       })
-    : new Response(JSON.stringify({ error: 'no icon' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${MISS_TTL}` },
-      });
+    : // The cache holds a miss as a body-less 404 (a status every cache stores); withPrivate answers it as 204.
+      new Response(null, { status: 404, headers: { 'cache-control': `public, max-age=${MISS_TTL}` } });
   if (cache) c.executionCtx.waitUntil(cache.put(key, res.clone()).catch(() => undefined));
   return withPrivate(res);
 }
 
-/** The browser keeps an icon as long as the edge does, but only for this login. */
+/** The browser keeps an icon as long as the edge does, but only for this login. A cached miss goes out as 204. */
 function withPrivate(res: Response): Response {
-  const out = new Response(res.body, res);
-  const ttl = res.status === 200 ? HIT_TTL : MISS_TTL;
-  out.headers.set('cache-control', `private, max-age=${ttl}`);
+  const miss = res.status === 404;
+  const out = miss ? new Response(null, { status: 204 }) : new Response(res.body, res);
+  out.headers.set('cache-control', `private, max-age=${miss ? MISS_TTL : HIT_TTL}`);
   return out;
 }

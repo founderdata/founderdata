@@ -8,7 +8,7 @@ import { readQuery } from './useQueryState';
  * Preload what a link points to before the click:
  *
  * - Hover (after 60 ms, so sweeping the mouse across a table starts nothing), focus and touchstart on an
- *   `<a href="/site/...">` load the page's chunks and start its first requests.
+ *   `<a href="/site/...">` load the page's chunks and start the requests it cannot draw without.
  * - A button that navigates opts in with `data-prefetch="/site/demo?period=30d"` (see prefetchProps), because it has
  *   no href to read.
  * - After the first render the browser is idle: the likely next chunks load then, and Home warms its biggest site.
@@ -80,8 +80,9 @@ export function installPrefetch() {
       type,
       (e) => {
         const href = targetOf(e);
-        // A touch is a click about to happen, so it gets everything; a focus is a hover with the keyboard.
-        if (href) warmHref(href, type === 'focusin');
+        // A focus is a hover with the keyboard. A touch is often the start of a swipe across a row of tabs or links, not
+        // a tap, so it gets the lead requests only too; the tap itself (navigate) starts the rest.
+        if (href) warmHref(href, true);
       },
       { passive: true },
     );

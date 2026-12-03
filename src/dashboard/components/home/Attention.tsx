@@ -34,7 +34,7 @@ const TONE: Record<Kind, { ring: string; glyph: ReactNode }> = {
   traffic_down: { ring: 'bg-red-50 text-red-600', glyph: <path d="M8 4v8M4.8 8.8 8 12l3.2-3.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> },
   traffic_up: { ring: 'bg-emerald-50 text-emerald-700', glyph: <path d="M8 12V4M4.8 7.2 8 4l3.2 3.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> },
   falling: { ring: 'bg-red-50 text-red-600', glyph: <path d="M4 5l4 4 1.6-1.6L12 10M12 6.8V10H8.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> },
-  first_sale: { ring: 'bg-revenueSoft text-revenue', glyph: <path d="m8 3.8 1.3 2.7 3 .4-2.2 2 .6 2.9L8 10.4l-2.7 1.4.6-2.9-2.2-2 3-.4z" fill="currentColor" /> },
+  first_sale: { ring: 'bg-revenueSoft text-revenueText', glyph: <path d="m8 3.8 1.3 2.7 3 .4-2.2 2 .6 2.9L8 10.4l-2.7 1.4.6-2.9-2.2-2 3-.4z" fill="currentColor" /> },
   payments_stopped: { ring: 'bg-red-50 text-red-600', glyph: <path d="M8 4.5v4.2M8 11.2v.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /> },
   webhook_refused: { ring: 'bg-red-50 text-red-600', glyph: <path d="M8 4.5v4.2M8 11.2v.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /> },
   search_drop: { ring: 'bg-red-50 text-red-600', glyph: <path d="M3.5 5.5 7 9l2-2 3.5 3.5M12.5 7.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> },
@@ -128,12 +128,12 @@ function AttentionRow({
   const list = useId();
   const group = places.length > 1;
   return (
-    <li className="group relative rounded-xl transition-colors duration-fast hover:bg-stone-50">
+    <li className="group relative rounded-lg transition-colors duration-fast hover:bg-stone-50">
       <div className="flex min-h-10 items-start gap-3 px-3 py-2">
         <span className="mt-px">{glyph}</span>
         <span className="mt-1 shrink-0">{places[0].app ? <PhoneGlyph size={16} /> : <Favicon domain={places[0].domain} size={16} />}</span>
         <div className="min-w-0 flex-1">
-          <button type="button" className="block w-full text-left text-[13px] leading-6 text-ink after:absolute after:inset-0 after:rounded-xl max-sm:line-clamp-2 sm:truncate" onClick={() => navigate(href)} title={title ?? full}>
+          <button type="button" className="block w-full text-left text-[13px] leading-6 text-ink after:absolute after:inset-0 after:rounded-lg max-sm:line-clamp-2 sm:truncate" onClick={() => navigate(href)} title={title ?? full}>
             {headline}
           </button>
           {rest && (
@@ -141,7 +141,7 @@ function AttentionRow({
               type="button"
               aria-expanded={more}
               onClick={() => setMore((o) => !o)}
-              className={`relative z-10 -mt-0.5 block w-full rounded text-left text-xs leading-5 text-stone-400 transition-colors duration-fast hover:text-stone-500 ${more ? '' : 'truncate'}`}
+              className={`relative z-10 -mt-0.5 block w-full rounded-md text-left text-xs leading-5 text-stone-400 transition-colors duration-fast hover:text-stone-500 ${more ? '' : 'truncate'}`}
               title={more ? undefined : full}
             >
               {rest}
@@ -161,7 +161,7 @@ function AttentionRow({
             aria-expanded={sites}
             aria-controls={list}
             onClick={() => setSites((o) => !o)}
-            className="relative z-10 mt-0.5 inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-stone-100 px-1.5 text-[11px] font-medium tabular-nums text-stone-500 transition-colors duration-fast hover:text-ink"
+            className="relative z-10 mt-0.5 inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-ink/[0.06] px-2 text-[11px] font-medium tabular-nums text-stone-500 transition-colors duration-fast hover:text-ink"
             title={places.map((p) => p.name).join(', ')}
           >
             {places.length} sites
@@ -209,7 +209,7 @@ function ShownList({ rows, label }: { rows: ReactNode[]; label: string }) {
       </ul>
       {rows.length > SHOWN && (
         <div className="px-5 pb-2 pt-1">
-          <button type="button" className="rounded text-xs font-medium text-stone-500 transition-colors duration-fast hover:text-ink" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+          <button type="button" className="fd-hit rounded-md text-xs font-medium text-stone-500 transition-colors duration-fast hover:text-ink" aria-expanded={all} onClick={() => setAll((a) => !a)}>
             {all ? 'Show fewer' : `Show all ${rows.length}`}
           </button>
         </div>

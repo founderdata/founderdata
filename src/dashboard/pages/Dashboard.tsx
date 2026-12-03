@@ -4,34 +4,31 @@ import { GoalsPanel } from '../components/GoalsPanel';
 import { OverviewCard } from '../components/OverviewCard';
 import { Panel, renderLabel } from '../components/Panel';
 import { RevenuePanel } from '../components/RevenuePanel';
+import { Header } from '../components/Header';
 import { Toolbar } from '../components/Toolbar';
 import { RouteFallback } from '../components/ui/RouteFallback';
 import { ProSlot } from '../components/ProSlot';
 import { useChartNotes, useNoteImpacts } from '../components/ChartNotes';
 import { VisitorModal } from '../components/VisitorModal';
-import { isViewer, qs, type Overview, type Site } from '../lib/api';
+import { isViewer, qs, type Overview, type Query, type Site } from '../lib/api';
 import { DashContext, useDash, type Dash } from '../lib/context';
-import { currencyDecimals, fmtDateTime, fmtMoney } from '../lib/format';
+import { currencyDecimals, fmtDateTime, fmtMoney, propLabel } from '../lib/format';
 import { Views } from '../lib/pages';
 import { useApi } from '../lib/useApi';
-import { useQueryState } from '../lib/useQueryState';
+import { rememberSite } from '../lib/lastSite';
+import { usePathname } from '../lib/paths';
+import { queryProblem, useQueryState } from '../lib/useQueryState';
 import { isAppOnly } from '../lib/siteKind';
 import { SiteTimezoneNote } from '../components/ReportingTimezone';
-import { sectionState, viewsFor, type SectionSetup, type View } from '../lib/sections';
+import { SECTION_LABELS, sectionState, viewsFor, type SectionSetup, type View } from '../lib/sections';
+import { SITE_PAGE } from '../lib/layout';
+import { useTitle } from '../lib/title';
+import { overviewViews } from '../lib/routes';
 import { closeVisitor as closeVisitorUrl, openVisitor as openVisitorUrl, useSearchParam } from '../lib/urlState';
 import { EmptyIcons, EmptyState } from '../components/ui/EmptyState';
 import { Segmented } from '../components/ui/Segmented';
 import { BREAKDOWN_CARDS, PLATFORM_CARD, type BreakdownTab } from '../../shared/dashboard-tabs';
-
-/**
- * A session property key as people read it: exp_paywall_copy becomes "Experiment paywall_copy". A copy of
- * propLabel in components/AppSection.tsx: importing that one would pull the whole App section into this chunk.
- */
-function propLabel(filterKey: string): string | null {
-  const key = /^prop:(.+)$/.exec(filterKey)?.[1];
-  if (!key) return null;
-  return key.startsWith('exp_') ? `Experiment ${key.slice(4)}` : `Property ${key}`;
-}
+import { ErrorState } from '../components/ui/ErrorState';
 
 const FILTER_LABELS: Record<string, { label: string; dim: string }> = {
   channel: { label: 'Channel', dim: 'channel' },
@@ -75,16 +72,31 @@ function PlatformSwitch({ value, onChange }: { value: string | undefined; onChan
   );
 }
 
-export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
+/**
+ * A site's page: the header with the section row, then the open section. `view` null is an address under the site that
+ * no section has; the header and section row stay, so the way back is one click, and the page says what went wrong.
+ */
+export function Dashboard({ siteId, view }: { siteId: string; view: View | null }) {
   const [q, update] = useQueryState();
   const [reloadKey, setReloadKey] = useState(0);
   // The open visitor lives in ?visitor=, so Back closes the profile and a link can open it.
   const visitor = useSearchParam('visitor');
   const openVisitor = useCallback((id: string) => openVisitorUrl(id), []);
   const closeVisitor = () => closeVisitorUrl();
-  const { data: sites, outdated: sitesOutdated } = useApi<Site[]>('/api/sites');
+  const [sitesReload, setSitesReload] = useState(0);
+  const { data: sites, outdated: sitesOutdated, error: sitesError } = useApi<Site[]>('/api/sites', sitesReload);
   const site = sites?.find((s) => s.id === siteId);
-  const { data: overview } = useApi<Overview>(site ? `/api/sites/${siteId}/overview?${qs(q)}` : null, reloadKey);
+  // Notifications and other pages outside a site start their site pickers on the one opened last (lib/lastSite.ts).
+  useEffect(() => {
+    if (site) rememberSite(site.id);
+  }, [site?.id]);
+  // Only the sections that draw the overview's numbers ask for it (lib/routes.ts overviewViews); the toolbar works out
+  // the period without it. Another section's useApi keeps the last answer, so the null below hides it here too.
+  // A link whose filters no route takes (a hand-made one, an old bookmark) asks for nothing: the page says it once.
+  const problem = queryProblem(q);
+  const wantsOverview = view !== null && overviewViews.includes(view) && !problem;
+  const overviewRes = useApi<Overview>(site && wantsOverview ? `/api/sites/${siteId}/overview?${qs(q)}` : null, reloadKey);
+  const overview = wantsOverview ? overviewRes.data : null;
   // Fresh numbers when you come back to the tab after a minute or more; there is no refresh button.
   useEffect(() => {
     let last = Date.now();
@@ -116,7 +128,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
 
   const dash: Dash | null = useMemo(() => {
     if (!site) return null;
-    const decimals = overview?.decimals ?? 2;
+    const decimals = overview?.decimals ?? currencyDecimals(site.currency);
     return {
       site,
       q,
@@ -129,16 +141,37 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
       openVisitor,
     };
   }, [site, q, reloadKey, overview?.decimals, addFilter, openVisitor]);
+  // A view inside a section names itself in the tab: "People retention, ShipKit".
+  const pathname = usePathname();
+  const viewTitle = view === 'people' && /\/people\/retention\/?$/.test(pathname) ? 'People retention' : view ? SECTION_LABELS[view] : 'Page not found';
+  useTitle(site && viewTitle, site?.name);
 
   // A list from before a write (a site was just added) may not hold this site yet: wait for the fresh one.
   if (sites && !site && !sitesOutdated) {
     return (
-      <div className="p-10 text-center">
-        Site not found.{' '}
-        <button className="underline" onClick={() => navigate('/')}>
-          Back to websites
-        </button>
-      </div>
+      <SiteProblem>
+        <EmptyState
+          icon={EmptyIcons.search}
+          heading="h1"
+          title="There is no site with this address"
+          action={
+            <button className="btn-dark" onClick={() => navigate('/')}>
+              All sites and apps
+            </button>
+          }
+        >
+          No site or app here has the id <span className="break-all rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[12px] text-ink">{siteId}</span>. It may have been deleted, or the link has a typo.
+        </EmptyState>
+      </SiteProblem>
+    );
+  }
+  // The list of sites did not load, so the page cannot say which site this is: say so where the page would be.
+  if (!sites && sitesError) {
+    return (
+      <SiteProblem>
+        <h1 className="sr-only">Site</h1>
+        <ErrorState message={sitesError} retry={() => setSitesReload((n) => n + 1)} />
+      </SiteProblem>
     );
   }
   // The sites list is not here yet (a cached one makes this a single frame): hold the page's shape.
@@ -155,13 +188,14 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
   // A site with a web and an app side switches between them in the Overview's chart header, which also shows the state: no chip for it.
   // An app with no web visits has nothing to switch to.
   const platformSwitch = view === 'overview' && !!site.app_bundle_id && !appOnly;
+  if (view === null) return <MissingPage site={site} sites={sites!} q={q} update={update} />;
   const shownFilters = platformSwitch ? filters.filter(([k]) => k !== 'platform') : filters;
   // A section this site cannot use yet (no app, no website, no subscription provider) shows its setup step instead.
   const setup = sectionState(site, view).setup;
-  const banner = 'mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-200/60 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900';
+  const banner = 'mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-inset bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900';
   return (
     <DashContext.Provider value={dash}>
-      <div className="mx-auto max-w-[1240px] px-3 pb-10 pt-4 sm:px-6 sm:pt-6">
+      <div className={SITE_PAGE}>
         <Toolbar
           site={site}
           sites={sites!}
@@ -171,6 +205,12 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
           view={view}
           hidePeriod={!!setup || view === 'plan' || view === 'seo' || view === 'ai' || view === 'aso' || view === 'people' || (view === 'content' && window.location.pathname.includes('/content/page/'))}
         />
+        {/* The page's one h1, for screen readers: the Plan and a page's detail draw a visible one of their own. */}
+        {view !== 'plan' && !window.location.pathname.includes('/content/page/') && (
+          <h1 className="sr-only">
+            {SECTION_LABELS[view]}, {site.name}
+          </h1>
+        )}
         <SiteTimezoneNote site={site} />
 
         {site.capped_at && (
@@ -198,16 +238,16 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
         {shownFilters.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {shownFilters.map(([k, v]) => (
-              <span key={k} className="flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-200/80 bg-white pl-3 pr-1 text-[13px] shadow-card">
-                <span className="text-stone-400">{FILTER_LABELS[k]?.label ?? propLabel(k) ?? k}</span>
-                <span className="flex items-center gap-1.5 font-medium">{renderLabel(FILTER_LABELS[k]?.dim ?? k, { label: v || null })}</span>
-                <button className="flex h-6 w-6 items-center justify-center rounded-md text-stone-400 hover:bg-stone-100 hover:text-ink" onClick={() => removeFilter(k)} aria-label="Remove filter">
+              <span key={k} className="chip h-8 pl-3 pr-1 text-[13px] font-normal">
+                <span className="text-stone-500">{FILTER_LABELS[k]?.label ?? propLabel(k) ?? k}</span>
+                <span className="flex items-center gap-1.5 font-medium text-ink">{renderLabel(FILTER_LABELS[k]?.dim ?? k, { label: v || null })}</span>
+                <button className="fd-hit flex h-6 w-6 items-center justify-center rounded-full text-stone-500 hover:bg-ink/[0.08] hover:text-ink" onClick={() => removeFilter(k)} aria-label="Remove filter">
                   ✕
                 </button>
               </span>
             ))}
             {shownFilters.length > 1 && (
-              <button className="btn-ghost h-8 px-2" onClick={() => update({ filters: {} })}>
+              <button className="btn-ghost btn-sm" onClick={() => update({ filters: {} })}>
                 Clear all
               </button>
             )}
@@ -217,9 +257,25 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
         <div className="mt-4">
           {setup ? (
             <SectionSetupState setup={setup} siteId={site.id} />
+          ) : problem ? (
+            <div className="card">
+              <EmptyState
+                icon={EmptyIcons.search}
+                title={problem.count === 1 ? 'This filter does not work' : 'These filters do not work'}
+                action={
+                  <button className="btn-dark" onClick={() => update({ filters: problem.filters })}>
+                    {problem.count === 1 ? 'Clear the filter' : 'Clear these filters'}
+                  </button>
+                }
+              >
+                {problem.text}
+              </EmptyState>
+            </div>
           ) : view === 'overview' ? (
             <OverviewView
               overview={overview}
+              error={wantsOverview && !overview ? overviewRes.error : null}
+              retry={() => setReloadKey((k) => k + 1)}
               platformTabs={platformTabs}
               controls={platformSwitch ? <PlatformSwitch value={q.filters.platform} onChange={(p) => (p ? addFilter('platform', p) : removeFilter('platform'))} /> : undefined}
             />
@@ -266,8 +322,8 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View }) {
         <p className="mt-10 text-center text-xs text-stone-400">
           {/* The SEO tab mixes two clocks: Search Console counts Pacific days, FounderData the site's timezone. */}
           {view === 'seo' ? `Search Console days: Pacific. FounderData: ${site.timezone}` : `Times in ${site.timezone}`} · {site.currency}
-          {site.app_bundle_id ? ', App Store gross' : ''} ·{' '}
-          <button className="underline-offset-2 hover:text-ink hover:underline" onClick={() => navigate(`/site/${site.id}/settings`)}>
+          {site.app_bundle_id ? ', App Store purchases gross' : ''} ·{' '}
+          <button className="fd-hit underline-offset-2 hover:text-ink hover:underline" onClick={() => navigate(`/site/${site.id}/settings`)}>
             Settings and install
           </button>
         </p>
@@ -300,28 +356,60 @@ function SectionSetupState({ setup, siteId }: { setup: SectionSetup; siteId: str
 }
 
 /** The Overview: KPI row and chart, four breakdowns, revenue by provider, the customers, goals and changes, and email. */
-function OverviewView({ overview, platformTabs, controls }: { overview: Overview | null; platformTabs: BreakdownTab[]; controls?: ReactNode }) {
+function OverviewView({
+  overview,
+  platformTabs,
+  controls,
+  error,
+  retry,
+}: {
+  overview: Overview | null;
+  platformTabs: BreakdownTab[];
+  controls?: ReactNode;
+  /** The overview request failed and nothing is on screen: the KPI card says so in place, with the server's words. */
+  error?: string | null;
+  retry?: () => void;
+}) {
   const { site } = useDash();
   // Chart notes (ChartNotes.tsx): markers on the chart and the Changes tab under the breakdowns.
   const notes = useChartNotes();
   const impacts = useNoteImpacts(notes.list);
   const payments = site.payments_connected !== false;
+  // The four breakdown cards (src/shared/dashboard-tabs.ts), each keeping its open tab in ?tab=, then the app platform
+  // card and the revenue card when the site has them.
+  const cards = [
+    ...BREAKDOWN_CARDS.map((tabs) => <Panel key={tabs[0].dim} tabs={tabs} totals={overview ? { visitors: overview.current.visitors, customers: overview.current.customers } : undefined} />),
+    ...(platformTabs.length > 0 ? [<Panel key={platformTabs.map((t) => t.dim).join()} tabs={platformTabs} />] : []),
+    ...(payments && platformTabs.length > 0 ? [<div key="revenue" className="grid min-w-0"><RevenuePanel /></div>] : []),
+  ].map((node) => ({ node, key: String(node.key) }));
   return (
     <>
-      <OverviewCard data={overview} notes={notes} controls={controls} />
+      {error ? (
+        // The loaded card's height, so a retry that works does not push the breakdowns down.
+        <div className="card flex min-h-[420px] items-center justify-center lg:min-h-[627px]">
+          <ErrorState title="The numbers did not load" message={error} retry={retry} />
+        </div>
+      ) : (
+        <OverviewCard data={overview} notes={notes} controls={controls} />
+      )}
       {/* Visits worth watching (FounderData Pro): one small card under the numbers when a recorded visit scores 40 or more. */}
       <ProSlot name="recordingsCard" />
       {/* Errors worth a look (FounderData Pro, round 7 lane errors): new issues since yesterday, beside the recordings card. */}
       <ProSlot name="errorsCard" />
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        {/* The four breakdown cards (src/shared/dashboard-tabs.ts); each keeps its open tab in ?tab=. */}
-        {BREAKDOWN_CARDS.map((tabs) => (
-          <Panel key={tabs[0].dim} tabs={tabs} />
+      {/* The breakdown cards sit in two columns that each stack their own cards (the 1st, 3rd and 5th on the left, the 2nd, 4th and 6th on the right), so a card with fewer rows leaves no empty space inside it and the columns end at nearly the same line. Below lg the columns dissolve into one stack in the same order, which is also the tab order. */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:items-start">
+        {[0, 1].map((col) => (
+          <div key={col} className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+            {cards.filter((_, i) => i % 2 === col).map((c) => (
+              <div key={c.key} className="min-w-0">
+                {c.node}
+              </div>
+            ))}
+          </div>
         ))}
-        {platformTabs.length > 0 && <Panel key={platformTabs.map((t) => t.dim).join()} tabs={platformTabs} />}
         {/* A site with no payments connected has no revenue to break down (home.ts paymentsConnected). Alone in its row, it takes the whole row. */}
-        {payments && (
-          <div className={platformTabs.length ? 'grid' : 'grid lg:col-span-2'}>
+        {payments && !platformTabs.length && (
+          <div className="grid min-w-0 lg:col-span-2">
             <RevenuePanel />
           </div>
         )}
@@ -333,5 +421,43 @@ function OverviewView({ overview, platformTabs, controls }: { overview: Overview
       {/* Resend delivery numbers (pro/worker/email.ts), or one line that opens the setup steps (none for a viewer). */}
       <ProSlot name="email" />
     </>
+  );
+}
+
+/** A site page that cannot draw the site: the shared header, and one panel saying why. */
+function SiteProblem({ children }: { children: ReactNode }) {
+  return (
+    <div className={SITE_PAGE}>
+      <Header current="sites" />
+      <div className="card mt-6 flex min-h-[360px] items-center justify-center">{children}</div>
+    </div>
+  );
+}
+
+/** An address under /site/<id>/ that no section has: a typo or an old link. The header and section row stay. */
+function MissingPage({ site, sites, q, update }: { site: Site; sites: Site[]; q: Query; update: (p: Partial<Query>) => void }) {
+  return (
+    <div className={SITE_PAGE}>
+      <Toolbar site={site} sites={sites} q={q} update={update} overview={null} view={null} hidePeriod />
+      <h1 className="sr-only">Page not found</h1>
+      <div className="card mt-4 flex min-h-[360px] items-center justify-center">
+        <EmptyState
+          icon={EmptyIcons.search}
+          title="There is no page at this address"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <button className="btn-dark" onClick={() => navigate(`/site/${site.id}`)}>
+                Open the overview
+              </button>
+              <button className="btn" onClick={() => navigate('/')}>
+                All sites and apps
+              </button>
+            </div>
+          }
+        >
+          <span className="break-all rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[12px] text-ink">{window.location.pathname}</span> is not a page of {site.name}. The link may have a typo, or the page moved.
+        </EmptyState>
+      </div>
+    </div>
   );
 }

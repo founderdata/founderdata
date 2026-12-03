@@ -12,12 +12,13 @@ import type { SiteMrr } from './pro-hooks';
 import { type ConvertedProceeds, type MoneyLine, APPLE_PAYMENT, appStoreLayerPlan, ascPrefetch, ascPrefetchSpan, appleNet, appleSplitColumns, dayBucket, KEPT_CHANNEL_SQL, KEPT_CREDIT, KEPT_SOURCE_SQL, noSourceAmount, revenueBasis } from './revenue';
 import { asaPrefetch, sinceYesterday } from './since-yesterday';
 import { goalCounts, siteGoal } from './primary-goal';
-import { COUNTED_SITES, productNumbers, productTrend, productType } from './product-type';
+import { COUNTED_SITES, productNumbers, productTrend, productType, quietWords, type ProductType } from './product-type';
 import { pickTimezone, savedTimezone, type TimezoneSource } from './reporting';
 import { searchDropText } from './search-drop-text';
 import type { SearchDrop } from '../shared/seo-insights';
 // Last, so every module this file needs has loaded before Pro's tree (which imports them back) does.
 import { proHooks } from './pro-hooks';
+import { allDataStartRows, applyDataStart } from './sources';
 
 /**
  * The home page: every site side by side for one period, plus totals, a combined chart, where visitors and money
@@ -109,7 +110,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   // On a GET route the binding sends these as one batch (lib/d1-trace.ts batchingDb).
   const span = ascPrefetchSpan(period, now, TREND_RULES.weeks);
   const wantsYesterday = !pulse && opts.sinceYesterday !== false;
-  const [siteRes, saved, , pre, refusedRows, stoppedRows, paidIds0, asa, proEarly] = await Promise.all([
+  const [siteRes, saved, , pre, refusedRows, stoppedRows, paidIds0, asa, proEarly, startRows] = await Promise.all([
     db.prepare('SELECT * FROM sites ORDER BY created_at').all<Site>(),
     savedTimezone(db),
     opts.convert ? convertPayments(db, fetch, { reads: true }).catch(() => 0) : null,
@@ -120,6 +121,8 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     wantsYesterday ? asaPrefetch(db, now) : null,
     // Pro's reads (changes, Apple's currencies, search drops, next actions), started in the same batch.
     proHooks()?.home?.start(db, { pulse, changes: opts.changes !== false, now, span }) ?? null,
+    // `all` starts on the first recorded day of any site (sources.ts withDataStart), in this round trip.
+    period === 'all' ? allDataStartRows(db) : null,
   ]);
   const sites = siteRes.results;
   // The reporting timezone, or the caller's ?tz= (src/worker/reporting.ts). `reportingTz` is the deployment's either way.
@@ -127,7 +130,10 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   const tz = zone.timezone;
   const reporting = pickTimezone(null, saved, sites.map((s) => s.timezone));
   const tzInfo = { tzSource: zone.source as TimezoneSource, reportingTz: reporting.timezone };
-  const firstCreated = sites.length ? Math.min(...sites.map((s) => s.created_at)) : now;
+  // `all` starts on the first recorded day of any site, which can be older than the oldest site: imported history,
+  // payments sent with their own dates. Read in round trip 1, for `all` only.
+  const starts = startRows ? applyDataStart(sites, startRows.results) : sites;
+  const firstCreated = starts.length ? Math.min(...starts.map((s) => s.created_at)) : now;
   const range = resolveRange({ period }, tz, firstCreated, now);
   // The comparison period ends at or before range.from; a quarter's can stop short of it (this quarter so far), and
   // so does yesterday up to the same time.
@@ -136,6 +142,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   const offsets = offsetsIn(tz, Math.min(before.from, range.from), range.to);
   const sb = bucketSql('s.started_at', range.granularity, offsets);
   const pb = bucketSql('p.ts', range.granularity, offsets);
+  const xb = bucketSql('x.ts', range.granularity, offsets);
   const tb = bucketSql('trial_start', range.granularity, offsets);
   const labels = bucketLabels(range, offsets);
   // The comparison period's buckets, at the same granularity, so point i of both charts lines up.
@@ -228,10 +235,22 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
         `SELECT p.site_id, ${payCurrency('st.currency')} AS currency, (p.ts >= ?) AS cur, ${pb} AS b,
                 SUM(CASE WHEN ${rep} THEN 0 ELSE ${PAY_AMOUNT} END) AS revenue,
                 SUM(CASE WHEN p.kind = 'payment' AND NOT ${rep} THEN 1 ELSE 0 END) AS payments,
-                COUNT(DISTINCT CASE WHEN p.kind = 'payment' AND p.renewal = 0 THEN COALESCE(p.visitor_id, p.customer_id, p.id) END) AS customers,
                 SUM(CASE WHEN ${APPLE_PAYMENT} AND NOT ${rep} THEN ${PAY_AMOUNT} ELSE 0 END) AS apple
          FROM payments p JOIN sites st ON st.id = p.site_id
          WHERE ${IN_SITES('p')} AND ${both('p.ts')} AND ${REAL} GROUP BY p.site_id, 2, cur, b`,
+      )
+      .bind(range.from, ...bothBind),
+    // New customers per site and bucket, each counted once in its period, on the day of its first payment that is not a
+    // renewal. `pay` has one row per day and currency, so summing its distinct counts would count a customer who paid on
+    // two days twice (and in two currencies twice); a site's Overview counts them once.
+    buyers: db
+      .prepare(
+        `SELECT x.site_id, x.cur, ${xb} AS b, COUNT(*) AS customers FROM (
+           SELECT p.site_id, (p.ts >= ?) AS cur, MIN(p.ts) AS ts
+           FROM payments p
+           WHERE ${IN_SITES('p')} AND ${both('p.ts')} AND ${REAL} AND p.kind = 'payment' AND p.renewal = 0
+           GROUP BY p.site_id, cur, COALESCE(p.visitor_id, p.customer_id, p.id)
+         ) x GROUP BY x.site_id, x.cur, b`,
       )
       .bind(range.from, ...bothBind),
     // Trials started per site and bucket in both periods, sandbox left out: the "Since yesterday" count over these periods.
@@ -321,17 +340,23 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   // The platform tiles' visits: visitor ids belong to one site, so per-site distinct counts add up across sites.
   const productOnly = new Set(sites.filter((s) => s.product_type === 'extension' || s.product_type === 'newsletter').map((s) => s.id));
   const byPlatform = new Map<string, { cur: number; platform: string; visitors: number; sessions: number; bounces: number; duration: number }>();
+  // A site without a bundle id is a website: its row counts every visitor, so the Web tile does too. A few visits of
+  // such a site can carry an app hostname (sent before the bundle id was removed); the tiles add up to the rows only
+  // when those stay with the site (UX round 3, M1).
+  const hasApp = new Set(sites.filter((s) => s.app_bundle_id).map((s) => s.id));
   for (const r of rowsOf('kpi')) {
     if (productOnly.has(r.site_id)) continue;
+    const whole = !hasApp.has(r.site_id);
     for (const [platform, p] of [['web', 'web'], ['ios', 'app']] as const) {
-      const sessions = Number(r[`${p}_sessions`] ?? 0);
+      if (whole && platform === 'ios') continue;
+      const sessions = Number(whole ? r.sessions : (r[`${p}_sessions`] ?? 0));
       if (!sessions) continue;
       const key = `${r.cur}|${platform}`;
       const e = byPlatform.get(key) ?? { cur: r.cur, platform, visitors: 0, sessions: 0, bounces: 0, duration: 0 };
-      e.visitors += Number(r[`${p}_visitors`] ?? 0);
+      e.visitors += Number(whole ? r.visitors : (r[`${p}_visitors`] ?? 0));
       e.sessions += sessions;
-      e.bounces += Number(r[`${p}_bounces`] ?? 0);
-      e.duration += Number(r[`${p}_duration`] ?? 0);
+      e.bounces += Number(whole ? r.bounces : (r[`${p}_bounces`] ?? 0));
+      e.duration += whole ? Number(r.avg_duration ?? 0) * sessions : Number(r[`${p}_duration`] ?? 0);
       byPlatform.set(key, e);
     }
   }
@@ -343,7 +368,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     k.sessions = r.sessions;
     k.bounceRate = r.sessions ? r.bounces / r.sessions : 0;
     k.avgDuration = Math.round(r.avg_duration ?? 0);
-    if (r.cur) appVisitors.set(r.site_id, r.app_visitors);
+    if (r.cur && hasApp.has(r.site_id)) appVisitors.set(r.site_id, r.app_visitors);
   }
 
   // Per bucket of both periods (index 0 the comparison period, 1 the period): visitors, revenue, customers, trials.
@@ -369,16 +394,19 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
     get(r.cur ? cur : prev, r.site_id).trials += r.n;
     pointAt(r.cur, r.b).trials += r.n;
   }
+  for (const r of rowsOf('buyers')) {
+    if (!known.has(r.site_id)) continue;
+    get(r.cur ? cur : prev, r.site_id).customers += r.customers;
+    pointAt(r.cur, r.b).customers += r.customers;
+  }
   const revenueSeries = new Map<string, Map<string, Money>>();
   for (const r of rowsOf('pay')) {
     const k = get(r.cur ? cur : prev, r.site_id);
     addMoney(k.revenue, r.currency, r.revenue);
     if (r.apple) addMoney(k.appStoreRevenue, r.currency, r.apple);
     k.payments += r.payments;
-    k.customers += r.customers;
     const pt = pointAt(r.cur, r.b);
     addMoney(pt.revenue, r.currency, r.revenue);
-    pt.customers += r.customers;
     if (r.cur) {
       if (!revenueSeries.has(r.site_id)) revenueSeries.set(r.site_id, new Map());
       const bySite = revenueSeries.get(r.site_id)!;
@@ -965,6 +993,8 @@ type SiteRow = {
   id: string;
   name: string;
   kind: SiteKind;
+  /** website, app, extension or newsletter: what the quiet-site advice names. Rows without it read as websites. */
+  type?: ProductType;
   domain: string;
   createdAt: number;
   lastSeen: number | null;
@@ -1021,14 +1051,21 @@ export function attention(rows: SiteRow[], now: number, drops?: Map<string, Sear
     const drop = drops?.get(r.id);
     if (drop) out.push({ siteId: r.id, kind: 'search_drop', text: searchDropText(r.name, drop), link: 'seo' });
     if (r.lastSeen === null) {
-      if (r.kind === 'web') out.push({ siteId: r.id, kind: 'no_data', text: `${r.name} has not received a visit yet. Check that the script is installed.`, link: 'settings' });
+      if (r.kind === 'web') {
+        const text =
+          r.type === 'newsletter'
+            ? `${r.name} has not received a subscriber event yet. Check that your newsletter tool sends them.`
+            : r.type === 'extension'
+              ? `${r.name} has not received an extension event yet. Check that the extension sends install and active events.`
+              : `${r.name} has not received a visit yet. Check that the script is installed.`;
+        out.push({ siteId: r.id, kind: 'no_data', text, link: 'settings' });
+      }
       continue;
     }
     const hours = Math.floor((now - r.lastSeen) / 3_600_000);
     if (hours >= QUIET_HOURS) {
       const since = hours >= 48 ? `${Math.floor(hours / 24)} days` : `${hours} hours`;
-      const what = r.kind === 'app' ? 'app sessions' : 'visits';
-      const cause = r.kind === 'app' ? 'Check that the app still sends events.' : 'Check that the tracking script is still on the site.';
+      const { what, cause } = quietWords(r.type === 'extension' || r.type === 'newsletter' ? r.type : r.kind === 'app' ? 'app' : 'website');
       out.push({ siteId: r.id, kind: 'quiet', text: `${r.name} has had no ${what} for ${since}. ${cause}`, link: 'settings' });
       // A swing on a site that stopped sending data says nothing new.
       continue;

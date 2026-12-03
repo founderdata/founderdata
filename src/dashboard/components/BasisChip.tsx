@@ -4,10 +4,11 @@
  */
 export type RevenueBasis = 'net_of_refunds' | 'app_store_gross' | 'mixed';
 
-const CHIP: Record<RevenueBasis, { label: string; title: string }> = {
+const CHIP: Record<RevenueBasis, { label: string; short?: string; title: string }> = {
   net_of_refunds: { label: 'net', title: 'Payments net of refunds, before provider fees.' },
   app_store_gross: { label: 'gross', title: "App Store sales at the customer price, before Apple's cut." },
-  mixed: { label: 'mixed', title: "Payments net of refunds, plus App Store sales at the customer price, before Apple's cut." },
+  // Not about currencies: the total adds payments net of refunds to App Store sales that are gross.
+  mixed: { label: 'net + gross', short: 'mixed', title: "Payments are net of refunds. App Store sales are gross: the customer price before Apple's cut, minus refunds." },
 };
 
 export function BasisChip({ basis }: { basis: RevenueBasis | null | undefined }) {
@@ -15,10 +16,18 @@ export function BasisChip({ basis }: { basis: RevenueBasis | null | undefined })
   const c = CHIP[basis];
   return (
     <span
-      className="inline-flex items-center rounded-full bg-stone-100 px-1.5 py-px text-[11px] font-medium leading-4 text-stone-500 ring-1 ring-inset ring-stone-200"
+      className="chip chip-sm shrink-0 text-stone-500"
       title={c.title}
     >
-      {c.label}
+      {/* On a phone the tile is 139 px wide inside: "Revenue" and a long chip would wrap onto two lines and push the value down. */}
+      {c.short ? (
+        <>
+          <span className="max-sm:hidden">{c.label}</span>
+          <span className="sm:hidden">{c.short}</span>
+        </>
+      ) : (
+        c.label
+      )}
     </span>
   );
 }

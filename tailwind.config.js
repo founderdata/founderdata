@@ -18,23 +18,36 @@ export default {
       },
       // The type scale on top of Tailwind's sizes: display for a page title, stat for a headline number.
       fontSize: {
-        display: ['28px', { lineHeight: '34px', letterSpacing: '-0.022em', fontWeight: '600' }],
-        title: ['17px', { lineHeight: '24px', letterSpacing: '-0.012em', fontWeight: '600' }],
-        stat: ['26px', { lineHeight: '32px', letterSpacing: '-0.025em', fontWeight: '600' }],
+        // Lighter and tighter than body text, as on founderdata.app: titles and headline numbers carry the calm.
+        display: ['32px', { lineHeight: '38px', letterSpacing: '-0.035em', fontWeight: '540' }],
+        title: ['17px', { lineHeight: '24px', letterSpacing: '-0.02em', fontWeight: '560' }],
+        stat: ['30px', { lineHeight: '36px', letterSpacing: '-0.04em', fontWeight: '520' }],
         micro: ['11px', { lineHeight: '16px', letterSpacing: '0.04em', fontWeight: '500' }],
-        // The onboarding headline: the landing page's calm large type, 40 px on a phone up to 60 px.
-        hero: ['clamp(2.5rem, 1.6rem + 3.2vw, 3.75rem)', { lineHeight: '1.02', letterSpacing: '-0.045em', fontWeight: '460' }],
+        // A heading inside a page (a Settings group, a notice before sign-in) and the one large number of a card (Home's
+        // revenue, Live's online count). docs/DESIGN.md, Type.
+        h2: ['22px', { lineHeight: '28px', letterSpacing: '-0.03em', fontWeight: '540' }],
+        hero: ['48px', { lineHeight: '52px', letterSpacing: '-0.045em', fontWeight: '520' }],
+        // The Get started headline: the landing page's calm large type, 40 px on a phone up to 60 px.
+        headline: ['clamp(2.5rem, 1.6rem + 3.2vw, 3.75rem)', { lineHeight: '1.02', letterSpacing: '-0.045em', fontWeight: '460' }],
       },
       borderColor: { DEFAULT: v('border-default') },
+      // A panel, a well, a menu and a field or icon tile (docs/DESIGN.md, Space, radius, elevation). Controls are pills.
+      borderRadius: { card: '22px', inset: '14px', menu: '16px', field: '12px' },
+      // Text in a series colour takes its darker text shade, so `text-revenue` and `text-visitors` stay AA in both
+      // themes while bg-, fill- and stroke- keep the bright series tone.
+      textColor: { revenue: v('revenue-text'), visitors: v('visitors-text') },
       colors: {
         white: v('white'),
         paper: v('paper'),
+        raised: v('raised'),
         ink: v('ink'),
         onFill: v('on-fill'),
         visitors: v('visitors'),
         revenue: v('revenue'),
         revenueSoft: v('revenue-soft'),
+        revenueText: v('revenue-text'),
         visitorsSoft: v('visitors-soft'),
+        visitorsText: v('visitors-text'),
         brand: { DEFAULT: v('brand'), text: v('brand-text'), navy: v('brand-navy'), soft: v('brand-soft') },
         focus: v('focus'),
         stone: ramp('stone', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]),

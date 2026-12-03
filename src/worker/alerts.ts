@@ -151,18 +151,25 @@ export function wants(ch: ChannelRow, kind: AlertKind, siteId: string | null): b
   return !siteId || !sites || sites.includes(siteId);
 }
 
+/**
+ * A webhook URL as the dashboard and the API show it: the host, then •••• and the last 4 characters of a path longer
+ * than 8, such as "hooks.slack.com/••••1234". The path is the secret. The last 4 characters of the whole URL showed
+ * part of the host again for a short path ("localhost:9/••••:9/x"). A URL that does not parse shows nothing.
+ */
+export function maskUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    const path = (u.pathname + u.search).replace(/^\//, '');
+    return `${u.host}/••••${path.length > 8 ? path.slice(-4) : ''}`;
+  } catch {
+    return '••••';
+  }
+}
+
 /** What the dashboard sees: URLs and tokens stay hidden, like the sites' webhook secrets. */
 export function publicChannel(ch: ChannelRow) {
   let target = ch.target;
-  if (ch.kind === 'slack' || ch.kind === 'discord' || ch.kind === 'webhook') {
-    let host = '';
-    try {
-      host = new URL(ch.target).host;
-    } catch {
-      // Stored before validation existed: show nothing of it.
-    }
-    target = `${host}/••••${ch.target.slice(-4)}`;
-  }
+  if (ch.kind === 'slack' || ch.kind === 'discord' || ch.kind === 'webhook') target = maskUrl(ch.target);
   return {
     id: ch.id,
     kind: ch.kind,
@@ -193,6 +200,25 @@ const isLocalHttpUrl = (s: string) => {
     return false;
   }
 };
+
+/** The hosts a Slack or Discord incoming webhook lives on. */
+const WEBHOOK_HOSTS: Record<'slack' | 'discord', { hosts: string[]; path: string }> = {
+  slack: { hosts: ['hooks.slack.com'], path: '/' },
+  discord: { hosts: ['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com'], path: '/api/webhooks/' },
+};
+const WEBHOOK_HOST_ERROR = {
+  slack: 'That is not a Slack webhook. Slack webhook URLs start with https://hooks.slack.com/services/',
+  discord: 'That is not a Discord webhook. Discord webhook URLs start with https://discord.com/api/webhooks/',
+};
+export function isWebhookHost(kind: 'slack' | 'discord', target: string): boolean {
+  try {
+    const u = new URL(target);
+    const rule = WEBHOOK_HOSTS[kind];
+    return rule.hosts.includes(u.hostname) && !u.username && !u.password && !u.port && u.pathname.startsWith(rule.path) && u.pathname.length > rule.path.length;
+  } catch {
+    return false;
+  }
+}
 
 export function cleanAlerts(v: unknown, base: Record<AlertKind, boolean>): Record<AlertKind, boolean> {
   const out = { ...base };
@@ -226,6 +252,8 @@ export function readChannel(b: Record<string, unknown> | null, env: Partial<Env>
     }
   } else if (kind === 'slack' || kind === 'discord') {
     if (!isHttpsUrl(target) || target.length > 500) return { error: 'Enter the webhook URL, starting with https://' };
+    // Only the service's own hosts: any other address would be sent every alert, and the channel would still read "Slack".
+    if (!isWebhookHost(kind, target)) return { error: WEBHOOK_HOST_ERROR[kind] };
   } else if (kind === 'telegram') {
     secret = typeof b?.secret === 'string' ? b.secret.trim() : '';
     if (!/^\d{5,15}:[\w-]{20,60}$/.test(secret)) return { error: 'Enter the bot token from BotFather, like 123456789:AAE...' };

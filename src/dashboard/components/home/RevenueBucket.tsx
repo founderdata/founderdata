@@ -97,7 +97,7 @@ export function RevenueBucket({ bucket, granularity, period, tz, onClose }: { bu
       ) : (
         <>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <div className="text-[32px] font-semibold leading-none tracking-[-0.03em] text-ink">{main ? money(total, main) : money(0, 'USD')}</div>
+            <div className="text-display leading-none text-ink">{main ? money(total, main) : money(0, 'USD')}</div>
             {currenciesOf(shown.revenue).length > 1 && (
               <div className="text-sm font-medium text-stone-500">
                 + {currenciesOf(shown.revenue)

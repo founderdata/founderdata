@@ -55,6 +55,16 @@ const clip = (s: unknown, n = 255): string | null =>
 
 const isId = (s: unknown): s is string => typeof s === 'string' && /^[\w-]{8,64}$/.test(s);
 
+const isUrl = (s: unknown): s is string => {
+  if (typeof s !== 'string') return false;
+  try {
+    new URL(s);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** The survey traits (surveys.ts) as an SQL list: outside identify()'s cap, so a survey answer and identify() never drop each other. */
 const SURVEY_TRAITS = `(${SURVEYS.map((k) => `'${k}'`).join(', ')})`;
 
@@ -208,33 +218,47 @@ export function belongsTo(hostname: string, domain: string): boolean {
   return h === d || h.endsWith('.' + d);
 }
 
+/**
+ * What is wrong with an event's own fields, or null (docs/API.md, "Events"). The tracker reads an answer only on 202,
+ * so the reason in a refusal is for someone sending events by hand.
+ */
+export function eventError(body: unknown): string | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'The body is a JSON object, such as {"w":"SITE_ID","t":"pageview","u":"https://acme.example/"}';
+  const b = body as Partial<Payload>;
+  if (!isId(b.w)) return 'w is the site id: 8 to 64 letters, digits, - or _';
+  if (typeof b.t !== 'string' || !TYPES.has(b.t)) return `t is one of ${[...TYPES].join(', ')}`;
+  if (b.vid !== undefined || b.sid !== undefined) {
+    if (!isId(b.vid)) return 'vid is 8 to 64 letters, digits, - or _. Leave out vid and sid together for ids from the server';
+    if (!isId(b.sid)) return 'sid is 8 to 64 letters, digits, - or _. Leave out vid and sid together for ids from the server';
+  }
+  if (!isUrl(b.u)) return 'u is the full page URL, such as https://acme.example/pricing';
+  if (b.t === 'goal' && !clip(b.n, 64)) return 'n is the goal name, and a goal needs one. The server keeps its first 64 characters';
+  if (b.t === 'outbound' && !clip(b.n, 500)) return 'n is the link the visitor left by: an outbound event needs one';
+  return null;
+}
+
 export async function handleEvent(c: Context<AppEnv>) {
   const raw = await c.req.text();
-  if (raw.length > 8192) return c.body(null, 413);
+  if (raw.length > 8192) return c.json({ error: 'The event is larger than 8192 bytes' }, 413);
   let body: Payload;
   try {
     body = JSON.parse(raw);
   } catch {
-    return c.body(null, 400);
+    return c.json({ error: 'The body is not JSON' }, 400);
   }
-  if (!body || !isId(body.w) || !TYPES.has(body.t)) return c.body(null, 400);
+  const bad = eventError(body);
+  if (bad) return c.json({ error: bad }, 400);
   const cookieless = body.vid === undefined && body.sid === undefined;
-  if (!cookieless && (!isId(body.vid) || !isId(body.sid))) return c.body(null, 400);
 
   const ua = c.req.header('user-agent') ?? '';
   if (isBot(ua)) return c.body(null, 202);
 
   const site = await getSite(c.env.DB, body.w);
-  if (!site) return c.body(null, 404);
+  if (!site) return c.json({ error: `No site has the id ${body.w}` }, 404);
 
-  let url: URL;
-  try {
-    url = new URL(body.u);
-  } catch {
-    return c.body(null, 400);
-  }
+  const url = new URL(body.u);
   // Only accept data for the site's own domain, so nobody can pollute your stats from elsewhere.
-  if (!belongsTo(url.hostname, site.domain)) return c.body(null, 403);
+  if (!belongsTo(url.hostname, site.domain)) return c.json({ error: `u is not on this site's domain, ${site.domain}, or one of its subdomains` }, 403);
 
   const now = Date.now();
   // Past the site's daily write cap: drop the event. 202 like a bot, so the visitor's console stays quiet.

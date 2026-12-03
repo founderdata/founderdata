@@ -1,9 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PageBar } from '../components/home/PageBar';
-import { CardHeader, EmptyIcons, Note, Reveal, Segmented, SetupRow, Skeleton, Spinner } from '../components/ui';
+import { ACCOUNT_PAGE } from '../lib/layout';
+import { CardHeader, EmptyIcons, ErrorState, Note, Reveal, Segmented, SetupRow, Skeleton, Spinner } from '../components/ui';
+import { ScrollX } from '../components/ui/ScrollX';
 import { Disclosure, Switch } from '../components/setup/kit';
 import { api, type AlertChannel, type AlertKind, type ChannelKind, type Site } from '../lib/api';
 import { ProSlot } from '../components/ProSlot';
+import { confirmDialog } from '../components/ui/Confirm';
+import { Badge } from '../components/ui/Badge';
+import { toast } from '../components/ui/Toast';
 
 /**
  * Alert channels for the whole deployment (src/worker/alerts.ts, docs/GUIDE.md "Alerts and weekly report"): where
@@ -117,7 +122,7 @@ function ChannelCard({ ch, sites, onChange, onRemove }: { ch: AlertChannel; site
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm font-medium text-ink">
-            <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-stone-600">{KIND_LABELS[ch.kind]}</span>
+            <Badge>{KIND_LABELS[ch.kind]}</Badge>
             {ch.name}
           </div>
           <div className="mt-1 max-w-[360px] truncate font-mono text-xs text-stone-400" title={ch.kind === 'telegram' ? undefined : ch.target}>
@@ -144,8 +149,8 @@ function ChannelCard({ ch, sites, onChange, onRemove }: { ch: AlertChannel; site
           </button>
           <button
             className="btn-ghost hover:text-red-600"
-            onClick={() => {
-              if (confirm(`Remove the ${KIND_LABELS[ch.kind]} channel "${ch.name}"?`)) onRemove();
+            onClick={async () => {
+              if (await confirmDialog(`Remove the ${KIND_LABELS[ch.kind]} channel "${ch.name}"?`, { action: 'Remove' })) onRemove();
             }}
           >
             Remove
@@ -157,7 +162,7 @@ function ChannelCard({ ch, sites, onChange, onRemove }: { ch: AlertChannel; site
       <Disclosure className="mt-3" summary={`Alert types, ${ALERT_LABELS.filter((a) => ch.alerts[a.key]).length} of ${ALERT_LABELS.length} on`}>
         <div className="grid gap-x-6 sm:grid-cols-2">
           {ALERT_LABELS.map((a) => (
-            <div key={a.key} className="flex items-center justify-between gap-3 border-b border-stone-200/60 py-2" title={a.hint}>
+            <div key={a.key} className="flex items-center justify-between gap-3 border-b border-stone-200/60 py-2.5" title={a.hint}>
               <span className="min-w-0 truncate text-[13px] text-ink">{a.label}</span>
               <Switch checked={ch.alerts[a.key]} label={a.label} onChange={(v) => patch({ alerts: { ...ch.alerts, [a.key]: v } })} />
             </div>
@@ -177,7 +182,7 @@ function ChannelCard({ ch, sites, onChange, onRemove }: { ch: AlertChannel; site
           </label>
         </div>
         {only && (
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 rounded-xl border border-stone-200/60 bg-white p-3 text-[13px]">
+          <div className="card-inset mt-2 flex flex-wrap gap-x-4 gap-y-1 p-3 text-[13px]">
             {sites.map((s) => (
               <label key={s.id} className="flex items-center gap-2">
                 <input
@@ -251,6 +256,12 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const ids = { target: useId(), secret: useId(), error: useId() };
+  const targetBox = useRef<HTMLInputElement>(null);
+  const secretBox = useRef<HTMLInputElement>(null);
+  // The field a server message is about (src/worker/alerts.ts, readChannel): the bot token, a limit (none), else the
+  // address. The message sits beside the button, so the field says so with aria-invalid and holds focus.
+  const errorField: 'secret' | 'target' | null = !error ? null : /bot token/i.test(error) ? 'secret' : /at most|pick /i.test(error) ? null : 'target';
 
   async function add() {
     setError('');
@@ -261,8 +272,12 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
       setTarget('');
       setSecret('');
       setName('');
+      toast(`Added the ${KIND_LABELS[kind]} channel`, 'ok');
     } catch (e) {
-      setError((e as Error).message);
+      const message = (e as Error).message;
+      setError(message);
+      // Focus after the field has its aria-invalid: the same words twice still land here again.
+      setTimeout(() => (/bot token/i.test(message) ? secretBox : /at most|pick /i.test(message) ? null : targetBox)?.current?.focus(), 0);
     } finally {
       setSaving(false);
     }
@@ -271,7 +286,7 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
   const emailOff = kind === 'email' && !email;
   return (
     <div>
-      <div className="max-w-full overflow-x-auto">
+      <ScrollX focusable={false} className="max-w-full">
         <Segmented
           label="Channel type"
           value={kind}
@@ -285,7 +300,7 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
             title: k === 'email' && !email ? 'Email is not set up on this Worker' : undefined,
           }))}
         />
-      </div>
+      </ScrollX>
       {emailOff ? (
         <Note
           className="mt-4"
@@ -316,13 +331,17 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {kind === 'telegram' && (
               <div>
-                <label className="label">Bot token</label>
-                <input className="input font-mono" type="password" placeholder="123456789:AAE..." value={secret} onChange={(e) => setSecret(e.target.value)} />
+                <label className="label" htmlFor={ids.secret}>Bot token</label>
+                <input id={ids.secret} ref={secretBox} className="input font-mono" type="password" placeholder="123456789:AAE..." value={secret} onChange={(e) => setSecret(e.target.value)} aria-invalid={errorField === 'secret' || undefined} aria-describedby={errorField === 'secret' ? ids.error : undefined} />
               </div>
             )}
             <div className={kind === 'telegram' ? '' : 'sm:col-span-2'}>
-              <label className="label">{kind === 'telegram' ? 'Chat id' : kind === 'email' ? 'Send to' : 'Webhook URL'}</label>
+              <label className="label" htmlFor={ids.target}>{kind === 'telegram' ? 'Chat id' : kind === 'email' ? 'Send to' : 'Webhook URL'}</label>
               <input
+                id={ids.target}
+                ref={targetBox}
+                aria-invalid={errorField === 'target' || undefined}
+                aria-describedby={errorField === 'target' ? ids.error : undefined}
                 className="input font-mono"
                 type={kind === 'email' ? 'email' : kind === 'telegram' ? 'text' : 'password'}
                 placeholder={
@@ -337,8 +356,8 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
               <input className="input" placeholder={`${KIND_LABELS[kind]}, #sales`} value={name} onChange={(e) => setName(e.target.value)} />
             </div>
           </div>
-          <div className="mt-4 flex items-center gap-3">
-            <button className="btn-dark" disabled={saving || !target.trim()} onClick={add}>
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button className="btn-dark shrink-0 whitespace-nowrap" disabled={saving || !target.trim()} onClick={add}>
               {saving ? (
                 <>
                   <Spinner /> Adding
@@ -347,7 +366,11 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
                 'Add channel'
               )}
             </button>
-            {error && <span className="text-sm text-red-600">{error}</span>}
+            {error && (
+              <span id={ids.error} role="alert" className="min-w-0 basis-56 grow text-sm text-red-600">
+                {error}
+              </span>
+            )}
           </div>
           <Note className="mt-4" more={<p>A new channel gets new payments, refunds, failed payments, cancellations, worth a look, payments stopped arriving, refused webhooks, the write cap and the weekly report for every site. Daily numbers stays off until you tick it. Change that once it is added.</p>}>
             A new channel gets every alert for every site except daily numbers.
@@ -362,35 +385,51 @@ export function Notifications() {
   const [data, setData] = useState<{ channels: AlertChannel[]; email: boolean; email_via?: 'resend' | 'cloudflare' | null } | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
   const [error, setError] = useState('');
+  // A failed first load is its own state with a retry; `error` is for a failed delete on a list that did load.
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    api<{ channels: AlertChannel[]; email: boolean; email_via?: 'resend' | 'cloudflare' | null }>('/api/alerts').then(setData, (e) => setError(e.message));
+    setLoadError('');
+    api<{ channels: AlertChannel[]; email: boolean; email_via?: 'resend' | 'cloudflare' | null }>('/api/alerts').then(setData, (e) => setLoadError(e.message));
     api<Site[]>('/api/sites').then(setSites, () => undefined);
-  }, []);
+  }, [attempt]);
 
   const replace = (c: AlertChannel) => setData((d) => d && { ...d, channels: d.channels.map((x) => (x.id === c.id ? c : x)) });
   async function remove(id: string) {
-    await api(`/api/alerts/channels/${id}`, { method: 'DELETE' }).catch((e) => setError(e.message));
+    const gone = data?.channels.find((x) => x.id === id);
+    try {
+      await api(`/api/alerts/channels/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      // The channel is still there: the row stays and the page says why.
+      setError((e as Error).message);
+      return;
+    }
+    setError('');
     setData((d) => d && { ...d, channels: d.channels.filter((x) => x.id !== id) });
+    toast(gone ? `Removed the ${KIND_LABELS[gone.kind]} channel "${gone.name}"` : 'Removed the channel', 'ok');
+    // The Remove button went with its row, so focus would fall to the page top: put it on the page title.
+    setTimeout(() => {
+      const h = document.querySelector<HTMLElement>('main h1');
+      h?.setAttribute('tabindex', '-1');
+      h?.focus({ preventScroll: true });
+    }, 0);
   }
 
   const [adding, setAdding] = useState(false);
   const channels = data?.channels ?? [];
   const showForm = !!data && (adding || !channels.length);
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 pt-3 sm:px-6 sm:pt-4">
+    <div className={ACCOUNT_PAGE}>
       <PageBar current="notifications" />
+      {/* One reading column, centred under the full-width header, as on Settings. */}
       <div className="mx-auto max-w-3xl space-y-4">
         <div className="mt-5 sm:mt-8">
           <h1 className="text-display text-ink">Notifications</h1>
           <p className="mt-1 text-[13px] text-stone-500">Where alerts and the Monday report go. These settings cover every site.</p>
         </div>
 
-        {error && (
-          <p role="alert" className="text-[13px] text-red-600">
-            {error}
-          </p>
-        )}
+        {error && <Note tone="error">{error}</Note>}
 
         <Section
           title="Channels"
@@ -404,11 +443,13 @@ export function Notifications() {
           }
         >
           {!data ? (
-            error ? null : (
+            loadError ? (
+              <ErrorState compact title="Channels did not load" message={loadError} retry={() => setAttempt((n) => n + 1)} />
+            ) : (
               <div className="space-y-3" role="status" aria-busy="true">
                 <span className="sr-only">Loading</span>
                 {[0, 1].map((i) => (
-                  <div key={i} className="rounded-xl border border-stone-200/60 p-4" aria-hidden="true">
+                  <div key={i} className="card-inset p-4" aria-hidden="true">
                     <Skeleton className="h-4 w-40" />
                     <Skeleton className="mt-2 h-3 w-64" />
                   </div>

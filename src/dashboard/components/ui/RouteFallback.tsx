@@ -1,49 +1,52 @@
 import type { ReactNode } from 'react';
+import { ACCOUNT_PAGE, SITE_PAGE } from '../../lib/layout';
+import { AppBar, BAR_ICON, RightSkeleton } from './AppBar';
+import { AuthFrame } from './AuthFrame';
 
 /**
  * What shows while a page chunk loads or the session check runs: the page's own outline in neutral tokens, so
- * the screen holds its shape and the content replaces it in place. The header matches the static shell in
- * index.html, which paints before any script runs; keep the two in step.
+ * the screen holds its shape and the content replaces it in place. The header is the shared bar itself, and the
+ * static shell in index.html, which paints before any script runs, draws its logo where the bar does.
  */
-export type FallbackKind = 'home' | 'site' | 'settings' | 'list' | 'section' | 'plain' | 'login';
+export type FallbackKind = 'home' | 'site' | 'settings' | 'list' | 'section' | 'plain' | 'login' | 'live' | 'share';
 
-const bar = 'rounded-lg bg-stone-100 motion-safe:animate-pulse';
-const card = 'rounded-2xl border border-stone-200/80 bg-white';
+const bar = 'rounded-full bg-ink/[0.05] motion-safe:animate-pulse';
+const card = 'rounded-card bg-white';
 
-const MARK = (
-  <svg width="28" height="28" viewBox="0 0 1024 1024" aria-hidden="true">
-    <rect width="1024" height="1024" rx="230" fill="#0f1730" />
-    <path
-      d="M170 774C196.7 749 283.3 637.3 330 624C376.7 610.7 405 720.7 450 694C495 667.3 558.3 495.7 600 464C641.7 432.3 658.3 544 700 504C741.7 464 825 270.7 850 224"
-      fill="none"
-      stroke="#2ee6a6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="64"
-    />
-    <circle cx="850" cy="224" r="46" fill="#2ee6a6" />
-  </svg>
-);
-
-function Header() {
+/**
+ * The shared bar (ui/AppBar) as the page will draw it: the same logo, nav and right cluster, stand-ins for the
+ * controls, and for a site page the page row (switcher and section row) at its real height. Nothing moves when the
+ * page's code arrives.
+ */
+function Header({ kind }: { kind: FallbackKind }) {
+  const period = <span className={`${bar} h-12 w-full sm:h-9 sm:w-[340px]`} aria-hidden="true" />;
+  const controls = kind === 'home' || kind === 'site' || kind === 'live' || kind === 'share' ? period : undefined;
+  const context = kind === 'site' || kind === 'settings' || kind === 'share' ? <span className={`${bar} h-9 w-44 lg:w-[160px]`} aria-hidden="true" /> : undefined;
+  const tabs =
+    kind === 'site' ? (
+      <span className="flex w-full items-center gap-2 overflow-hidden" aria-hidden="true">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} className={`${bar} h-7 shrink-0 ${i % 3 ? 'w-16' : 'w-20'}`} />
+        ))}
+      </span>
+    ) : undefined;
   return (
-    <header className="mx-[calc(50%-50vw)] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-      <div className="flex items-center gap-2">
-        {MARK}
-        <span className="text-lg font-semibold tracking-tight">FounderData</span>
-      </div>
-      <div className="flex items-center gap-2" aria-hidden="true">
-        <div className={`${bar} hidden h-9 w-24 sm:block`} />
-        <div className={`${bar} h-9 w-9`} />
-      </div>
-    </header>
+    <AppBar
+      skeleton
+      nav={kind !== 'share'}
+      current={kind === 'share' ? null : undefined}
+      right={kind === 'share' ? <span className={`${BAR_ICON} rounded-full bg-ink/[0.05]`} aria-hidden="true" /> : <RightSkeleton />}
+      controls={controls}
+      context={context}
+      tabs={tabs}
+    />
   );
 }
 
 const Tiles = ({ n, className = '' }: { n: number; className?: string }) => (
   <div className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${className}`}>
     {Array.from({ length: n }, (_, i) => (
-      <div key={i} className={`${card} h-[92px] p-4`}>
+      <div key={i} className={`${card} h-[104px] p-5`}>
         <div className={`${bar} h-3 w-16`} />
         <div className={`${bar} mt-3 h-6 w-24`} />
       </div>
@@ -72,8 +75,21 @@ function Body({ kind }: { kind: FallbackKind }): ReactNode {
     case 'site':
       return (
         <>
-          <Tiles n={7} className="mt-4 lg:grid-cols-7" />
-          <div className="mt-4"><Block h="h-[340px]" /></div>
+          {/* The Overview's KPI card: four tiles, three under them, then the chart, in one panel of its loaded height. */}
+          <div className={`${card} mt-4 overflow-hidden lg:h-[627px]`}>
+            {[4, 3].map((n) => (
+              <div key={n} className={`grid grid-cols-2 border-b border-stone-200/60 ${n === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+                {Array.from({ length: n }, (_, i) => (
+                  <div key={i} className="h-[117px] px-5 py-4">
+                    <div className={`${bar} h-3 w-16`} />
+                    <div className={`${bar} mt-3 h-7 w-24`} />
+                    <div className={`${bar} mt-3 h-4 w-12`} />
+                  </div>
+                ))}
+              </div>
+            ))}
+            <div className="h-[300px] lg:h-auto" />
+          </div>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <Block />
             <Block />
@@ -124,24 +140,16 @@ function Body({ kind }: { kind: FallbackKind }): ReactNode {
 }
 
 export function RouteFallback({ kind = 'home' }: { kind?: FallbackKind }) {
-  if (kind === 'login' || kind === 'plain') {
-    return (
-      <div className="flex min-h-screen items-center justify-center px-4" role="status" aria-label="Loading">
-        <div className={`${card} h-[300px] w-full max-w-sm p-8`}>
-          <div className={`${bar} h-7 w-28`} />
-          <div className={`${bar} mt-6 h-6 w-40`} />
-          <div className={`${bar} mt-6 h-9 w-full`} />
-        </div>
-      </div>
-    );
-  }
+  // Sign-in and an invite: the same backdrop the page draws (AuthFrame), with nothing on it yet, so the mark and the
+  // card arrive once, on the page itself, instead of a grey card that the real one replaces.
+  if (kind === 'login' || kind === 'plain') return <AuthFrame label="Loading" />;
   // A section sits inside the Dashboard, which already has its header and toolbar.
   if (kind === 'section') return <div role="status" aria-label="Loading"><Body kind={kind} /></div>;
-  const wide = kind === 'site' ? 'max-w-[1240px] px-3 pb-10 pt-4 sm:px-6 sm:pt-6' : 'max-w-7xl px-4 py-5 sm:py-10';
+  const wide = kind === 'site' || kind === 'share' ? SITE_PAGE : ACCOUNT_PAGE;
   return (
-    <div className={`mx-auto ${wide}`} role="status" aria-label="Loading">
-      <Header />
-      <Body kind={kind} />
+    <div className={wide} role="status" aria-label="Loading">
+      <Header kind={kind} />
+      <Body kind={kind === 'share' ? 'site' : kind} />
     </div>
   );
 }

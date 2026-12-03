@@ -37,7 +37,7 @@ const ICON_COLOR: Record<NoteTone, string> = { neutral: 'text-stone-400', warn: 
 export function Note({ tone = 'neutral', children, more, className = '' }: { tone?: NoteTone; children: ReactNode; more?: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const box = tone === 'error' ? 'rounded-xl border border-red-200/60 bg-red-50 px-3 py-2.5' : '';
+  const box = tone === 'error' ? 'err-box px-3 py-2.5' : '';
   return (
     <div className={`flex items-start gap-2 text-[13px] leading-5 ${COLOR[tone]} ${box} ${className}`} role={tone === 'error' ? 'alert' : undefined}>
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`mt-[3px] shrink-0 ${ICON_COLOR[tone]}`}>
@@ -53,7 +53,7 @@ export function Note({ tone = 'neutral', children, more, className = '' }: { ton
               aria-expanded={open}
               aria-controls={id}
               onClick={() => setOpen((o) => !o)}
-              className="rounded font-medium text-stone-500 underline decoration-stone-300 underline-offset-2 transition-colors duration-fast hover:text-ink hover:decoration-stone-500"
+              className="fd-hit rounded-md font-medium text-stone-500 underline decoration-stone-300 underline-offset-2 transition-colors duration-fast hover:text-ink hover:decoration-stone-500"
             >
               {open ? 'Less' : 'More'}
             </button>

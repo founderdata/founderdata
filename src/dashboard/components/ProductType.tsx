@@ -173,7 +173,7 @@ export function TypeSetup({ site, type, origin }: { site: Site; type: ProductTyp
       <ul className="space-y-1 text-[13px] text-stone-500">
         {TYPE_EVENTS[type].map((e) => (
           <li key={e.name}>
-            <code className="rounded bg-stone-100 px-1">{e.name}</code> {e.when}
+            <code className="rounded-md bg-ink/[0.055] px-1">{e.name}</code> {e.when}
           </li>
         ))}
       </ul>
@@ -182,11 +182,11 @@ export function TypeSetup({ site, type, origin }: { site: Site; type: ProductTyp
       <Note
         more={
           <p>
-            The URL in <code className="rounded bg-stone-100 px-1">u</code> must be on {site.domain}. docs/GUIDE.md, Product types, has the details.
+            The URL in <code className="rounded-md bg-ink/[0.055] px-1">u</code> must be on {site.domain}. docs/GUIDE.md, Product types, has the details.
           </p>
         }
       >
-        The URL in <code className="rounded bg-stone-100 px-1">u</code> must be on {site.domain}.
+        The URL in <code className="rounded-md bg-ink/[0.055] px-1">u</code> must be on {site.domain}.
       </Note>
     </div>
   );
@@ -220,12 +220,13 @@ export function ProductTypeSection({ site, onSaved }: { site: Site & { product_t
       desc="The type picks the numbers this site leads with. An extension shows installs, weekly active and uninstalls. A newsletter shows subscribers, new subscribers, unsubscribes and opens. Neither shows bounce rate or session time."
     >
       <div>
-        <div className="seg flex-wrap" role="group" aria-label="Product type">
+        {/* Four labels do not fit one row on a phone: two rows of two, each button 40 px high. */}
+        <div className="seg max-sm:!grid max-sm:!h-auto max-sm:w-full max-sm:grid-cols-2" role="group" aria-label="Product type">
           {options.map((o) => (
             <button
               key={o}
               type="button"
-              className="whitespace-nowrap"
+              className="whitespace-nowrap max-sm:!h-10"
               aria-pressed={type === o}
               disabled={state.busy || (o === 'app' && !site.app_bundle_id)}
               title={o === 'app' && !site.app_bundle_id ? "Add the app's bundle id under General first" : undefined}

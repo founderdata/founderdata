@@ -21,6 +21,20 @@ export function fmtMoney(minor: number, currency: string, decimals: number, comp
   }
 }
 
+/**
+ * One payment, or one person's total, to the cent: $39.99, $4,900.50, and a whole amount without ".00" ($49). Tiles and
+ * totals use fmtMoney, which rounds to whole units from $10 up; an amount a customer paid is never rounded.
+ */
+export function fmtExact(minor: number, currency: string, decimals: number): string {
+  const v = minor / 10 ** decimals;
+  const whole = Number.isInteger(v);
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency, minimumFractionDigits: whole ? 0 : decimals, maximumFractionDigits: decimals }).format(v);
+  } catch {
+    return `${v.toFixed(whole ? 0 : decimals)} ${currency}`;
+  }
+}
+
 /** An amount in major units (4.9 is 4.90), as the App Store sales API sends it. */
 export function fmtMajor(amount: number, currency: string, compact = false): string {
   const decimals = currencyDecimals(currency);
@@ -44,6 +58,38 @@ export function currencyDecimals(currency: string): number {
 export function fmtPct(n: number, digits = 0): string {
   const v = n * 100;
   return `${v < 1 && v > 0 && digits === 0 ? v.toFixed(2) : v.toFixed(digits)}%`;
+}
+
+/** Words keyLabel writes the way people do, whatever case the key used: "3ds_failed" reads "3DS failed". */
+const ACRONYMS: Record<string, string> = { '3ds': '3DS', id: 'ID', url: 'URL', utm: 'UTM', api: 'API', ios: 'iOS', sku: 'SKU' };
+
+/**
+ * A key the app or site sent (a session property, a goal, a reason) as people read it: "user_state" becomes "User
+ * state", "exp_paywall" "Experiment paywall", "purchase_cancelled" "Purchase cancelled". Short all-caps words keep
+ * their case ("ASA_source" becomes "ASA source"). Show the raw key in a tooltip beside it.
+ */
+export function keyLabel(key: string): string {
+  const words = key
+    .replace(/^exp_/, 'experiment_')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[_\s.-]+/)
+    .filter(Boolean)
+    .map((w) => ACRONYMS[w.toLowerCase()] ?? (w.length > 1 && /^[A-Z0-9]+$/.test(w) ? w : w.toLowerCase()));
+  if (!words.length) return key;
+  const text = words.join(' ');
+  return words[0] === 'iOS' ? text : text[0].toUpperCase() + text.slice(1);
+}
+
+/** keyLabel inside a sentence: "By user state", while "ASA source" keeps its capitals. */
+export function keyLabelInline(key: string): string {
+  const l = keyLabel(key);
+  return /^[A-Z][a-z]/.test(l) ? l[0].toLowerCase() + l.slice(1) : l;
+}
+
+/** A session property filter key ("prop:user_state") as people read it, or null for another key. */
+export function propLabel(filterKey: string): string | null {
+  const key = /^prop:(.+)$/.exec(filterKey)?.[1];
+  return key ? keyLabel(key) : null;
 }
 
 export function fmtDuration(ms: number): string {
@@ -84,6 +130,24 @@ export function dayInTz(ts: number, tz: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ts);
 }
 
+/**
+ * A range of days for a label, from two YYYY-MM-DD days: "Nov 10 to 16", "Oct 28 to Nov 3", or with years when the
+ * range is not all in `thisYear` (YYYY): "Dec 28, 2025 to Jan 3, 2026". One day reads "Nov 10".
+ */
+export function fmtDayRange(from: string, to: string, thisYear?: string): string {
+  const [fy, fm] = from.split('-');
+  const [ty, tm] = to.split('-');
+  const d = (day: string, opts: Intl.DateTimeFormatOptions) => new Date(day + 'T00:00:00Z').toLocaleDateString('en', { ...opts, timeZone: 'UTC' });
+  const years = fy !== ty || (thisYear !== undefined && fy !== thisYear);
+  if (years) {
+    const long = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+    return from === to ? d(from, long) : `${d(from, long)} to ${d(to, long)}`;
+  }
+  const start = d(from, { day: 'numeric', month: 'short' });
+  if (from === to) return start;
+  return `${start} to ${fm === tm ? d(to, { day: 'numeric' }) : d(to, { day: 'numeric', month: 'short' })}`;
+}
+
 export function bucketLabel(bucket: string, g: string, long = false): string {
   if (g === 'hour') {
     const d = new Date(bucket + ':00Z');
@@ -91,7 +155,10 @@ export function bucketLabel(bucket: string, g: string, long = false): string {
     return long ? `${d.toLocaleDateString('en', { day: 'numeric', month: 'short', timeZone: 'UTC' })}, ${time}` : time;
   }
   if (g === 'month') {
-    return new Date(bucket + '-01T00:00:00Z').toLocaleDateString('en', { month: 'short', year: long ? 'numeric' : '2-digit', timeZone: 'UTC' });
+    // Short form "Nov '26": "Nov 26" would read as a day next to the daily charts.
+    const d = new Date(bucket + '-01T00:00:00Z');
+    const month = d.toLocaleDateString('en', { month: 'short', timeZone: 'UTC' });
+    return long ? `${month} ${d.getUTCFullYear()}` : `${month} '${String(d.getUTCFullYear()).slice(2)}`;
   }
   const d = new Date(bucket + 'T00:00:00Z');
   const s = d.toLocaleDateString('en', { day: '2-digit', month: 'short', timeZone: 'UTC' });
@@ -132,6 +199,21 @@ export function languageName(code: string | null | undefined): string {
   } catch {
     return code;
   }
+}
+
+/** Where the person is, for someone without a name: "Berlin", "Germany". Null when unknown. */
+export const placeOf = (r: { city?: string | null; country?: string | null }) => r.city || (r.country ? countryName(r.country) : null);
+
+/**
+ * How a person is named in every list: the name or email, else "Visitor from Berlin", else "A visitor". The Customers
+ * tab, the Visitors tab and People share it, so one person reads the same on each.
+ */
+export function personLabel(r: { name?: string | null; email?: string | null; city?: string | null; country?: string | null; app?: boolean }): string {
+  if (r.name) return r.name;
+  if (r.email) return r.email;
+  const place = placeOf(r);
+  if (r.app) return place ? `App user in ${place}` : 'App user';
+  return place ? `Visitor from ${place}` : 'A visitor';
 }
 
 export function shortId(id: string) {

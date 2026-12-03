@@ -49,6 +49,18 @@ function parseDay(s: string, tz: string): number | null {
   return utc - tzOffset(tz, utc);
 }
 
+/**
+ * False for a time whose leading YYYY-MM-DD is not a day in the calendar. Date.parse rolls such a day over:
+ * "2026-02-30T10:00:00Z" reads as 2 March, so a payment or note would land on a day nobody sent.
+ */
+export function hasCalendarDay(s: string): boolean {
+  const m = /^\s*(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (!m) return true;
+  const d = new Date(Date.UTC(2000, +m[2] - 1, +m[3]));
+  d.setUTCFullYear(+m[1]);
+  return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
 export type Granularity = 'hour' | 'day' | 'week' | 'month';
 
 export interface Range {
@@ -158,8 +170,26 @@ export function previousRange(range: Range, period: string | undefined, tz: stri
     const from = midnight(quarterOf(dayInTz(range.from, tz), -1).from, tz);
     return { from, to: period === 'lastquarter' ? range.from : Math.min(from + (range.to - range.from), range.from) };
   }
+  // A range of days (7d, 30d, 90d, 12m, all, from and to) compares with the same days right before it, up to the same
+  // time of day: at 09:00, 7d (six whole days and today until 09:00) compares with the seven days before it until 09:00
+  // on the last of them, the way this quarter compares with the stretch of last quarter. The period before starts at a
+  // midnight, so it does not drift with the clock, and it is never longer than the range: a running last day would
+  // otherwise meet a whole one and every change would lean negative early in the day. A finished range (yesterday, or
+  // from and to in the past) ends exactly at `from`: it counts local days, so a clock change inside the period before
+  // makes it an hour longer or shorter than the range instead of ending an hour away from `from`. today and the hour
+  // periods (24h, 48h) compare with the hours right before them: they roll on purpose.
+  if (period !== 'today' && period !== '24h' && period !== '48h' && startOfDay(range.from, tz) === range.from) {
+    const days = Math.round((startOfDay(range.to - 1, tz) - range.from) / DAY) + 1;
+    // Whole days start where they should, whatever a daylight saving change did to their length.
+    const from = midnight(shiftDay(dayInTz(range.from, tz), -days), tz);
+    const finished = startOfDay(range.to, tz) === range.to;
+    return { from, to: finished ? range.from : Math.min(from + (range.to - range.from), range.from) };
+  }
   return { from: range.from - (range.to - range.from), to: range.from };
 }
+
+/** YYYY-MM-DD moved by `n` calendar days. */
+const shiftDay = (day: string, n: number) => isoDay(Date.parse(`${day}T00:00:00Z`) + n * DAY);
 
 /**
  * A timezone's offset from UTC over a range: one number, or `[[from, before], [switchAt, after]]` when daylight saving

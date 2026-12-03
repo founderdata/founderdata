@@ -38,6 +38,19 @@ export function productType(s: Pick<Site, 'product_type' | 'app_bundle_id'>): Pr
   return isProductType(s.product_type) ? s.product_type : s.app_bundle_id ? 'app' : 'website';
 }
 
+/**
+ * What a quiet site has stopped sending, and what to check, for Home's "worth a look" and Needs you. A newsletter has
+ * no tracking script and an extension has no pages: telling them to look for one sends the owner to the wrong place.
+ * `hasApp`: a website that also has an iOS app, which can have stopped on either side.
+ */
+export function quietWords(type: ProductType, hasApp = false): { what: string; cause: string } {
+  if (type === 'newsletter') return { what: 'subscriber events', cause: "Check that your newsletter tool's webhook still reaches FounderData." };
+  if (type === 'extension') return { what: 'extension events', cause: 'Check that the extension still sends its install and active events.' };
+  if (type === 'app') return { what: 'app sessions', cause: 'Check that the app still sends events.' };
+  if (hasApp) return { what: 'visits or app sessions', cause: 'Check that the tracking script is on the site and the app still sends events.' };
+  return { what: 'visits', cause: 'Check that the tracking script is still on the site.' };
+}
+
 export type MetricKey = 'installs' | 'weekly_active' | 'uninstalls' | 'subscribers' | 'new_subscribers' | 'unsubscribes' | 'opens';
 
 /** The goal names each type counts. */

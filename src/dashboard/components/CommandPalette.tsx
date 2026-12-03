@@ -1,20 +1,84 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../App';
-import { isViewer, type Site } from '../lib/api';
+import { isViewer, qs, type BreakdownRow, type Site } from '../lib/api';
 import { isPro, proUi } from '../lib/pro';
-import { ALL_VIEWS, SECTION_LABELS, sectionState, sectionUrl } from '../lib/sections';
+import { ALL_VIEWS, carriedSearch, INNER_VIEWS, SECTION_LABELS, sectionState, sectionUrl } from '../lib/sections';
+import { contentPageUrl } from '../lib/paths';
+import { rowActions } from '../lib/rowActions';
+import { readQuery, searchWithFilter } from '../lib/useQueryState';
+import { fmtNumber } from '../lib/format';
+import { hasWebsite } from '../lib/siteKind';
 import { setThemePref } from '../lib/theme';
 import { useApi } from '../lib/useApi';
 import { SiteIcon } from './Icons';
 import { PERIODS } from './Toolbar';
+import { CARDS, GROUPS } from './setup/status';
 
 interface Item {
   id: string;
   group: string;
   label: string;
   hint?: string;
+  /** More words the row answers to, beyond its label: "api key" finds Agents and API. */
+  keywords?: string;
+  /** The cards of a Settings group. A row found by a card's name shows that name, so "subs" finding Imports says why. */
+  cards?: string[];
   icon?: ReactNode;
   run: () => void;
+}
+
+/** Words people type for a Settings group that its name and cards do not say. */
+const SETTINGS_WORDS: Record<string, string> = {
+  install: 'script tag tracker snippet sdk code',
+  site: 'name domain timezone currency goal',
+  payments: 'revenue provider webhook',
+  'agents-api': 'api key keys token mcp claude cursor codex agent',
+  alerts: 'alert rules webhook push phone notify',
+  sharing: 'share link team invite viewer login teammate',
+  privacy: 'erase gdpr data write cap retention recordings',
+  danger: 'delete remove site',
+  imports: 'import history datafast plausible csv',
+  product: 'version update release changelog',
+};
+
+const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * How well a row answers the typed text, best first, or -1 for no match: the label starts with it (0); every typed
+ * word starts a word of the label (1); the label contains it (2, from 3 letters); every typed word starts a word of the
+ * label, hint or keywords (3); the group's name contains it (4, from 3 letters). Exported for the tests.
+ */
+export function rankItem(i: Pick<Item, 'label' | 'hint' | 'keywords' | 'group'>, needle: string): number {
+  const l = i.label.toLowerCase();
+  if (!needle) return 0;
+  if (l.startsWith(needle)) return 0;
+  const parts = words(needle);
+  if (!parts.length) return -1;
+  const own = words(i.label);
+  if (parts.every((p) => own.some((w) => w.startsWith(p)))) return 1;
+  if (needle.length >= 3 && l.includes(needle)) return 2;
+  const more = [...own, ...words(`${i.hint ?? ''} ${i.keywords ?? ''}`)];
+  if (parts.every((p) => more.some((w) => w.startsWith(p)))) return 3;
+  if (needle.length >= 3 && i.group.toLowerCase().includes(needle)) return 4;
+  return -1;
+}
+
+/**
+ * The card name that made a row match, when the row's own label did not: "Import subscription history" for "subs" on
+ * Imports. Null when the label matches or no card does. Exported for the tests.
+ */
+export function matchedCard(i: Pick<Item, 'label' | 'cards'>, needle: string): string | null {
+  const parts = words(needle);
+  if (!parts.length || !i.cards) return null;
+  const own = words(i.label);
+  if (parts.every((p) => own.some((w) => w.startsWith(p)))) return null;
+  return i.cards.find((c) => parts.every((p) => words(c).some((w) => w.startsWith(p)))) ?? null;
+}
+
+/** Opens a Settings group; the Settings page reads the hash when it opens, and listens for it while it is open. */
+function openSettings(siteId: string, group: string) {
+  navigate(`/site/${siteId}/settings#${group}`);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
 const glyph = (d: string) => (
@@ -29,6 +93,8 @@ const GROUP_ICON: Record<string, ReactNode> = {
   Theme: glyph('M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z'),
 };
 const SECTION_ICON = glyph('M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z');
+const SETTINGS_ICON = glyph('M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6');
+const PERSON_ICON = glyph('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.8 20c1.3-3.2 4-4.8 7.2-4.8s5.9 1.6 7.2 4.8');
 
 /** The label with the typed text in bold, so the eye finds why a row matched. */
 function Marked({ text, needle }: { text: string; needle: string }) {
@@ -54,6 +120,13 @@ function setPeriod(period: string) {
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
+/** What to try when nothing matches: only kinds of row the palette has here (Home lists no sections or settings). */
+export function emptyHint(items: Pick<Item, 'id'>[]): string {
+  const has = (prefix: string) => items.some((i) => i.id.startsWith(prefix));
+  const tries = ['a site name', has('sec-') && 'a section such as SEO', has('set-') && 'a setting such as API keys', has('p-') && 'a period such as 7 days'].filter(Boolean) as string[];
+  return `Try ${tries.length > 1 ? `${tries.slice(0, -1).join(', ')} or ${tries[tries.length - 1]}` : tries[0]}.`;
+}
+
 /**
  * ⌘K (Ctrl K elsewhere), or the toolbar's Search button: jump to a site, one of its sections, a period, another page
  * or a theme by typing a few letters. Arrow keys move, Enter runs, Escape closes.
@@ -63,16 +136,40 @@ export function CommandPalette() {
   const [text, setText] = useState('');
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // What had focus before the palette opened (the Search button, or whatever the shortcut was pressed on). Focus goes
+  // back there however the palette closes, as it does for a dialog (Modal).
+  const opener = useRef<HTMLElement | null>(null);
   const { data: sites } = useApi<Site[]>(open ? '/api/sites' : null);
+  // Pages and campaigns of the site in view, one small breakdown request each while the palette is open (Pro: the
+  // page detail and the campaign views live in Pro sections). Period only: a filter on the page would hide rows.
+  const viewing = open && isPro ? sites?.find((s) => window.location.pathname.startsWith(`/site/${s.id}`)) : undefined;
+  const range = viewing ? qs({ ...readQuery(), filters: {} }) : '';
+  const { data: pageRows } = useApi<BreakdownRow[]>(viewing && hasWebsite(viewing) ? `/api/sites/${viewing.id}/breakdown?${range}&dim=entry_page&limit=100` : null);
+  const { data: campaignRows } = useApi<BreakdownRow[]>(viewing ? `/api/sites/${viewing.id}/breakdown?${range}&dim=campaign&limit=50` : null);
 
+  const openRef = useRef(open);
+  openRef.current = open;
   useEffect(() => {
+    // Opening starts empty, in the same render as the input: a reset in a later effect would wipe what was typed
+    // in between. The shell passes the keys typed while this code was still loading (App.tsx, PaletteHost).
+    const start = (typed = '') => {
+      if (!openRef.current) {
+        const a = document.activeElement;
+        opener.current = a instanceof HTMLElement && a !== document.body ? a : null;
+      }
+      setText(typed);
+      setAt(0);
+      setOpen(true);
+    };
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setOpen((o) => !o);
+        if (openRef.current) setOpen(false);
+        else start();
       }
     };
-    const show = () => setOpen(true);
+    const show = (e: Event) => start(typeof (e as CustomEvent).detail === 'string' ? (e as CustomEvent<string>).detail : '');
     window.addEventListener('keydown', key);
     window.addEventListener('fd:palette', show);
     return () => {
@@ -80,13 +177,60 @@ export function CommandPalette() {
       window.removeEventListener('fd:palette', show);
     };
   }, []);
+
+  // Back to the opener when the palette closes, unless the row that ran opened another page: a new page owns focus.
+  const wasOpen = useRef(false);
+  const startedAt = useRef('');
   useEffect(() => {
     if (open) {
-      setText('');
-      setAt(0);
+      wasOpen.current = true;
+      startedAt.current = window.location.pathname;
+      return;
     }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    const back = opener.current;
+    opener.current = null;
+    if (back && document.contains(back) && window.location.pathname === startedAt.current) back.focus({ preventScroll: true });
   }, [open]);
 
+  // While it is open the palette owns the keyboard: Escape closes it wherever focus is, and Tab cycles between its
+  // input and its Close button (aria-modal says the page behind is out of reach). Capture phase, so a dialog under it
+  // does not also answer the same Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const box = panel.current;
+      if (!box) return;
+      const items = Array.from(box.querySelectorAll<HTMLElement>('input, button:not([tabindex="-1"])')).filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const at = document.activeElement as HTMLElement | null;
+      if (!at || !box.contains(at)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && at === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && at === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [open]);
+
+  // Pages and campaigns count only once something is typed, so the opening list stays short.
+  const searching = text.trim().length >= 2;
   const items = useMemo<Item[]>(() => {
     const path = window.location.pathname;
     const current = sites?.find((s) => path.startsWith(`/site/${s.id}`));
@@ -102,6 +246,43 @@ export function CommandPalette() {
           hint: !isPro && v !== 'overview' ? 'Pro' : sectionState(current, v).muted ? 'Not set up' : undefined,
           run: () => navigate(sectionUrl(current.id, v)),
         });
+    // Pages inside a section with their own address (People retention, Content paths), and the cohorts card.
+    if (current && isPro)
+      for (const v of INNER_VIEWS)
+        out.push({
+          id: `inner-${v.label}`,
+          group: current.name,
+          label: v.label,
+          keywords: v.keywords,
+          hint: sectionState(current, v.view).muted ? 'Not set up' : undefined,
+          icon: SECTION_ICON,
+          run: () => navigate(`/site/${current.id}${v.path}${carriedSearch(window.location.search)}`),
+        });
+    // Entry pages and campaigns of the period, named as the lists name them. Only the ones with a detail to open.
+    if (current && isPro && searching) {
+      for (const r of pageRows ?? [])
+        if (r.label?.startsWith('/'))
+          out.push({
+            id: `page-${r.label}`,
+            group: `${current.name} pages`,
+            label: r.label,
+            hint: `${fmtNumber(r.visitors)} ${r.visitors === 1 ? 'visitor' : 'visitors'}`,
+            keywords: 'page content entry',
+            icon: SECTION_ICON,
+            run: () => navigate(contentPageUrl(current.id, r.label!, `?${qs({ ...readQuery(), filters: {} })}`)),
+          });
+      for (const r of campaignRows ?? [])
+        if (r.label)
+          out.push({
+            id: `campaign-${r.label}`,
+            group: `${current.name} campaigns`,
+            label: r.name ?? r.label,
+            hint: `${fmtNumber(r.visitors)} ${r.visitors === 1 ? 'visitor' : 'visitors'}`,
+            keywords: `campaign utm ${r.label}`,
+            icon: SECTION_ICON,
+            run: () => navigate(rowActions(current, 'campaign', r, `?${qs({ ...readQuery(), filters: {} })}`)[0]?.href ?? `/site/${current.id}${searchWithFilter(`?${qs({ ...readQuery(), filters: {} })}`, 'utm_campaign', r.label!)}`),
+          });
+    }
     for (const s of sites ?? [])
       out.push({
         id: `site-${s.id}`,
@@ -114,6 +295,20 @@ export function CommandPalette() {
     if (onData) for (const p of PERIODS) out.push({ id: `p-${p.value}`, group: 'Period', label: p.label, run: () => setPeriod(p.value) });
     out.push({ id: 'go-home', group: 'Go to', label: 'All sites and apps', run: () => navigate('/') });
     if (current) out.push({ id: 'go-settings', group: 'Go to', label: `${current.name} settings and install`, run: () => navigate(`/site/${current.id}/settings`) });
+    // Every Settings group, for the site in view (or the only site). Card names count as words: "stripe" finds Payments.
+    const target = current ?? (sites?.length === 1 ? sites[0] : undefined);
+    if (target && !isViewer())
+      for (const g of GROUPS)
+        out.push({
+          id: `set-${g.id}`,
+          group: `${target.name} settings`,
+          label: g.label,
+          hint: current ? undefined : target.name,
+          keywords: `settings ${CARDS.filter((c) => c.group === g.id).map((c) => c.title).join(' ')} ${SETTINGS_WORDS[g.id] ?? ''}`,
+          cards: CARDS.filter((c) => c.group === g.id).map((c) => c.title),
+          icon: SETTINGS_ICON,
+          run: () => openSettings(target.id, g.id),
+        });
     if (!isViewer()) out.push({ id: 'go-alerts', group: 'Go to', label: 'Notifications and alerts', run: () => navigate('/notifications') });
     out.push({ id: 'go-apps', group: 'Go to', label: 'Connected apps', hint: isPro ? undefined : 'Pro', run: () => navigate('/apps') });
     out.push({ id: 'go-dashboards', group: 'Go to', label: 'Dashboards', hint: isPro ? undefined : 'Pro', run: () => navigate('/dashboards') });
@@ -122,25 +317,28 @@ export function CommandPalette() {
     for (const t of ['system', 'light', 'dark'] as const)
       out.push({ id: `t-${t}`, group: 'Theme', label: t === 'system' ? 'Follow the system' : t === 'light' ? 'Light' : 'Dark', run: () => setThemePref(t) });
     return out;
-  }, [sites, open]);
+  }, [sites, open, pageRows, campaignRows, searching]);
 
   const needle = text.trim().toLowerCase();
-  // Labels that start with the typed text come first, then labels that contain it, then hints and group names.
+  // People are searched on the People tab, which has the index: a row hands the text over (Pro, on a site page).
+  const peopleSite = isPro ? sites?.find((s) => window.location.pathname.startsWith(`/site/${s.id}`)) : undefined;
   const shown = useMemo(() => {
     if (!needle) return items;
-    const rank = (i: Item) => {
-      const l = i.label.toLowerCase();
-      if (l.startsWith(needle)) return 0;
-      if (l.split(/\s+/).some((w) => w.startsWith(needle))) return 1;
-      if (l.includes(needle)) return 2;
-      return `${i.hint ?? ''} ${i.group}`.toLowerCase().includes(needle) ? 3 : -1;
-    };
-    return items
-      .map((i, n) => ({ i, n, r: rank(i) }))
+    const found = items
+      .map((i, n) => ({ i, n, r: rankItem(i, needle) }))
       .filter((x) => x.r >= 0)
       .sort((a, b) => a.r - b.r || a.n - b.n)
-      .map((x) => ({ ...x.i, group: needle ? 'Results' : x.i.group }));
-  }, [items, needle]);
+      .map((x): Item => ({ ...x.i, hint: matchedCard(x.i, needle) ?? x.i.hint, group: 'Results' }));
+    if (peopleSite && needle.length >= 2)
+      found.push({
+        id: 'people-find',
+        group: 'People',
+        label: `Find "${text.trim()}" in People`,
+        icon: PERSON_ICON,
+        run: () => navigate(`/site/${peopleSite.id}/people?find=${encodeURIComponent(text.trim())}`),
+      });
+    return found;
+  }, [items, needle, peopleSite, text]);
   const pick = Math.min(at, Math.max(0, shown.length - 1));
 
   useEffect(() => {
@@ -160,14 +358,20 @@ export function CommandPalette() {
   };
   let group = '';
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const placeholder = peopleSite ? 'Find a section, setting, site or person' : 'Find a site, section, period or setting';
   return (
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center bg-stone-900/25 p-4 pt-[12vh] backdrop-blur-[6px] dark:bg-black/60"
       style={{ animation: 'fd-fade var(--dur-fast) var(--ease-out) both' }}
-      onMouseDown={() => setOpen(false)}
+      // preventDefault: the press must not blur to the page after the close has put focus back on the opener (Modal).
+      onMouseDown={(e) => {
+        e.preventDefault();
+        setOpen(false);
+      }}
     >
       <div
-        className="pop w-full max-w-[600px] overflow-hidden !rounded-2xl shadow-overlay"
+        ref={panel}
+        className="pop w-full max-w-[600px] overflow-hidden !rounded-card shadow-overlay"
         style={{ animation: 'fd-dialog-in var(--dur-slow) var(--ease-spring) both' }}
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
@@ -185,9 +389,9 @@ export function CommandPalette() {
             aria-expanded="true"
             aria-controls="fd-palette-list"
             aria-activedescendant={shown[pick] ? `fd-cmd-${shown[pick].id}` : undefined}
-            aria-label="Find a site, section, period or setting"
+            aria-label={placeholder}
             className="h-14 w-full bg-transparent text-[15px] outline-none placeholder:text-stone-400"
-            placeholder="Find a site, section, period or setting"
+            placeholder={placeholder}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -199,16 +403,19 @@ export function CommandPalette() {
               else if (e.key === 'Home') (e.preventDefault(), setAt(0));
               else if (e.key === 'End') (e.preventDefault(), setAt(shown.length - 1));
               else if (e.key === 'Enter') run(shown[pick]);
-              else if (e.key === 'Escape') setOpen(false);
             }}
           />
-          <span className="kbd">Esc</span>
+          {/* Closes the palette; a phone has no Escape key, so there it reads "Close". */}
+          <button type="button" className="kbd fd-hit cursor-pointer max-sm:h-8 max-sm:px-2.5" onClick={() => setOpen(false)} aria-label="Close search">
+            <span className="max-sm:hidden">Esc</span>
+            <span className="sm:hidden">Close</span>
+          </button>
         </div>
-        <div ref={list} id="fd-palette-list" role="listbox" aria-label="Results" className="relative max-h-[min(52vh,440px)] overflow-y-auto overscroll-contain p-1.5">
+        <div ref={list} id="fd-palette-list" role="listbox" aria-label="Results" tabIndex={-1} className="relative max-h-[min(52vh,440px)] overflow-y-auto overscroll-contain p-1.5">
           {shown.length === 0 && (
             <div className="px-3 py-10 text-center">
               <div className="text-sm text-ink">Nothing matches "{text}"</div>
-              <div className="mt-1 text-xs text-stone-400">Try a site name, a section such as SEO, or a period such as 7 days.</div>
+              <div className="mt-1 text-xs text-stone-400">{emptyHint(items)}</div>
             </div>
           )}
           {shown.map((i, n) => {
@@ -223,7 +430,7 @@ export function CommandPalette() {
                   aria-selected={active}
                   tabIndex={-1}
                   data-active={active}
-                  className="group/item relative flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm text-stone-600 data-[active=true]:bg-stone-100 data-[active=true]:text-ink dark:data-[active=true]:bg-stone-200/70"
+                  className="group/item relative flex h-10 w-full items-center gap-3 rounded-[10px] px-2.5 text-left text-sm text-stone-600 transition-colors duration-fast data-[active=true]:bg-ink/[0.06] data-[active=true]:text-ink"
                   onMouseMove={() => n !== pick && setAt(n)}
                   onClick={() => run(i)}
                 >
@@ -232,13 +439,14 @@ export function CommandPalette() {
                     <Marked text={i.label} needle={needle} />
                   </span>
                   {i.hint && <span className="ml-auto truncate pl-3 text-xs text-stone-400">{i.hint}</span>}
-                  <span className={`kbd shrink-0 ${i.hint ? 'ml-2' : 'ml-auto'} opacity-0 group-data-[active=true]/item:opacity-100`} aria-hidden="true">↵</span>
+                  <span className={`kbd shrink-0 ${i.hint ? 'ml-2' : 'ml-auto'} opacity-0 group-data-[active=true]/item:opacity-100 max-sm:hidden [@media(pointer:coarse)]:hidden`} aria-hidden="true">↵</span>
                 </button>
               </div>
             );
           })}
         </div>
-        <div className="flex items-center gap-4 border-t border-stone-200/70 bg-stone-50/60 px-4 py-2 text-xs text-stone-400">
+        {/* Keyboard hints, so not on a touch screen. */}
+        <div className="flex items-center gap-4 border-t border-stone-200/70 bg-stone-50/60 px-4 py-2 text-xs text-stone-400 max-sm:hidden [@media(pointer:coarse)]:hidden">
           <span className="flex items-center gap-1.5"><span className="kbd">↑</span><span className="kbd">↓</span> to move</span>
           <span className="flex items-center gap-1.5"><span className="kbd">↵</span> to open</span>
           <span className="ml-auto hidden items-center gap-1.5 sm:flex"><span className="kbd">{mac ? '⌘' : 'Ctrl'}</span><span className="kbd">K</span> to close</span>

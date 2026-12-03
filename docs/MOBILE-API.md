@@ -1229,6 +1229,7 @@ Markdown, and never follow a link without showing where it goes.
   "reply_hidden": false,
   "counts": { "reply": 2, "decide": 2, "fix": 1, "critical": 1, "badge": 3, "total": 5, "sites": 3 },
   "cards": [FixCard, ReplyCard, ReplyCard, DecideCard, DecideCard],
+  "muted": [],
   "truncated": false
 }
 ```
@@ -1238,6 +1239,8 @@ Markdown, and never follow a link without showing where it goes.
   count.
 - `cards` holds at most 50. `truncated` is true when more wait. A card kind whose setting is off is left out of the
   cards and the counts.
+- `muted` holds the Fix cards the owner muted that are still broken: a FixCard with `muted_until` added (ms). They are in
+  neither `cards` nor `counts`. The dashboard lists them under "Muted" with an Unmute button.
 - Every card has `kind` (`fix`, `reply` or `decide`), an `id` that stays the same while the card does, and `site`,
   `{ "id", "name" }` or null.
 
@@ -1382,6 +1385,13 @@ the 08:00 push and the push for a critical Fix until `until`, or until the state
 the card's `since` stays the same, so a state that recovers and breaks again shows at once. 404 when that key is not
 broken now. Muting takes no personal data, so a phone with `PHONE_PII=0` may mute.
 
+### `POST .../fix/unmute`
+
+Unmute. Body `{ "key": "webhook_refused:SITE_ID:stripe" }`. Answers `{ "ok": true, "key": "..." }` whether or not that key
+was muted. The card is back in the list at once. The list's `muted` array holds the cards that are muted now (the same
+fields as a Fix card plus `muted_until`, ms), so a client can show them with an Unmute button. `muted` is not in
+`counts` or `cards`.
+
 ### `GET .../settings` and `PUT .../settings`
 
 ```json
@@ -1436,6 +1446,7 @@ for its text.
 | Send a Reply card | the reply's own (21 from the dashboard, 22 from a phone, section 11) + 2 |
 | Not needed | 1 |
 | Mute | 1 |
+| Unmute | 1 (0 when the key was not muted) |
 | Change the settings | 1 |
 | An agent's flag, or its draft | 2 each |
 | The 08:00 push | 1 a day |

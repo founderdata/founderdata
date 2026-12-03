@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { navigate } from '../App';
 import { Favicon, Flag } from '../components/Icons';
-import { HomeLink } from '../components/Logo';
-import { ThemeToggle } from '../components/ThemeToggle';
+import { Header as AppHeader } from '../components/Header';
 import { Segmented } from '../components/ui/Segmented';
 import { LiveGlobe } from '../components/live/Globe';
 import {
-  ACCENT,
   LiveDot,
   LiveStyles,
   TickingNumber,
@@ -26,6 +23,8 @@ import type { LiveData, LiveEvent, LiveSite, LiveVisitor } from '../components/l
 import { feedVisitors, windowActivity } from '../components/live/adapter';
 import { useLive } from '../components/live/useLive';
 import { currencyDecimals, fmtMoney, fmtNumber } from '../lib/format';
+import { PAGE_COLUMN } from '../lib/layout';
+import { Badge, ErrorState, Skeleton } from '../components/ui';
 
 /**
  * The time the page covers. `now` shows the visitors online (seen in the last 5 minutes) and the last hour's payments.
@@ -90,13 +89,20 @@ export function Live() {
       {live.status === 'unsupported' ? (
         <Notice title="Live view needs a newer server" body="This server has no live endpoint yet. Deploy the latest FounderData, then come back here." demo />
       ) : live.status === 'error' && !data ? (
-        <Notice title="Live data did not load" body="The page asks again on its own, less often after each miss." retry={live.refresh} demo />
+        <div className="grid flex-1 place-items-center pb-16">
+          <ErrorState title="Live data did not load" message="The page asks again by itself, less often after each miss." retry={live.refresh}>
+            <a className="btn btn-sm" href="/live?demo=1">
+              Watch the demo
+            </a>
+          </ErrorState>
+        </div>
       ) : (
-        <main className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-4 px-4 pb-5 sm:px-6 lg:min-h-0 lg:grid-cols-[minmax(270px,1fr)_minmax(0,2.1fr)_minmax(300px,1.15fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:pb-8 lg:[grid-template-areas:'hero_globe_feed'_'side_globe_feed'] 2xl:gap-8">
+        <div className={`grid w-full flex-1 grid-cols-[minmax(0,1fr)] gap-4 pb-6 pt-4 lg:pt-6 lg:min-h-0 lg:grid-cols-[minmax(260px,1fr)_minmax(0,2fr)_minmax(300px,1.15fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6 lg:pb-8 ${PAGE_COLUMN} lg:[grid-template-areas:'hero_globe_feed'_'side_globe_feed'] 2xl:gap-8`}>
           <section className="lg:[grid-area:hero]">
             <Hero data={data} loading={live.status === 'loading'} span={span} visitors={visitors} count={count} />
           </section>
-          <section className="relative aspect-square w-full lg:aspect-auto lg:max-h-none lg:min-h-0 lg:[grid-area:globe]">
+          <section className="fd-reveal relative aspect-square w-full lg:aspect-auto lg:max-h-none lg:min-h-0 lg:[grid-area:globe]">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-[8%] rounded-full" style={{ background: 'radial-gradient(closest-side, rgb(var(--brand) / 0.09), transparent)' }} />
             <LiveGlobe visitors={data?.visitors ?? []} places={places} events={events} highlightId={hover} onHover={setHover} fill={0.88} />
           </section>
           <section className="flex flex-col gap-4 lg:min-h-0 lg:[grid-area:side]">
@@ -106,7 +112,7 @@ export function Live() {
           <section className="flex flex-col lg:min-h-0 lg:[grid-area:feed]">
             <Feed data={data} span={span} visitors={visitors} count={count} hover={hover} setHover={setHover} />
           </section>
-        </main>
+        </div>
       )}
     </div>
   );
@@ -133,53 +139,50 @@ function Header({ live, root, span, setSpan }: { live: ReturnType<typeof useLive
   else if (live.stale) status = <span className="text-amber-700">Connection lost. Retrying.</span>;
   else if (live.updatedAt) status = `Updated ${shortAgo(now - live.updatedAt) === 'now' ? 'just now' : `${shortAgo(now - live.updatedAt)} ago`}`;
 
+  // The shared header (Header.tsx). The nav marks Live, so the page's name is for screen readers; the status, the time
+  // window and fullscreen sit in the controls slot.
   return (
-    <header className="flex h-16 shrink-0 items-center gap-2 px-4 sm:px-6 lg:h-20 lg:px-8">
-      <HomeLink compact />
-      <button className="btn-ghost -ml-1 hidden sm:inline-flex" onClick={() => navigate('/')}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M19 12H5M11 6l-6 6 6 6" />
-        </svg>
-        Home
-      </button>
-      <div className="ml-1 flex min-w-0 items-center gap-2.5 border-l border-stone-200 pl-3 sm:ml-2 sm:pl-4">
-        <LiveDot size={9} quiet={live.status !== 'ready'} />
-        <h1 className="text-[17px] font-semibold tracking-tight lg:text-[19px]">Live</h1>
-        <span className="hidden truncate text-[13px] text-stone-400 sm:inline">{status}</span>
-      </div>
-      <div className="ml-auto flex items-center gap-2">
-        <Segmented
-          label="Time window"
-          size="sm"
-          className="[&>button]:whitespace-nowrap"
-          value={span}
-          onChange={setSpan}
-          options={(Object.keys(WINDOW_LABEL) as GlobeWindow[]).map((w) => ({
-            value: w,
-            label: WINDOW_LABEL[w],
-            title: w === 'now' ? 'Who is online now' : `Everyone who visited ${WINDOW_TEXT[w]}`,
-          }))}
-        />
-        {canFull && (
-          <button className="btn hidden h-8 px-2.5 sm:inline-flex" onClick={toggle} aria-pressed={full} title={full ? 'Leave fullscreen (Esc)' : 'Fill the screen'}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
-            </svg>
-            <span className="hidden sm:inline">{full ? 'Exit fullscreen' : 'Fullscreen'}</span>
-          </button>
-        )}
-        <ThemeToggle small />
-      </div>
-    </header>
+    <>
+      <h1 className="sr-only">Live</h1>
+      <AppHeader
+        controls={
+          <>
+            <span className="mr-1 hidden items-center gap-2 truncate text-[13px] text-stone-500 xl:inline-flex">
+              <LiveDot size={8} quiet={live.status !== 'ready'} />
+              {status}
+            </span>
+            <Segmented
+              label="Time window"
+              className="[&>button]:whitespace-nowrap max-lg:h-12 max-lg:w-full max-lg:[&>*]:flex-1"
+              value={span}
+              onChange={setSpan}
+              options={(Object.keys(WINDOW_LABEL) as GlobeWindow[]).map((w) => ({
+                value: w,
+                label: WINDOW_LABEL[w],
+                title: w === 'now' ? 'Who is online now' : `Everyone who visited ${WINDOW_TEXT[w]}`,
+              }))}
+            />
+            {canFull && (
+              <button className="btn btn-icon hidden sm:inline-flex" onClick={toggle} aria-pressed={full} title={full ? 'Leave fullscreen (Esc)' : 'Fill the screen'}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+                </svg>
+                <span className="sr-only">{full ? 'Exit fullscreen' : 'Fullscreen'}</span>
+              </button>
+            )}
+          </>
+        }
+      />
+    </>
   );
 }
 
 function Notice({ title, body, retry, demo }: { title: string; body: string; retry?: () => void; demo?: boolean }) {
   return (
-    <main className="grid flex-1 place-items-center px-6 pb-16">
+    <div className="grid flex-1 place-items-center px-6 pb-16">
       <div className="max-w-md text-center">
-        <div className="text-[22px] font-semibold tracking-tight">{title}</div>
-        <p className="mt-2 text-[14px] leading-relaxed text-stone-500">{body}</p>
+        <div className="text-display text-ink">{title}</div>
+        <p className="mt-2 text-sm leading-relaxed text-stone-500">{body}</p>
         <div className="mt-5 flex justify-center gap-2">
           {retry && (
             <button className="btn-dark" onClick={retry}>
@@ -193,7 +196,7 @@ function Notice({ title, body, retry, demo }: { title: string; body: string; ret
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -203,9 +206,11 @@ const heading = 'text-micro uppercase text-stone-400 2xl:text-[13px]';
 function Hero({ data, loading, span, visitors, count }: { data: LiveData | null; loading: boolean; span: GlobeWindow; visitors: LiveVisitor[]; count: number }) {
   if (loading || !data) {
     return (
-      <div aria-busy>
-        <div className="fd-live-skel h-[clamp(56px,7vw,150px)] w-40 rounded-2xl bg-stone-100" />
-        <div className="fd-live-skel mt-3 h-4 w-48 rounded bg-stone-100" />
+      <div role="status" aria-busy="true">
+        <span className="sr-only">Loading</span>
+        <Skeleton className="h-[clamp(56px,7vw,140px)] w-40 rounded-inset" />
+        <Skeleton className="mt-3 h-4 w-48" />
+        <Skeleton className="mt-2 h-3.5 w-56" />
       </div>
     );
   }
@@ -228,17 +233,17 @@ function Hero({ data, loading, span, visitors, count }: { data: LiveData | null;
   return (
     <div>
       <div className="flex items-end gap-3">
-        <span className="text-[clamp(64px,7.2vw,168px)] font-semibold leading-[0.85] tracking-[-0.04em]">
+        <span className="text-[clamp(64px,7vw,152px)] font-[520] leading-[0.85] tracking-[-0.05em]">
           <TickingNumber value={count} />
         </span>
       </div>
-      <div className="mt-3 text-[15px] font-medium text-stone-600 lg:text-[17px] 2xl:text-[20px]">{label}</div>
+      <div className="mt-3 text-[15px] font-medium text-stone-600 lg:text-[17px] 2xl:text-h2">{label}</div>
       <div className="mt-1 text-[13px] text-stone-400 2xl:text-[15px]">{sub}</div>
       {(appOn > 0 || customers > 0) && (
-        <div className="mt-3 flex flex-wrap gap-1.5 text-[12px] 2xl:text-[14px]">
-          {appOn > 0 && <span className="rounded-full border border-stone-200 px-2 py-0.5 text-stone-600">{appOn} in an app</span>}
+        <div className="mt-3 flex flex-wrap gap-1.5 text-[12px] 2xl:text-sm">
+          {appOn > 0 && <span className="chip chip-sm">{appOn} in an app</span>}
           {customers > 0 && (
-            <span className="rounded-full bg-revenueSoft px-2 py-0.5 font-medium text-revenue">{customers === 1 ? '1 customer' : `${customers} customers`}</span>
+            <span className="chip chip-sm bg-revenueSoft text-revenueText">{customers === 1 ? '1 customer' : `${customers} customers`}</span>
           )}
         </div>
       )}
@@ -289,13 +294,13 @@ function SiteRow({ site, max }: { site: LiveSite; max: number }) {
     <li className={`transition-opacity duration-500 ${idle ? 'opacity-45' : ''}`}>
       <div className="flex items-center gap-2.5">
         <Favicon domain={site.domain} size={18} />
-        <span className="min-w-0 flex-1 truncate text-[14px] font-medium 2xl:text-[16px]">{site.name}</span>
-        <span className="text-[16px] font-semibold tabular-nums 2xl:text-[19px]">
+        <span className="min-w-0 flex-1 truncate text-sm font-medium 2xl:text-[15px]">{site.name}</span>
+        <span className="text-[15px] font-semibold tabular-nums 2xl:text-title">
           <TickingNumber value={site.online} />
         </span>
       </div>
-      <div className="ml-[28px] mt-1.5 h-1 overflow-hidden rounded-full bg-stone-100">
-        <div className="h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${(site.online / max) * 100}%`, background: ACCENT }} />
+      <div className="ml-[28px] mt-1.5 h-1 overflow-hidden rounded-full bg-ink/[0.07]">
+        <div className="h-full origin-left rounded-full bg-visitors transition-transform duration-slower ease-out" style={{ transform: `scaleX(${site.online / max})` }} />
       </div>
     </li>
   );
@@ -325,10 +330,15 @@ function Activity({ data, span, hover, setHover }: { data: LiveData | null; span
         {count > 0 && <div className="text-[12px] text-stone-400">{count === 1 ? '1 payment' : `${count} payments`}</div>}
       </div>
       {totals.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-x-3 text-[28px] font-semibold tracking-tight text-revenue 2xl:text-[36px]">
-          {totals.map((t) => (
-            <span key={t.currency} className="tabular-nums">
-              <TickingNumber value={t.amount} format={(n) => fmtMoney(n, t.currency, currencyDecimals(t.currency))} />
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-stat text-revenue 2xl:text-display">
+          {totals.map((t, i) => (
+            <span key={t.currency} className="inline-flex items-baseline gap-x-2.5">
+              {/* Two currencies are two figures, never one sum: a dot between them and each one's code after it. */}
+              {i > 0 && <span className="text-stone-300" aria-hidden="true">·</span>}
+              <span className="tabular-nums">
+                <TickingNumber value={t.amount} format={(n) => fmtMoney(n, t.currency, currencyDecimals(t.currency))} />
+              </span>
+              {totals.length > 1 && <span className="text-[12px] font-medium text-stone-400">{t.currency}</span>}
             </span>
           ))}
         </div>
@@ -336,7 +346,7 @@ function Activity({ data, span, hover, setHover }: { data: LiveData | null; span
         <div className="mt-2 text-[13px] text-stone-400">No payments {span === 'now' ? 'in the last hour' : WINDOW_TEXT[span]}.</div>
       )}
       {rows.length > 0 && (
-        <ul className="-mx-2 mt-3 max-h-[420px] space-y-0.5 overflow-y-auto pr-1 [scrollbar-width:thin] lg:max-h-none lg:min-h-0 lg:flex-1">
+        <ul className="-mx-2 mt-3 max-h-[420px] space-y-0.5 overflow-y-auto pr-1 [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] pb-7 [scrollbar-width:thin] lg:max-h-none lg:min-h-0 lg:flex-1">
           {rows.map(({ item: e, key, leaving }) => (
             <EventRow key={key} e={e} sites={sites} now={now} leaving={leaving} fresh={e.ts > mounted.current - 15_000} lit={hover === e.key} setHover={setHover} />
           ))}
@@ -353,7 +363,7 @@ function EventRow({ e, sites, now, leaving, fresh, lit, setHover }: { e: LiveEve
     <li
       onMouseEnter={() => setHover(e.key)}
       onMouseLeave={() => setHover(null)}
-      className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors 2xl:text-[15px] ${leaving ? 'fd-live-out' : 'fd-live-in'} ${fresh && money ? 'fd-live-flash' : ''} ${lit ? 'bg-stone-100' : ''}`}
+      className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors 2xl:text-[15px] ${leaving ? 'fd-live-out' : 'fd-live-in'} ${fresh && money ? 'fd-live-flash' : ''} ${lit ? 'bg-ink/[0.05]' : ''}`}
     >
       <Flag cc={e.country} size={16} />
       <div className="min-w-0 flex-1">
@@ -391,13 +401,13 @@ function Feed({ data, span, visitors, count, hover, setHover }: { data: LiveData
       {!data ? (
         <div className="mt-4 space-y-3">
           {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="fd-live-skel h-9 rounded-lg bg-stone-100" />
+            <Skeleton key={i} className="h-9 rounded-lg" />
           ))}
         </div>
       ) : rows.length === 0 ? (
         <div className="mt-2 text-[13px] text-stone-400">{past ? `Nobody visited ${WINDOW_TEXT[span]}.` : 'Nobody here right now.'}</div>
       ) : (
-        <ul className="-mx-2 mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1 [scrollbar-width:thin]">
+        <ul className="-mx-2 mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1 [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] pb-7 [scrollbar-width:thin]">
           {rows.map(({ item: v, key, leaving }) => (
             <VisitorRow key={key} v={v} sites={sites} now={now} leaving={leaving} online={!past || online.has(v.id)} dot={past && online.has(v.id)} lit={hover === v.id} setHover={setHover} />
           ))}
@@ -422,7 +432,7 @@ function VisitorRow({ v, sites, now, leaving, online, dot, lit, setHover }: { v:
     <li
       onMouseEnter={() => setHover(v.id)}
       onMouseLeave={() => setHover(null)}
-      className={`flex items-center gap-3 rounded-lg px-2 py-2 transition-colors ${leaving ? 'fd-live-out' : 'fd-live-in'} ${lit ? 'bg-stone-100' : ''}`}
+      className={`flex items-center gap-3 rounded-lg px-2 py-2 transition-colors ${leaving ? 'fd-live-out' : 'fd-live-in'} ${lit ? 'bg-ink/[0.05]' : ''}`}
     >
       <Flag cc={v.country} size={20} />
       <div className="min-w-0 flex-1">
@@ -432,12 +442,12 @@ function VisitorRow({ v, sites, now, leaving, online, dot, lit, setHover }: { v:
               <LiveDot size={6} />
             </span>
           )}
-          <span className="truncate text-[13.5px] font-medium 2xl:text-[15px]">{placeLabel(v)}</span>
-          {v.customer && <span className="shrink-0 rounded-md bg-revenueSoft px-1.5 py-px text-[10.5px] font-semibold text-revenue">Customer</span>}
+          <span className="truncate text-[13px] font-medium 2xl:text-[15px]">{placeLabel(v)}</span>
+          {v.customer && <Badge tone="revenue">Customer</Badge>}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-stone-400 2xl:text-[13px]">
           {site && <Favicon domain={site.domain} size={12} />}
-          <span className="max-w-[62%] shrink-0 truncate font-mono text-[11.5px] text-stone-600 2xl:text-[12.5px]">{pageLabel(v)}</span>
+          <span className="max-w-[62%] shrink-0 truncate font-mono text-[11px] text-stone-600 2xl:text-[13px]">{pageLabel(v)}</span>
           <span className="shrink-0">·</span>
           <span className="min-w-0 truncate">{meta}</span>
         </div>

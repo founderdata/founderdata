@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Area, Bar, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Favicon } from '../components/Icons';
 import { LogoMark } from '../components/Logo';
-import { renderLabel } from '../components/Panel';
+import { PAGE_REVENUE_NOTE, renderLabel } from '../components/Panel';
+import { ScrollX } from '../components/ui/ScrollX';
 import { ThemeToggle } from '../components/ThemeToggle';
 import {
   ChartTooltip,
   EmptyIcons,
   EmptyState,
+  ErrorState,
   SERIES,
   SkeletonChart,
   SkeletonRows,
@@ -15,7 +17,6 @@ import {
   StatTile,
   StatusChip,
   Stagger,
-  StickyBar,
   Tabs,
   chartAnim,
   chartDefs,
@@ -25,9 +26,14 @@ import {
   chartXAxis,
   chartYAxis,
 } from '../components/ui';
-import { api, type BreakdownRow, type Overview } from '../lib/api';
+import { ApiError, api, type BreakdownRow, type Overview } from '../lib/api';
+import { AuthNotice, AuthShell, BrokenLinkGlyph } from '../components/ui/AuthShell';
 import { bucketLabel, fmtDuration, fmtMoney, fmtNumber, fmtPct } from '../lib/format';
-import { useApi } from '../lib/useApi';
+import { useApi, useViewApi } from '../lib/useApi';
+import { useTitle } from '../lib/title';
+import { PAGE_COLUMN } from '../lib/layout';
+import { AppBar } from '../components/ui/AppBar';
+import { Segmented } from '../components/ui/Segmented';
 
 /** GET /api/share/:token (src/worker/share.ts). */
 interface ShareInfo {
@@ -39,12 +45,12 @@ interface ShareInfo {
 }
 
 const PERIODS = [
-  { value: 'today', label: 'Today' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: '90d', label: 'Last 90 days' },
-  { value: '12m', label: 'Last 12 months' },
-  { value: 'all', label: 'All time' },
+  { value: 'today', label: 'Today', short: 'Today' },
+  { value: '7d', label: 'Last 7 days', short: '7D' },
+  { value: '30d', label: 'Last 30 days', short: '30D' },
+  { value: '90d', label: 'Last 90 days', short: '90D' },
+  { value: '12m', label: 'Last 12 months', short: '12M' },
+  { value: 'all', label: 'All time', short: 'All' },
 ];
 
 const PANELS: { label: string; dim: string }[][] = [
@@ -80,7 +86,9 @@ const change = (cur: number, prev: number | undefined) => (prev ? (cur - prev) /
 function SharePanel({ token, period, tabs, money }: { token: string; period: string; tabs: { label: string; dim: string }[]; money: Money | null }) {
   const [dim, setDim] = useState(tabs[0].dim);
   const [all, setAll] = useState(false);
-  const { data, error, loading } = useApi<BreakdownRow[]>(`/api/share/${token}/breakdown?dim=${dim}&period=${period}`);
+  // A tab switch shows skeleton rows until its answer lands, never the previous tab's rows.
+  const [reload, setReload] = useState(0);
+  const { data, error, loading } = useViewApi<BreakdownRow[]>(`/api/share/${token}/breakdown?dim=${dim}&period=${period}`, dim, reload);
   const rows = useMemo(() => [...(data ?? [])].sort((a, b) => b.visitors - a.visitors), [data]);
   const max = Math.max(1, ...rows.map((r) => r.visitors));
   // A view where no row earned anything shows no revenue column.
@@ -88,7 +96,9 @@ function SharePanel({ token, period, tabs, money }: { token: string; period: str
   return (
     <div className="card flex min-h-[220px] min-w-0 flex-col p-3">
       <div className="flex flex-col gap-2 pb-2 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center">
-        <Tabs label="Breakdown" items={tabs.map((t) => ({ value: t.dim, label: t.label }))} value={dim} onChange={(d) => (setDim(d), setAll(false))} className="min-w-0 overflow-x-auto" />
+        <ScrollX className="min-w-0 [scrollbar-width:none]" focusable={false}>
+          <Tabs label="Breakdown" items={tabs.map((t) => ({ value: t.dim, label: t.label }))} value={dim} onChange={(d) => (setDim(d), setAll(false))} />
+        </ScrollX>
         <div className="flex shrink-0 items-center self-end pr-2.5 text-xs font-medium text-stone-400 sm:self-auto lg:self-end xl:self-auto">
           <span className="flex w-16 items-center justify-end gap-1">
             <span className="h-2 w-2 rounded-[3px] bg-visitors" aria-hidden="true" />
@@ -103,7 +113,7 @@ function SharePanel({ token, period, tabs, money }: { token: string; period: str
         </div>
       </div>
       <div className={`flex-1 space-y-0.5 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''}`}>
-        {error && <p className="p-3 text-sm text-red-600">{error}</p>}
+        {error && !data && <ErrorState compact message={error} retry={() => setReload((n) => n + 1)} />}
         {!data && !error && <SkeletonRows rows={6} />}
         {data && rows.length === 0 && <EmptyState compact icon={EmptyIcons.chart} title="No visits in this period" />}
         {rows.slice(0, all ? undefined : 10).map((r, i) => (
@@ -118,10 +128,11 @@ function SharePanel({ token, period, tabs, money }: { token: string; period: str
             </div>
           </div>
         ))}
+        {dim === 'page' && earns && rows.length > 0 && <p className="px-2.5 pt-2 text-xs text-stone-500">{PAGE_REVENUE_NOTE}</p>}
       </div>
       {rows.length > 10 && !all && (
         <div className="mt-auto flex min-h-8 items-center justify-end pt-2">
-          <button className="rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setAll(true)}>
+          <button className="btn-xs" onClick={() => setAll(true)}>
             Show all {fmtNumber(rows.length)}
           </button>
         </div>
@@ -136,7 +147,7 @@ function mrrNote(m: { mrr: number; mrrStart: number }, money: Money) {
   return d === 0 ? '' : `${d > 0 ? '+' : '-'}${money(Math.abs(d), true)} in this period`;
 }
 
-function ShareOverview({ data, money }: { data: ShareOverviewData | null; money: Money | null }) {
+function ShareOverview({ data, money, error, retry }: { data: ShareOverviewData | null; money: Money | null; error?: string | null; retry?: () => void }) {
   const c = data?.current;
   const p = data?.previous;
   const g = data?.range.granularity ?? 'day';
@@ -162,6 +173,13 @@ function ShareOverview({ data, money }: { data: ShareOverviewData | null; money:
     <StatTile key="b" label="Bounce rate" value={c?.bounceRate} format={(n) => fmtPct(n)} change={c ? change(c.bounceRate, p?.bounceRate) : null} invertChange loading={loading} />,
     <StatTile key="s" label="Session time" value={c?.avgDuration} format={fmtDuration} change={c ? change(c.avgDuration, p?.avgDuration) : null} loading={loading} />,
   ];
+  // A failed load takes the card's loaded height, so nothing under it moves when Try again succeeds.
+  if (error && !data)
+    return (
+      <div className="card flex min-h-[420px] items-center justify-center">
+        <ErrorState message={error} retry={retry} />
+      </div>
+    );
   return (
     <div className="card overflow-hidden">
       <StatStrip flat label="Headline numbers">
@@ -171,7 +189,7 @@ function ShareOverview({ data, money }: { data: ShareOverviewData | null; money:
         {!data ? (
           <SkeletonChart height={270} />
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" className="fd-draw">
             <ComposedChart data={data.series} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
               {chartDefs()}
               <CartesianGrid {...chartGrid} />
@@ -208,16 +226,24 @@ function ShareOverview({ data, money }: { data: ShareOverviewData | null; money:
 /** /share/:token: a read-only dashboard for anyone with the link (src/worker/share.ts). No login. */
 export function SharePage({ token }: { token: string }) {
   const [info, setInfo] = useState<ShareInfo | null>(null);
-  const [missing, setMissing] = useState(false);
+  // A token is letters, digits, dashes and underscores; an empty or cut-off one is "missing" without a request.
+  const malformed = !/^[\w-]+$/.test(token);
+  const [missing, setMissing] = useState(malformed);
+  useTitle(info?.site.name ?? (missing ? 'Share link' : null));
+  const [infoError, setInfoError] = useState('');
+  const [reload, setReload] = useState(0);
   const [period, setPeriod] = useState(() => {
     const p = new URLSearchParams(window.location.search).get('period');
     return PERIODS.some((x) => x.value === p) ? p! : '30d';
   });
-  const { data: overview } = useApi<ShareOverviewData>(info ? `/api/share/${token}/overview?period=${period}` : null);
+  const { data: overview, error: overviewError } = useApi<ShareOverviewData>(info ? `/api/share/${token}/overview?period=${period}` : null, reload);
 
   useEffect(() => {
-    api<ShareInfo>(`/api/share/${token}`).then(setInfo, () => setMissing(true));
-  }, [token]);
+    setInfoError('');
+    if (malformed) return;
+    // Only a link the server does not know is "not working"; a server failure says so and offers a retry.
+    api<ShareInfo>(`/api/share/${token}`).then(setInfo, (e) => (e instanceof ApiError && e.status < 500 ? setMissing(true) : setInfoError((e as Error).message || 'The server did not answer.')));
+  }, [token, reload, malformed]);
   // Search engines skip share pages (the server sends X-Robots-Tag too).
   useEffect(() => {
     const meta = document.createElement('meta');
@@ -234,49 +260,52 @@ export function SharePage({ token }: { token: string }) {
 
   if (missing) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-24">
-        <div className="card">
-          <EmptyState icon={EmptyIcons.chart} title="This share link does not work">
-            It was revoked, it expired, or the address is not complete. Ask the person who sent it for a new one.
-          </EmptyState>
-        </div>
-      </div>
+      <AuthShell>
+        <AuthNotice icon={BrokenLinkGlyph} title="This share link does not work">
+          It was revoked, it expired, or the address is not complete. Ask the person who sent it for a new one.
+        </AuthNotice>
+      </AuthShell>
     );
   }
   const money: Money | null = info?.showRevenue ? (minor, compact) => fmtMoney(minor, info.site.currency, info.decimals, compact) : null;
 
   return (
-    <div className="mx-auto max-w-[1480px] px-3 pb-10 sm:px-6">
-      <StickyBar>
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 sm:pt-4">
-          <div className="flex min-w-0 items-center gap-3">
-            {info ? <Favicon domain={info.site.domain} size={30} /> : <span className="h-[30px] w-[30px] rounded-lg bg-stone-100" />}
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="truncate text-title text-ink">{info?.site.name ?? ' '}</h1>
-                {info && <StatusChip tone="neutral" dot={false}>Read-only</StatusChip>}
-              </div>
-              <div className="truncate text-[13px] text-stone-500">
-                {info?.site.domain}
-                {info?.label ? ` · ${info.label}` : ''}
-              </div>
-            </div>
+    <div className={`${PAGE_COLUMN} pb-10`}>
+      {/* The shared bar without a session: the mark (not a link), no nav, the period and the theme. */}
+      <AppBar
+        nav={false}
+        current={null}
+        controls={
+          <Segmented
+            label="Period"
+            className="[&>button]:whitespace-nowrap max-lg:h-11 max-lg:w-full max-lg:[&>*]:flex-1"
+            value={period}
+            onChange={setPeriod}
+            options={PERIODS.map((p) => ({ value: p.value, label: p.short, title: p.label }))}
+          />
+        }
+        right={<ThemeToggle />}
+        context={
+          <div className="flex min-w-0 items-center gap-2.5">
+            {info ? <Favicon domain={info.site.domain} size={22} /> : <span className="h-[22px] w-[22px] rounded-md bg-ink/[0.05]" />}
+            <h1 className="truncate text-[15px] font-semibold tracking-[-0.015em] text-ink">{info?.site.name ?? ' '}</h1>
+            {info && <StatusChip tone="neutral" dot={false}>Read-only</StatusChip>}
+            <span className="hidden truncate text-[13px] text-stone-500 sm:inline">
+              {info?.site.domain}
+              {info?.label ? ` · ${info.label}` : ''}
+            </span>
           </div>
-          <div className="flex items-center gap-2">
-            <select className="input h-9 w-auto py-0 text-[13px] font-medium" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Period">
-              {PERIODS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            <ThemeToggle />
-          </div>
-        </div>
-      </StickyBar>
+        }
+      />
 
       <div className="mt-4">
-        <ShareOverview data={info ? overview : null} money={money} />
+        {infoError && !info ? (
+          <div className="card flex min-h-[420px] items-center justify-center">
+            <ErrorState message={infoError} retry={() => setReload((n) => n + 1)} />
+          </div>
+        ) : (
+          <ShareOverview data={info ? overview : null} money={money} error={overviewError} retry={() => setReload((n) => n + 1)} />
+        )}
       </div>
       {info && (
         <Stagger className="mt-4 grid gap-4 lg:grid-cols-2">

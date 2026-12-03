@@ -1,4 +1,4 @@
-import { Children, createContext, useContext, type ReactNode } from 'react';
+import { Children, createContext, useContext, useId, type ReactNode } from 'react';
 import { ChangeBadge, NoComparison } from './ChangeBadge';
 import { NumberTicker } from './NumberTicker';
 import { Skeleton } from './Skeleton';
@@ -41,6 +41,7 @@ export function StatTile({
   unit,
   display,
   sparkHeight = 28,
+  countUp = true,
 }: {
   label: ReactNode;
   value: number | null | undefined;
@@ -58,6 +59,8 @@ export function StatTile({
   /** Makes the tile a button, for tiles that pick the chart's series. */
   onClick?: () => void;
   active?: boolean;
+  /** Count the value up from zero once, when the tile first scrolls into view (on by default). */
+  countUp?: boolean;
   className?: string;
   /** One short muted line after the change: "against 599 before", "2 customers". */
   sub?: ReactNode;
@@ -68,25 +71,34 @@ export function StatTile({
   sparkHeight?: number;
 }) {
   const inStrip = useContext(InStrip);
+  const labelId = useId();
   const swatch = tone === 'visitors' ? 'bg-visitors' : tone === 'revenue' ? 'bg-revenue' : tone === 'brand' ? 'bg-brand' : null;
   const none = value === null || value === undefined;
   const body = (
     <>
-      <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-stone-500">
+      {/* The label never gives way to its chip: on a narrow tile the chip wraps under it instead ("Revenue" at 390 px). */}
+      <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] font-medium text-stone-500">
         {swatch && <span className={`h-2 w-2 shrink-0 rounded-[3px] ${swatch}`} aria-hidden="true" />}
-        <span className="truncate">{label}</span>
-        {info}
+        <span className="min-w-0 max-w-full truncate" id={labelId}>
+          {label}
+        </span>
+        {info && <span className="relative z-[1] inline-flex">{info}</span>}
       </div>
       {loading && none && display === undefined ? (
+        // The loaded rows' own boxes (a 36 px number line, a 20 px meta line), so nothing moves when the value lands.
         <>
-          <Skeleton className="mt-2 h-7 w-24" />
-          <Skeleton className="mt-2 h-4 w-12" />
+          <div className="mt-1 flex h-9 items-center">
+            <Skeleton className="h-7 w-24" />
+          </div>
+          <div className="mt-1 flex min-h-5 items-center">
+            <Skeleton className="h-3.5 w-12" />
+          </div>
         </>
       ) : (
         <>
           <div className={`mt-1 flex min-w-0 items-baseline gap-2 transition-opacity duration-base ${loading ? 'opacity-60' : ''}`}>
             <span className="min-w-0 truncate text-stat text-ink">
-              {display !== undefined ? display : none ? <span className="text-stone-300" title="Not measured">–</span> : <NumberTicker value={value} format={format} />}
+              {display !== undefined ? display : none ? <span className="text-stone-300" title="Not measured">–</span> : <NumberTicker value={value} format={format} countUp={countUp} />}
             </span>
             {unit && <span className="shrink-0 text-[13px] text-stone-400">{unit}</span>}
           </div>
@@ -107,22 +119,40 @@ export function StatTile({
   const cls = `flex h-full min-w-0 flex-col text-left ${inStrip ? 'px-5 py-4' : 'px-4 py-3.5'} ${className}`;
   if (!onClick) return <div className={cls}>{body}</div>;
   const mark = active ? `inset 0 -2px 0 rgb(var(${TONE_VAR[tone ?? 'muted']}))` : undefined;
+  // The tile is a box with a button laid over it, not a button around it, so its info (i) is a button of its own and
+  // never nested inside another one.
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      style={mark ? { boxShadow: mark } : undefined}
-      className={`${cls} w-full transition-colors duration-fast hover:bg-stone-50 focus-visible:-outline-offset-2 ${inStrip ? '' : 'rounded-xl'} ${active ? 'bg-stone-50' : ''}`}
-    >
+    <div style={mark ? { boxShadow: mark } : undefined} className={`${cls} relative w-full transition-colors duration-fast hover:bg-stone-50 ${inStrip ? '' : 'rounded-inset'} ${active ? 'bg-stone-50' : ''}`}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={active}
+        aria-labelledby={labelId}
+        className={`absolute inset-0 focus-visible:-outline-offset-2 ${inStrip ? '' : 'rounded-inset'}`}
+      />
       {body}
-    </button>
+    </div>
   );
+}
+
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+/**
+ * The strip's grid from lg up. A short last row shares the full width evenly, so the strip never ends in an empty-looking
+ * cell: 7 tiles in 4 columns lay out on 12 grid columns, the first row 3 each, the last 3 tiles 4 each. `tail` is the
+ * number of tiles in that short row (0 when every row is full).
+ */
+export function stripGrid(n: number, cols: number): { grid: number; span: number; tail: number; tailSpan: number } {
+  const tail = n % cols;
+  if (!tail) return { grid: cols, span: 1, tail: 0, tailSpan: 1 };
+  const grid = (cols * tail) / gcd(cols, tail);
+  return { grid, span: grid / cols, tail, tailSpan: grid / tail };
 }
 
 /**
  * Stat tiles in one card, one row from lg up with a hairline between tiles, two columns on phones and tablets (an odd
- * last tile spans both), every tile as tall as the tallest. Children are `StatTile`s, direct children.
+ * last tile spans both), every tile as tall as the tallest. A short last row shares the width evenly (stripGrid).
+ * Children are `StatTile`s, direct children.
  *
  * `columns` sets the tiles per row from lg up (default: all of them up to 6, else half, rounded up). `flat` drops the
  * card, for a strip inside a card that goes on below it (a chart); the strip then keeps a hairline under itself.
@@ -132,9 +162,17 @@ export function StatStrip({ children, columns, flat = false, label, className = 
   const items = Children.toArray(children);
   const n = items.length;
   const cols = columns ?? (n <= 6 ? Math.max(1, n) : Math.ceil(n / 2));
+  const g = stripGrid(n, cols);
   return (
     <div className={`overflow-hidden ${flat ? '' : 'card'} ${className}`}>
-      <div role={label ? 'group' : undefined} aria-label={label} data-flat={flat || undefined} className="stat-strip" style={{ ['--cols' as string]: cols }}>
+      <div
+        role={label ? 'group' : undefined}
+        aria-label={label}
+        data-flat={flat || undefined}
+        data-tail={g.tail || undefined}
+        className="stat-strip"
+        style={{ ['--grid' as string]: g.grid, ['--span' as string]: g.span, ['--tail-span' as string]: g.tailSpan }}
+      >
         <InStrip.Provider value>{items}</InStrip.Provider>
       </div>
     </div>

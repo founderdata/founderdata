@@ -1,12 +1,17 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Badge } from '../ui/Badge';
 import { useDash } from '../../lib/context';
 import { changeView } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { InfoTip } from '../InfoTip';
 import { NoComparison } from '../ui/ChangeBadge';
 import { EmptyIcons, EmptyState } from '../ui/EmptyState';
+import { ErrorGlyph, ErrorState, RetryGlyph } from '../ui/ErrorState';
 import { MeterBar } from '../ui/MeterBar';
+import { Breakable } from '../ui/Breakable';
+import { ScrollX } from '../ui/ScrollX';
 import { Skeleton } from '../ui/Skeleton';
+import { CardTitle } from '../ui/Heading';
 
 /**
  * The site dashboard's building blocks: the card frame, its tables, the change chip, and the loading, empty and error
@@ -30,7 +35,7 @@ export function useSiteApi<T>(url: string | null, extraKey = 0) {
 export function Delta({ cur, prev, invert = false, noData = false, fmt, before = 'before', size = 'sm', variant = 'cell' }: { cur: number; prev: number; invert?: boolean; noData?: boolean; fmt: (n: number) => string; before?: string; size?: 'xs' | 'sm'; variant?: 'cell' | 'tile' }) {
   const v = changeView(cur, prev, { noData, fmt });
   if (v.kind === 'noData') return variant === 'tile' ? <NoComparison /> : <span className="sr-only">{v.text}</span>;
-  const box = `inline-flex shrink-0 items-center gap-0.5 rounded-md font-medium tabular-nums ${size === 'xs' ? 'h-[18px] px-1 text-[11px]' : 'h-5 px-1.5 text-xs'}`;
+  const box = `inline-flex shrink-0 items-center gap-0.5 rounded-full font-medium tabular-nums ${size === 'xs' ? 'h-[18px] px-1.5 text-[11px]' : 'h-5 px-2 text-xs'}`;
   if (v.kind === 'none') {
     return (
       <span className={`inline-flex shrink-0 items-center font-medium tabular-nums text-stone-400 ${size === 'xs' ? 'h-[18px] text-[11px]' : 'h-5 text-xs'}`} title={`${fmt(prev)} ${before}`}>
@@ -69,47 +74,108 @@ export function Card({ title, right, children, note, info, infoLabel, sub, class
       <div className="flex flex-wrap items-start justify-between gap-2 pb-2">
         <div className="min-w-0">
           <div className="flex min-h-8 min-w-0 items-center gap-1.5">
-            {typeof title === 'string' ? <h3 className="truncate px-2 text-[13px] font-semibold text-ink">{title}</h3> : <div className="tabs">{title}</div>}
+            {typeof title === 'string' ? <CardTitle className="truncate px-2 text-[13px] font-semibold text-ink">{title}</CardTitle> : <div className="tabs">{title}</div>}
             {info && <InfoTip label={infoLabel ?? (typeof title === 'string' ? `How ${title} is counted` : 'How this card is counted')}>{info}</InfoTip>}
           </div>
           {sub && <div className="-mt-1 px-2 pb-1 text-[13px] text-stone-500">{sub}</div>}
         </div>
         {right && <div className="-my-0.5 flex min-h-8 items-center gap-2">{right}</div>}
       </div>
-      <div className="min-w-0 flex-1 overflow-x-auto">{children}</div>
+      <ScrollX className="min-w-0 flex-1" label={typeof title === 'string' ? title : 'Card'}>
+        {children}
+      </ScrollX>
       {note && <p className="px-3 pt-3 text-xs text-stone-500">{note}</p>}
     </section>
   );
 }
 
-/** Column alignment a Table hands to its Rows. */
+/** Column alignment a Table hands to its Rows, the header cells, and the columns that stack on a phone. */
 type Align = 'left' | 'right';
-const AlignContext = createContext<Align[] | null>(null);
-const alignOf = (align: Align[] | null, i: number): Align => align?.[i] ?? (i ? 'right' : 'left');
+interface TableShape {
+  align: Align[] | null;
+  head: ReactNode[];
+  stack: number[];
+  stackTablet: number[];
+}
+const TableContext = createContext<TableShape | null>(null);
+const alignOf = (align: Align[] | null | undefined, i: number): Align => align?.[i] ?? (i ? 'right' : 'left');
 
 /**
  * A table whose first column is the label and the rest right-aligned numbers (`align` overrides a column). The header
  * is 12 px medium stone-400 and 36 px tall, rows are 40 px with a hairline between them. `head` entries are nodes:
  * a plain string is enough.
+ *
+ * On a phone (under 640 px) a wide table keeps its answer columns and moves the rest under the row's label: list
+ * those columns' indexes in `stack`, and each row shows them as "Header value" pairs on a second line. Whatever
+ * still does not fit scrolls sideways with the first column pinned and the hidden edge faded (ui/ScrollX). `label`
+ * names the table for screen readers when it scrolls. `stackTablet` does the same from 640 to 1023 px, for a table
+ * too wide for a tablet: list the columns that move to the second line there (a phone still uses `stack`).
  */
-export function Table({ head, children, align }: { head: ReactNode[]; children: ReactNode; align?: Align[] }) {
+export function Table({
+  head,
+  children,
+  align,
+  stack = [],
+  stackTablet = [],
+  label,
+  sorted,
+}: {
+  head: ReactNode[];
+  children: ReactNode;
+  align?: Align[];
+  stack?: number[];
+  stackTablet?: number[];
+  label?: string;
+  /** The column the rows are sorted by, for its header's aria-sort. */
+  sorted?: { col: number; dir: 'ascending' | 'descending' };
+}) {
   return (
-    <AlignContext.Provider value={align ?? null}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-[13px]">
+    <TableContext.Provider value={{ align: align ?? null, head, stack, stackTablet }}>
+      <ScrollX sticky label={label ?? (typeof head[0] === 'string' && head[0] ? `${head[0]} table` : 'Table')}>
+        <table className="fd-table w-full text-[13px]">
           <thead>
             <tr className="text-left text-xs text-stone-400">
-              {head.map((h, i) => (
-                <th key={i} className={`h-9 whitespace-nowrap font-medium ${alignOf(align ?? null, i) === 'right' ? 'pl-3 pr-2 text-right' : i ? 'px-3' : 'pl-2'}`}>
-                  {h}
-                </th>
-              ))}
+              {head.map((h, i) => {
+                const cls = `h-9 whitespace-nowrap font-medium ${alignOf(align, i) === 'right' ? 'pl-3 pr-2 text-right' : i ? 'px-3' : 'pl-2'} ${stack.includes(i) ? 'max-sm:hidden' : ''} ${stackTablet.includes(i) ? 'sm:max-lg:hidden' : ''}`;
+                // A column without a heading gets a plain cell: an empty <th> names nothing for a screen reader.
+                return h === '' ? (
+                  <td key={i} className={cls} />
+                ) : (
+                  <th key={i} aria-sort={sorted?.col === i ? sorted.dir : undefined} className={cls}>
+                    {h}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>{children}</tbody>
         </table>
-      </div>
-    </AlignContext.Provider>
+      </ScrollX>
+    </TableContext.Provider>
+  );
+}
+
+/**
+ * The second line a phone shows under a row's label: each stacked column as its header and value. Columns whose
+ * cell is `false` are left out, and an empty cell shows a dash, as in the table.
+ */
+export function StackedCells({ head, cells, stack, tablet = false }: { head: ReactNode[]; cells: ReactNode[]; stack: number[]; tablet?: boolean }) {
+  const shown = stack.filter((i) => i < cells.length && cells[i] !== false);
+  if (!shown.length) return null;
+  return (
+    <div className={`mt-0.5 grid-cols-2 gap-x-3 gap-y-0.5 whitespace-normal text-xs font-normal text-stone-500 ${tablet ? 'hidden sm:max-lg:grid' : 'grid sm:hidden'}`}>
+      {shown.map((i) => {
+        const c = cells[i];
+        const empty = c === null || c === undefined || c === '';
+        // A pair wraps between words when the column is narrow, so a long value never widens the pinned column. A
+        // no-break space ties the value's first word to its header, so a lone dash never ends up on a line of its own.
+        return (
+          <span key={i} className="min-w-0 [overflow-wrap:break-word]">
+            <span className="text-stone-400">{head[i]}</span>{'\u00a0'}<span className="tabular-nums text-stone-600">{empty ? <NoValue /> : c}</span>
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
@@ -134,21 +200,56 @@ export function Num({ value, format = (n: number) => n.toLocaleString('en'), tit
  * or "0" is muted to stone-400, and a cell that is null, undefined or "" shows a stone dash; `false` renders nothing,
  * so `cond && <X />` still works. Alignment follows the Table's `align`.
  */
-export function Row({ cells, onClick, title, className = '' }: { cells: ReactNode[]; onClick?: () => void; title?: string; className?: string }) {
-  const align = useContext(AlignContext);
+/** The row that last opened another page (Row `opens`), so Back can give it focus again. */
+let opened: { url: string; key: string } | null = null;
+const here = () => window.location.pathname + window.location.search;
+
+/**
+ * `opens`: the row opens a page of its own (a page's detail), named by this key. After Back the same row has focus
+ * again, so a keyboard does not start over from the top of the page.
+ */
+export function Row({ cells, onClick, title, className = '', opens }: { cells: ReactNode[]; onClick?: () => void; title?: string; className?: string; opens?: string }) {
+  const shape = useContext(TableContext);
+  const stack = shape?.stack ?? [];
+  const stackTablet = shape?.stackTablet ?? [];
+  const ref = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (!opens || !opened || opened.key !== opens || opened.url !== here()) return;
+    opened = null;
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView({ block: 'center' });
+  }, [opens]);
+  const activate = onClick && (() => {
+    if (opens) opened = { url: here(), key: opens };
+    onClick();
+  });
   return (
     <tr
+      ref={ref}
       className={`border-t border-stone-200/60 transition-colors duration-fast hover:bg-stone-50 ${onClick ? 'cursor-pointer focus-visible:bg-stone-50' : ''} ${className}`}
-      onClick={onClick}
+      onClick={activate}
       tabIndex={onClick ? 0 : undefined}
-      onKeyDown={onClick ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick()) : undefined}
+      onKeyDown={activate ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), activate()) : undefined}
       title={title ?? (onClick ? 'Click to filter' : undefined)}
     >
       {cells.map((c, i) => {
         const empty = c === null || c === undefined || c === '';
         const zero = c === 0 || c === '0';
+        const right = alignOf(shape?.align, i) === 'right';
+        const hide = `${stack.includes(i) ? 'max-sm:hidden' : ''} ${stackTablet.includes(i) ? 'sm:max-lg:hidden' : ''}`;
+        if (i === 0) {
+          // The label truncates at 280 px on a wide screen. On a phone it wraps between words, and a path or id wraps
+          // after "/" or "_" (ui/Breakable), so a long step or source name stays readable and never splits a word.
+          return (
+            <td key={i} className={`h-10 py-1.5 pl-2 ${zero ? 'text-stone-400' : ''}`}>
+              <div className="max-w-[280px] max-sm:max-w-[var(--fd-label-max,60vw)] max-sm:[overflow-wrap:break-word] sm:truncate">{empty ? <NoValue /> : typeof c === 'string' ? <Breakable text={c} /> : c}</div>
+              {shape && <StackedCells head={shape.head} cells={cells} stack={stack} />}
+              {shape && <StackedCells head={shape.head} cells={cells} stack={stackTablet} tablet />}
+            </td>
+          );
+        }
         return (
-          <td key={i} className={`h-10 py-1.5 ${alignOf(align, i) === 'right' ? 'pl-3 pr-2 text-right tabular-nums' : i ? 'px-3' : 'max-w-[280px] truncate pl-2'} ${zero ? 'text-stone-400' : ''}`}>
+          <td key={i} className={`h-10 py-1.5 ${right ? 'pl-3 pr-2 text-right tabular-nums max-sm:whitespace-nowrap' : 'px-3'} ${zero ? 'text-stone-400' : ''} ${hide}`}>
             {empty ? <NoValue /> : c}
           </td>
         );
@@ -158,9 +259,9 @@ export function Row({ cells, onClick, title, className = '' }: { cells: ReactNod
 }
 
 export const SmallSample = () => (
-  <span className="ml-2 inline-flex h-[18px] items-center rounded-md bg-amber-50 px-1.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200/60" title="Fewer than 100 sessions. Compare the counts, not the rates.">
+  <Badge tone="warn" className="ml-2" title="Fewer than 100 sessions. Compare the counts, not the rates.">
     small sample
-  </span>
+  </Badge>
 );
 
 /** A share as a thin bar that grows by transform. The same bar as ui/MeterBar, kept under its old name. */
@@ -193,17 +294,32 @@ export function SkeletonTable({ rows = 5, cols = 4, className = '' }: { rows?: n
   );
 }
 
+/**
+ * A muted "Not filtered" next to numbers that cannot follow the filter chips: Search Console data, page speed, the
+ * Overview's recordings and errors cards. It shows only while a filter is on. `what` names those numbers in its title;
+ * `label` replaces the visible words where "Not filtered" alone would not say which numbers.
+ */
+export function NotFiltered({ what, label = 'Not filtered', className = '' }: { what: string; label?: string; className?: string }) {
+  const { q } = useDash();
+  if (!Object.keys(q.filters).length) return null;
+  return (
+    <span className={`text-xs font-normal text-stone-500 ${className}`} title={`The filters above do not apply to ${what}.`}>
+      {label}
+    </span>
+  );
+}
+
 /** The server's message next to the card it broke, and a button to ask again. */
 export function ErrorLine({ error, retry, className = '' }: { error: string; retry?: () => void; className?: string }) {
   return (
-    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-red-200/60 bg-red-50 px-3 py-2.5 text-[13px] text-red-700 ${className}`} role="alert">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="shrink-0">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7.5v5.5M12 16.5h.01" />
-      </svg>
-      <span className="min-w-0 flex-1">{error}</span>
+    <div className={`err-box flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-[13px] ${className}`} role="alert">
+      <span className="shrink-0 text-red-600">
+        <ErrorGlyph size={15} />
+      </span>
+      <span className="min-w-0 flex-1 break-words">{error}</span>
       {retry && (
-        <button className="rounded-md px-2 py-0.5 text-xs font-medium text-red-700 underline-offset-2 hover:bg-red-100 hover:underline" onClick={retry}>
+        <button type="button" className="btn btn-sm shrink-0 text-red-700" onClick={retry}>
+          <RetryGlyph />
           Try again
         </button>
       )}
@@ -234,7 +350,7 @@ export function State({
   emptyBody?: ReactNode;
   children: ReactNode;
 }) {
-  if (error && empty) return <ErrorLine error={error} retry={retry} />;
+  if (error && empty) return <ErrorState compact message={error} retry={retry} />;
   if (loading && empty) return <>{skeleton ?? <SkeletonTable />}</>;
   if (empty) return <EmptyState compact icon={EmptyIcons.chart} title={emptyTitle}>{emptyBody}</EmptyState>;
   return (

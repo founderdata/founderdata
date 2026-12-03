@@ -3,10 +3,11 @@ import { navigate } from '../App';
 import { useDash } from '../lib/context';
 import { fmtNumber } from '../lib/format';
 import { contentPageUrl } from '../lib/paths';
-import { Card, ErrorLine, Row, Table, useSiteApi } from './site/primitives';
+import { Card, NotFiltered, Row, Table, useSiteApi } from './site/primitives';
 import { EmptyIcons, EmptyState } from './ui/EmptyState';
 import { Segmented } from './ui/Segmented';
 import { Skeleton } from './ui/Skeleton';
+import { ErrorState } from './ui/ErrorState';
 import { StatStrip, StatTile } from './ui/StatTile';
 
 // Core Web Vitals from real visitors: GET /api/sites/:id/vitals (src/worker/vitals.ts, docs/API.md).
@@ -89,7 +90,8 @@ function Shares({ s }: { s: MetricSummary }) {
 function Overall({ data }: { data: Vitals }) {
   const t = data.thresholds;
   return (
-    <StatStrip columns={5} label="Core Web Vitals">
+    // On a page's own screen the card sits in the narrow side column: 2 tiles a row keep each label and value whole.
+    <StatStrip columns={data.path ? 2 : 5} label="Core Web Vitals">
       {METRICS.map((m) => {
         const s = data.overall[m.id];
         return (
@@ -144,6 +146,7 @@ export function WebVitalsCard({ path }: { path?: string }) {
           <span className="text-xs text-stone-500">
             {fmtNumber(data.overall.page_loads)} page loads, last {data.days} days
             {data.sample_rate < 100 ? `, ${data.sample_rate}% sampled` : ''}
+            <NotFiltered what="page speed" className="ml-2" />
           </span>
         ) : undefined
       }
@@ -151,7 +154,7 @@ export function WebVitalsCard({ path }: { path?: string }) {
       infoLabel="How page speed is measured"
     >
       {error && !data ? (
-        <ErrorLine error={error} retry={retry} />
+        <ErrorState compact title="Page speed did not load" message={error} retry={retry} />
       ) : !data ? (
         <div role="status" aria-busy="true">
           <span className="sr-only">Loading</span>
@@ -180,7 +183,7 @@ export function WebVitalsCard({ path }: { path?: string }) {
             />
           )}
           {rows.length > 0 && (
-            <Table head={[split === 'devices' ? 'Device' : 'Page', 'Loads', ...METRICS.slice(0, 3).map((m) => m.label)]}>
+            <Table head={[split === 'devices' ? 'Device' : 'Page', 'Loads', ...METRICS.slice(0, 3).map((m) => m.label)]} stack={[4]}>
               {rows.map((r) => (
                 <Row
                   key={r.label}

@@ -27,7 +27,7 @@ export const VisitorsChart = memo(function VisitorsChart({ series, granularity }
         }
       />
       <div className="h-[240px] px-5 pb-5">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" className="fd-draw">
           <AreaChart data={rows} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
             {chartDefs()}
             <CartesianGrid {...chartGrid} />

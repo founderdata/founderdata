@@ -9,7 +9,7 @@
 // Usage per key (last used, last write, calls in the last 24 hours) costs at most 1 row written a minute per key and
 // isolate: calls are counted in memory and added to the row on the first call after a minute (noteUse).
 import type { Context, Hono, Next } from 'hono';
-import { requireAuth, sha256Hex } from './auth';
+import { requireAuth, sessionRole, sha256Hex } from './auth';
 import { getSite, type AppEnv, type Site } from './env';
 import { randomId } from './lib/crypto';
 
@@ -31,7 +31,7 @@ export const SCOPE_TEXT: Record<Scope, string> = {
   'payments:write': 'send and delete payments, goals and erasures',
   'seo:write': 'push the SEO snapshot (Search Console rows and meta) and AI answer checks you ran yourself',
   'aso:write': 'change ASO keywords, countries and competitors, and push ASO snapshots and reviews',
-  'research:write': 'add entries to the research log (findings, decisions, data bought) and track keywords',
+  'research:write': 'add entries to the research log (findings, decisions, data bought), write the site\'s plan and its sessions, and track keywords',
   'spend:write': 'send ad spend from channels without an import (Google Ads, TikTok, a newsletter), as rows or a CSV. It records spend and costs nothing',
   'spend:ai': 'add prompts and competitors to the AI visibility runner. Each prompt is billed on every engine the owner turned on: 3 checks on its first day, then one every 2 to 7 days (daily if the owner chose that)',
   'spend:seo': "spend the owner's DataForSEO money on keyword research, up to the site's monthly cap",
@@ -101,6 +101,22 @@ const keyCache = new Map<string, { key: ApiKey | null; at: number }>();
 const counted = new WeakSet<Request>();
 
 /** The fdk_ secret in `Authorization: Bearer`, or null. */
+/**
+ * The 401 text for a request without a usable key: the header is missing, holds no FounderData key (a typo, another
+ * service's token, no "Bearer"), or names a key this deployment does not have (unknown, expired or revoked). One text
+ * for all three sent people looking for a revoked key when the header was wrong. `need` names what the route takes.
+ */
+export function noKeyText(c: Context<AppEnv>, need = 'an API key with the read scope'): string {
+  const h = c.req.header('authorization')?.trim() ?? '';
+  if (!h) return `Send ${need}: Authorization: Bearer fdk_... (Settings, Agents)`;
+  if (!/^Bearer\s+(fdk_[a-z0-9]{16,64}|rtr?_[\w-]{8,})$/i.test(h)) {
+    return `The Authorization header holds no FounderData key. Send ${need} as Authorization: Bearer fdk_... (Settings, Agents)`;
+  }
+  // The site API key writes payments, goals and notes only.
+  if (/^Bearer\s+rt_/i.test(h)) return `The site API key (rt_...) can't do this. Send ${need}: Authorization: Bearer fdk_... (Settings, Agents)`;
+  return 'This API key does not exist, expired or was revoked. Create a new one in Settings, Agents.';
+}
+
 export function bearerSecret(c: Context<AppEnv>): string | null {
   const m = /^Bearer\s+(fdk_[a-z0-9]{16,64})$/i.exec(c.req.header('authorization')?.trim() ?? '');
   return m ? m[1] : null;
@@ -203,7 +219,7 @@ const WRITE_TEXT: Record<WriteScope, string> = {
   'payments:write': 'send payments, goals or erasures',
   'seo:write': 'push the SEO snapshot',
   'aso:write': 'change ASO settings or push ASO data',
-  'research:write': 'add to the research log or track keywords',
+  'research:write': 'write the research log or the plan, or track keywords',
   'spend:write': 'send ad spend',
   'spend:ai': 'add AI visibility prompts, which cost money on every enabled engine',
   'spend:seo': "spend DataForSEO money on keyword research",
@@ -212,9 +228,36 @@ const WRITE_TEXT: Record<WriteScope, string> = {
 };
 
 /**
+ * The site a write call names: `?site=<id>`, or `site_id` in a JSON body. The body is read as text, which Hono keeps,
+ * so the route reads it again as JSON. `*` (all sites) is the alert rules route's own value and names no one site here.
+ * Both given and different: an error, since either one could be the site the caller meant.
+ */
+async function namedSite(c: Context<AppEnv>): Promise<{ id: string | null } | { error: string; status: 400 }> {
+  const query = c.req.query('site')?.trim() || null;
+  let body: string | null = null;
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && /json/i.test(c.req.header('content-type') ?? '')) {
+    const text = await c.req.text().catch(() => '');
+    // Parse only a body that can hold the field: a spend upload can be large, and CPU is 10 ms a request.
+    if (text.includes('"site_id"')) {
+      try {
+        const b = JSON.parse(text) as unknown;
+        const v = b && typeof b === 'object' && !Array.isArray(b) ? (b as Record<string, unknown>).site_id : undefined;
+        if (typeof v === 'string' && v.trim() && v.trim() !== '*') body = v.trim();
+      } catch {
+        // Not JSON: the route answers that itself.
+      }
+    }
+  }
+  if (query && body && query !== body) return { error: `?site=${query} and site_id ${body} name different sites. Name the site once.`, status: 400 };
+  return { id: query ?? body };
+}
+
+/**
  * The site a write route acts on, from the key in `Authorization: Bearer`:
- * - a scoped key (fdk_) with `scope`, for its one site, or for `?site=<id>` when it covers more than one;
- * - the site's API key (rt_...), which has payments:write and notes:write.
+ * - a scoped key (fdk_) with `scope`, for the site the call names (`?site=<id>` or `site_id` in the body), or for its
+ *   one site when the call names none;
+ * - the site's API key (rt_...), which has payments:write and notes:write, for its own site.
+ * A write never lands on a site the call did not name: a key for one site that names another gets 403, as a read does.
  * A missing or unknown key gets 401, a key without the scope 403.
  */
 export async function writeSiteOf(c: Context<AppEnv>, scope: WriteScope): Promise<WriteAuth> {
@@ -228,7 +271,9 @@ export async function writeSiteOf(c: Context<AppEnv>, scope: WriteScope): Promis
         status: 403,
       };
     }
-    let siteId = key.sites?.length === 1 ? key.sites[0] : c.req.query('site');
+    const named = await namedSite(c);
+    if ('error' in named) return named;
+    const siteId = named.id ?? (key.sites?.length === 1 ? key.sites[0] : null);
     if (!siteId) return { error: 'This key covers more than one site. Add ?site=<site id>; GET /api/v1/whoami lists the sites it covers.', status: 400 };
     if (!coversSite(key, siteId)) return { error: `This key does not cover the site ${siteId}.`, status: 403 };
     const site = await getSite(c.env.DB, siteId);
@@ -241,6 +286,9 @@ export async function writeSiteOf(c: Context<AppEnv>, scope: WriteScope): Promis
   if (!LEGACY_SCOPES.siteKey.includes(scope)) {
     return { error: `The site API key can't ${WRITE_TEXT[scope]}. Create a key with the ${scope} scope in Settings, Agents.`, status: 403 };
   }
+  const named = await namedSite(c);
+  if ('error' in named) return named;
+  if (named.id && named.id !== site.id) return { error: `This key does not cover the site ${named.id}. The site API key writes to its own site only.`, status: 403 };
   return { site, key: null };
 }
 
@@ -456,10 +504,22 @@ async function revokeKey(c: Context<AppEnv>) {
   return c.json({ ok: true });
 }
 
+/**
+ * Keys are managed with the dashboard login only. A request with an API key in its header, or with nothing, gets a 401
+ * that says so, instead of requireAuth's bare "unauthorized". A phone's token (64 hex characters) goes on to
+ * requireAuth and adminOnly as before.
+ */
+const keysTakeLogin = async (c: Context<AppEnv>, next: Next) => {
+  if (!/^Bearer\s+[0-9a-f]{64}$/i.test(c.req.header('authorization')?.trim() ?? '') && !(await sessionRole(c))) {
+    return c.json({ error: "This route takes the dashboard login. An API key can't list, create or revoke keys. Sign in and open Settings, Agents." }, 401);
+  }
+  await next();
+};
+
 /** Registers GET, POST /api/v1/keys and DELETE /api/v1/keys/:id. Call it before the /api/* catch-all. */
 export function registerKeyRoutes(app: Hono<AppEnv>) {
-  app.use('/api/v1/keys', requireAuth, adminOnly);
-  app.use('/api/v1/keys/*', requireAuth, adminOnly);
+  app.use('/api/v1/keys', keysTakeLogin, requireAuth, adminOnly);
+  app.use('/api/v1/keys/*', keysTakeLogin, requireAuth, adminOnly);
   app.get('/api/v1/keys', listKeys);
   app.post('/api/v1/keys', createKey);
   app.delete('/api/v1/keys/:id', revokeKey);

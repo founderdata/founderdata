@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { InfoTip } from '../InfoTip';
+import { CardTitle } from './Heading';
 
 /**
  * The header of a card: a 13 px semibold title, an optional (i) with the fine print, an optional one-line `sub`, and
@@ -28,7 +29,7 @@ export function CardHeader({
     <header className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-4 ${className}`}>
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
-          {typeof title === 'string' ? <h3 className="truncate text-[13px] font-semibold leading-6 text-ink">{title}</h3> : title}
+          {typeof title === 'string' ? <CardTitle className="truncate text-sm font-[560] leading-6 tracking-[-0.01em] text-ink">{title}</CardTitle> : title}
           {info && (
             <InfoTip label={infoLabel ?? (typeof title === 'string' ? `How ${title.toLowerCase()} is counted` : 'How this card is counted')} className="text-stone-400">
               {info}
@@ -37,8 +38,8 @@ export function CardHeader({
         </div>
         {sub && <div className="mt-0.5 text-[13px] text-stone-500">{sub}</div>}
       </div>
-      {/* A 36 px control centers on the 24 px title line: the wrapper is 36 px tall and pulled up 6 px from sm. */}
-      {right && <div className="flex min-h-9 min-w-0 max-w-full flex-wrap items-center gap-2 sm:-my-1.5">{right}</div>}
+      {/* A 36 px control centers on the 24 px title line: the wrapper is 36 px tall and pulled up 6 px at every width, so a text note on a phone sits on the title's line. */}
+      {right && <div className="-my-1.5 flex min-h-9 min-w-0 max-w-full flex-wrap items-center gap-2">{right}</div>}
     </header>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMenu } from './ui/menu';
 import type { BreakdownTab } from '../../shared/dashboard-tabs';
 import { qs, type BreakdownRow } from '../lib/api';
 import { ASA_DIMS } from '../lib/asaDims';
@@ -7,13 +8,14 @@ import { useDash } from '../lib/context';
 import { countryName, fmtNumber, fmtPct, languageName } from '../lib/format';
 import { navigate } from '../lib/nav';
 import { rowActions, type RowAction } from '../lib/rowActions';
-import { useApi } from '../lib/useApi';
+import { useViewApi } from '../lib/useApi';
 import { useUrlTab } from '../lib/urlState';
 import { BrowserIcon, ChannelIcon, DeviceIcon, Favicon, Flag, Glyph, OSIcon, PlatformIcon, SourceIcon } from './Icons';
 import { AsaName } from './AsaNameSlot';
 import { ExportButton } from './ExportButton';
 import { Modal } from './Modal';
-import { Num, Row, Table } from './site/primitives';
+import { ErrorLine, Num, Row, Table } from './site/primitives';
+import { ErrorState } from './ui/ErrorState';
 import { EmptyIcons, EmptyState } from './ui/EmptyState';
 import { SkeletonRows } from './ui/Skeleton';
 import { TabRow } from './ui/Tabs';
@@ -34,7 +36,7 @@ function ModelToggle({ model, onChange }: { model: Model; onChange: (m: Model) =
       type="button"
       aria-pressed={model === m}
       title={title}
-      className={`rounded-md px-2 py-1 text-xs font-medium transition-colors duration-fast ${model === m ? 'bg-stone-100 text-ink' : 'text-stone-400 hover:bg-stone-100 hover:text-ink'}`}
+      className="btn-xs"
       onClick={() => onChange(m)}
     >
       {label}
@@ -203,14 +205,37 @@ function AnswersLine({ rows }: { rows: BreakdownRow[] }) {
   );
 }
 
-type Sort = 'visitors' | 'revenue' | 'perVisitor';
+type Sort = 'visitors' | 'customers' | 'conversion' | 'revenue' | 'perVisitor';
 
-/** The number columns of a panel: their header and each row use the same widths, so the numbers line up. */
-const COL = { visitors: 'w-[64px]', revenue: 'w-[76px]', perVisitor: 'w-[84px]' } as const;
+/**
+ * The number columns of a panel: their header and each row use the same widths, so the numbers line up. Each width
+ * holds its label with the sort arrow's slot and leaves at least 7 px before the label to its left.
+ */
+const COL = { visitors: 'w-[68px]', customers: 'w-[82px]', conversion: 'w-[86px]', revenue: 'w-[82px]', perVisitor: 'w-[78px]' } as const;
+/**
+ * Tabs that answer "which source brings paying customers": they add Customers, Conversion and Per visitor columns.
+ * Customers and Conversion show from 1280 px wide and Per visitor from 1536, so a label such as "Organic Search" keeps
+ * its width; narrower, only the column the rows are sorted by stays. The hover card and "Show all" list every column.
+ */
+const PAYING_DIMS = new Set(['channel', 'source', 'campaign', 'utm_source', 'utm_medium', 'keyword']);
+const EXTRA_COLS: ReadonlySet<Sort> = new Set(['customers', 'conversion']);
+/** The columns a breakdown tab shows: visitors always, then the money columns when payments are connected. */
+export function panelColumns(dim: string, noPay: boolean): Sort[] {
+  if (noPay) return ['visitors'];
+  if (dim === 'entry_page') return ['visitors', 'revenue', 'perVisitor'];
+  if (PAYING_DIMS.has(dim)) return ['visitors', 'customers', 'conversion', 'revenue', 'perVisitor'];
+  return ['visitors', 'revenue'];
+}
+/** A column that only fits on a wide card: hidden under 1280 px (Per visitor under 1536) unless the rows are sorted by it. */
+const narrowHide = (c: Sort, cols: Sort[], sort: Sort) =>
+  cols.length <= 3 || c === sort ? '' : EXTRA_COLS.has(c) ? 'max-xl:hidden' : c === 'perVisitor' ? 'max-2xl:hidden' : '';
 /** The Heard about tab counts people who answered, under a wider header. Rows keep COL: both align on the right. */
 const colW = (c: Sort, dim: string) => (c === 'visitors' && dim === 'heard_about' ? 'w-[136px]' : COL[c]);
 /** Under this many answers a row's share moves a lot with one more answer (the dot beside its count). */
 const FEW_ANSWERS = 20;
+
+/** Under the Page tab: why page revenue adds up to more than the site's revenue. */
+export const PAGE_REVENUE_NOTE = 'A customer counts on every page they viewed, so the pages add up to more than total revenue.';
 
 /** What the Revenue column counts on each tab. A page view isn't a session, so pages count customers who viewed them. */
 function revenueHint(dim: string): string {
@@ -220,20 +245,25 @@ function revenueHint(dim: string): string {
 }
 
 const perVisitor = (r: BreakdownRow) => (r.visitors ? r.revenue / r.visitors : 0);
+const conversion = (r: BreakdownRow) => (r.visitors ? (r.customers ?? 0) / r.visitors : 0);
 
 /** Column headers on the right of the panel: Visitors, Revenue and, for entry pages, revenue per visitor. Click to sort. */
-function Columns({ cols, sort, onSort, dim, earns }: { cols: Sort[]; sort: Sort; onSort?: (s: Sort) => void; dim: string; earns: boolean }) {
+function Columns({ cols, sort, onSort, dim, earns, ownLine }: { cols: Sort[]; sort: Sort; onSort?: (s: Sort) => void; dim: string; earns: boolean; ownLine: boolean }) {
   // The swatches look like the marks in the rows: a soft blue block for visitors, a thin coral line for revenue.
   const meta: Record<Sort, { label: string; swatch?: string; title: string }> = {
     visitors:
       dim === 'heard_about'
         ? { label: 'People who answered', swatch: 'h-2 w-2 rounded-[3px] bg-visitors', title: 'People who answered in this period and visited in it. Each person counts once, by their latest answer.' }
         : { label: 'Visitors', swatch: 'h-2 w-2 rounded-[3px] bg-visitors', title: 'Unique visitors. The blue bar behind each row is its visitors against the top row.' },
+    customers: { label: 'Customers', title: 'Visitors who paid for the first time in this period, credited to this row.' },
+    conversion: { label: 'Conversion', title: 'New customers divided by visitors.' },
     revenue: { label: 'Revenue', swatch: 'h-2 w-2 rounded-[3px] bg-revenue', title: revenueHint(dim) },
-    perVisitor: { label: 'Per visitor', title: 'Revenue divided by visitors. The page that brings the most money per visit.' },
+    perVisitor: { label: 'Per visitor', title: dim === 'entry_page' ? 'Revenue divided by visitors. The page that brings the most money per visit.' : 'Revenue divided by visitors.' },
   };
   return (
-    <div className={`flex shrink-0 items-center self-end pr-2.5 text-xs font-medium text-stone-400 ${dim === 'heard_about' ? '' : 'sm:self-auto lg:self-end xl:self-auto'}`}>
+    // On a line of its own the row sits at the right edge, so each label stands over its own column of numbers (the
+    // rows end the same 10 px from the edge, at the same column widths). Beside the tabs it only centers vertically.
+    <div className={`flex shrink-0 items-center justify-end self-end pr-2.5 text-xs font-medium text-stone-400 ${ownLine ? '' : 'sm:self-auto lg:self-end xl:self-auto'}`}>
       {cols.map((c) => {
         const m = meta[c];
         // Nothing earned in this view: the money columns dim, and keep their sort button.
@@ -242,15 +272,20 @@ function Columns({ cols, sort, onSort, dim, earns }: { cols: Sort[]; sort: Sort;
           <>
             {m.swatch && <span className={`shrink-0 ${m.swatch} ${quiet ? 'opacity-40' : ''}`} aria-hidden="true" />}
             <span className={sort === c ? 'text-ink' : quiet ? 'text-stone-300' : ''}>{m.label}</span>
-            {onSort && sort === c && <span className="text-ink" aria-hidden="true">↓</span>}
+            {/* Every sortable label keeps the arrow's slot, so the label that gains the arrow does not grow into its neighbour. */}
+            {onSort && (
+              <span className={`-ml-0.5 w-2.5 text-center ${sort === c ? 'text-ink' : 'invisible'}`} aria-hidden="true">
+                ↓
+              </span>
+            )}
           </>
         );
         return onSort ? (
-          <button key={c} className={`${colW(c, dim)} flex items-center justify-end gap-1 whitespace-nowrap hover:text-ink`} onClick={() => onSort(c)} title={`${m.title} Click to sort.`} aria-pressed={sort === c}>
+          <button key={c} className={`fd-hit max-lg:min-h-10 ${colW(c, dim)} flex items-center justify-end gap-1 whitespace-nowrap hover:text-ink ${narrowHide(c, cols, sort)}`} onClick={() => onSort(c)} title={`${m.title} Click to sort.`} aria-pressed={sort === c}>
             {body}
           </button>
         ) : (
-          <span key={c} className={`${colW(c, dim)} flex items-center justify-end gap-1 whitespace-nowrap`} title={m.title}>
+          <span key={c} className={`${colW(c, dim)} flex items-center justify-end gap-1 whitespace-nowrap ${narrowHide(c, cols, sort)}`} title={m.title}>
             {body}
           </span>
         );
@@ -265,8 +300,13 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
   const [menuFor, setMenuFor] = useState<number | null>(null);
   // No payments connected (home.ts paymentsConnected): the tooltip leaves out revenue, customers and conversion.
   const noPay = site.payments_connected === false;
-  const value = (r: BreakdownRow) => (sort === 'perVisitor' ? perVisitor(r) : (r[sort] ?? 0));
-  const sorted = useMemo(() => [...rows].sort((a, b) => value(b) - value(a) || b.visitors - a.visitors), [rows, sort]);
+  const value = (r: BreakdownRow) => (sort === 'perVisitor' ? perVisitor(r) : sort === 'conversion' ? conversion(r) : (r[sort] ?? 0));
+  // The App Store and "No source" rows show a dash in every column but Revenue, so under any other sort they go last.
+  const dashed = (r: BreakdownRow) => sort !== 'revenue' && !!(r.appStore || r.noVisit);
+  const sorted = useMemo(
+    () => [...rows].sort((a, b) => Number(dashed(a)) - Number(dashed(b)) || value(b) - value(a) || b.visitors - a.visitors),
+    [rows, sort],
+  );
   const shown = limit ? sorted.slice(0, limit) : sorted;
   const maxV = Math.max(1, ...rows.map((r) => r.visitors));
   const maxR = Math.max(1, ...rows.map((r) => r.revenue));
@@ -296,7 +336,7 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
         // The row is a group, not a button: the filter is a button laid over the whole row, and the arrow menu sits
         // beside it, so neither control is nested in the other and screen readers reach both.
         return (
-          <div key={`${r.label}-${i}`} className="group relative flex h-9 items-center rounded-lg">
+          <div key={`${r.label}-${i}`} className="group relative flex h-9 items-center rounded-lg max-sm:h-10">
             <div className="absolute inset-0 overflow-hidden rounded-lg">
               {r.visitors > 0 && <div className="h-full w-full rounded-lg bg-visitorsSoft" style={slide(vw, i)} />}
               {rw > 0 && <div className="absolute bottom-[3px] left-0 h-[2px] w-full rounded-full bg-revenue/90" style={slide(rw, i)} />}
@@ -325,8 +365,18 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
                 </span>
               )}
               {cols.map((c) => (
-                <span key={c} className={`${COL[c]} text-right ${c === 'visitors' ? 'font-medium' : 'text-stone-500'}`}>
-                  {c === 'visitors' ? (
+                <span key={c} className={`${COL[c]} text-right ${c === 'visitors' ? 'font-medium' : 'text-stone-500'} ${narrowHide(c, cols, sort)}`}>
+                  {c === 'customers' || c === 'conversion' ? (
+                    r.appStore || !earns || (r.noVisit && (c === 'conversion' || !r.customers)) ? (
+                      dash
+                    ) : !r.customers ? (
+                      <span className="text-stone-400">{c === 'customers' ? '0' : '0%'}</span>
+                    ) : c === 'customers' ? (
+                      fmtNumber(r.customers)
+                    ) : (
+                      fmtPct(conversion(r), 1)
+                    )
+                  ) : c === 'visitors' ? (
                     special ? (
                       dash
                     ) : dim === 'heard_about' && r.visitors < FEW_ANSWERS ? (
@@ -381,8 +431,7 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
   );
 }
 
-const MENU_ITEM =
-  'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-stone-600 outline-none transition-colors duration-fast hover:bg-stone-100 hover:text-ink focus-visible:bg-stone-100';
+const MENU_ITEM = 'menu-item';
 
 /**
  * A breakdown row's arrow: a menu with "Filter by this" and the deeper screens the row opens (lib/rowActions.ts).
@@ -395,41 +444,31 @@ export function RowMenu({ label, actions, onFilter, onOpenChange }: { label: str
     setOpenState(o);
     onOpenChange?.(o);
   };
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', esc);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  // Arrow keys, Escape back to the button, a press outside closes (ui/menu.ts).
+  const { close } = useMenu(open, setOpen, ref);
   if (!actions.length) return null;
   return (
     // Clicks and keys inside stay here: in the "Show all" table the row around it filters on click.
-    <div ref={ref} className="relative mr-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
+    <div ref={ref} className="relative mr-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => !['Escape', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) && e.stopPropagation()}>
       <button
         type="button"
         aria-label={`Open ${label || 'this row'} in another view`}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`flex h-7 w-7 items-center justify-center rounded-md text-stone-400 transition-[opacity,background-color,color] duration-fast hover:bg-stone-100 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${open ? 'bg-stone-100 text-ink opacity-100' : 'opacity-0'}`}
+        className={`fd-hit flex h-7 w-7 items-center justify-center rounded-md text-stone-400 transition-[opacity,background-color,color] duration-fast hover:bg-stone-100 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${open ? 'bg-stone-100 text-ink opacity-100' : 'opacity-0'}`}
         onClick={() => setOpen(!open)}
       >
         <Glyph name="referral" size={14} />
       </button>
       {open && (
-        <div role="menu" aria-label={label} className="pop pop-in absolute right-0 top-full z-40 mt-1 min-w-[200px] origin-top-right p-1 text-left font-normal">
+        <div role="menu" aria-label={label} className="menu pop-in absolute right-0 top-full z-40 mt-1 min-w-[200px] origin-top-right text-left font-normal">
           {onFilter && (
             <button
               type="button"
               role="menuitem"
               className={MENU_ITEM}
               onClick={() => {
-                setOpen(false);
+                close();
                 onFilter();
               }}
             >
@@ -465,7 +504,22 @@ export function RowMenu({ label, actions, onFilter, onOpenChange }: { label: str
   );
 }
 
-export function Panel({ tabs }: { tabs: TabDef[] }) {
+/**
+ * Under a source tab: why its rows add up to more than the totals above the card. A visitor who came by two routes
+ * counts in each row; a customer with two first payments counts twice. Null when the rows match, or on a tab that
+ * is not split by visit.
+ */
+export function sumsNote(dim: string, rows: BreakdownRow[], totals: { visitors: number; customers: number } | undefined, money: boolean): string | null {
+  if (!totals || !PAYING_DIMS.has(dim) || !rows.length) return null;
+  const visitors = rows.reduce((n, r) => n + (r.appStore || r.noVisit ? 0 : r.visitors), 0);
+  const customers = rows.reduce((n, r) => n + (r.appStore ? 0 : (r.customers ?? 0)), 0);
+  const parts: string[] = [];
+  if (visitors > totals.visitors) parts.push(`A visitor who came by more than one route counts in each row, so the rows add up to ${fmtNumber(visitors)} visitors, not ${fmtNumber(totals.visitors)}.`);
+  if (money && customers > totals.customers) parts.push(`Customers add up to ${fmtNumber(customers)}, not ${fmtNumber(totals.customers)}, because a person with two first payments in the period can count twice.`);
+  return parts.length ? parts.join(' ') : null;
+}
+
+export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: number; customers: number } }) {
   const { site, q, reloadKey, addFilter, money } = useDash();
   // No payments connected: no revenue sort and no money columns.
   const noPay = site.payments_connected === false;
@@ -480,9 +534,13 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
   const hasModel = !noPay && FIRST_TOUCH_DIMS.has(tab.dim);
   const model: Model = hasModel ? modelPick : 'last';
   const params = { dim: tab.dim, ...(model === 'first' ? { model } : {}) };
-  const { data, loading, error } = useApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, params)}`, reloadKey);
+  // A tab switch shows skeleton rows until its answer lands, never the previous tab's rows under this tab's name.
+  const [retries, setRetries] = useState(0);
+  const { data, loading, error } = useViewApi<BreakdownRow[]>(`/api/sites/${site.id}/breakdown?${qs(q, params)}`, `${tab.dim}:${model}`, reloadKey + retries);
   // Revenue per visitor answers "which page brings money" on entry pages, where each visit has one.
-  const cols: Sort[] = noPay ? ['visitors'] : tab.dim === 'entry_page' ? ['visitors', 'revenue', 'perVisitor'] : ['visitors', 'revenue'];
+  const cols = panelColumns(tab.dim, noPay);
+  // Five columns need the card's full width: their headers sit on a line of their own under the tabs.
+  const ownLine = tab.dim === 'heard_about' || cols.length > 3;
   const sort: Sort = cols.includes(sortBy) ? sortBy : 'visitors';
 
   // The filters match the visit itself, so a first-touch row has nothing to filter by.
@@ -499,25 +557,30 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
   const filtered = (data ?? []).filter((r) => !search || `${r.label ?? ''} ${r.name ?? ''}`.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="card flex min-h-[220px] min-w-0 flex-col p-3">
+    // Loading and a failed load hold a full card's height (ten rows and the footer), so the answer, or a retry that
+    // works, does not push the cards under it; an empty answer is the one short card.
+    <div className={`card flex min-w-0 flex-col p-3 ${data ? 'min-h-[220px]' : 'min-h-[220px] lg:min-h-[470px]'}`}>
       {/* Narrow screens: the column headers on a line of their own under the tabs. */}
       {/* The Heard about tab's wider column header sits under the tabs at every width. */}
-      <div className={`flex flex-col gap-2 pb-2 ${tab.dim === 'heard_about' ? '' : 'sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center'}`}>
-        <TabRow className="min-w-0 overflow-x-auto [scrollbar-width:none]" activeKey={tab.dim} label="Breakdown">
+      <div className={`flex flex-col gap-2 pb-2 ${ownLine ? '' : 'sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center'}`}>
+        <TabRow activeKey={tab.dim} label="Breakdown">
           {tabs.map((t) => (
             <button key={t.dim} role="tab" aria-selected={t.dim === tab.dim} className={`tab whitespace-nowrap ${t.dim === tab.dim ? 'tab-active' : ''}`} onClick={() => setActive(t.dim)}>
               {t.label}
             </button>
           ))}
         </TabRow>
-        <Columns cols={cols} sort={sort} onSort={noPay ? undefined : setSort} dim={tab.dim} earns={earns || !data} />
+        <Columns cols={cols} sort={sort} onSort={noPay ? undefined : setSort} dim={tab.dim} earns={earns || !data} ownLine={ownLine} />
       </div>
-      <div className={`flex-1 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''}`}>
-        {error && <p className="p-3 text-sm text-red-600">{error}</p>}
-        {!data && !error && <SkeletonRows rows={6} />}
+      <div className={`flex-1 transition-opacity duration-base ${loading && data ? 'opacity-60' : ''} ${error && !data ? 'flex flex-col justify-center' : ''}`}>
+        {error && !data && <ErrorState compact title="This breakdown did not load" message={error} retry={() => setRetries((n) => n + 1)} />}
+        {error && data && <ErrorLine error={error} retry={() => setRetries((n) => n + 1)} className="mx-1 mb-2" />}
+        {!data && !error && <SkeletonRows rows={10} />}
         {data && data.length === 0 && (tab.dim === 'heard_about' ? <NoAnswers siteId={site.id} /> : <EmptyState compact icon={EmptyIcons.chart} title="No visits in this period" />)}
         {data && data.length > 0 && tab.dim === 'heard_about' && <AnswersLine rows={data} />}
         {data && <Bars key={`${tab.dim}-${model}`} rows={data} dim={tab.dim} tab={filters ? tab : { ...tab, filter: undefined }} sort={sort} cols={cols} limit={10} onPick={pick} earns={earns} />}
+        {data && data.length > 0 && tab.dim === 'page' && earns && <p className="px-2.5 pt-2 text-xs text-stone-500">{PAGE_REVENUE_NOTE}</p>}
+        {data && model === 'last' && !search && sumsNote(tab.dim, data, totals, earns) && <p className="px-2.5 pt-2 text-xs text-stone-500">{sumsNote(tab.dim, data, totals, earns)}</p>}
       </div>
       {data && data.length > 0 && (
         // One footer row in every card: the credit model on the left, the list actions on the right.
@@ -525,7 +588,7 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
           {hasModel ? <ModelToggle model={model} onChange={setModel} /> : <span />}
           <div className="flex items-center gap-1">
             {data.length > 10 && (
-              <button className="rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors duration-fast hover:bg-stone-100 hover:text-ink" onClick={() => setDetails(true)}>
+              <button className="btn-xs" onClick={() => setDetails(true)}>
                 Show all {fmtNumber(data.length)}
               </button>
             )}
@@ -535,7 +598,11 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
       )}
       <Modal open={details} onClose={() => setDetails(false)} title={tab.label} width="max-w-3xl">
         <input className="input mb-4" placeholder="Search" aria-label={`Search ${tab.label.toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
-        <Table head={[tab.label, tab.dim === 'heard_about' ? 'People who answered' : 'Visitors', ...(noPay ? [] : ['Revenue', 'Conv.', 'Rev/visitor'])]}>
+        <Table
+          label={tab.label}
+          stack={noPay ? [] : [2, 3, 5]}
+          head={[tab.label, tab.dim === 'heard_about' ? 'People who answered' : 'Visitors', ...(noPay ? [] : ['Customers', 'Conversion', 'Revenue', 'Per visitor'])]}
+        >
           {filtered.map((r, i) => (
             <Row
               key={i}
@@ -550,7 +617,14 @@ export function Panel({ tabs }: { tabs: TabDef[] }) {
                   )}
                 </div>,
                 <Num value={r.visitors} />,
-                ...(noPay ? [] : [<Num value={r.revenue} format={(n) => money(n)} />, r.visitors ? fmtPct(r.customers / r.visitors, 1) : null, r.visitors ? <Num value={r.revenue / r.visitors} format={(n) => money(n)} /> : null]),
+                ...(noPay
+                  ? []
+                  : [
+                      <Num value={r.customers ?? 0} />,
+                      r.visitors ? fmtPct(conversion(r), 1) : null,
+                      <Num value={r.revenue} format={(n) => money(n)} />,
+                      r.visitors ? <Num value={r.revenue / r.visitors} format={(n) => money(n)} /> : null,
+                    ]),
               ]}
             />
           ))}

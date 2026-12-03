@@ -7,6 +7,7 @@ import { WorthALook } from '../components/home/Attention';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { countLine, FirstRun, HomeError, HomeSkeleton, HowCounted } from '../components/home/HomeStates';
 import { ProSlot } from '../components/ProSlot';
+import { useCovered, useCoverLoaded, withoutCovered } from '../lib/covered';
 import { isPro } from '../lib/pro';
 import { MoneyCard, PulseStrip } from '../components/home/MoneyCard';
 import { Ranking } from '../components/home/Ranking';
@@ -22,6 +23,7 @@ import { api, isViewer } from '../lib/api';
 import { cardDismissed, dismissCard, getStartedSkipped, homeSetupView } from '../lib/setup';
 import { useApi } from '../lib/useApi';
 import { useSetupState } from '../lib/useSetupState';
+import { ACCOUNT_PAGE } from '../lib/layout';
 import type { GrowthData } from '../../shared/growth';
 
 function usePeriod(): [string, (p: string) => void] {
@@ -42,6 +44,22 @@ function usePeriod(): [string, (p: string) => void] {
       setPeriod(p);
     },
   ];
+}
+
+const HAS_APPS_KEY = 'fd-home-has-apps';
+function lastHasApps(): boolean {
+  try {
+    return localStorage.getItem(HAS_APPS_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+function rememberHasApps(v: boolean) {
+  try {
+    localStorage.setItem(HAS_APPS_KEY, v ? '1' : '0');
+  } catch {
+    // Private mode or blocked storage: the next visit falls back to showing the slot.
+  }
 }
 
 function PlusIcon() {
@@ -69,7 +87,18 @@ export function Home() {
   const refreshing = res.isRefreshing ?? (loading && !!data);
   const viewer = isViewer();
   const sites = data?.sites;
-  const hasApps = !!sites?.some((s) => s.hasApp);
+  // "Worth a look" leaves out what Needs you already lists (Pro).
+  const cover = useCovered();
+  // In Pro the Needs you strip says what it lists. Until it answers, the card keeps its room and shows no items.
+  const coverLoaded = useCoverLoaded();
+  const waitForCover = isPro && !viewer && !coverLoaded;
+  const attention = useMemo(() => (data ? withoutCovered(data.attention, cover) : []), [data, cover]);
+  // "All apps" in the nav: until the sites arrive, the answer from the last visit holds its slot (yes on a first
+  // visit), so the nav does not shift when the data lands.
+  const hasApps = sites ? sites.some((s) => s.hasApp) : lastHasApps();
+  useEffect(() => {
+    if (sites) rememberHasApps(hasApps);
+  }, [sites, hasApps]);
   const hasSites = !!sites?.length;
 
   // Setup (GET /api/v1/setup): the first run opens Get started full screen, later Home pins the setup card.
@@ -101,7 +130,7 @@ export function Home() {
   const dim = `transition-opacity duration-base ${refreshing ? 'opacity-60' : ''}`;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-16 pt-3 sm:px-6 sm:pt-4">
+    <div className={ACCOUNT_PAGE}>
       <HomeHeader period={period} onPeriod={setPeriod} hasApps={hasApps} viewer={viewer} showPeriod={!data || hasSites} onLogout={logout} />
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mt-8">
@@ -110,7 +139,7 @@ export function Home() {
           <div className="mt-1 flex min-h-5 items-center text-[13px] text-stone-500">
             {data ? (
               hasSites && (
-                <p className="truncate">
+                <p className="text-pretty">
                   {countLine(data.sites)}, against {PREVIOUS[period]}
                 </p>
               )
@@ -168,7 +197,7 @@ export function Home() {
             <FirstRun viewer={viewer} onAdd={() => setAdding(true)} />
           </Reveal>
         ) : (
-          // One grid, so a phone can put LiveCard after the site list (order-*) and a wide screen beside the money.
+          // One grid: the live globe panel comes right after the money on a phone and beside it on a wide screen.
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12" aria-busy={refreshing || undefined}>
             {/* What waits on the owner, the first three cards (FounderData Pro). It does not depend on the period. */}
             {isPro && !viewer && <ProSlot name="needsYouStrip" className="fd-reveal order-first lg:col-span-12" />}
@@ -177,7 +206,7 @@ export function Home() {
                 <MoneyCard data={data} />
               </div>
             </Reveal>
-            <Reveal delay={60} className="order-5 lg:order-2 lg:col-span-6">
+            <Reveal delay={60} className="order-1 lg:order-2 lg:col-span-6">
               <LiveCard demo={liveDemo || undefined} />
             </Reveal>
             <Reveal delay={90} className="order-2 lg:order-3 lg:col-span-12">
@@ -197,16 +226,17 @@ export function Home() {
                     growth={growth.data && growth.data.period === data.period ? growth.data : null}
                     period={data.period}
                     minBase={data.minBase}
-                    error={growth.error}
+                    // An answer for another period that nothing is loading anymore is an error with a retry, not a skeleton.
+                    error={growth.error ?? (growth.data && growth.data.period !== data.period && !growth.loading ? 'The answer did not match this period.' : undefined)}
                     onRetry={() => setReload((n) => n + 1)}
                   />
                 </div>
               </Reveal>
             )}
-            {(data.attention.length > 0 || data.changes || (data.actions?.length ?? 0) > 0) && (
+            {(attention.length > 0 || data.changes || (data.actions?.length ?? 0) > 0) && (
               <Reveal delay={120} className="order-3 lg:order-4 lg:col-span-12">
                 <div className={dim}>
-                  <WorthALook items={data.attention} actions={data.actions ?? []} changes={data.changes} sites={data.sites} />
+                  {waitForCover ? <Skeleton className="h-40 w-full rounded-card" /> : <WorthALook items={attention} actions={data.actions ?? []} changes={data.changes} sites={data.sites} />}
                 </div>
               </Reveal>
             )}

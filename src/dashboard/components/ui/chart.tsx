@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { prefersReducedMotion } from './motion';
 
 /**
  * Recharts in the house style, two lines per chart:
@@ -49,12 +48,12 @@ export const chartTooltip = {
 export const chartLineCursor = { stroke: 'var(--chart-cursor-line)', strokeWidth: 1 } as const;
 
 /**
- * Draw-in for series: 320 ms from the baseline on first render, off under reduced motion. Recharts animates the shape
- * itself here (a path, not a transform); it is the one sanctioned exception, because it runs once per data change.
+ * Series draw at once, with their data, on the first paint. Recharts' draw-in started every series from an empty clip
+ * or a zero height: under load, in a background tab or behind an open menu it stayed there, and the chart showed axes
+ * with no line or bars. Spread it on every series so a chart keeps one rule.
  */
 export function chartAnim() {
-  const off = prefersReducedMotion();
-  return { isAnimationActive: !off, animationDuration: 320, animationEasing: 'ease-out' as const };
+  return { isAnimationActive: false } as const;
 }
 
 /** Line and area series style: 2 px, rounded, a ringed dot on hover. */
@@ -101,3 +100,15 @@ export const SERIES = {
   brand: 'rgb(var(--brand-text))',
   muted: 'rgb(var(--stone-400))',
 } as const;
+
+/** A chart with several series names this many lines. A sixth series and every one after it share one grey "Other". */
+export const MAX_NAMED_SERIES = 5;
+
+/**
+ * Splits series that are already sorted largest first: with 5 or fewer, all are named; with 6 or more, the 5 largest
+ * are named and the rest (one or more) fold into Other. Folding sums the rest, so a caller whose metric does not add
+ * up (a rate, an average) drops `rest` instead and says how many lines it shows.
+ */
+export function foldSeries<T>(ordered: readonly T[], max = MAX_NAMED_SERIES): { named: T[]; rest: T[] } {
+  return ordered.length > max ? { named: ordered.slice(0, max), rest: ordered.slice(max) } : { named: [...ordered], rest: [] };
+}

@@ -8,11 +8,12 @@ import type { Context, Hono, Next } from 'hono';
 import { requireAuth } from './auth';
 import { getSite, type AppEnv, type Site } from './env';
 import { convertPayments } from './fx';
-import { canRead, coversSite, scopedKeyOf, type ApiKey, type Scope } from './keys';
+import { canRead, coversSite, noKeyText, scopedKeyOf, type ApiKey, type Scope } from './keys';
 import { randomId } from './lib/crypto';
+import { valueError } from './lib/query-values';
 import { previousRange, resolveRange, tzOffset } from './lib/time';
 import { currencyDecimals } from './payments';
-import { dataStarts, noPrevious } from './sources';
+import { dataStarts, noPrevious, withDataStart } from './sources';
 import { ATTRIBUTION_DIMS, attributionCoverage, breakdown, coverageOut, FIRST_TOUCH_DIM_NAMES, hasFilters, modelOf, overview, parseFilters, type BreakdownRow, type Ctx, type Filters } from './stats';
 import { overviewOutages } from './notes';
 import { proHooks } from './pro-hooks';
@@ -85,6 +86,13 @@ export function resetShareCachesForTests() {
   misses.clear();
 }
 
+/** A read for `period=all` without days: it starts at the site's first recorded day (sources.ts withDataStart). */
+export const asksAll = (c: Context<AppEnv>) =>
+  (c.req.method === 'GET' || c.req.method === 'HEAD') && c.req.query('period') === 'all' && !c.req.query('from') && !c.req.query('to');
+
+/** The site a read works on, moved back to its first recorded day for `period=all`. */
+export const siteForRead = async (c: Context<AppEnv>, site: Site): Promise<Site> => (asksAll(c) ? (await withDataStart(c.env.DB, [site]))[0] : site);
+
 export const tokenOf = (c: Context<AppEnv>) => (c as unknown as Context<{ Variables: { share: ShareToken } }>).get('share');
 
 /** Middleware: a live share link for /api/share/:token/*. Its site is set as `site`. */
@@ -93,7 +101,7 @@ export const requireShareToken = async (c: Context<AppEnv>, next: Next) => {
   const tok = await findToken(c.env.DB, c.req.param('token') ?? '', ['link']);
   const site = tok && (await getSite(c.env.DB, tok.site_id));
   if (!tok || !site) return c.json({ error: 'This share link does not exist or was revoked' }, 404);
-  c.set('site', site);
+  c.set('site', await siteForRead(c, site));
   (c as unknown as Context<{ Variables: { share: ShareToken } }>).set('share', tok);
   await next();
 };
@@ -147,7 +155,7 @@ export const setToken = (c: Context<AppEnv>, tok: ShareToken) => (c as unknown a
  */
 export const requireReadKey = async (c: Context<AppEnv>, next: Next) => {
   const tok = await readKeyOf(c);
-  if (!tok) return c.json({ error: 'Send an API key with the read scope: Authorization: Bearer fdk_... (Settings, Agents)' }, 401);
+  if (!tok) return c.json({ error: noKeyText(c) }, 401);
   let siteId = tok.site_id;
   if (tok.kind === 'all') {
     siteId = c.req.query('site') ?? '';
@@ -156,15 +164,17 @@ export const requireReadKey = async (c: Context<AppEnv>, next: Next) => {
       return c.json({ error: `This key covers ${what}. Add ?site=<site id>; GET /api/v1/portfolio lists the ids.` }, 400);
     }
   }
-  // A scoped key for one site that asks for another gets 403, not its own site's numbers.
-  const refused = noReadScope(c, tok, tok.sites && c.req.query('site') ? c.req.query('site') : siteId);
+  // A key for one site that asks for another gets 403, not its own site's numbers: a scoped key, and a read key (rtr_).
+  const asked = c.req.query('site')?.trim();
+  const refused = noReadScope(c, tok, tok.sites && asked ? asked : siteId);
   if (refused) return refused;
+  if (tok.kind === 'api' && asked && asked !== tok.site_id) return c.json({ error: `This key does not cover the site ${asked}.` }, 403);
   const site = await getSite(c.env.DB, siteId);
   if (!site) {
     if (tok.kind === 'all') return c.json({ error: `No site has the id ${siteId}. GET /api/v1/portfolio lists the ids.` }, 404);
-    return c.json({ error: 'Send an API key with the read scope: Authorization: Bearer fdk_... (Settings, Agents)' }, 401);
+    return c.json({ error: 'The site of this key was deleted. Create a new key in Settings, Agents.' }, 401);
   }
-  c.set('site', site);
+  c.set('site', await siteForRead(c, site));
   (c as unknown as Context<{ Variables: { share: ShareToken } }>).set('share', tok);
   await next();
 };
@@ -188,7 +198,8 @@ export const readKeyAnySite = async (c: Context<AppEnv>, next: Next) => {
     const refused = noReadScope(c, tok);
     if (refused) return refused;
     setToken(c, tok);
-    (c as unknown as Context<{ Variables: { allSites: Site[] } }>).set('allSites', await sitesOfKey(c.env.DB, tok));
+    const sites = await sitesOfKey(c.env.DB, tok);
+    (c as unknown as Context<{ Variables: { allSites: Site[] } }>).set('allSites', asksAll(c) ? await withDataStart(c.env.DB, sites) : sites);
     return next();
   }
   return requireReadKey(c, next);
@@ -467,6 +478,8 @@ async function apiOverview(c: Context<AppEnv>) {
       // null when no number of the period before is comparable; a field is null when its data started inside it.
       previous: cmp.previous(apiKpis(o.previous, !!tok.show_revenue)),
       previous_from: new Date(cmp.before.from).toISOString(),
+      // Where the period before stops: at from, or earlier for a range that ends now (lib/time.ts previousRange).
+      previous_to: new Date(cmp.before.to).toISOString(),
       previous_reason: cmp.reason,
       data_since: cmp.since,
       // Imported days (history from another tool) inside visitors, sessions, pageviews, bounce_rate and
@@ -548,6 +561,8 @@ const ANSWER_DOCS = 'https://github.com/founderdata/founderdata/blob/main/docs/A
 async function apiBreakdown(c: Context<AppEnv>) {
   const tok = tokenOf(c);
   const dim = c.req.query('dim') ?? 'source';
+  const model = valueError(c, 'model', ['last', 'first']);
+  if (model) return c.json({ error: model }, 400);
   const key = cacheKey(c, 'breakdown', ['dim', 'limit', 'model', 'period', 'from', 'to', 'filters']);
   try {
     return await cached(c, key, SHARE_TTL, 'application/json', async () => {

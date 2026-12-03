@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { LogoMark } from '../Logo';
 import { basisNote } from '../BasisChip';
-import { Skeleton, SkeletonChart, SkeletonRows, StatStrip } from '../ui';
+import { ErrorState, Skeleton, SkeletonChart, SkeletonRows, StatStrip } from '../ui';
+import { ErrorLine } from '../site/primitives';
 import { InfoIcon, Popover, STATUS_NOTE } from './shared';
 import type { SiteRow } from './types';
 
@@ -25,10 +26,16 @@ export function HomeSkeleton() {
         </div>
         <SkeletonChart height={150} className="mt-8" />
       </div>
-      <div className="card hidden h-[360px] p-5 lg:col-span-6 lg:block" aria-hidden="true">
-        <Skeleton className="h-3.5 w-16" />
-        <Skeleton className="mt-3 h-10 w-28" />
-        <SkeletonRows rows={3} className="mt-8 max-w-[45%]" />
+      {/* The live globe panel's shape: the count and its rows on the left, the globe's disc on the right. */}
+      <div className="card hidden h-[360px] grid-cols-[minmax(0,1fr)_auto] lg:col-span-6 lg:grid" aria-hidden="true">
+        <div className="p-5">
+          <Skeleton className="h-3.5 w-16" />
+          <Skeleton className="mt-4 h-11 w-28" />
+          <SkeletonRows rows={3} className="mt-8" />
+        </div>
+        <div className="mr-3 grid w-[270px] place-items-center">
+          <Skeleton className="h-[243px] w-[243px] rounded-full" />
+        </div>
       </div>
       <div className="lg:col-span-12" aria-hidden="true">
         <StatStrip>
@@ -52,23 +59,11 @@ export function HomeSkeleton() {
 
 /** A load that failed: the server's message next to a retry, in place of the numbers or above the old ones. */
 export function HomeError({ message, onRetry, inline }: { message: string; onRetry: () => void; inline: boolean }) {
+  // Older numbers stay on screen under the inline line; with nothing to show, the card is the shared ErrorState.
+  if (inline) return <ErrorLine error={`These numbers did not update. ${message}`} retry={onRetry} />;
   return (
-    <div role="alert" className={`card flex flex-wrap items-center gap-x-4 gap-y-2 ${inline ? 'px-4 py-3' : 'flex-col justify-center gap-y-3 px-6 py-14 text-center'}`}>
-      {!inline && (
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-red-200/60 bg-red-50 text-red-600" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-            <path d="M12 8v5M12 16.5v.5" />
-            <circle cx="12" cy="12" r="9" />
-          </svg>
-        </div>
-      )}
-      <div className={inline ? 'min-w-0 flex-1' : ''}>
-        <p className="text-sm font-medium text-ink">{inline ? 'These numbers did not update.' : 'Home did not load.'}</p>
-        <p className="text-[13px] text-red-600">{message}</p>
-      </div>
-      <button className="btn" onClick={onRetry}>
-        Try again
-      </button>
+    <div className="card flex min-h-[360px] items-center justify-center">
+      <ErrorState title="Home did not load" message={message} retry={onRetry} />
     </div>
   );
 }

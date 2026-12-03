@@ -2,18 +2,36 @@ import type { ReactNode } from 'react';
 
 /**
  * What a card or a page shows when there is nothing to show yet. Say what is missing and why in `title`, the one next
- * step in `children` or `action`. `compact` is for inside a card; the default is for a whole section.
+ * step in `children` or `action`. `compact` is for inside a card; the default is for a whole section. `heading` makes
+ * the title a heading, for a page whose only content is this state (`h1` on a share link that no longer works).
  */
-export function EmptyState({ icon, title, children, action, compact = false, className = '' }: { icon?: ReactNode; title: ReactNode; children?: ReactNode; action?: ReactNode; compact?: boolean; className?: string }) {
+export function EmptyState({
+  icon,
+  title,
+  children,
+  action,
+  compact = false,
+  className = '',
+  heading,
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+  compact?: boolean;
+  className?: string;
+  heading?: 'h1' | 'h2' | 'h3';
+}) {
+  const Title = heading ?? 'div';
   return (
-    <div className={`flex flex-col items-center text-center ${compact ? 'px-4 py-8' : 'px-6 py-14'} ${className}`}>
+    <div className={`fd-reveal flex flex-col items-center text-center ${compact ? 'px-4 py-8' : 'px-6 py-14'} ${className}`}>
       {icon && (
-        <div className={`mb-3 flex items-center justify-center rounded-xl border border-stone-200/80 bg-stone-50 text-stone-400 shadow-card ${compact ? 'h-9 w-9' : 'h-11 w-11'}`} aria-hidden="true">
+        <div className={`mb-3 flex items-center justify-center rounded-full bg-ink/[0.055] text-stone-500 ${compact ? 'h-9 w-9' : 'h-11 w-11'}`} aria-hidden="true">
           {icon}
         </div>
       )}
-      <div className={`font-medium text-ink ${compact ? 'text-sm' : 'text-title'}`}>{title}</div>
-      {children && <div className={`mt-1 max-w-sm text-stone-500 ${compact ? 'text-[13px]' : 'text-sm'}`}>{children}</div>}
+      <Title className={`font-medium text-ink ${compact ? 'text-sm' : 'text-title'}`}>{title}</Title>
+      {children && <div className={`mt-1 max-w-sm text-pretty text-stone-500 ${compact ? 'text-[13px]' : 'text-sm'}`}>{children}</div>}
       {action && <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>
   );

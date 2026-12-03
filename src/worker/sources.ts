@@ -561,24 +561,17 @@ export function compactSources(s: Record<SourceId, SourceHealth>) {
   return { status, problems };
 }
 
-/**
- * Where a site's visitor and revenue numbers start, in ms: the first stored or imported visit, and the first payment or
- * App Store sales day. One statement for any number of sites, each value an index walk that stops at the first row.
- * get_overview and get_portfolio use it to tell a real "period before" from pre-tracking zeros.
- */
-export async function dataStarts(db: D1Database, sites: Site[]): Promise<Map<string, { visitors: number | null; revenue: number | null }>> {
-  if (!sites.length) return new Map();
-  const { results } = await db
-    .prepare(
-      `SELECT st.id,
-              (SELECT started_at FROM sessions WHERE site_id = st.id ORDER BY started_at LIMIT 1) AS first_at,
-              (SELECT MIN(from_day) FROM imports WHERE site_id = st.id) AS imported_from,
-              (SELECT p.ts FROM payments p WHERE p.site_id = st.id AND p.provider != '${SANDBOX_PROVIDER}' ORDER BY p.ts LIMIT 1) AS first_pay,
-              (SELECT MIN(report_date) FROM asc_sales WHERE site_id = st.id) AS asc_first
-       FROM sites st WHERE st.id IN (SELECT value FROM json_each(?1))`,
-    )
-    .bind(JSON.stringify(sites.map((s) => s.id)))
-    .all<{ id: string; first_at: number | null; imported_from: string | null; first_pay: number | null; asc_first: string | null }>();
+type DataStartRow = { id: string; first_at: number | null; imported_from: string | null; first_pay: number | null; asc_first: string | null };
+
+const dataStartSql = (where: string) =>
+  `SELECT st.id,
+          (SELECT started_at FROM sessions WHERE site_id = st.id ORDER BY started_at LIMIT 1) AS first_at,
+          (SELECT MIN(from_day) FROM imports WHERE site_id = st.id) AS imported_from,
+          (SELECT p.ts FROM payments p WHERE p.site_id = st.id AND p.provider != '${SANDBOX_PROVIDER}' ORDER BY p.ts LIMIT 1) AS first_pay,
+          (SELECT MIN(report_date) FROM asc_sales WHERE site_id = st.id) AS asc_first
+   FROM sites st${where}`;
+
+function dataStartMap(sites: Site[], results: DataStartRow[]): Map<string, { visitors: number | null; revenue: number | null }> {
   const tz = new Map(sites.map((s) => [s.id, s.timezone]));
   return new Map(
     results.map((r) => {
@@ -592,6 +585,47 @@ export async function dataStarts(db: D1Database, sites: Site[]): Promise<Map<str
       ];
     }),
   );
+}
+
+/**
+ * Where a site's visitor and revenue numbers start, in ms: the first stored or imported visit, and the first payment or
+ * App Store sales day. One statement for any number of sites, each value an index walk that stops at the first row.
+ * get_overview and get_portfolio use it to tell a real "period before" from pre-tracking zeros.
+ */
+export async function dataStarts(db: D1Database, sites: Site[]): Promise<Map<string, { visitors: number | null; revenue: number | null }>> {
+  if (!sites.length) return new Map();
+  const { results } = await db
+    .prepare(dataStartSql(' WHERE st.id IN (SELECT value FROM json_each(?1))'))
+    .bind(JSON.stringify(sites.map((s) => s.id)))
+    .all<DataStartRow>();
+  return dataStartMap(sites, results);
+}
+
+/**
+ * dataStarts' read for every site, for a caller that does not have the sites yet: Home starts it in its first round
+ * trip, next to the sites query, and applies it with applyDataStart once the sites are there.
+ */
+export const allDataStartRows = (db: D1Database) => db.prepare(dataStartSql('')).all<DataStartRow>();
+
+const movedToDataStart = <T extends Site>(sites: T[], starts: Map<string, { visitors: number | null; revenue: number | null }>): T[] =>
+  sites.map((s) => {
+    const d = starts.get(s.id);
+    const first = minOf(d?.visitors, d?.revenue);
+    return first !== null && first < s.created_at ? { ...s, created_at: first } : s;
+  });
+
+/** withDataStart with the rows allDataStartRows read. */
+export const applyDataStart = <T extends Site>(sites: T[], rows: DataStartRow[]): T[] => movedToDataStart(sites, dataStartMap(sites, rows));
+
+/**
+ * The sites as `period=all` reads them: `created_at` moved back to the first visit, imported day, payment or App Store
+ * day when one is older than the site, such as history imported from another tool or payments sent with their own
+ * dates. resolveRange starts `all` at `created_at`, so `all` held less than `12m` on such a site. The copy lives for
+ * one request; nothing is stored. One read (dataStarts) for all the sites.
+ */
+export async function withDataStart<T extends Site>(db: D1Database, sites: T[]): Promise<T[]> {
+  if (!sites.length) return sites;
+  return movedToDataStart(sites, await dataStarts(db, sites));
 }
 
 /**

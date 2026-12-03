@@ -24,10 +24,12 @@ import {
   parseMetric,
 } from './notes';
 import { currencyDecimals } from './payments';
+import { valueError } from './lib/query-values';
 import { ALL_SITES, allSitesOf, cacheKey, cached, rangeOut, readKeyAnySite, readKeyOf, requireReadKey, SHARE_TTL, tokenOf, type Computed } from './share';
-import { CUSTOMER_KINDS, funnel, nativeBreakdown, customers, type CustomerKind, makeCtx, pageOf, type BreakdownRow, type Ctx, type FunnelStep } from './stats';
+import { CUSTOMER_KINDS, FILTER_KEYS, funnel, nativeBreakdown, customers, type CustomerKind, makeCtx, pageOf, PROP_FILTER, appStoreWithoutRows, type BreakdownRow, type Ctx, type FunnelStep } from './stats';
+import { isDay } from './mcp-kit';
 import { dataLocation } from './location';
-import { canRead, LEGACY_SCOPES, SCOPE_TEXT, type Scope } from './keys';
+import { canRead, LEGACY_SCOPES, noKeyText, SCOPE_TEXT, type Scope } from './keys';
 import { compactSources, siteTrust, trustForKey, type SiteTrust } from './sources';
 import { vitalsRoute, withPageScroll } from './vitals';
 import { proHooks } from './pro-hooks';
@@ -57,11 +59,81 @@ export class Refused extends Error {
  * (index.ts registers it). `custom` comes with from and to.
  */
 export async function checkPeriod(c: Context<AppEnv>, next: Next) {
-  const p = c.req.query('period');
-  if (p !== undefined && !(PERIODS as readonly string[]).includes(p)) {
-    return c.json({ error: `period is one of ${PERIODS.filter((x) => x !== 'custom').join(', ')}, or send from and to as YYYY-MM-DD` }, 400);
-  }
+  const error = queryError(new URL(c.req.url), Date.now(), c.req.method);
+  if (error) return c.json({ error }, 400);
   await next();
+}
+
+/** The filter keys in words, for the answer to a key the server does not know. */
+const FILTER_LIST = `${FILTER_KEYS.join(', ')} and prop:<name>`;
+
+/** The newest calendar day anywhere on Earth (UTC+14): a `from` after it is in the future in every site timezone. */
+const latestDay = (now = Date.now()) => new Date(now + 14 * 3_600_000).toISOString().slice(0, 10);
+
+/**
+ * What is wrong with a range's days, or null: a day that is not YYYY-MM-DD or not in the calendar, from after to, from
+ * in the future, and (with `needsFrom`) to without from. `to` alone ended up as today's range, because a range starts at
+ * `from`. Exported for POST /api/v1/query, which takes the days in its body.
+ */
+export function rangeError(from: string | undefined, to: string | undefined, now = Date.now(), needsFrom = true): string | null {
+  for (const [k, v] of [['from', from], ['to', to]] as const) {
+    if (v === undefined || v === '') continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return `${k} is a day as YYYY-MM-DD, such as 2026-11-01`;
+    if (!isDay(v)) return `${k} ${v} is not a day in the calendar`;
+  }
+  if (from && to && from > to) return `from ${from} is after to ${to}. Send the earlier day as from`;
+  if (from && from > latestDay(now)) return `from ${from} is in the future. The newest day with data is today in the site's timezone`;
+  if (to && !from && needsFrom) return `to needs from. Send from as YYYY-MM-DD too, or a period instead of to`;
+  return null;
+}
+
+/**
+ * What is wrong with a read route's range and paging parameters, or null. The routes read them leniently (a bad day
+ * became the default range, an unknown filter was dropped), so an answer looked right for a question nobody asked:
+ * period outside the list, a day that is not in the calendar, from after to, from in the future, filters that are not
+ * a JSON object of known keys with text values, granularity, limit or offset that is not a whole number, and tz that is
+ * not a timezone. Exported for the CSV export, which takes the same parameters.
+ */
+export function queryError(url: URL, now = Date.now(), method = 'GET'): string | null {
+  const q = url.searchParams;
+  const p = q.get('period');
+  if (p !== null && !(PERIODS as readonly string[]).includes(p)) {
+    return `period is one of ${PERIODS.filter((x) => x !== 'custom').join(', ')}, or send from and to as YYYY-MM-DD`;
+  }
+  // A read takes a range, so to without from is refused. DELETE /api/v1/spend takes to alone: every day up to it.
+  const range = rangeError(q.get('from') || undefined, q.get('to') || undefined, now, method === 'GET' || method === 'HEAD');
+  if (range) return range;
+  const filters = q.get('filters');
+  if (filters) {
+    let obj: unknown;
+    try {
+      obj = JSON.parse(filters);
+    } catch {
+      obj = undefined;
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return `filters is a JSON object such as {"country":"DE"}. Keys: ${FILTER_LIST}`;
+    const unknown = Object.keys(obj).filter((k) => !FILTER_KEYS.includes(k) && !PROP_FILTER.test(k));
+    if (unknown.length) return `filters has ${unknown.length === 1 ? 'an unknown key' : 'unknown keys'} ${unknown.join(', ')}. Keys: ${FILTER_LIST}`;
+    const notText = Object.entries(obj).filter(([, v]) => typeof v !== 'string').map(([k]) => k);
+    if (notText.length) return `Each filter value is text, such as {"country":"DE"}. Not text: ${notText.join(', ')}`;
+  }
+  const g = q.get('granularity');
+  if (g !== null && !['hour', 'day', 'week', 'month'].includes(g)) return 'granularity is one of hour, day, week, month';
+  const limit = q.get('limit');
+  // GET /api/v1/ai-answers takes limit=0 for the summary only (docs/API.md); elsewhere 0 meant the default.
+  const zero = url.pathname.endsWith('/ai-answers');
+  if (limit !== null && (!/^\d+$/.test(limit) || (!zero && Number(limit) === 0))) return `limit is a whole number of at least ${zero ? 0 : 1}`;
+  const offset = q.get('offset');
+  if (offset !== null && !/^\d+$/.test(offset)) return 'offset is a whole number of at least 0';
+  const tz = q.get('tz');
+  if (tz) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    } catch {
+      return `tz is a timezone such as Europe/Berlin, not ${tz.slice(0, 60)}`;
+    }
+  }
+  return null;
 }
 
 export async function customRange(c: Context<AppEnv>, next: Next) {
@@ -114,6 +186,8 @@ export function readRoute(name: string, opts: RouteOpts, run: Run) {
           }
           const next = out.headers.get('x-next-offset');
           if (next) headers = { 'x-next-offset': next };
+          const apple = out.headers.get('x-app-store-report');
+          if (apple) headers = { ...headers, 'x-app-store-report': apple };
           const cut = out.headers.get('x-truncated');
           if (cut) headers = { ...headers, 'x-truncated': cut };
           if (opts.raw) return { body: await out.text(), headers };
@@ -305,7 +379,19 @@ async function definitions(c: Context<AppEnv>) {
   const tok = tokenOf(c);
   const showRevenue = !!tok.show_revenue;
   const head = { show_revenue: showRevenue, scopes: scopesOf(tok), data_location: dataLocation(c.env) };
-  const tail = { definitions: { ...DEFINITIONS, ...partDefinitions() }, docs: 'https://github.com/founderdata/founderdata/blob/main/docs/API.md' };
+  const all: Record<string, string> = { ...DEFINITIONS, ...partDefinitions() };
+  // ?topic=revenue,attribution answers those definitions and the list of topics: every definition is about 28,000
+  // characters, which an agent that needs one number's rule pays in every session that starts here.
+  const asked = (c.req.query('topic') ?? '').split(',').map((t) => t.trim()).filter(Boolean);
+  const unknown = asked.filter((t) => !(t in all));
+  if (unknown.length) {
+    return c.json({ error: `topic ${unknown.join(', ')} is not a definition. Topics: ${Object.keys(all).join(', ')}` }, 400);
+  }
+  const tail = {
+    definitions: asked.length ? Object.fromEntries(asked.map((t) => [t, all[t]])) : all,
+    ...(asked.length ? { topics: Object.keys(all) } : {}),
+    docs: 'https://github.com/founderdata/founderdata/blob/main/docs/API.md',
+  };
   const many = allSitesOf(c);
   if (many) {
     const trust = await siteTrust(c.env, many);
@@ -371,7 +457,7 @@ export function captureSwitches(s: Site, origin: string) {
  */
 async function whoami(c: Context<AppEnv>) {
   const tok = await readKeyOf(c);
-  if (!tok) return c.json({ error: 'Send an API key: Authorization: Bearer fdk_... (Settings, Agents). This one is unknown, expired or revoked.' }, 401);
+  if (!tok) return c.json({ error: noKeyText(c, 'an API key') }, 401);
   const scoped = tok.scopes !== undefined;
   const scopes: string[] = tok.scopes ?? (tok.show_revenue ? LEGACY_SCOPES.readKeyWithRevenue : LEGACY_SCOPES.readKey);
   // null: every site. A read key (rtr_) for one site covers its site_id.
@@ -484,6 +570,8 @@ export function registerAgentRoutes(app: Hono<AppEnv>) {
   const notesRoute = readRoute('notes', { params: [...RANGE, 'granularity', 'actor', 'kind', 'limit', 'compact'], raw: true }, (c) => listNotesApi(c));
   // Due notes also answer across sites: an all-sites key without ?site= gets every site's, without impacts.
   app.get('/api/v1/notes', readKeyAnySite, customRange, (c) => {
+    const due = valueError(c, 'due', ['true', 'false']);
+    if (due) return c.json({ error: due }, 400);
     if (c.req.query('due') === 'true') return dueNotesRoute(c);
     if (allSitesOf(c)) return needSite(c);
     return notesRoute(c);
@@ -508,8 +596,14 @@ export function registerAgentRoutes(app: Hono<AppEnv>) {
     readRoute('customers', { params: [...RANGE, 'offset', 'limit', 'kind'], money: 'block' }, async (c) => {
       const kind = c.req.query('kind') || 'payment';
       if (!(CUSTOMER_KINDS as readonly string[]).includes(kind)) throw new Refused(400, `kind is one of ${CUSTOMER_KINDS.join(', ')}`);
-      const { rows, next } = await customers(makeCtx(c), pageOf(c.req.query()), kind as CustomerKind);
-      return Response.json(rows, { headers: next === null ? {} : { 'x-next-offset': String(next) } });
+      const ctx = makeCtx(c);
+      // Revenue from Apple's sales report has no payment rows to list. Its net, less the App Store rows it stands for,
+      // goes in a header, so kind=all plus it adds up to the overview's revenue.
+      const [{ rows, next }, apple] = await Promise.all([customers(ctx, pageOf(c.req.query()), kind as CustomerKind), appStoreWithoutRows(ctx)]);
+      const headers: Record<string, string> = {};
+      if (next !== null) headers['x-next-offset'] = String(next);
+      if (apple) headers['x-app-store-report'] = String(apple);
+      return Response.json(rows, { headers });
     }),
   );
   // One page: visits and revenue per week, Google numbers, and the notes aimed at it with their impact.

@@ -123,6 +123,22 @@ export default defineConfig({
   // FD_WEB_PORT and FD_API_PORT move the dev servers, so two checkouts can run side by side.
   server: {
     port: Number(process.env.FD_WEB_PORT ?? 5173),
-    proxy: { '/api': `http://localhost:${process.env.FD_API_PORT ?? 8787}`, '/mcp': `http://localhost:${process.env.FD_API_PORT ?? 8787}` },
+    // The Worker takes a write only from its own origin (crossOriginWrite in src/worker/auth.ts), which it reads from the
+    // Host header the proxy passes on. A page opened as 127.0.0.1 or another name sends an Origin that differs from it,
+    // so the proxy sets Origin to the forwarded host. Production is one origin and never passes through here.
+    proxy: Object.fromEntries(
+      ['/api', '/mcp'].map((path) => [
+        path,
+        {
+          target: `http://localhost:${process.env.FD_API_PORT ?? 8787}`,
+          // Only a page on this machine: an Origin from anywhere else stays as sent, so the Worker still refuses it.
+          configure: (proxy: any) =>
+            proxy.on('proxyReq', (req: any) => {
+              const origin = String(req.getHeader('origin') ?? '');
+              if (/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)) req.setHeader('origin', `http://${req.getHeader('host')}`);
+            }),
+        },
+      ]),
+    ),
   },
 });

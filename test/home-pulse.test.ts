@@ -129,6 +129,23 @@ describe('home for the Pulse grid', () => {
     expect(h.totals.previous.trials).toBe(h.sinceYesterday!.trialsPrevious);
   });
 
+  it('counts a customer who paid on two days once, as the site Overview does', async () => {
+    const repeat = await w.createSite({ domain: 'pulse-repeat.example', currency: 'USD', timezone: 'UTC' });
+    const again = (id: string, ts: number, visitor: string) =>
+      w.db
+        .prepare(`INSERT INTO payments (id, site_id, provider, ts, amount, kind, currency, visitor_id) VALUES (?, ?, 'stripe', ?, 900, 'payment', 'USD', ?)`)
+        .bind(id, repeat.id, ts, visitor);
+    await w.db.batch([again('rp1', TODAY - 3 * DAY + 5 * HOUR, 'same'), again('rp2', TODAY - 1 * DAY + 5 * HOUR, 'same'), again('rp3', TODAY - 1 * DAY + 6 * HOUR, 'other')]);
+    const h = await home(w.db, { period: '7d' }, NOW);
+    const row = h.sites.find((s) => s.id === repeat.id)!;
+    expect(row.current.customers).toBe(2);
+    expect(row.current.payments).toBe(3);
+    const overview = await w.admin(`/api/sites/${repeat.id}/overview?period=custom&from=2026-10-29&to=2026-11-04`);
+    expect(overview.body.current.customers).toBe(2);
+    // The chart puts each customer on the day of their first payment, so it still adds up to the total.
+    expect(sumBy(h.series, (p) => p.customers)).toBe(h.totals.current.customers);
+  });
+
   itPro('runs fewer statements for parts=pulse', async () => {
     let statements = 0;
     const counted = new Proxy(w.db, {
@@ -143,8 +160,8 @@ describe('home for the Pulse grid', () => {
     statements = 0;
     await homePulse(counted, { period: '7d' }, NOW);
     // Sites, the setting, Apple's report rows read ahead (2), MRR now, its sparkline, the platform tiles (3) and one
-    // batch of 5. On the route they leave in two round trips (test/round-trips.test.ts).
-    expect(statements).toBe(14);
+    // batch of 6. On the route they leave in two round trips (test/round-trips.test.ts).
+    expect(statements).toBe(15);
     expect(statements).toBeLessThan(full - 10);
   });
 

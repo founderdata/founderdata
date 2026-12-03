@@ -4,15 +4,13 @@ import { ApiKeysSection } from '../components/ApiKeys';
 import { DataLocationCard } from '../components/DataLocation';
 import { Favicon } from '../components/Icons';
 import { ImportHistory } from '../components/ImportHistory';
-import { HomeLink } from '../components/Logo';
 import { ProSlot } from '../components/ProSlot';
 import { StripeImport } from '../components/PaymentProviders';
 import { PrimaryGoalSection } from '../components/PrimaryGoal';
 import { ProductTypeSection } from '../components/ProductType';
 import { ReportingTimezoneSection } from '../components/ReportingTimezone';
 import { ShareSection } from '../components/ShareSection';
-import { SupportButton } from '../components/Support';
-import { ThemeToggle } from '../components/ThemeToggle';
+import { CardLevel } from '../components/ui/Heading';
 import { AlertsCard } from '../components/setup/Alerts';
 import { AppStoreGroup } from '../components/setup/AppStore';
 import { SetupIcons } from '../components/setup/icons';
@@ -24,10 +22,13 @@ import { OverviewGroup } from '../components/setup/Overview';
 import { PaymentsGroup } from '../components/setup/Payments';
 import { DatacenterCard, DeleteSiteCard, DevicesCard, ErasuresCard, GeneralCard, LinkBuilderCard, TeamCard, WriteCapCard } from '../components/setup/Sections';
 import { CARDS, GROUPS, resolveHash, SetupProvider, statusFor, useSetup, type GroupId } from '../components/setup/status';
-import { EmptyState, EmptyIcons, SkeletonText, StickyBar, toast } from '../components/ui';
+import { EmptyState, EmptyIcons, ErrorState, SetupRow, Skeleton, SkeletonText, toast } from '../components/ui';
+import { Header } from '../components/Header';
 import { api, isViewer, type Site } from '../lib/api';
 import { isPro } from '../lib/pro';
 import { hasWebsite, isAppOnly } from '../lib/siteKind';
+import { useTitle } from '../lib/title';
+import { PAGE_COLUMN } from '../lib/layout';
 
 /**
  * A site's settings as a place to navigate: a rail of groups on wide screens and a jump menu on phones, one group at
@@ -37,11 +38,17 @@ import { hasWebsite, isAppOnly } from '../lib/siteKind';
 export function Settings({ siteId }: { siteId: string }) {
   const [site, setSite] = useState<Site | null>(null);
   const [loadError, setLoadError] = useState('');
+  // The site's own request failed: its name still comes from the site list, so the breadcrumb is not an empty pill.
+  const [listed, setListed] = useState<Site | null>(null);
+  useTitle('Settings', (site ?? listed)?.name);
   const origin = window.location.origin;
 
   const load = useCallback(() => {
     setLoadError('');
-    api<Site>(`/api/sites/${siteId}`).then(setSite, (e) => setLoadError((e as Error).message));
+    api<Site>(`/api/sites/${siteId}`).then(setSite, (e) => {
+      setLoadError((e as Error).message);
+      api<Site[]>('/api/sites').then((all) => setListed(all.find((x) => x.id === siteId) ?? null), () => undefined);
+    });
   }, [siteId]);
   useEffect(load, [load]);
 
@@ -63,57 +70,78 @@ export function Settings({ siteId }: { siteId: string }) {
     }
   }
 
-  const appOnly = site ? isAppOnly(site) : false;
+  const appOnly = (site ?? listed) ? isAppOnly((site ?? listed)!) : false;
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-      <StickyBar>
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <HomeLink compact />
+    <div className={`${PAGE_COLUMN} pb-24`}>
+      {/* The shared header; the page row names the site and the page, and the site's name opens its dashboard. */}
+      <Header
+        context={
+          <div className="flex min-w-0 items-center gap-1.5">
+            {site ?? listed ? (
+              <button className="btn h-10 min-w-0 gap-2 pl-2 pr-3 sm:h-9" onClick={() => navigate(`/site/${(site ?? listed)!.id}`)} title="Open the dashboard">
+                {appOnly ? <span className="text-stone-500">{SetupIcons.phone}</span> : <Favicon domain={(site ?? listed)!.domain} size={18} />}
+                <span className="max-w-[200px] truncate font-semibold">{(site ?? listed)!.name}</span>
+              </button>
+            ) : loadError ? (
+              <button className="btn h-10 min-w-0 px-3 sm:h-9" onClick={() => navigate(`/site/${siteId}`)} title="Open the dashboard">
+                <span className="font-semibold">Site</span>
+              </button>
+            ) : (
+              <span className="h-9 w-40 rounded-full bg-ink/[0.05]" aria-hidden="true" />
+            )}
             <span className="text-stone-300" aria-hidden="true">
               /
             </span>
-            {site ? (
-              <button className="btn-ghost min-w-0 gap-2 px-2 font-semibold text-ink" onClick={() => navigate(`/site/${site.id}`)} title="Open the dashboard">
-                {appOnly ? <span className="text-stone-500">{SetupIcons.phone}</span> : <Favicon domain={site.domain} size={18} />}
-                <span className="truncate">{site.name}</span>
-              </button>
-            ) : (
-              <span className="h-5 w-28 rounded bg-stone-100" />
-            )}
-            <span className="hidden text-stone-300 sm:inline" aria-hidden="true">
-              /
-            </span>
-            <span className="hidden text-[13px] font-medium text-stone-500 sm:inline">Settings</span>
+            <span className="px-1 text-[13px] font-medium text-ink">Settings</span>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {site && (
-              <button className="btn hidden sm:inline-flex" onClick={() => navigate(`/site/${site.id}`)}>
-                Dashboard
-              </button>
-            )}
-            <ThemeToggle />
-            <SupportButton compact />
-          </div>
-        </div>
-      </StickyBar>
+        }
+      />
 
       {loadError && (
         <div className="card mt-8">
-          <EmptyState icon={EmptyIcons.plug} title="Settings did not load" action={<button className="btn" onClick={load}>Try again</button>}>
-            {loadError}
-          </EmptyState>
+          <ErrorState title="Settings did not load" message={loadError} retry={load} />
         </div>
       )}
       {!site && !loadError && (
-        <div className="mt-8 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-10">
-          <div className="hidden space-y-2 lg:block">
+        // The loaded page's shape: the group list, then the Overview's title, its progress card and a row of status tiles.
+        <div className="mt-6 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-10" role="status" aria-busy="true">
+          <span className="sr-only">Loading</span>
+          <div className="fd-skeleton-group hidden space-y-0.5 lg:block" aria-hidden="true">
+            <Skeleton className="mb-3 h-[38px] w-32 rounded-lg" />
             {GROUPS.map((g) => (
-              <div key={g.id} className="h-8 rounded-lg bg-stone-100/60" />
+              <div key={g.id} className="flex h-9 items-center gap-2.5 px-3">
+                <Skeleton className="h-4 w-4 rounded-full" />
+                <Skeleton className="h-3.5 w-28" />
+              </div>
             ))}
           </div>
-          <div className="card p-5">
-            <SkeletonText lines={4} />
+          <div className="fd-skeleton-group space-y-4" aria-hidden="true">
+            <div>
+              <Skeleton className="h-7 w-36" />
+              <Skeleton className="mt-2 h-3.5 w-72 max-w-full" />
+            </div>
+            <div className="card p-5">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="mt-2 h-8 w-24" />
+              <Skeleton className="mt-2 h-3.5 w-80 max-w-full" />
+              <div className="mt-4 flex gap-1">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Skeleton key={i} className="h-1.5 flex-1 rounded-full" />
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="card p-4">
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-8 w-8 rounded-full" />
+                    <Skeleton className="h-[22px] w-20 rounded-full" />
+                  </div>
+                  <Skeleton className="mt-3 h-4 w-28" />
+                  <Skeleton className="mt-1.5 h-3.5 w-36" />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -216,7 +244,10 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
       <div className="mt-6 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-10">
         <nav className="hidden lg:block" aria-label="Settings">
           <div className="sticky top-20 space-y-0.5">
-            <h1 className="mb-3 px-3 text-display text-ink">Settings</h1>
+            {/* The page's one h1 sits at the top of the content column; this is its visible twin beside the groups. */}
+            <p className="mb-3 px-3 text-display text-ink" aria-hidden="true">
+              Settings
+            </p>
             {GROUPS.map((g) => {
               const active = g.id === route.group;
               const f = flag(g.id);
@@ -225,8 +256,8 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
                   key={g.id}
                   href={`#${g.id}`}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex h-9 items-center gap-2.5 rounded-[10px] px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-fast ${
-                    active ? 'bg-white text-ink shadow-card ring-1 ring-inset ring-stone-200/70' : 'text-stone-500 hover:bg-stone-100 hover:text-ink'
+                  className={`flex h-9 items-center gap-2.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-fast ${
+                    active ? 'bg-ink/[0.06] text-ink' : 'text-stone-500 hover:bg-ink/[0.04] hover:text-ink'
                   } ${g.id === 'danger' ? 'mt-3' : ''}`}
                 >
                   <span className={`flex h-4 w-4 shrink-0 items-center justify-center ${active ? 'text-ink' : 'text-stone-400'}`}>{SetupIcons[g.icon]}</span>
@@ -242,14 +273,14 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
           </div>
         </nav>
 
-        <main className="min-w-0">
+        <div className="min-w-0">
+          <h1 className="text-display text-ink lg:sr-only">Settings</h1>
           <div className="lg:hidden">
-            <h1 className="text-display text-ink">Settings</h1>
             <label className="sr-only" htmlFor="settings-jump">
-              Section
+              Settings section
             </label>
             <div className="relative mt-3">
-              <select id="settings-jump" className="input appearance-none pr-9 font-medium" value={route.group} onChange={(e) => go(e.target.value)}>
+              <select id="settings-jump" aria-label="Settings section" className="select w-full" value={route.group} onChange={(e) => go(e.target.value)}>
                 {GROUPS.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.label}
@@ -257,19 +288,18 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
                   </option>
                 ))}
               </select>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-stone-400" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
             </div>
           </div>
 
           <div className="mb-4 mt-6 lg:mt-1">
-            <h2 ref={heading} tabIndex={-1} id={`group-${group.id}`} className="text-[22px] font-semibold leading-7 tracking-tight text-ink outline-none">
+            <h2 ref={heading} tabIndex={-1} id={`group-${group.id}`} className="text-h2 text-ink outline-none">
               {group.label}
             </h2>
             <p className="mt-1 text-[13px] text-stone-500">{group.desc}</p>
           </div>
 
+          {/* The cards sit under the group's h2, so their titles are h3. */}
+          <CardLevel value={3}>
           <div key={group.id} className="space-y-4 animate-fade">
             {group.id === 'overview' && <OverviewGroup site={site} />}
             {group.id === 'install' && (
@@ -352,7 +382,15 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
             {group.id === 'sharing' && (
               <>
                 <ShareSection site={site} />
-                <TeamCard />
+                {isPro ? (
+                  <TeamCard />
+                ) : (
+                  <SettingsCard id="team" title="Team" desc="Teammates who sign in with their own name and password.">
+                    <SetupRow icon={EmptyIcons.plug} title="Team logins come with FounderData Pro" action={<a className="btn" href="#product">See what Pro adds</a>}>
+                      Owners and read-only viewers, each with an invite link.
+                    </SetupRow>
+                  </SettingsCard>
+                )}
               </>
             )}
             {group.id === 'privacy' && (
@@ -373,7 +411,8 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
             )}
             {group.id === 'danger' && <DeleteSiteCard site={site} />}
           </div>
-        </main>
+          </CardLevel>
+        </div>
       </div>
     </OpenCtx.Provider>
   );

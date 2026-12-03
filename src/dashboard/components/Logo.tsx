@@ -66,7 +66,7 @@ export function HomeLink({ compact = false }: { compact?: boolean }) {
         window.history.pushState(null, '', '/');
         window.dispatchEvent(new PopStateEvent('popstate'));
       }}
-      className={`group/home flex shrink-0 items-center gap-2 rounded-xl ${compact ? 'h-9 pr-1' : ''}`}
+      className={`fd-hit group/home flex shrink-0 items-center gap-2 rounded-field ${compact ? 'h-9 pr-1' : ''}`}
       aria-label="FounderData home: all websites and apps"
       title="All websites and apps"
     >

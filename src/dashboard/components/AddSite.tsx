@@ -6,10 +6,9 @@ import { Modal } from './Modal';
 import { TypeSetup } from './ProductType';
 import { SetupIcons } from './setup/icons';
 import { AiPromptPanel, FirstData, SdkSteps, TrackerSnippet } from './setup/Install';
-import { InlineError, Step, Steps } from './setup/kit';
+import { CurrencyOptions, InlineError, NameCount, SITE_NAME_MAX, Step, Steps } from './setup/kit';
 import { Spinner } from './ui';
 
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'SGD', 'JPY', 'BRL'];
 
 /** What is being added. A website can also be a browser extension or a newsletter (components/ProductType.tsx). */
 type Kind = 'website' | 'app' | 'both' | 'extension' | 'newsletter';
@@ -38,6 +37,8 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
   const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   const [currency, setCurrency] = useState('USD');
   const [error, setError] = useState('');
+  // Counts failed submits, so the same message twice still moves focus to its field again.
+  const [failed, setFailed] = useState(0);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<Site | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -48,6 +49,16 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
   const app = kind === 'app' || kind === 'both';
   const bundleBad = app && bundle.trim() !== '' && !BUNDLE_ID.test(bundle.trim());
   const ready = (!web || domain.trim() !== '') && (!app || (bundle.trim() !== '' && !bundleBad));
+
+  // The field a server message is about, by the words it uses (src/worker/index.ts, POST /api/sites). A message about
+  // something else (a limit) belongs to no field and stays under the form.
+  const errorField: 'domain' | 'bundle' | 'currency' | null = !error ? null : /bundle/i.test(error) ? 'bundle' : /domain/i.test(error) ? (web ? 'domain' : 'bundle') : /currenc/i.test(error) ? 'currency' : null;
+  // A failed submit puts focus where the person fixes it: the field, or the message when it names none.
+  useEffect(() => {
+    if (!failed) return;
+    document.getElementById(errorField ? ids[errorField === 'currency' ? 'cur' : errorField] : 'add-site-error')?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failed]);
 
   // Focus the new step's heading, so a keyboard or screen reader starts at its top.
   useEffect(() => {
@@ -75,6 +86,7 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
       setStep('install');
     } catch (err) {
       setError((err as Error).message);
+      setFailed((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -93,7 +105,7 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
     <Modal open={open} onClose={close} title="Add a website or app" width="max-w-2xl">
       <ol className="mb-5 flex items-center gap-2 text-xs font-medium" aria-label="Steps">
         {STEPS.map((s, i) => (
-          <li key={s.id} className="flex min-w-0 flex-1 items-center gap-2" aria-current={i === at ? 'step' : undefined}>
+          <li key={s.id} className={`flex min-w-0 items-center gap-2 ${i < STEPS.length - 1 ? 'flex-1' : ''}`} aria-current={i === at ? 'step' : undefined}>
             <span
               className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ring-1 ring-inset transition-colors duration-base ${
                 i < at ? 'bg-emerald-500 text-[#fff] ring-emerald-500' : i === at ? 'bg-ink text-white ring-ink' : 'bg-stone-50 text-stone-400 ring-stone-200'
@@ -102,8 +114,8 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
             >
               {i < at ? '✓' : i + 1}
             </span>
-            <span className={`truncate ${i === at ? 'text-ink' : 'text-stone-400'}`}>{s.label}</span>
-            {i < STEPS.length - 1 && <span className="h-px min-w-3 flex-1 bg-stone-200" aria-hidden="true" />}
+            <span className={`shrink-0 whitespace-nowrap ${i === at ? 'text-ink' : 'text-stone-400'}`}>{s.label}</span>
+            {i < STEPS.length - 1 && <span className="h-px min-w-2 flex-1 bg-stone-200" aria-hidden="true" />}
           </li>
         ))}
       </ol>
@@ -121,13 +133,13 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
                 type="button"
                 role="radio"
                 aria-checked={kind === k.value}
-                className={`flex items-start gap-3 rounded-xl border bg-white p-3.5 text-left transition-[border-color,box-shadow,transform] duration-fast active:scale-[0.99] ${
+                className={`flex items-start gap-3 rounded-inset border bg-white p-3.5 text-left transition-[border-color,box-shadow,transform] duration-fast active:scale-[0.99] ${
                   kind === k.value ? 'border-focus/60 ring-[3px] ring-focus/15' : 'border-stone-200/80 hover:border-stone-300'
                 } ${k.value === 'both' ? 'sm:col-span-2' : ''}`}
                 onClick={() => setKind(k.value)}
                 onDoubleClick={() => (setKind(k.value), setStep('details'))}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-stone-50 text-stone-600 ring-1 ring-inset ring-stone-200/80">{k.icon}</span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field bg-stone-50 text-stone-600 ring-1 ring-inset ring-stone-200/80">{k.icon}</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-ink">{k.label}</span>
                   <span className="mt-0.5 block text-[13px] text-stone-500">{k.text}</span>
@@ -150,7 +162,19 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
               <label className="label" htmlFor={ids.domain}>
                 {kind === 'website' || kind === 'both' ? 'Domain' : kind === 'extension' ? "The extension's website" : "The newsletter's website"}
               </label>
-              <input id={ids.domain} className="input" placeholder="example.com" value={domain} onChange={(e) => setDomain(e.target.value)} autoFocus autoCapitalize="off" spellCheck={false} />
+              <input
+                id={ids.domain}
+                className="input"
+                placeholder="example.com"
+                value={domain}
+                onChange={(e) => (setDomain(e.target.value), error && setError(''))}
+                autoFocus
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-invalid={errorField === 'domain' || undefined}
+                aria-describedby={errorField === 'domain' ? 'add-site-error' : undefined}
+              />
+              {errorField === 'domain' && <FieldError>{error}</FieldError>}
               <p className="mt-1.5 text-xs text-stone-500">
                 {kind === 'extension' || kind === 'newsletter' ? 'Events name a page on this domain.' : 'Subdomains such as app.example.com count too.'}
               </p>
@@ -166,13 +190,15 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
                 className="input font-mono"
                 placeholder="com.example.app"
                 value={bundle}
-                onChange={(e) => setBundle(e.target.value)}
+                onChange={(e) => (setBundle(e.target.value), error && setError(''))}
                 autoFocus={!web}
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                aria-invalid={bundleBad || undefined}
+                aria-invalid={bundleBad || errorField === 'bundle' || undefined}
+                aria-describedby={errorField === 'bundle' ? 'add-site-error' : undefined}
               />
+              {errorField === 'bundle' && <FieldError>{error}</FieldError>}
               <p className={`mt-1.5 text-xs ${bundleBad ? 'text-red-600' : 'text-stone-500'}`}>
                 {bundleBad
                   ? 'Use two or more parts split by dots, like com.example.app.'
@@ -184,7 +210,8 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
             <label className="label" htmlFor={ids.name}>
               Name
             </label>
-            <input id={ids.name} className="input" placeholder={app && !web ? 'My app' : domain.trim() || 'My SaaS'} value={name} onChange={(e) => setName(e.target.value)} />
+            <input id={ids.name} className="input" placeholder={app && !web ? 'My app' : domain.trim() || 'My SaaS'} maxLength={SITE_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
+            <NameCount length={name.length} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -197,14 +224,17 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
               <label className="label" htmlFor={ids.cur}>
                 Revenue currency
               </label>
-              <select id={ids.cur} className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                {CURRENCIES.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
+              <select id={ids.cur} className="input" value={currency} onChange={(e) => (setCurrency(e.target.value), error && setError(''))} aria-invalid={errorField === 'currency' || undefined} aria-describedby={errorField === 'currency' ? 'add-site-error' : undefined}>
+                <CurrencyOptions />
               </select>
+              {errorField === 'currency' && <FieldError>{error}</FieldError>}
             </div>
           </div>
-          {error && <InlineError message={error} />}
+          {error && !errorField && (
+            <div id="add-site-error" tabIndex={-1} className="outline-none">
+              <InlineError message={error} />
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2 pt-1">
             <button type="button" className="btn-ghost" onClick={() => setStep('kind')}>
               Back
@@ -241,6 +271,15 @@ export function AddSite({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
       )}
     </Modal>
+  );
+}
+
+/** The message under the field it is about; `add-site-error` names it for the field's aria-describedby. */
+function FieldError({ children }: { children: ReactNode }) {
+  return (
+    <p id="add-site-error" role="alert" className="mt-1.5 text-xs text-red-600">
+      {children}
+    </p>
   );
 }
 

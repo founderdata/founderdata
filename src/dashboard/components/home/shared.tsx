@@ -109,7 +109,7 @@ export function Delta({ cur, prev, minBase, invert = false, fmt = fmtNumber, noD
   const good = invert ? !v.up : v.up;
   return (
     <span
-      className={`inline-flex h-5 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 text-xs font-medium tabular-nums ${good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}
+      className={`inline-flex h-5 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2 text-xs font-medium tabular-nums ${good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}
       title={`${fmt(prev)} before`}
     >
       <span className={v.up ? '' : 'rotate-180'}>{UP}</span>

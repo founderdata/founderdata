@@ -5,11 +5,14 @@ connects, and how revenue is counted. For a quick start, see the [README](../REA
 
 Sections marked (Pro) need FounderData Pro ([PRO.md](PRO.md)).
 
+An agent can start with `/llms.txt` on your deployment instead of this guide. It is 21 KB and lists each API route
+with the scope it needs, with links to [API.md](API.md) for the details.
+
 ## What it tracks
 
 - **A home page across every site**: totals for the period against the period before (web and app visitors as separate tiles, revenue in each site's currency with other currencies converted, new customers, conversion for the web with the app's rate under it, bounce rate and session time for websites only, online now), visitors and revenue charts for all sites, a list of every site and app ranked by revenue change against the period before, each with an 8-week sparkline, its MRR change in money (Pro) and a status (growing, flat, declining, quiet, no payments connected), a card per site with a visitors sparkline and revenue bars, its numbers and top source (a site with an app bundle id and no web visits in 90 days shows as an app, with its bundle id instead of the placeholder domain), the sources that brought customers across all sites, the 12 latest payments, in Pro a Growth row (ad spend with MER and blended CAC, Google Search clicks, and the share of AI answers that mention the site, each added up across sites with every site's number linked to its Paid overview, SEO or AI visibility section), and a "Worth a look" list (a website with no visits yet, one line for all apps that have not sent an app session yet, a site or app quiet for 24 hours, traffic doubled or halved on a base of at least 20 visitors, weekly revenue or visitors down 3 weeks in a row, first customers). Changes on fewer than 20 visitors show as counts, not percentages. The home counts days in the reporting timezone (see "One number everywhere" below); `GET /api/home?period=&tz=` returns the JSON
 - **Live visitors**: who is on your sites right now, for a globe. `GET /api/live` returns the visitors seen in the last 5 minutes with their city and coarse coordinates, the last hour's payments, trials and sign-ups, and, on request, the visitors of the last 30 minutes, hour or 24 hours, by city and one by one ([MOBILE-API.md](MOBILE-API.md#9-live-visitors)). The globe glows only where people are online now; the live page's 30 min, 1 h and 24 h buttons switch the whole page to that window: the visitor count, the count per site, the payments, a list of the visitors (newest first, up to 150) and a dimmer glow where they were.
-- **Visitors, revenue, conversion rate, revenue per visitor, bounce rate, session time, online now**, each with a % change against the previous period. The **This quarter** and **Last quarter** periods are calendar quarters in the site's timezone (the reporting timezone on the home page). Last quarter compares with the whole quarter before it. This quarter compares with the same days of the quarter before, so October 1 to 10 compares with July 1 to 10
+- **Visitors, revenue, conversion rate, revenue per visitor, bounce rate, session time, online now**, each with a % change against the previous period. The **This quarter** and **Last quarter** periods are calendar quarters in the site's timezone (the reporting timezone on the home page). Last quarter compares with the whole quarter before it. This quarter compares with the same days of the quarter before, so October 1 to 10 compares with July 1 to 10. A range of days, such as 30 days, compares with the same days before it, up to the same time of day, so a morning is never measured against a whole day
 - A chart of visitors (line) and revenue (bars), hourly, daily, weekly or monthly
 - Date ranges: today, yesterday, last 24h, last 2 days, 7/30/90 days, 12 months, all time and custom, with ‹ › to step back and forward
 - **Where visitors come from**: channel, referrer (X, Google, ChatGPT, Reddit…), campaign (`utm_campaign`), keyword (`utm_term`), `?ref=` tags, and ad clicks from Google, Microsoft, TikTok, X, LinkedIn, Reddit, Snapchat and Pinterest (see [Ad clicks other than Meta](#ad-clicks-other-than-meta)). Source panels credit the visit a payment came from, or with `model=first` on the API the visitor's first visit
@@ -89,7 +92,9 @@ Agents get the same kind of link: every read API answer that a screen shows carr
 Email delivery numbers sit at the end of the Overview. Without Resend connected, that is one gray line, **Email: Not
 connected**, that opens the setup steps. A viewer login does not see it.
 
-Press ⌘K (Ctrl K on Windows and Linux) to jump to a site, a section, a period or a setting. The page fetches fresh
+Press ⌘K (Ctrl K on Windows and Linux) to jump to a site, a section, a period or a setting. In Pro, the search also finds the
+pages inside a section (People retention, Content paths, Subscription cohorts) and, once you type two letters, the entry pages
+and campaigns of the site you are on: a page opens its Content detail, a campaign the Overview filtered to it. The page fetches fresh
 numbers when you come back to the tab after a minute or more.
 
 ## Deploy
@@ -189,6 +194,11 @@ Run `npm run setup` again (or `npm run deploy`). It applies the new migrations a
 Upgrading from a version without the viewer login signs every browser out once, because the login cookie changed.
 Sign in again with the same password. Phones stay signed in. A phone's token moves to the new format on its next
 request, and the phone keeps getting payment pushes until then.
+
+A deployment with its own `wrangler.local.jsonc` keeps its own `assets.run_worker_first` list. Copy the list from
+`wrangler.jsonc` when you upgrade. Without `"/robots.txt"`, `"/.well-known/*"`, `"/*.txt"` and `"/*.xml"` in it, a
+request for a file the dashboard does not have, such as `/robots.txt`, gets the dashboard page with status 200 instead
+of a 404.
 
 ### Run the Worker next to its database
 
@@ -367,7 +377,7 @@ The viewer cookie is bound to `VIEWER_PASSWORD`: changing it signs out every vie
 Removing the secret turns the viewer login off. Use a different password from `ADMIN_PASSWORD`; when both match, the
 login signs in as the owner. Phones sign in with the admin password only. A phone sees names, emails and user ids,
 because the owner's app locks itself with Face ID; set `PHONE_PII=0` to hide them on phones too. That also turns mail
-off on phones (Pro, [MOBILE-API.md](MOBILE-API.md#10-mail)). A phone never gets a raw CSV export, so a lost phone does
+off on phones (Pro, [MOBILE-API.md](MOBILE-API.md#11-mail)). A phone never gets a raw CSV export, so a lost phone does
 not hold your customer list as a file.
 
 ### Team (Pro)
@@ -612,7 +622,7 @@ banner for 24 hours. Recording that costs 1 row per site at most every 10 minute
 For scripts: `GET /api/sites/:id` returns `usage` with `rows` (the site's rows today), `cap` (its own number, the pool
 size on automatic, or `null` with the cap off), `site_max` (on automatic with more than one site, the share of the pool
 one site may use, else `null`), `auto` (the pool size, 80,000 or `WRITE_POOL_ROWS`), `shared` (on automatic),
-`pool_rows` (all sites today), `capped_at` and `resets_at`. `GET /api/sites` returns `capped_at` per site, and `app_rejected_at` for a site
+`pool_rows` (all sites today), `capped_at` and `resets_at`. `GET /api/sites` returns `capped_at` per site, `last_session_at` (when its newest visit or app session started, `null` for a site that never had one; Settings uses it to say "Quiet since Nov 17" instead of "Needs setup"), and `app_rejected_at` for a site
 without a bundle id whose app was refused in the last 24 hours. `GET /api/usage` returns
 `{ "capped": { "<site id>": <ms> }, "pool": { "rows", "size", "capped_at", "resets_at" } }`: the sites capped today, and
 the rows all sites wrote today against the pool. It reads one row more than before. `GET /api/sites/:id` also returns `last_payments`,
@@ -1433,7 +1443,8 @@ Both types count goal events sent to `POST /api/event`, the route the website sc
 ### Browser extension
 
 Put this in the extension's background script. It needs Manifest V3 and the `storage` and `alarms` permissions.
-Settings, Product type shows it with your site id and host filled in.
+Settings, Product type shows it with your site id and host filled in. `send` posts a goal event, and `u` must be a page
+on the site's domain. [API.md, Events](API.md#events) has every field and what each answer means.
 
 ```js
 const HOST = 'https://founderdata.example.com';
@@ -1663,7 +1674,7 @@ tab filtered to that campaign or keyword:
 | First purchases | Those installs with a first purchase |
 | Revenue | Every payment credited to those installs up to today, renewals and refunds included |
 | Cost per paid | Spend divided by first purchases |
-| ROAS | Revenue divided by spend. 100% means the period's spend has paid for itself so far |
+| ROAS | Revenue divided by spend, written 0.82 like on the Paid and Meta ads pages. 1.00 means the period's spend has paid for itself so far |
 
 The columns sit in three groups, Spend, Trials and Paid, and every header sorts the table. Two switches change what
 Revenue and ROAS count. **Revenue window** picks **To date**, **7 days**, **14 days** or **30 days**: trials, first
@@ -1688,7 +1699,7 @@ the backfill button continues where the run stopped.
 - Apple's days are UTC; the period follows the site's timezone. On a short period they can be a day apart.
 - Apple reports a day after it ends, so a period that reaches into today counts Apple's days one day back: **30 days**
   is the 30 days up to yesterday, with the installs of those days. The site's Overview, the App tab, the iPhone and
-  `GET /api/v1/asa` read the same days, so spend, cost per paid and ROAS agree. ROAS shows as a percent everywhere.
+  `GET /api/v1/asa` read the same days, so spend, cost per paid and ROAS agree. The Paid overview counts the period's days up to today, so its Apple Search Ads row can differ by that one day, and it shows ROAS after Apple's cut where this page starts on gross.
 - Installs from Search Match have a campaign but no keyword. They show as "No keyword (Search Match)", and their
   spend is in the campaign's row only.
 
@@ -2203,6 +2214,12 @@ one.
   total into the two, and `/api/home`, the site overview and `/api/v1/portfolio` carry `basis` per site:
   `net_of_refunds`, `app_store_gross` or `mixed`. A small chip next to Home's Revenue and a site's Revenue tile says
   `net`, `gross` or `mixed`, and the weekly report names the basis under its first line.
+- **Breakdown rows say when they add up to more.** A visitor who arrives through two channels in a period counts in
+  both rows, so the Channel, Referrer and Campaign tabs can add up to more than the Overview's visitors, and a person
+  with two first payments can count twice in Customers. A line under the table gives both sums when they differ. The
+  Customers table under the breakdowns lists payments, one row each, and its button reads "Show all 162 payments" where
+  the Overview counts 154 customers. A person without a name reads "Visitor from Toronto" there, on the visitor card
+  and on People.
 - **MRR says what moved it.** Under Home's MRR, one line splits the change into new, expansion and churned. New plus
   expansion minus churned is the change. Churned includes price cuts.
 - **Linked revenue is labeled.** The Content list, and panels like Browser or Country, only see revenue linked to a
@@ -2327,7 +2344,8 @@ The list has three kinds of card. A critical Fix comes first, then Reply cards (
 - **Decide** is a question from a plan's agent. Click an answer and it is sent. **Undo** takes it back for 6 seconds.
   **Answer in your own words** opens a text field.
 - **Fix** is something broken now, such as a refused payment webhook. **Open** goes to the screen where you fix it.
-  **Mute 24 h** hides the card for 24 hours. A state that recovers and breaks again shows at once.
+  **Mute 24 h** hides the card for 24 hours and shows an **Undo** for 6 seconds. Muted cards stay listed under **Muted** at
+  the bottom of the page, each with **Unmute**. A state that recovers and breaks again shows at once.
 
 **Send** waits 30 seconds before the reply leaves. The bar at the bottom of the screen counts down and has **Undo**.
 If you leave the page in those 30 seconds, nothing is sent. The reply goes to the sender only, inside the thread, as
@@ -2336,7 +2354,7 @@ plain text, and shows in Mail's Sent tab.
 On a wide screen the open reply sits beside the list. On a phone it opens as its own page, with Send, Edit and Not
 needed in a row above the browser's bar. The header has a **Needs you** button with the number of Reply and critical
 Fix cards. Home shows the first three cards above the money cards, with **See all**. With nothing open, Home shows one
-line: "Nothing needs you".
+line: "Nothing needs you". A problem that Needs you lists, or that you muted there, is left out of Home's "Worth a look".
 
 On the iPhone, Today is a tab. Its badge counts the Reply and critical Fix cards. A Reply card opens as a sheet with
 **Send**, **Edit** and **Not needed** at the bottom, and **Edit** opens the reply composer with the draft in it. After
@@ -2481,8 +2499,8 @@ gets a table with a column for app visitors and one for MRR when a site has them
 
 To set up each channel:
 
-- Slack: create an app at api.slack.com/apps, turn on Incoming Webhooks, add one to a channel and paste its URL.
-- Discord: the channel's settings, Integrations, Webhooks, New Webhook. Paste its URL.
+- Slack: create an app at api.slack.com/apps, turn on Incoming Webhooks, add one to a channel and paste its URL. It must start with `https://hooks.slack.com/`.
+- Discord: the channel's settings, Integrations, Webhooks, New Webhook. Paste its URL. It must start with `https://discord.com/api/webhooks/` (`discordapp.com`, `ptb.discord.com` and `canary.discord.com` work too). Any other address on a Slack or Discord channel answers `400`; use a Webhook channel for it.
 - Telegram: message @BotFather, send `/newbot` and paste the token. Send the bot a message (or add it to a group), open
   `https://api.telegram.org/bot<token>/getUpdates` and copy `chat.id`.
 - Webhook: FounderData POSTs JSON to your URL. Every alert has `type` (`purchase`, `renewal`, `refund`, `trial`,
@@ -3378,6 +3396,9 @@ lists what a recording stores.
 People has two views: **People** (the list) and **Retention**, at `/people/retention`. Retention answers two questions
 about your website: does the base grow, and do people come back?
 
+An app without a website has no cookies to follow, so its Retention view shows the App tab's retention card: returns
+after 1, 7 and 30 days counted from the install id, and the weekly grid.
+
 - **Lifecycle** draws each week as a bar. Above the axis: new people (active for the first time), returning people
   (active this week and the week before) and people back after a break (active, not the week before, but earlier).
   Below the axis: people who went quiet (active the week before, not this week). The current week is still running, so
@@ -3472,7 +3493,8 @@ the next hours. The alert names the message and the page, how many people it hit
 they pay a month, and links to the issue. The link needs your dashboard's address, which FounderData saves when you
 open the Errors page or make the rule there. Until then the alert says to open the issue from the Errors page.
 Settings, Alert rules lists it,
-and the preset "A new error on the checkout" makes the same rule there. An AI agent reads the alert's issue with
+and the preset "A new error on the checkout" makes the same rule there. Once the rule exists the button reads
+"Alert is on for /checkout" and opens it in Settings. An AI agent reads the alert's issue with
 `get_recordings`, `view` `error`.
 
 ### Recordings filters
@@ -3506,7 +3528,8 @@ issues writes nothing.
 ## Experiments (Pro)
 
 Test two versions of a page, or turn new code on for a share of visitors, and see which one brings more revenue per
-visitor, not only more clicks. Experiments from your iOS app (`FounderData.experiment()`) sit in the same list.
+visitor, not only more clicks. Experiments from your iOS app (`FounderData.experiment()`) sit in the same list. An app
+without a website has no form: its Experiments page shows the line of Swift that starts a test instead.
 
 **Start one.**
 
@@ -3532,12 +3555,13 @@ Visitors see the control until the page view's answer arrives. On a local server
 it also waits for a database write, and that time has not been measured. Keep both versions the same size so nothing
 jumps.
 
-**Read the result.** Each row of the list has one sentence, such as "b: $1.84 per visitor against $1.21, likely
-better", or "Too few customers to compare revenue: 12 of 30". The list shows every experiment of the site; one that ran
+**Read the result.** Each row of the list has one sentence, such as "$1.84 per visitor with b against $1.21 for
+control, likely better", or "Too few customers to compare revenue: 12 of 30". The list shows every experiment of the site; one that ran
 outside the period you picked says when it ran, and its link opens the experiment with its run as the period.
 
-The experiment's page has each version's visitors, people who reached the goal, customers, the paid rate, revenue,
-revenue per visitor, MRR and MRR per visitor. Each version links to the Overview filtered to its visitors over the run
+The experiment's page opens with that sentence, then each version's visitors, people who reached the goal, customers,
+the paid rate, revenue, revenue per visitor, MRR and MRR per visitor. **Show the statistics** below the table opens the
+p-values, the 95% range, what counts as revenue and the cookie caveat. Each version links to the Overview filtered to its visitors over the run
 and to **Watch visits** for its recorded visits. The customers per version link to their pages. FounderData calls a
 gap likely real when a gap that big would show up by chance less than 5 times in 100, and shows the uplift and its 95%
 range. Revenue gets a verdict only once each version has 30 customers; the goal once each has 100 visitors. Pick that
@@ -3954,7 +3978,8 @@ On a site with an app, `/overview` adds `newInstalls` (installs with consent fir
 `consentedInstalls` (installs with consent and an app session in the range) to `current` and `previous`. `/api/home`
 adds `totals.platforms.web` and `totals.platforms.app`, each with `current` and `previous`: `visitors` (one device per day on
 the app without consent), `sessions`, `bounceRate`, `avgDuration`, `customers` (new customers whose payment is linked to a visit on that
-platform), `conversionRate` and `newInstalls` (app only).
+platform), `conversionRate` and `newInstalls` (app only). A site without a bundle id counts every visitor as web, so the
+Web tile equals the sum of those sites' rows; a site with an app splits its visitors by platform. A row's `appVisitors` is 0 for a site without a bundle id.
 Clicking a bar of Home's revenue chart opens it. The dialog reads `GET /api/home/bucket?period=&bucket=&tz=`, with the
 same `period` and `tz` as `/api/home` and `bucket` one of its `series` labels (another label returns 400). `revenue` is
 the bar's height per currency, and `payments` its count with Apple's report units. `sites` and `sources` split that
@@ -3989,7 +4014,9 @@ required). The Worker fetches the site's own `/favicon.ico`, or else the first `
 of its home page, and keeps the icon up to 100 KB. It caches icons for 7 days and missing ones for 1 day with
 Cloudflare's Cache API, so a domain is asked about once a week per data center. The Cache API only works on a custom
 domain; on `workers.dev` the browser's own cache (same 7 days and 1 day) is all there is. No browser sends a tracked
-or referring domain to a third party, and no D1 row is written. Anything other than a public host name, a missing icon
-or one that is too large answers 404, and the dashboard shows a plain link icon instead.
+or referring domain to a third party, and no D1 row is written. A domain with no icon, an icon that is too large or a
+file that is not an image answers `204 No Content` with an empty body, not 404, so the browser logs no failed request,
+and the dashboard shows a plain link icon instead. A name that is not a public host (an IP address, `localhost`)
+answers 404. A fetch that failed or timed out answers 503 and is not cached.
 
 Before a commit, run `npm run typecheck && npm test`.

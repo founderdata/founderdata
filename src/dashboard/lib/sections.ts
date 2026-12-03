@@ -25,11 +25,11 @@ export const SECTION_LABELS = {
 export type View = keyof typeof SECTION_LABELS;
 
 /**
- * What the section row shows. The group label above a tab already says "Paid", so Paid overview, Meta ads and Apple
- * Search Ads read "Overview", "Meta" and "Apple" there; a screen reader and the command palette keep the full name
- * (SECTION_LABELS).
+ * What the section row shows: the full names. "Meta" and "Apple" alone read like the companies (Apple reads like the
+ * App Store), so the Paid group says "Meta ads" and "Apple Search Ads", as the More menu does. When the row is short
+ * of room, whole tabs move into More (fitSections); no label is shortened.
  */
-export const SECTION_SHORT_LABELS: Record<View, string> = { ...SECTION_LABELS, paid: 'Overview', ads: 'Meta', asa: 'Apple' };
+export const SECTION_SHORT_LABELS: Record<View, string> = { ...SECTION_LABELS };
 
 /** The section row's groups, left to right. Every section sits in exactly one. */
 export const SECTION_GROUPS: { id: 'agent' | 'analytics' | 'organic' | 'paid' | 'revenue'; label: string; views: View[] }[] = [
@@ -47,6 +47,8 @@ export const sellsSubscriptions = (s: Site) =>
 
 /** What a section needs before it can show anything, and where in Settings that step is. */
 export interface SectionSetup {
+  /** What the section row's More menu says next to the section: "Needs a website". */
+  short: string;
   title: string;
   body: string;
   action: string;
@@ -55,12 +57,14 @@ export interface SectionSetup {
 }
 
 const NEEDS_WEBSITE: SectionSetup = {
+  short: 'Needs a website',
   title: 'This section needs a website',
   body: "This site tracks an app only. Add the website's domain in Settings, then install the tracker on it.",
   action: 'Add the domain',
   settings: 'general',
 };
 const NEEDS_APP: SectionSetup = {
+  short: 'Needs an app',
   title: 'This section needs an iOS app',
   body: "Add the app's bundle id in Settings. The section fills once FounderDataKit sends events.",
   action: 'Add the bundle id',
@@ -107,7 +111,7 @@ export function sectionState(site: Site, v: View): { muted: boolean; setup: Sect
       return app ? { muted: false, setup: null } : { muted: true, setup: NEEDS_APP };
     case 'asa':
       if (!app) return { muted: true, setup: NEEDS_APP };
-      // has_asa is false when the deployment has no ASA_* secrets; the panel then shows the setup steps.
+      // has_asa is false when the deployment has no ASA_* secrets and no imported days; the panel then shows the setup steps.
       return { muted: site.has_asa === false, setup: null };
     case 'subscriptions':
       return sellsSubscriptions(site)
@@ -115,6 +119,7 @@ export function sectionState(site: Site, v: View): { muted: boolean; setup: Sect
         : {
             muted: true,
             setup: {
+              short: 'Not set up',
               title: 'Connect a provider that sells subscriptions',
               body: 'MRR, churn, trials and retention appear once Stripe, Dodo, Paddle, Polar, Lemon Squeezy, RevenueCat or the App Store sends its first subscription.',
               action: 'Connect payments',
@@ -132,6 +137,16 @@ export function viewsFor(site: Site): View[] {
   return ALL_VIEWS.filter((v) => !sectionState(site, v).setup);
 }
 
+/**
+ * Pages inside a section that have an address of their own, or a card the section's page opens on, so the command
+ * palette finds them by name ("retention" finds People retention). `path` follows the section's path.
+ */
+export const INNER_VIEWS: { view: View; label: string; path: string; keywords: string }[] = [
+  { view: 'people', label: 'People retention', path: '/people/retention', keywords: 'returning come back lifecycle cohort day 1 day 7' },
+  { view: 'content', label: 'Content paths', path: '/content/paths', keywords: 'journey sequence next page entry exit' },
+  { view: 'subscriptions', label: 'Subscription cohorts', path: '/subscriptions', keywords: 'retention churn signup month trial' },
+];
+
 /** The path of a section. */
 export const sectionPath = (siteId: string, v: View) => `/site/${siteId}${v === 'overview' ? '' : v === 'asa' ? '/ads/asa' : `/${v}`}`;
 
@@ -144,6 +159,8 @@ export const SECTION_PARAMS = [
   'tab', 'view', 'visitor', 'page', 'exit', 'signal', 'outcome', 'device', 'sort', 't',
   // Round 7: Errors (issue, status), Recordings (exp, funnel, step, channel, customer), Content (map, seq), People (scope, split).
   'issue', 'exp', 'status', 'map', 'seq', 'scope', 'split', 'funnel', 'step', 'channel', 'customer',
+  // UX round 1: a People search the command palette started.
+  'find',
 ];
 
 /** The search part a section link keeps: the period and filters, not the section's own state. */

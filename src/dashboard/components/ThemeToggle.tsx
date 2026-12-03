@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useMenu } from './ui/menu';
 import { useThemePref, type ThemePref } from '../lib/theme';
 
 const Sun = () => (
@@ -26,39 +27,21 @@ const OPTIONS: { value: ThemePref; label: string; icon: typeof Sun }[] = [
 ];
 
 /**
- * A square header button that picks the theme: follow the system, or pin light or dark. `small` matches a plain `.btn`
- * (38 px); the default matches the 44 px site toolbar.
+ * A square header button that picks the theme: follow the system, or pin light or dark. 40 px on a phone, like every
+ * header button there; from sm up 36 px, or 32 px when `small`.
  */
 export function ThemeToggle({ align = 'right', small = false }: { align?: 'left' | 'right'; small?: boolean }) {
   const [pref, setPref] = useThemePref();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  // Arrow keys, Escape back to the button, a press outside closes (ui/menu.ts).
+  const { close } = useMenu(open, setOpen, ref);
 
   const Current = OPTIONS.find((o) => o.value === pref)!.icon;
-  // Arrow keys move between the three choices, as in any menu.
-  const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (!d) return;
-    e.preventDefault();
-    items[(at + d + items.length) % items.length]?.focus();
-  };
   return (
     <div className="relative flex" ref={ref}>
       <button
-        className={`btn px-0 text-stone-600 hover:text-ink ${small ? 'h-8 w-8' : 'h-9 w-9'}`}
+        className={`btn px-0 text-stone-600 hover:text-ink ${small ? 'h-10 w-10 sm:h-8 sm:w-8' : 'h-10 w-10 sm:h-9 sm:w-9'}`}
         onClick={() => setOpen((o) => !o)}
         aria-label="Theme"
         aria-haspopup="menu"
@@ -71,17 +54,16 @@ export function ThemeToggle({ align = 'right', small = false }: { align?: 'left'
         </span>
       </button>
       {open && (
-        <div role="menu" aria-label="Theme" onKeyDown={onMenuKey} className={`pop pop-in absolute top-full z-40 mt-1.5 w-40 overflow-hidden p-1 ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
+        <div role="menu" aria-label="Theme" className={`menu pop-in absolute top-full z-40 mt-1.5 w-40 overflow-hidden ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
           {OPTIONS.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
               role="menuitemradio"
               aria-checked={pref === value}
-              autoFocus={pref === value}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] outline-none transition-colors duration-fast hover:bg-stone-100 focus-visible:bg-stone-100 ${pref === value ? 'font-medium text-ink' : 'text-stone-600'}`}
+              className="menu-item"
               onClick={() => {
                 setPref(value);
-                setOpen(false);
+                close();
               }}
             >
               <span className={pref === value ? 'text-ink' : 'text-stone-400'}>

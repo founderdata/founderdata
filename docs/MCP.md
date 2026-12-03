@@ -84,11 +84,18 @@ can use the `mcp-remote` bridge:
 }
 ```
 
-To check the key from a terminal:
+To check the key from a terminal, call `whoami`. It works for every key, also one for several sites:
 
 ```bash
 curl -s https://founderdata.example.com/mcp -H "Authorization: Bearer fdk_..." -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_overview","arguments":{"period":"7d"}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
+```
+
+Then read a number. A key for more than one site adds `"site": "SITE_ID"` to the arguments, with an id `whoami` listed:
+
+```bash
+curl -s https://founderdata.example.com/mcp -H "Authorization: Bearer fdk_..." -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_overview","arguments":{"period":"7d","site":"SITE_ID"}}}'
 ```
 
 A deployment set up before the MCP server has its own `wrangler.local.jsonc`, and that file may lack `"/mcp"` in
@@ -325,6 +332,10 @@ and what to write back:
 the twelve skills after core's, so every client that shows MCP prompts has them. A core server answers core's skills only. A Pro skill with a core skill's name takes its place. In Claude Code they are slash commands such as
 `/mcp__founderdata__founderdata-weekly-review`. Each prompt takes an optional `site` argument.
 
+`prompts/list` leaves out a skill that needs a tool the key's `tools/list` leaves out. A key with `read` only does not
+see `founderdata-run-plan`, which writes the plan, `founderdata-log-a-change`, which needs `add_note`, or
+`founderdata-flag-mail`, which needs `mail`. `prompts/get` still answers them by name.
+
 To have Claude Code or Codex pick a skill without being asked, copy the twelve skill folders from your Pro checkout into
 `~/.claude/skills`, or into the skills folder of another agent that reads `SKILL.md` files. The Pro repository also has
 the script that rebuilds the MCP prompts after you edit a `SKILL.md`.
@@ -366,7 +377,9 @@ curl -X POST https://founderdata.example.com/api/v1/alerts/rules \
 
 The pricing agent gets the note id on day 7 and can call `review_change` with `reverted`. Other rules agents use:
 `page_decay` (a page enters Decaying pages, with the reason), `asa_roas` with `drops_below` `0.5` (Apple Search Ads
-ROAS under 50% yesterday), and a rule for all sites with `"site_id": "*"`, which needs a key that covers every site.
+ROAS under 50% yesterday), and a rule for all sites, which needs a key that covers every site. Over REST it sends
+`"site_id": "*"`; the `alert_rules` tool takes `all_sites: true` with `action: "create"` instead, and refuses
+`site_id`.
 
 ## Running an agent with no one watching (Pro)
 
@@ -397,6 +410,18 @@ every site the key covers, each row with its `site_id`. Ranged tools
 take `period`, one of `today`, `yesterday`, `24h`, `48h`, `7d`, `30d`, `90d`, `12m`, `thisquarter`, `lastquarter` and
 `all`. Or they take `from` and `to` as `YYYY-MM-DD` in the site's timezone, both days included. `filters` is an
 object such as `{"country": "DE"}`; `get_definitions` lists its keys under `definitions.filters`.
+`to` without `from` is refused.
+
+An argument the tool refuses reads like a refusal from its route: the tool, `failed (400)`, what is wrong, then what to
+do. For example: `get_overview failed (400): from 2026-02-30 is not a day in the calendar. Fix the argument named above
+and call again.` A `400` about the deployment, such as DataForSEO without its secrets, ends instead with "The owner has
+to set this up", since no argument changes it.
+
+`tools/list` lists the tools the key's scopes can run. A key with `read` only gets the read tools, without `mail`,
+`add_note` or the plan's writes, and a key without `read:revenue` also goes without `get_customers`,
+`get_subscriptions`, `get_apple_search_ads` and `get_app_store_sales`. A key with every scope gets all 39. A tool
+left out still answers a call, with an error that names the scope it needs. A legacy read key (`rtr_...`) gets every
+tool, because it can write notes with the site API key ([Older setup](#older-setup-two-keys)).
 
 | Tool | Edition | Route | Answers |
 | --- | --- | --- | --- |
@@ -404,12 +429,12 @@ object such as `{"country": "DE"}`; `get_definitions` lists its keys under `defi
 | `whoami` | Core | `/api/v1/whoami` | The key: name, scopes and what each allows, the sites it covers with their names, the expiry, and the deployed version. With `read`, each site's `tracking_since` and `sources`: the status of each integration, and the failing or stale ones with `last_error`. In Pro, `switches` says whether recordings, errors, click maps and surveys are on, with the Settings link for each. Works for every key. The server tells agents to call it first. |
 | `query` | Pro | `POST /api/v1/query` | Metrics by up to 2 dimensions, a day, week or month bucket and the site, for one site or every site the key covers. See [The query tool](#the-query-tool-pro). |
 | `dashboards` | Pro | `/api/v1/dashboards` | Custom dashboards, with an `action`: list, get, create, update and delete. Each widget is a `query` call saved with a view, and the dashboard runs it when the page opens. Reads need `read`, changes `dashboards:write`. Takes no `site`. See [Custom dashboards](#custom-dashboards-pro). |
-| `get_definitions` | Core | `/api/v1/definitions` | How each number is computed (also ROAS, CPA, MER, blended CAC, payback, hook rate, Search Console position, mention rate, the verdict rule, attribution coverage), the currency and the timezone, plus the site's `tracking_since` and `sources` in full. Without `site`, every site in short form. |
+| `get_definitions` | Core | `/api/v1/definitions` | How each number is computed (also ROAS, CPA, MER, blended CAC, payback, hook rate, Search Console position, mention rate, the verdict rule, attribution coverage), the currency and the timezone, plus the site's `tracking_since` and `sources` in full. Without `site`, every site in short form. `topic` (`money,revenue`) answers only those definitions and `topics`, the list of names; all of them come to about 28,000 characters. |
 | `get_overview` | Core | `/api/v1/stats/overview`; `/api/v1/actions` with `view` `actions` | Visitors, revenue, new customers and conversion rate, against the period before. `previous` is `null`, or a money field in it is, when the data started after the period before began; `previous_reason` says why. `view: "actions"` (Pro): the site's next actions. |
-| `get_breakdown` | Core | `/api/v1/stats/breakdown` | One panel by `dim`: sources, campaigns, ad click networks (`click_network`), countries, devices, languages, pages, goals, `heard_about` (what visitors answered to "How did you hear about us?", empty until the site asks), and in Pro `x_post` (your X posts with visitors, customers, revenue and the exact or probable split of visits, customers and revenue; a probable match is a guess, not proof). `model: "first"` credits each visitor's first visit on channel, source, campaign, referrer_domain and entry_page; `last` is the default. |
+| `get_breakdown` | Core | `/api/v1/stats/breakdown` | One panel by `dim`: sources, campaigns, ad click networks (`click_network`), countries, devices, languages, pages, goals, `heard_about` (what visitors answered to "How did you hear about us?", empty until the site asks), and in Pro `x_post` (your X posts with visitors, customers, revenue and the exact or probable split of visits, customers and revenue; a probable match is a guess, not proof). `model: "first"` credits each visitor's first visit on channel, source, campaign, referrer_domain and entry_page; `last` is the default. Source dimensions add the rows `no_visit` and `app_store_no_source`, so revenue adds up to `get_overview`. Other dimensions leave that revenue out ([API.md](API.md#get-apiv1statsbreakdowndim)). |
 | `get_timeseries` | Core | `/api/v1/stats/timeseries` | The chart per hour, day, week or month. |
 | `get_content` | Pro | `/api/v1/content`, `/api/v1/content/page` | Entry pages by revenue, with `prefix` such as `/blog/`. With `path`, one page per week: visitors, revenue, Google clicks and position, the queries that showed it in the last 28 days with their position change, its page speed over 28 days, and the notes aimed at it with their verdicts. The page answer also has `scroll` (how far visitors read it) and `clicks` (the 10 most clicked elements of its click map) once the site collects them. `clicks` lists the top 10 elements with `rage`; click positions show only in the dashboard overlay. `scroll` has `source` (`page_speed` or `click_maps`) and `days`. With neither, `click_maps` says whether the switch is on and what to check. Without `path`, rows have `scroll_median_pct` and `has_click_map`. |
-| `get_customers` | Core | `/api/v1/customers` | Payments with their `kind`, `product`, `subscription_id`, source, entry page, `matched_by` and `visits`. `kind: "all"` adds refunds. 50 a page by default; `next_offset` gives the next one. |
+| `get_customers` | Core | `/api/v1/customers` | Payments with their `kind`, `product`, `subscription_id`, source, entry page, `matched_by` and `visits`. `kind: "all"` adds refunds. 50 a page by default; `next_offset` gives the next one. `app_store_report` is the revenue from Apple's sales report that no row stands for, in minor units: with it, the rows of `kind: "all"` add up to `get_overview`'s revenue. |
 | `get_people` | Pro | `/api/v1/people`, `/api/v1/people/<id>` | The People tab: people you know, newest activity first, with the same chips (people you know, customers, has recordings, had trouble). With `person`, their story: one sentence, traits, devices and the newest 50 visits in plain steps, with clicks, rage clicks, errors, goals and payments, and whether a recording exists. Each step has its `page`, a click its `click` kind (button, link, submit, other) and an error its `source` (file and line). Names, emails and user ids are always `null`, as in `get_customers`, so it has no search by them. |
 | `get_recordings` | Pro | `/api/v1/recordings/patterns`, `/api/v1/recordings`, `/api/v1/recordings/<session id>`, `/api/v1/errors`, `/api/v1/errors/<issue>` | What recorded visits show, as facts. `view` `patterns` (the default): clicks that changed nothing, rage clicks, errors, fields left in forms, quick backs, pages nobody scrolls and exit pages, each with visits, people, a share and up to 3 example links, narrowed by `page` and `device`. `list`: single visits by score (or `sort` `newest`) with a one-sentence reason, to find more like a pattern, filtered by `page`, `signal`, `outcome`, `device` and `min_seconds`. `one`: a recording's steps, pages, dead clicks, errors and fields. Each step's `watch_url` opens the dashboard's player 3 seconds before the moment. `list` also takes `issue` (an error issue), `exp` (`key:variant`, one arm of an experiment) and `customer: true` (visits of people who paid; `patterns` takes it too, and both need `read:revenue`), and its rows carry `summary`, a few plain sentences about the visit. `errors`: JavaScript error issues with their events, people, paying customers and `status` (`open` by default, `resolved`, `ignored` or `all`), also for visits that were not recorded. `error`: one issue by `issue`, with its stack frames, pages, browsers and recorded moments. See [Recordings](#recordings-pro). |
 | `get_subscriptions` | Pro | `/api/v1/subscriptions`, `/api/v1/cohorts`, `POST /api/v1/stripe-check` | `view` picks the answer. `summary` (default): MRR, trials, churn and LTV, per `split`, and `cancel_reasons`, why customers said they cancelled (`reasons`) and the App Store's and Google Play's categories (`store_reasons`, never the customer's words). `cohorts`: the retention grid, customers and revenue still paying per month since the first payment, per `split` (`product`, `provider`, `channel`, `source`); with `cohort` (YYYY-MM) and `month`, the subscriptions of one cell. `stripe_check`: FounderData's Stripe MRR against Stripe's subscription list, with both totals, the difference, a match within 0.5% and the subscriptions that differ with the likely reason, and `history`, one stored result per day of the last 30 (`day`, `founderdata_mrr`, `stripe_mrr`, `gap_count`, `gap_amount`, `status`). It reads 50 subscriptions a call; while `complete` is `false`, call again with the `state` it returned. It needs a Stripe key set for the site ([guide](GUIDE.md#check-mrr-against-stripe-pro)). The `summary` and `cohorts` answers carry `importedHistory`, `null` or `{ sources, from, to }` with the months (YYYY-MM) that hold history imported from ChartMogul or RevenueCat, so an agent can tell imported months from live ones. Every view needs `read:revenue`. An argument that belongs to another view, such as `provider` with `view` `summary`, is refused with an error that names the view. |
@@ -422,7 +447,7 @@ object such as `{"country": "DE"}`; `get_definitions` lists its keys under `defi
 | `get_aso` | Pro | `/api/v1/aso`, `/api/v1/aso/keywords`, `/api/v1/aso/reviews` | App Store keyword ranks, competitors, ratings. The daily history only with `include_history`. With `changed_since` or `country`, one row per keyword and country. With `reviews: true`, the written reviews. See below. |
 | `get_meta_ads` | Pro | `/api/v1/meta` | Meta ads per campaign, ad set and ad: Meta's spend, clicks and purchases next to FounderData's visits, checkout starts, customers, revenue, CPA and ROAS, with hook rate, hold rate, frequency, fatigue, ad set goal, budget and learning phase, a label against the site's targets, the period before at the same age, warnings and a launch check. `blended.mer` and `blended.cac` divide by all ad spend, Meta's and every other channel's. Read-only. A key without revenue gets Meta's side and visits. |
 | `get_paid` | Pro | `/api/v1/paid` | Every ad channel's spend (Meta, Apple Search Ads and the rows sent to `POST /api/v1/spend`) against every new customer and all revenue: MER, aMER, blended CAC, payback days and the share paid back, with the period before. MER, aMER and ROAS are net of Apple's cut, the gross figure beside each. Per channel, the platform's numbers and the visits, customers, revenue, CPA and ROAS FounderData credited. A key without revenue gets spend and visits. See [Paid](API.md#paid-pro). |
-| `list_notes` | Core | `GET /api/v1/notes`, `/api/v1/notes/actors` | Chart notes in the range, by `actor` or `kind`. `limit` keeps the newest (100 by default) and `compact: true` answers short rows, one per group of locale copies. `due: true`: notes whose own window closed and that nobody reviewed, each with its impact and verdict, a group once; without `site`, every site's, with `site_id` and no impact. `view: "actors"`: per actor, changes and how many were better, worse, inconclusive or still measuring, and how many were reviewed. Notes FounderData writes come back too: app versions (`origin` `version`) and each web experiment's start and stop (`actor` `experiments`). |
+| `list_notes` | Core | `GET /api/v1/notes`, `/api/v1/notes/actors` | Chart notes in the range, by `actor` or `kind`. `limit` keeps the newest (100 by default). When older ones were left out, the answer has `truncated: true` and `more`, which says to raise `limit` or narrow the range. `compact: true` answers short rows, one per group of locale copies. `due: true`: notes whose own window closed and that nobody reviewed, each with its impact and verdict, a group once; without `site`, every site's, with `site_id` and no impact. `view: "actors"`: per actor, changes and how many were better, worse, inconclusive or still measuring, and how many were reviewed. Notes FounderData writes come back too: app versions (`origin` `version`) and each web experiment's start and stop (`actor` `experiments`). |
 | `get_note_impact` | Pro | `/api/v1/notes/<id>/impact` | The days after a note against the days before, with `verdict` and `reason`, judged by the note's `metric`: Search Console clicks, Google or App Store rank, AI mention rate, CPA or ROAS, paywall conversion, or revenue per visitor. `metric` reads it by another one. Scoped to the page when the note's `target` is a path. A note with `actor` `experiments` answers `verdict: null` and `experiment` (`key`, `dashboard_path`, `api_path`). Judge that change on the experiment's results. |
 | `review_change` | Pro | `POST /api/v1/notes/<id>/review` | Marks a note `kept`, `reverted` or `iterated`, once. Needs `notes:write`. |
 | `get_weekly_report` | Pro | `/api/v1/weekly` | The Monday report for the last full week: its sentences per site and the numbers behind them. |
@@ -546,7 +571,8 @@ body, like every other tool.
 
 `dashboards` builds pages of widgets that the owner opens at `/dashboards` in the dashboard. A widget is a `query`
 call saved with a view. Saving computes nothing. The page runs each widget when it opens, so the numbers match `query`
-and never go stale. The owner can rename a dashboard, reorder and remove widgets, and delete it.
+and never go stale. The owner can start a dashboard by name from the page (it opens empty, with a prompt that asks the
+agent to fill it), rename it, reorder and remove widgets, and delete it.
 A viewer login reads dashboards and changes nothing.
 
 | `action` | Arguments | Route |
@@ -803,15 +829,17 @@ and "signed up" join with "and".
 
 ### The tool budget
 
-A client loads `tools/list` into every turn, so the budget is its size: at most 60,000 characters without the output
-schemas, about 15,000 tokens. A test in the Pro repository fails above it. The count is a guide, 40 at most: a new report
+A client loads `tools/list` into every turn, so the budget is its size: at most 60,000 characters of the `tools/list`
+answer as JSON, with each tool's name, title, description, input schema and annotations, and without the output
+schemas. That is about 15,000 tokens. A test in the Pro repository fails above it. The count is a guide, 40 at most: a new report
 becomes a view or an argument of a tool first. Mail is one tool with sixteen actions for that reason, and so is
 `dashboards`. `get_people` is one tool for the People list and one person's story, and `get_recordings` one tool with a
 view for the patterns, the list and one recording. The plan's five tools moved the cap
 from 53,000: a plan is written in small steps, and one tool per step keeps each call short. `dashboards` added 1,500.
 Round 7 added views and arguments, not tools, and cut field lists that the output schemas and `get_definitions` already
 carry. After its critique fixes `tools/list` was 59,571 characters without the output schemas. Release 1.5 adds Today's
-`flag_thread`, `save_draft` and `waiting` to `mail`: 59,866 characters, under a target of 59,900 that the test pins. With
+`flag_thread`, `save_draft` and `waiting` to `mail`: 59,866 characters, under a target of 59,900 that the test pins.
+UX round 2 added `topic` to `get_definitions` and cut its description to pay for it. With
 the output schemas it is 110,426 characters. A client that loads the output schemas into every turn pays the larger
 number. `get_setup` added a 40th tool for 444 characters. The field lists of `get_overview`, `get_customers`,
 `list_notes` and `get_web_vitals`, which their output schemas already carry, gave back 422, so the list grew by 22
@@ -830,9 +858,17 @@ Round 6 folded six tools into views. The old names answer one more release with 
 
 ### Errors
 
+Every tool checks each argument against its input schema before it calls a route, with the schema's own rules: a
+required argument, the type, an enum, a minimum and maximum, a length and a `YYYY-MM-DD` day that exists. `limit: 0`
+on `get_breakdown`, `limit: "ten"` on `get_customers` and `offset: -1` are refused, as are `from` after `to`, a day
+in the future and `filters` that is text or has an unknown key. The REST routes refuse the same values with `400`
+([API.md](API.md#read)). A number sent as text, such as `"50"`, counts as the number, and an id sent as a number
+counts as its text. A number in an argument a person reads, such as `text: 5` on `add_note` or `title` on
+`add_research`, is refused.
+
 Every tool refuses an argument it does not have. That includes the write tools `add_note`, `alert_rules`, `dashboards`
 and `mail`, in every action. The error names the argument and lists the ones the tool takes, as in "Unknown argument
-key. get_overview takes period, from, to, site." The plan's four write tools, `update_plan`, `update_tasks`,
+key. get_overview takes period, from, to, site." A tool without arguments, such as `whoami`, says it takes none. The plan's four write tools, `update_plan`, `update_tasks`,
 `log_session` and `add_plan_review`, save the fields they know and name an unknown one in `ignored`. An argument that belongs to another view, report or action of the tool is
 refused with the one it belongs to. Nothing is dropped, so a call never answers a wider question than the one asked.
 Some REST parameters have no MCP argument. For these, call the REST route: `funnel` and `step` of
@@ -847,7 +883,8 @@ next:
 - Errors name tool arguments, never URL parameters or `/api/` routes. A test in the Pro repository calls every tool
   without `site` and with a key that lacks the scope, and fails on a `?site=` or a route in the text. The tools that
   answer every site must answer without an error.
-- A site the key doesn't cover names the site.
+- A site the key doesn't cover names the site. This holds for a key for one site too: a write tool whose `site`
+  names another site is refused and writes nothing. It never falls back to the key's own site.
 - `429` says how many seconds to wait. `401` says to ask the owner for a new key.
 
 The same test calls every tool against seeded data and checks that each answer is valid JSON under the
@@ -859,9 +896,13 @@ require only what every answer has, for every key: a key without revenue gets no
 changes shape (`get_seo` views, `get_aso` reviews, each `get_app_funnel` report), and again with a key without revenue
 and on a site with no data.
 
-Each tool answer is JSON, both as text and as `structuredContent`. An answer over 60,000 characters loses rows from
+Each tool answer is JSON, both as text and as `structuredContent`, so a client that keeps both holds the data twice.
+The 60,000 characters below count the text once. An answer over 60,000 characters loses rows from
 its longest lists until it fits. A `trimmed` field then says what was cut and how to get the rest, usually a smaller
-`limit`, a shorter range or the next `offset`.
+`limit`, a shorter range or the next `offset`. A paged answer that was cut points its `next_offset` at the first row
+it left out: `get_customers` with `limit: 162` that keeps 81 rows answers `next_offset: 81`, so following
+`next_offset` reads every row. `mail`, which pages by cursor, asks again for as many rows as fit, so its
+`next_cursor` follows the last row it answers.
 
 An answer that a dashboard screen shows has `dashboard_url`: the screen with the same site, period and filters, on the
 tab that holds the rows. `get_breakdown` with `dim: "source"` links to the Overview's Referrer tab, `get_customers` to
@@ -908,7 +949,8 @@ stream. `GET` gets `405`.
   counts as `2025-03-26`, and a batch follows that version's rules.
 - **Methods.** `initialize`, `server/discover`, `ping`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`.
   Notifications get `202`.
-- **Errors.** No key, a wrong key or the API key in place of a read key gets HTTP `401`. A body that isn't JSON gets
+- **Errors.** No key, a wrong key or the API key in place of a read key gets HTTP `401`, with the message of
+  `/api/v1` that says which of these it is ([API.md](API.md#read)). A body that isn't JSON gets
   `400` with `-32700`, an unknown method `-32601`, and an unknown tool or prompt `-32602`. When a route refuses, for example
   `403` for a key without revenue or `429` over the limit, the tool answers `isError: true` with the reason, so the
   agent can read it and adjust.

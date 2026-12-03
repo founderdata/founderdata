@@ -244,8 +244,9 @@ describe('annotations, impact and portfolio', () => {
       expect((await json(`/api/v1/notes?period=30d&site=${site.id}&kind=pricing`, allKey)).length).toBe(1);
       expect((await get('/api/v1/stats/overview', allKey)).status).toBe(400);
       expect((await get('/api/v1/content?site=nope', allKey)).status).toBe(404);
-      // A per-site key ignores ?site=.
-      expect((await json(`/api/v1/stats/overview?period=30d&site=${other.id}`, key)).site_id).toBe(site.id);
+      // A per-site key that names another site gets 403, not its own site's numbers (UX round 4, kai F1).
+      expect((await get(`/api/v1/stats/overview?period=30d&site=${other.id}`, key)).status).toBe(403);
+      expect((await json(`/api/v1/stats/overview?period=30d&site=${site.id}`, key)).site_id).toBe(site.id);
     });
 
     itPro('is listed, made without revenue and revoked under /api/read-keys', async () => {

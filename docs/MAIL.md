@@ -144,7 +144,7 @@ The phone can also push each received message. Pushes start off on every phone. 
 them on and choose domains, addresses, first messages of a thread only, and whether to skip likely spam (on by
 default). Only mail that lands in the inbox of an `inbox` address pushes, and mail from your own domains never does.
 With `PHONE_PII=0` on the Worker the phone gets no mail and no mail push. The routes, the push and the spam rule are in
-[MOBILE-API.md](MOBILE-API.md#10-mail).
+[MOBILE-API.md](MOBILE-API.md#11-mail).
 
 ## Move an app off Resend
 

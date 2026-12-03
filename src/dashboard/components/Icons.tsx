@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { domainForSource } from '../../shared/sources';
 import { flag } from '../lib/format';
 
@@ -8,17 +8,76 @@ function iconHost(domain: string): string {
 }
 
 /**
+ * Hosts whose icon failed twice: every later Favicon for them draws the glyph and asks nothing. Kept for a day in this
+ * browser (the Worker caches a miss for a day too), so a domain without an icon costs one empty answer a day, not one per page.
+ */
+const MISS_KEY = 'fd-icon-miss';
+const MISS_MS = 86_400_000;
+const failedHosts = new Set<string>(readMisses());
+function readMisses(): string[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(MISS_KEY) || '{}') as Record<string, number>;
+    return Object.keys(all).filter((h) => Date.now() - all[h] < MISS_MS);
+  } catch {
+    return [];
+  }
+}
+function rememberMiss(host: string) {
+  failedHosts.add(host);
+  try {
+    const all = JSON.parse(localStorage.getItem(MISS_KEY) || '{}') as Record<string, number>;
+    for (const h of Object.keys(all)) if (Date.now() - all[h] >= MISS_MS) delete all[h];
+    all[host] = Date.now();
+    localStorage.setItem(MISS_KEY, JSON.stringify(all));
+  } catch {
+    // No storage (private window, blocked): the miss is remembered for this tab only.
+  }
+}
+
+/**
+ * True when the last answer for `url` was the Worker's "no icon" (204 No Content, or 404 from a name that is not a
+ * public domain), from the page's resource timing (an <img> error event carries no status).
+ */
+function answeredNoIcon(url: string): boolean {
+  try {
+    const entries = performance.getEntriesByName(url) as PerformanceResourceTiming[];
+    const status = entries[entries.length - 1]?.responseStatus;
+    return status === 204 || status === 404;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * A domain's icon, fetched by this Worker (GET /api/favicon/:domain, src/worker/favicon.ts), so the browser never
- * sends a tracked or referring domain to anyone else. A 404 shows the fallback: a monochrome glyph, never an emoji.
+ * sends a tracked or referring domain to anyone else. A 204 (no icon) shows the fallback: a monochrome glyph, never an emoji.
+ * The image stays invisible until it has loaded, so a busy page never shows the browser's broken-image mark in the
+ * moment between a failed load and its error handler.
  */
 export function Favicon({ domain, size = 18, fallback }: { domain?: string | null; size?: number; fallback?: ReactNode }) {
-  const [broken, setBroken] = useState(false);
+  // Failed loads: after the first the glyph shows and the icon is asked once more 3 s later (the Worker answers a
+  // timed-out fetch with an uncached 503), so a slow moment does not leave one row with a glyph beside rows with logos.
+  const [fails, setFails] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (fails !== 1) return;
+    const t = setTimeout(() => setFails(2), 3000);
+    return () => clearTimeout(t);
+  }, [fails]);
   const host = domain ? iconHost(domain) : '';
-  // An app-only site's placeholder domain (.invalid) and the reserved example domains (RFC 2606, the demo data) have no
+  // Another domain starts over.
+  const [failedHost, setFailedHost] = useState(host);
+  if (failedHost !== host) {
+    setFailedHost(host);
+    setFails(0);
+    setLoaded(false);
+  }
+  const broken = fails === 1 || fails > 2 || failedHosts.has(host);
+  // An app-only site's placeholder domain (.invalid) and the reserved names (RFC 2606: .example, .test, .invalid, .localhost and example.com, .net, .org; the demo data) have no
   // icon to fetch, so they ask nothing and leave no 404 in the console.
-  if (!host || broken || host.endsWith('.invalid') || /(^|\.)example\.(com|net|org)$/.test(host)) {
+  if (!host || broken || /(^|\.)(invalid|test|example|localhost)$|(^|\.)example\.(com|net|org)$/.test(host)) {
     return (
-      <span className="inline-flex shrink-0 items-center justify-center rounded text-stone-400" style={{ width: size, height: size }}>
+      <span className="inline-flex shrink-0 items-center justify-center rounded-[3px] text-stone-400" style={{ width: size, height: size }}>
         {fallback ?? <LinkIcon size={Math.round(size * 0.85)} />}
       </span>
     );
@@ -28,10 +87,28 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
       src={`/api/favicon/${encodeURIComponent(host)}`}
       width={size}
       height={size}
-      className="shrink-0 rounded"
+      className={`shrink-0 rounded-[3px] transition-opacity duration-fast ${loaded ? '' : 'opacity-0'}`}
       alt=""
+      key={fails}
       loading="lazy"
-      onError={() => setBroken(true)}
+      // An icon from the memory cache can be done before React sees its events: read the element itself.
+      ref={(el) => {
+        if (!el?.complete) return;
+        if (el.naturalWidth > 0) setLoaded(true);
+      }}
+      onLoad={() => setLoaded(true)}
+      onError={(e) => {
+        // A 204 is the Worker's "this domain has no icon": final, so it is remembered at once and never asked twice.
+        // (A 404, for a name that is not a domain, is final too.) Any other failure (the 503 of a timed-out fetch, a dropped
+        // connection) gets the one retry below.
+        const src = e.currentTarget.currentSrc;
+        setTimeout(() => {
+          if (answeredNoIcon(src) || fails >= 2) {
+            rememberMiss(host);
+            setFails(3);
+          } else setFails((f) => f + 1);
+        }, 0);
+      }}
     />
   );
 }

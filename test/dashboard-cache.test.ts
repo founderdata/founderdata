@@ -72,7 +72,11 @@ describe('dashboard cache', () => {
     cache.acquire('/api/x', false)();
     calls[0].resolve({ n: 1 });
     await vi.waitFor(() => expect(cache.peek('/api/x').has).toBe(true));
-    vi.advanceTimersByTime(6_000);
+    // Moving between a site's sections within the window asks nothing again (UX round 1, J6).
+    vi.advanceTimersByTime(20_000);
+    cache.acquire('/api/x', false)();
+    expect(calls).toHaveLength(1);
+    vi.advanceTimersByTime(cache.FRESH_MS);
     cache.acquire('/api/x', false)();
     expect(calls).toHaveLength(2);
     expect(cache.peek('/api/x')).toMatchObject({ has: true, data: { n: 1 }, inflight: true });
