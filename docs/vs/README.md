@@ -18,7 +18,7 @@ lists what FounderData does not do, and links the import path if you move.
 
 Analytics you host yourself on Cloudflare Workers and D1. It joins web and iOS visits and payments in one database, and
 your AI agent reads them over MCP with one key. These pages compare FounderData Pro, €99.99 or $99.99 once: subscription
-metrics, Search Console, rank checks, App Store ranks, AI answers, experiments, recordings, error tracking and 40 MCP
+metrics, Search Console, rank checks, App Store ranks, AI answers, experiments, recordings, error tracking and 41 MCP
 tools ([PRO.md](../PRO.md)). The free MIT core has the web and iOS analytics and the revenue attribution without them.
 See the [README](../../README.md).
 
@@ -46,7 +46,7 @@ These are not built, and no comparison here pretends otherwise.
   key-based check.
 - **No verified bot IPs and no crawler by citation by revenue table.** AI crawler hits and AI citations are listed
   separately. See [AI-VISIBILITY.md](../AI-VISIBILITY.md#ai-crawler-hits).
-- **A large MCP tool set.** A Pro server exposes 40 tools, and a client loads all of their descriptions before it reads
+- **A large MCP tool set.** A Pro server exposes 41 tools, and a client loads all of their descriptions before it reads
   a number. See [MCP.md](../MCP.md).
 - **No hosted version.** FounderData runs on your own Cloudflare account. Your coding agent does the setup, and it stops
   for what only you can do: the Cloudflare login, provider sign-ins and 2FA, pasting each secret into a page on your own

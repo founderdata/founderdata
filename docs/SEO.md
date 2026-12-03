@@ -334,7 +334,8 @@ Content list counts them per page. `GET /api/v1/content/page` answers them as `s
 - `aiPanel`: prompts you asked AI assistants and whether they mentioned the site. The tab shows the latest run.
   To keep the history, push each check to `POST /api/v1/ai-answers` as well ([API.md](API.md#ai-answer-checks-pro)).
 - `serpCompetitors`: who ranks for your terms instead.
-- `backlinks`: domain rating and backlink counts.
+- `backlinks`: domain rating and backlink counts. Pro's link building keeps the pages you pitch for a link apart from
+  this snapshot ([MCP.md](MCP.md#link-building-pro)).
 
 ## Decay and opportunities
 

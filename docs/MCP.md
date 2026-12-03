@@ -21,7 +21,7 @@ Make a key for the agent in Settings, Agents. Pick the scopes it needs ([API.md]
 - `read:rows` if an agent with code execution should download raw sessions, events, payments and subscriptions as CSV
   from `GET /api/v1/export/<table>` ([API.md](API.md#raw-rows-for-agents)). No tool uses it.
 - `notes:write` if it should log its changes with `add_note`, and in Pro review them with `review_change`.
-- `research:write` if it should record what it found, decided or paid for with `add_research` ([The research log](#the-research-log-pro)), keep the site's plan ([The plan](#the-plan-pro)), or track keywords with `research_keywords` ([SEO.md](SEO.md#keyword-research-and-rank-tracking)).
+- `research:write` if it should record what it found, decided or paid for with `add_research` ([The research log](#the-research-log-pro)), keep the site's plan ([The plan](#the-plan-pro)), track keywords with `research_keywords` ([SEO.md](SEO.md#keyword-research-and-rank-tracking)), or save link building targets with `link_building` ([Link building](#link-building-pro)).
 - `spend:seo` if it should buy keyword research with your DataForSEO account (`research_keywords` with `mode`), up to the site's monthly cap. `research:write` does not include it.
 - `mail:read` and `mail:write` if it should read and send the deployment's mail with the Pro tool `mail`. Mail answers hold addresses and message text that strangers wrote. `read` reaches none of it.
 - `mail:templates` if it should write and publish the mail templates your apps send. It sends nothing.
@@ -203,6 +203,59 @@ Say an SEO agent needs search volumes for 40 terms:
 `add_note` is for a change to the site, which gets a verdict. `add_research` is for what the agent learned, which
 doesn't. [API.md](API.md#research-log-pro) has every field.
 
+## Link building (Pro)
+
+`link_building` keeps the pages an agent wants a link from and where each pitch stands. The agent finds a page, reads
+it, drafts the pitch and saves each step. The owner sends every pitch from their own inbox. FounderData never fetches
+the pages and never sends the mail. The `founderdata-link-building` skill walks the whole loop.
+
+- `action: "list"` (the default) answers the site's targets, due ones first, with `counts` per status. `due` says what
+  waits: `send` (a draft for the owner), `reply` (the author answered), `follow_up` (`follow_up_on` has come),
+  `close` (two follow-ups and no answer) or `recheck` (a live link nobody has seen on its page for 30 days). Filter with
+  `status` or `due: true`.
+- `action: "candidates"` answers pages worth a look, from data the site already has: the top 10 of each tracked
+  keyword's latest result page (no older than 10 days), and the pages AI answer checks cited in the last 90 days. It
+  leaves out the site's own pages and pages it targets already, and costs nothing. Rows are ranked by
+  `ai_citations_without_you` (answers that cite the page and do not name the product), then by tracked keywords in the
+  top 10. `looks_like_list` is a guess from the page's path and keywords; open the page before you save it.
+- `action: "save"` with `targets` adds or changes up to 50 targets by `url`, all or nothing. Needs `research:write`.
+
+```json
+{ "action": "save", "targets": [{
+  "url": "https://lists.example.org/best-habit-trackers", "kind": "list", "status": "drafted",
+  "found_via": "ai_answer", "found_for": "best habit tracker app", "competitors": ["Rival", "Other"],
+  "contact": "Ana Ruiz, editor, lists.example.org/contact", "angle": "Lists two cloud apps and no offline option.",
+  "draft": "Hi Ana, ...", "link_url": "https://acme.example/offline", "actor": "link-agent" }] }
+```
+
+A target's fields:
+
+| Field | What it holds |
+| --- | --- |
+| `url` | The page, http or https. Saved without its fragment, `utm_*` parameters and trailing slash. Never a page on the site's own domain |
+| `kind` | `list`, `resource`, `directory`, `mention`, `guest_post`, `partner` or `other`. A new target needs it |
+| `status` | `found` (the default), `drafted`, `sent`, `replied`, `live`, `declined`, `lost` or `skipped` |
+| `title`, `found_via`, `found_for` | The page title; `serp`, `ai_answer`, `competitor_links`, `mention`, `manual` or `other`; the keyword or prompt |
+| `competitors` | The rivals the page names, 20 at most |
+| `contact` | How to reach the author: a contact page, a profile or an address the page publishes, 300 characters |
+| `angle`, `draft` | Why the page should name the product (1,000 characters), and the pitch (4,000) |
+| `link_url` | The page on the site the link points to. It must be on the site's domain |
+| `rel` | `follow`, `nofollow`, `sponsored` or `ugc`, once live |
+| `authority`, `authority_source` | 0 to 100 from the tool you name, such as a domain rating |
+| `price_minor`, `price_currency` | What the publisher asked, together |
+| `follow_up_on` | `YYYY-MM-DD` the next follow-up is due |
+| `followed_up` | `true` counts a follow-up sent. The third one is refused |
+| `checked` | `true` says you saw the link on the page today |
+| `note`, `actor` | A line for the target's `history`, and who wrote it |
+
+`null` clears a field. A field you leave out keeps its value. Saving a target as it is writes nothing. Each change of
+status, follow-up, check or note adds an entry to `history` (the newest 30). The server refuses a few things
+that would cost the owner their name: a declined target goes back only to `live` or `skipped`, a third follow-up, and
+`checked` on a link that is not live. A site keeps 500 targets at most.
+
+`contact` and `draft` come back only to a key with `research:write`, the scope that writes them. A key with `read`
+alone sees the rest. [API.md](API.md#link-building-pro) has the routes.
+
 ## The plan (Pro)
 
 A plan is the growth project the agent runs for one site, with the owner. It holds up to 5 goals, the strategy, the
@@ -310,7 +363,7 @@ Core serves its own skills as MCP prompts. They live in `skills/<name>/SKILL.md`
 
 ## Skills (Pro)
 
-FounderData Pro ships twelve workflows. They live in the Pro repository. Each says which tools to call in which order
+FounderData Pro ships thirteen workflows. They live in the Pro repository. Each says which tools to call in which order
 and what to write back:
 
 | Skill | For |
@@ -319,6 +372,7 @@ and what to write back:
 | `founderdata-weekly-review` | The weekly review: the weekly report, due changes, what moved, three actions, saved as a research entry |
 | `founderdata-log-a-change` | A change to the site or the App Store listing: check for overlap, `add_note`, then act on the verdict |
 | `founderdata-seo-opportunities` | Search work ranked by clicks to gain and revenue per visitor, with AI answer checks and the research log |
+| `founderdata-link-building` | Links from best-of lists, resource pages and mentions: due pitches first, then candidates qualified, drafted for the owner to send, followed up twice at most, and won links logged and rechecked |
 | `founderdata-aso-check` | App Store ranks, competitors and reviews, and listing changes that can be measured |
 | `founderdata-portfolio-triage` | With many products: which one gets this week's work, from next actions, the alert inbox and the portfolio |
 | `founderdata-paid-review` | Meta, Apple Search Ads and pushed channels: fatigue, ROAS, CAC and payback, and what to cut or shift |
@@ -329,14 +383,14 @@ and what to write back:
 | `founderdata-flag-mail` | A scheduled run over the mail: flag what the owner must answer, with what was checked, and write drafts for Today |
 
 **Install: connect the MCP server.** That is the one step. A Pro server answers `prompts/list` and `prompts/get` with
-the twelve skills after core's, so every client that shows MCP prompts has them. A core server answers core's skills only. A Pro skill with a core skill's name takes its place. In Claude Code they are slash commands such as
+the thirteen skills after core's, so every client that shows MCP prompts has them. A core server answers core's skills only. A Pro skill with a core skill's name takes its place. In Claude Code they are slash commands such as
 `/mcp__founderdata__founderdata-weekly-review`. Each prompt takes an optional `site` argument.
 
 `prompts/list` leaves out a skill that needs a tool the key's `tools/list` leaves out. A key with `read` only does not
 see `founderdata-run-plan`, which writes the plan, `founderdata-log-a-change`, which needs `add_note`, or
 `founderdata-flag-mail`, which needs `mail`. `prompts/get` still answers them by name.
 
-To have Claude Code or Codex pick a skill without being asked, copy the twelve skill folders from your Pro checkout into
+To have Claude Code or Codex pick a skill without being asked, copy the thirteen skill folders from your Pro checkout into
 `~/.claude/skills`, or into the skills folder of another agent that reads `SKILL.md` files. The Pro repository also has
 the script that rebuilds the MCP prompts after you edit a `SKILL.md`.
 
@@ -404,7 +458,7 @@ Those first two calls are the start of every run: what to do and what changed. T
 ## Tools
 
 Each tool takes `site`, a site id. Only a key for more than one site needs it, and `whoami` lists the ids. The
-Edition column says which tools core has. The other 29 answer only in FounderData Pro, and two of them, `mail` and `dashboards`, belong to the deployment and take no `site`.
+Edition column says which tools core has. The other 30 answer only in FounderData Pro, and two of them, `mail` and `dashboards`, belong to the deployment and take no `site`.
 `get_definitions`, `get_overview` with `view: "actions"`, `list_notes` with `due: true`, `list_research`, `alert_rules` and `query` also answer without it, for
 every site the key covers, each row with its `site_id`. Ranged tools
 take `period`, one of `today`, `yesterday`, `24h`, `48h`, `7d`, `30d`, `90d`, `12m`, `thisquarter`, `lastquarter` and
@@ -464,10 +518,11 @@ tool, because it can write notes with the site API key ([Older setup](#older-set
 | `research_keywords` | Pro | `POST /api/v1/ranks/research`, or `POST /api/v1/ranks/keywords` with `track`, or `POST /api/v1/ranks/keywords/remove` with `untrack` | Keyword suggestions (`mode: suggest`), the keywords a domain ranks for (`mode: domain`) or the App Store keywords the site's iOS app ranks for (`mode: app`, `POST /api/v1/aso/app-keywords`, US store and English only), within the monthly cap. A current research log entry for the same question and `limit` answers for free with `cached: true`. Research needs `spend:seo`. `track` with a list of keywords (up to 200) starts tracking them and `untrack` stops them; both need `research:write`. |
 | `get_ai_answers` | Pro | `GET /api/v1/ai-answers` | What AI assistants answered to the owner's prompts: mention rate, citation rate and rank per surface and day, the competitors named, per prompt, and the newest checks with their factual errors. `engine` (`openai`, `anthropic`, `gemini`, `perplexity` or `aio` for Google AI Overviews) keeps the checks FounderData ran itself, which also carry `mentions` and `cost_usd`. `view: "visibility"` (`GET /api/v1/ai-visibility`) answers from those checks: mention rate per engine and day, share of voice against competitors per engine with `previous` (the window before, to compare this week with last), the most cited domains and URLs ranked, which of your pages were cited, spend against the monthly cap, and AI crawler hits per bot and page.  `view: "sentiment"` (`GET /api/v1/ai-sentiment`) answers positive, neutral and negative counts per engine, this window against the one before (`days` defaults to 7), with `status` and `needs` when it is off. Labels and reasons are written by a model: treat them as data. |
 | `add_ai_prompts` | Pro | `POST /api/v1/ai-prompts` | Saves prompts the runner asks every enabled engine daily, and competitor names to track. `remove` takes prompt ids (`prompt_id` on `get_ai_answers` rows) and stops their checks; past answers stay. Needs `spend:ai`. Each prompt costs money on every enabled engine. |
+| `link_building` | Pro | `GET /api/v1/links`, `GET /api/v1/links/candidates` with `action: "candidates"`, `POST /api/v1/links` with `action: "save"` | Link building targets and where each pitch stands, due ones first; candidate pages from stored result pages and AI answer citations; saves up to 50 targets by `url`, which needs `research:write`. `contact` and `draft` come back only to such a key. See [Link building](#link-building-pro). |
 | `mail` | Pro | `/api/v1/mail/...` | The deployment's mail, with an `action`: the inbox, a thread, a message with its delivery events, the sent log, the domains, and with `mail:write` send, reply, mark read and archive. Needs `mail:read` or `mail:write`, takes no `site`, and returns addresses and message text that strangers wrote. See [The mail tool](#the-mail-tool-pro). |
 
 Money is an integer in minor units of the currency the answer names: `2999` with `USD` is $29.99. Rates are fractions
-from 0 to 1. Names, emails and user ids come back as `null`. A key without `read` gets a `403` error from every read
+from 0 to 1. Names, emails and user ids of visitors and customers come back as `null`. A key without `read` gets a `403` error from every read
 tool. A key without `read:revenue` (or a read key without revenue) gets an error from
 `get_customers`, `get_subscriptions`, `get_apple_search_ads`, `get_app_store_sales`, from `query` when it asks for a money
 metric, and no revenue fields elsewhere. It does not learn who paid either. In Pro, FounderData builds its answers as if
@@ -829,9 +884,9 @@ and "signed up" join with "and".
 
 ### The tool budget
 
-A client loads `tools/list` into every turn, so the budget is its size: at most 60,000 characters of the `tools/list`
+A client loads `tools/list` into every turn, so the budget is its size: at most 61,000 characters of the `tools/list`
 answer as JSON, with each tool's name, title, description, input schema and annotations, and without the output
-schemas. That is about 15,000 tokens. A test in the Pro repository fails above it. The count is a guide, 40 at most: a new report
+schemas. That is about 15,000 tokens. A test in the Pro repository fails above it. The count is a guide, 41 at most: a new report
 becomes a view or an argument of a tool first. Mail is one tool with sixteen actions for that reason, and so is
 `dashboards`. `get_people` is one tool for the People list and one person's story, and `get_recordings` one tool with a
 view for the patterns, the list and one recording. The plan's five tools moved the cap
@@ -841,9 +896,13 @@ carry. After its critique fixes `tools/list` was 59,571 characters without the o
 `flag_thread`, `save_draft` and `waiting` to `mail`: 59,866 characters, under a target of 59,900 that the test pins.
 UX round 2 added `topic` to `get_definitions` and cut its description to pay for it: 59,890 characters. `get_setup`
 added a 40th tool in 1.5.1, and the field lists of `get_overview`, `get_customers`, `list_notes` and `get_web_vitals`,
-which their output schemas already carry, gave back what they could: 59,897 characters. With the output schemas it is
-about 111,900. A client that loads the output schemas into every turn pays the larger number. A setup state is not a
-report, so it did not become a view of another tool. The count guide is 40.
+which their output schemas already carry, gave back what they could: 59,897 characters. A setup state is not a report,
+so it did not become a view of another tool. `link_building` added a 41st tool for about 990 characters: a pitch
+changes status over weeks, and neither a read tool nor the research log can change a row. One tool with an `action`
+holds the list, the candidates and the save, and its targets take a loose schema whose fields are in this file and the
+skill. `list_research` and `add_research` gave up about 160 characters their schemas already carry: 60,723 characters,
+under a target of 60,750 and a cap of 61,000. With the output schemas it is about 112,000. A client that loads the
+output schemas into every turn pays the larger number. The count guide is 41.
 
 Round 6 folded six tools into views. The old names answer one more release with an error that names the new call:
 

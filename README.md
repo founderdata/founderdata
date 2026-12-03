@@ -219,9 +219,12 @@ their category (through RevenueCat or Apple's notifications). See [Surveys](docs
 - MRR in the alerts and the Monday report, a daily numbers message, and a verdict for each logged change on the number
   it was meant to move: an SEO edit on its page's Search Console clicks over 28 days, an ad budget change on CPA, an AI
   content change on the mention rate, an app price on paywall conversion.
-- All 39 MCP tools, with `query`, which answers metrics by up to 2 dimensions and a day, week or month for every site a
-  key covers in one call ([docs/MCP.md](docs/MCP.md#the-query-tool-pro)), alert rules, the research log and twelve agent
-  skills.
+- All 41 MCP tools, with `query`, which answers metrics by up to 2 dimensions and a day, week or month for every site a
+  key covers in one call ([docs/MCP.md](docs/MCP.md#the-query-tool-pro)), alert rules, the research log and thirteen
+  agent skills.
+- Link building for your agent: candidate pages from your tracked keywords' result pages and the pages AI answers cite,
+  each pitch tracked from draft to live link, two follow-ups at most, and you send every email
+  ([docs/MCP.md](docs/MCP.md#link-building-pro)).
 - Custom dashboards that your agent builds over MCP: numbers, lines, columns, bars, a country map, funnels, tables and
   each site's Search Console charts, run live when you open the page ([docs/MCP.md](docs/MCP.md#custom-dashboards-pro)).
 - Teammates with their own login, as owner or viewer.
@@ -471,6 +474,7 @@ spend, and DataForSEO's price changes show up only after a call. DataForSEO's ow
 | Team: invite a person / accept the invite, sign in, or revoke / reset link | 5 / 1 / 2. A request with a teammate cookie writes nothing. A wrong teammate password writes 4 (the IP and the account) |
 | Chart note from an agent / its review | 3, or 4 with an idempotency key / 1 |
 | Research log entry from an agent | 1, or 2 with an idempotency key |
+| Link building target (Pro), new or changed / saved again unchanged | 1 / 0 |
 | Plan ([docs/API.md](docs/API.md#plan-pro)): create it / change the document, rules or reach / change only the schedule or the share / the portfolio / a task, new or changed, claimed by a run or approved / the owner ticks or answers a task, says yes or no, or undoes it / the question push / a session or a failed run / a check-in / the daily results job / the away alert | 1 / 2 (the plan and the version before; 3 once 30 older versions are kept) / 1 / 1 / 1 each (1 more when an owner task opens), 0 when another run's claim or an owner task refuses it / 1 (2 for an undo, which opens the task again) / 1 per site and push / 2, or 3 with an idempotency key, plus 1 per closed result it keeps (8 at most) / 1, or 2 with an idempotency key, plus 1 per closed result it keeps / 1 per closed result no session kept yet (3 per site a day at most), 0 when there is none / 2 per plan, once per gap. Reading the plan writes 0 |
 | Custom dashboard: created, changed or deleted / a widget run | 1 / 0 |
 | AI answer check (one prompt on one AI surface on one day), new or replaced | 1 |
@@ -588,7 +592,7 @@ The code is laid out like this:
   subprocessors, a GDPR checklist, a balancing test template, a breach procedure and an answer sheet for procurement.
 - [MCP server](docs/MCP.md): connect Claude Code, Cursor or another agent to `/mcp` with one scoped key, and the OpenAPI
   spec at `/api/v1/openapi.json`. Pro adds a research log where agents record what they found and paid for, the
-  history of AI answer checks, and twelve workflows as MCP prompts.
+  history of AI answer checks, link building targets, and thirteen workflows as MCP prompts.
 - [API](docs/API.md): the payments and goals API, the read API for stats, share links and badges, CSV export, and
   erasing one person.
 
