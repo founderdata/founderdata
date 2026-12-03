@@ -839,11 +839,11 @@ from 53,000: a plan is written in small steps, and one tool per step keeps each 
 Round 7 added views and arguments, not tools, and cut field lists that the output schemas and `get_definitions` already
 carry. After its critique fixes `tools/list` was 59,571 characters without the output schemas. Release 1.5 adds Today's
 `flag_thread`, `save_draft` and `waiting` to `mail`: 59,866 characters, under a target of 59,900 that the test pins.
-UX round 2 added `topic` to `get_definitions` and cut its description to pay for it. With
-the output schemas it is 110,426 characters. A client that loads the output schemas into every turn pays the larger
-number. `get_setup` added a 40th tool for 444 characters. The field lists of `get_overview`, `get_customers`,
-`list_notes` and `get_web_vitals`, which their output schemas already carry, gave back 422, so the list grew by 22
-characters. A setup state is not a report, so it did not become a view of another tool. The count guide is 40.
+UX round 2 added `topic` to `get_definitions` and cut its description to pay for it: 59,890 characters. `get_setup`
+added a 40th tool in 1.5.1, and the field lists of `get_overview`, `get_customers`, `list_notes` and `get_web_vitals`,
+which their output schemas already carry, gave back what they could: 59,897 characters. With the output schemas it is
+about 111,900. A client that loads the output schemas into every turn pays the larger number. A setup state is not a
+report, so it did not become a view of another tool. The count guide is 40.
 
 Round 6 folded six tools into views. The old names answer one more release with an error that names the new call:
 
