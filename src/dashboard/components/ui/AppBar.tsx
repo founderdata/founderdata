@@ -85,8 +85,10 @@ const go = (to: string) => (e: MouseEvent) => {
 /** A nav entry from lg up: a 36 px pill with a 40 px hit area, quiet until hovered, tinted when current. */
 export const NAV_LINK =
   'fd-hit inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink aria-[current=page]:bg-ink/[0.06] aria-[current=page]:text-ink';
-/** Needs you's count sits on the pill's corner, so the pill is as wide with a count as without one. */
+/** A count (Needs you's open cards, Mail's unread threads) sits on the pill's corner, so the pill is as wide with a count as without one. */
 const COUNT_ON_CORNER = '[&>span]:absolute [&>span]:-right-1 [&>span]:-top-0.5';
+/** Nav entries whose link is a Pro slot that adds a count (pro/dashboard/index.ts `slots`). */
+const COUNTED: Partial<Record<NavKey, string>> = { needsYou: 'needsYouLink', mail: 'mailLink' };
 /** A square icon button in the bar: 40 px on a phone, 36 px from sm up. */
 export const BAR_ICON = 'h-10 w-10 sm:h-9 sm:w-9';
 
@@ -99,15 +101,23 @@ function NavLinks({ current, skeleton }: { current: NavKey | null; skeleton: boo
     <>
       {navItems().map((n) => {
         const on = n.key === current;
-        if (n.key === 'needsYou') {
+        const slot = COUNTED[n.key];
+        if (slot) {
           const cls = `${NAV_LINK} ${COUNT_ON_CORNER}`;
           const stand = (
-            <a href={n.to} className={cls} aria-current={on ? 'page' : undefined} onClick={go(n.to)}>
+            <a href={n.to} className={cls} aria-current={on ? 'page' : undefined} onClick={go(n.to)} onMouseEnter={() => warmRoute(n.to, '', true)} onFocus={() => warmRoute(n.to, '', true)}>
               {n.label}
             </a>
           );
-          // Pro's link adds the count when its code and the list arrive; until then the plain link holds its place.
-          return skeleton ? <span key={n.key} className="contents">{stand}</span> : <ProSlot key={n.key} name="needsYouLink" current={on} className={cls} loading={stand} />;
+          // Pro's link adds the count when its code and the count arrive; until then the plain link holds its place,
+          // and without the slot (an older Pro) the plain link stays.
+          return skeleton ? (
+            <span key={n.key} className="contents">
+              {stand}
+            </span>
+          ) : (
+            <ProSlot key={n.key} name={slot} current={on} className={cls} loading={stand} fallback={stand} />
+          );
         }
         return (
           <a
