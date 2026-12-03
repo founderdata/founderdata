@@ -548,13 +548,16 @@ number changes:
 | Resend email event (`POST /api/webhooks/resend`): the first of its type for an email / a retry, a second open or click, or a sender on no site's domain | 2 / 0 |
 | Resend email cleanup, daily: an email past 30 days | 1 |
 | Mail ([MAIL.md](MAIL.md)): an app sends to one address (`POST /api/mail/emails`) / with an `Idempotency-Key` / the same key and body again | 18 (10 when stored, 8 when Cloudflare took it), plus 2 for each further address and 1 for each attachment / 21 / 0 |
-| Mail: the dashboard or an agent sends / a reply in a thread | 24 from the dashboard and 25 from an agent (the send, and 7 for the thread it starts) / 22 from the dashboard and 23 from an agent |
+| Mail: the dashboard or an agent sends / a reply in a thread | 25 from the dashboard and 26 from an agent (the send, and 8 for the thread it starts) / 23 from the dashboard and 24 from an agent |
+| Mail: a send held for undo (`undo_seconds` above 0) / Undo / a draft saved / a setting or a signature | 3 more than the same send at once (the outbox row, its claim, its sent mark), and 1 more when the hourly job deletes the mark / 1 / 1 / 1 |
+| Mail: AI triage / a summary or a reply draft | 2 per thread (its flag and log row) / 0 |
+| Mail: the search backfill, once after migration 0103 / a search, the changes feed, contacts, the customer panel or delivery stats | 1 per message stored before the migration, and 1 per run / 0 |
 | Mail: a send with a template / create a template / change its draft / publish it | 1 more than the same send without one / 3 / 1 / 3 |
 | Mail: a status event from Cloudflare, such as delivered / the same event again | 5 (the message, and 4 for its event row), plus 1 or 2 in the Email panel's counts when the domain is linked to a site / 0 |
-| Mail: a received message that starts a thread / one that joins a thread | 16 / 15, plus 1 for each attachment. The `email()` hook itself writes none |
-| Mail import: a sent message that starts a thread / a received answer, stored read / a message already imported | 18 / 17 / 0 |
+| Mail: a received message that starts a thread / one that joins a thread | 17 / 16, plus 1 for each attachment. The `email()` hook itself writes none |
+| Mail import: a sent message that starts a thread / a received answer, stored read / a message already imported | 19 / 18 / 0 |
 | Mail: a webhook delivery queued / each attempt | 4 / 1, or 2 when the endpoint's failure count changes |
-| Mail: a thread marked read / archived / reading the inbox, the sent log or a message | 1 for each unread message, plus 1 / 1 / 0 |
+| Mail: a thread marked read / archived / to the trash / out of it / reading the inbox, the sent log or a message | 1 for each unread message, plus 2 / 2 / 4 / 2 / 0. Every write that changes a thread costs 1 row for its `updated_at` index entry (migration 0103) |
 | Mail health, once an hour at minute 20 ([MAIL.md](MAIL.md#health-alerts)): an hour with nothing to check or report / a domain's daily check / an alert / a received message that could not be read, or that the hourly sweep puts back on the queue or deletes | 0 / 1 for the domain's status, plus 1 when its problems change / 2 (its alert inbox row and its dedupe row) / 1 |
 | Phone: a Live Activity token, new or changed / the same again / switched off (`/api/mobile/live-activity`) | 1 / 0 / 1 |
 | Live Activity update on a payment or refund / the 08:00 start | 1 per phone with a running activity, at most once a minute / 0, it rides on the daily push's row |

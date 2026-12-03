@@ -94,7 +94,7 @@ Both take a whole number from 1 to 1200. Any other value falls back to the defau
 | Owner | `ADMIN_PASSWORD` | Everything, and can change everything |
 | Teammate | Name or email and their own password, from an invite link | Owner: as the owner. Viewer: as the viewer. The owner can revoke one person at once. Their session and the keys and links they made end. What they saw stays known, so rotate it ([GUIDE.md](GUIDE.md#team-pro)) |
 | Viewer | `VIEWER_PASSWORD`, optional | Every dashboard number, read-only. No write key, webhook secret, share link, read key, alert channel or device. Names, emails and user ids show as empty unless `VIEWER_PII` is `1`. No raw CSV export without it. Visitor ids and journeys are visible |
-| Phone | Device token from `/api/mobile/login` with the admin password | Stats, read-only except chart notes and, with Pro mail, its mail actions (read state, archive, plain-text replies inside a thread, 50 a day per phone by default) and Today's cards (send a Reply card, Not needed, Mute, the Today settings), with every secret set to null. Names, emails, user ids and customer ids show, because the owner's app locks with Face ID; `PHONE_PII=0` hides them and turns mail and Today's Reply cards off on phones. Raw CSV exports answer 403, so a lost phone does not hold the customer list as a file. It can list and revoke only itself |
+| Phone | Device token from `/api/mobile/login` with the admin password | Stats, read-only except chart notes and, with Pro mail, its mail actions (read state, archive, drafts, replies and new messages, 50 messages and 100 new recipients a day per phone by default) and Today's cards (send a Reply card, Not needed, Mute, the Today settings), with every secret set to null. Names, emails, user ids and customer ids show, because the owner's app locks with Face ID; `PHONE_PII=0` hides them and turns mail and Today's Reply cards off on phones. Raw CSV exports answer 403, so a lost phone does not hold the customer list as a file. It can list and revoke only itself |
 | Share link | `/share/<token>` | Aggregates of one site. No visitors, journeys, names or emails. The page and its API send `X-Robots-Tag: noindex, nofollow`, so search engines skip it if the link leaks |
 | Read key | `Authorization: Bearer rtr_...` | Aggregates of one site through `/api/v1/stats/*` |
 
@@ -206,6 +206,7 @@ Only when you turn the feature on. Each one receives what is listed, nothing els
 | Meta Platforms Ireland (Conversions API) | A dataset id and a mode other than Off in a site's Meta settings | Per purchase: SHA-256 of the buyer's email, of the payment provider's customer id, of the visit's country and city; the ad click id (`fbc`); the Meta browser id (`fbp`) of a visit with marketing consent; the user agent; the landing page URL; amount, currency, payment id and product. Per mapped goal from an ad visit: the same without the purchase fields. No IP address, no name |
 | Cloudflare R2 | `npm run setup -- --replay` (recordings) or `--mail` | The recording files: the page as the visitor saw it, with masked text and inputs, mouse moves, scrolls and clicks. Mail bodies and attachments for mail. In the EU when the database is |
 | Your AI agent's model provider | A key you give an agent, and the agent calling `get_recordings` | Click labels, form field names, page paths and error messages from recordings, as the agent's input. No video, no names or emails |
+| OpenAI, Anthropic or Google, the one you pick for mail's AI help (Pro) | Your own key as a Worker secret, AI help turned on in the Mail settings, and a press of an AI button | The newest 20 messages of the thread, 2,000 characters each, with their senders' names and addresses. A reply draft with the customer facts on also sends that customer's plan, MRR, money paid and refunds. See [Mail AI help](#mail-ai-help) |
 | Frankfurter (ECB rates) | Always, when a payment is in another currency | A currency code and a date |
 | Apple App Store search hints | Typing in the ASO tab's Add keywords box | The typed word and a country, from the Worker. No visitor data |
 | The websites you track | Opening the dashboard | A request for `/favicon.ico` from the Worker, with no visitor data |
@@ -230,21 +231,40 @@ Mail is the one feature that stores what people write. With it set up, the deplo
 send and the messages people send to your addresses.
 
 - **What is stored.** D1 holds each message's sender, recipients, subject, first 200 characters, headers and status.
-  An R2 bucket holds the text, the HTML, the attachments and, for received mail, the raw message.
+  For a message in a thread it also holds a search text: the subject, the people and the first 8 KB of the text,
+  lowercased, so search runs inside the database. An R2 bucket holds the text, the HTML, the attachments and, for
+  received mail, the raw message. Drafts and sends that wait for undo sit in D1 with their text and addresses, and
+  their uploaded files in R2.
 - **How long.** Bodies of mail an app sent through the API go after 30 days, with delivery events and webhook
   deliveries. Inbox mail stays until you delete it. [MAIL.md](MAIL.md#what-is-stored-and-for-how-long) has the table.
-- **Who can read it.** The owner in the dashboard, and a scoped key with `mail:read`. Viewers, viewer teammates, the
-  iPhone app, share links and keys with `read` get no mail.
+- **Who can read it.** The owner in the dashboard and in the iPhone app, and a scoped key with `mail:read`. Viewers,
+  viewer teammates, share links and keys with `read` get no mail. With `PHONE_PII=0` the iPhone app gets none either.
 - **Where it is.** The bucket is created in the EU when the database is. The queue is different: Cloudflare Queues
   have no jurisdiction setting, and a queue message for received mail or a delivery event carries the sender's and
   the recipient's address until the Worker has handled it. Bodies never go on the queue.
-- **Erase.** Erasing a person by email deletes every message with their address on it, the stored objects and their
-  suppression entries, here and on Cloudflare's suppression list. The admin login does that, and so does a key that
+- **Erase.** Erasing a person by email deletes every message with their address on it, with its search text, the
+  stored objects and their suppression entries, here and on Cloudflare's suppression list. The admin login does that, and so does a key that
   holds `mail:write` next to `payments:write`. A key without `mail:write` erases the site's rows only and answers
   `mail_skipped: true`. The erase refuses one of your own addresses, because every thread it wrote in would go.
 - **Cloudflare.** Cloudflare Email Service and Email Routing process every message and keep their own delivery logs.
   Both are covered by the Cloudflare DPA above.
 - **Your privacy policy** says that you answer support mail from this system, if you do.
+- **Export.** Search needs no virtual table, so `wrangler d1 export` exports a database with mail like any other.
+
+### Mail AI help
+
+AI help summarizes a thread, drafts a reply and marks which threads need you. It is off until the owner turns it on in
+the Mail settings, and it needs the owner's own OpenAI, Anthropic or Gemini key as a Worker secret. FounderData runs no
+model of its own. Nothing goes to a provider until someone presses an AI button.
+
+- **What goes out.** The thread's newest 20 messages, cut at 2,000 characters each, with the senders' names and
+  addresses and the dates. A reply draft with the customer facts on adds the customer's plan, MRR, money paid and
+  refunds from your sites. Triage sends up to 20 threads at once.
+- **Where.** To the provider whose key you set, under that provider's API terms. Check whether your agreement with it
+  lets it train on or keep API input, and pick the provider and region that fit your privacy policy.
+- **What stays.** Nothing from a summary or a draft is stored. A triage decision is stored as a flag on the thread
+  (`mail_flags`, with its log row), as an agent's decision is.
+- **Your privacy policy** names the provider as a processor when you use AI help on mail from your customers.
 
 ## Recordings (Pro)
 

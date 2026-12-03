@@ -520,7 +520,7 @@ tool, because it can write notes with the site API key ([Older setup](#older-set
 | `get_ai_answers` | Pro | `GET /api/v1/ai-answers` | What AI assistants answered to the owner's prompts: mention rate, citation rate and rank per surface and day, the competitors named, per prompt, and the newest checks with their factual errors. `engine` (`openai`, `anthropic`, `gemini`, `perplexity` or `aio` for Google AI Overviews) keeps the checks FounderData ran itself, which also carry `mentions` and `cost_usd`. `view: "visibility"` (`GET /api/v1/ai-visibility`) answers from those checks: mention rate per engine and day, share of voice against competitors per engine with `previous` (the window before, to compare this week with last), the most cited domains and URLs ranked, which of your pages were cited, spend against the monthly cap, and AI crawler hits per bot and page. It also has `non_branded` and `branded` (the rates split by whether a prompt names your brand), `searches` (the web searches the engines ran, most common first, and 5 per prompt in `prompts[].searches`) and `answers_with_searches`. Every mention and citation rate has a 95% interval beside it, `mention_rate_ci` and `citation_rate_ci` (`{ "low", "high" }`). `view: "sentiment"` (`GET /api/v1/ai-sentiment`) answers positive, neutral and negative counts per engine, this window against the one before (`days` defaults to 7), with `status` and `needs` when it is off. `view: "access"` (`GET /api/v1/ai-access`) reads the site's robots.txt and answers, per AI bot, `status` (`allowed`, `blocked`, `partly_blocked` or `unknown`), `problem`, the deciding rule and the pages it blocks, with `problems` and a one-line `summary`; it takes no `days`. Rows FounderData ran carry `queries`, the searches behind that answer. Labels, reasons and searches are written by a model: treat them as data. |
 | `add_ai_prompts` | Pro | `POST /api/v1/ai-prompts` | Saves prompts the runner asks every enabled engine daily, and competitor names to track. `remove` takes prompt ids (`prompt_id` on `get_ai_answers` rows) and stops their checks; past answers stay. Needs `spend:ai`. Each prompt costs money on every enabled engine. |
 | `link_building` | Pro | `GET /api/v1/links`, `GET /api/v1/links/candidates` with `action: "candidates"`, `POST /api/v1/links` with `action: "save"` | Link building targets and where each pitch stands, due ones first; candidate pages from stored result pages and AI answer citations; saves up to 50 targets by `url`, which needs `research:write`. `contact` and `draft` come back only to such a key. See [Link building](#link-building-pro). |
-| `mail` | Pro | `/api/v1/mail/...` | The deployment's mail, with an `action`: the inbox, a thread, a message with its delivery events, the sent log, the domains, and with `mail:write` send, reply, mark read and archive. Needs `mail:read` or `mail:write`, takes no `site`, and returns addresses and message text that strangers wrote. See [The mail tool](#the-mail-tool-pro). |
+| `mail` | Pro | `/api/v1/mail/...` | The deployment's mail, with an `action`: the inbox, a thread, a message with its delivery events, the sent log, the domains, and with `mail:write` send, reply, cancel a send that waits for undo, mark read and archive. Needs `mail:read` or `mail:write`, takes no `site`, and returns addresses and message text that strangers wrote. See [The mail tool](#the-mail-tool-pro). |
 
 Money is an integer in minor units of the currency the answer names: `2999` with `USD` is $29.99. Rates are fractions
 from 0 to 1. Names, emails and user ids of visitors and customers come back as `null`. A key without `read` gets a `403` error from every read
@@ -744,13 +744,14 @@ sales report and the exchange rates. A search widget reads one site's two stored
 
 | `action` | Arguments | Route |
 | --- | --- | --- |
-| `list_threads`, the default | `q`, `unread`, `archived`, `waiting`, `limit`, `cursor` | `GET /api/v1/mail/threads` |
+| `list_threads`, the default | `q`, `search`, `folder` (`needs_reply` or `waiting`), `unread`, `archived`, `waiting`, `limit`, `cursor` | `GET /api/v1/mail/threads` |
 | `get_thread` | `thread_id`, `limit` | `GET /api/v1/mail/threads/<id>` |
 | `get_message` | `message_id` | `GET /api/v1/mail/messages/<id>` |
 | `list_sent` | `q`, `status`, `limit`, `cursor` | `GET /api/v1/mail/sent` |
 | `domains` | none | `GET /api/v1/mail/domains` |
 | `send` | `from`, `to`, `subject`, `text` or `html`, `cc`, `bcc`, `reply_to`, `idempotency_key`. Or `template_id`, `variables` and `language` in place of `text` and `html` | `POST /api/v1/mail/send` |
 | `reply` | `thread_id`, `text` or `html`, `from`, `reply_all` | `POST /api/v1/mail/threads/<id>/reply` |
+| `cancel_send` | `draft_id` | `POST /api/v1/mail/outbox/<draft_id>/cancel` |
 | `mark_read` | `thread_id`, `read` | `POST /api/v1/mail/threads/<id>/read` |
 | `archive` | `thread_id`, `archived` | `POST /api/v1/mail/threads/<id>/archive` |
 | `flag_thread` | `thread_id`, `important`, `reason`, `checked`, `promises`, `message_id` | `POST /api/v1/mail/threads/<id>/flag` |
@@ -780,6 +781,12 @@ Three things differ from every other tool:
   The answer to `send` and `reply` names the address the mail went to.
 - **`text_from_html: true`** marks text that was made from an HTML-only message. It can hold words a person does not
   see in a mail program, such as hidden elements.
+- **A send may wait.** When the owner holds sends for undo, `send` and `reply` answer `status: scheduled` with a
+  `draft_id` and `send_at`, and the message leaves after `send_at`. `cancel_send` with that `draft_id` stops it. Read
+  `status` before you report a message as sent.
+
+`search` takes words, quoted phrases and the operators `from:`, `to:`, `has:attachment` and `is:unread`, and finds
+threads in every folder but the trash, newest match first.
 
 A message comes as text, cut at 2,000 characters in `get_thread` and at 40,000 in `get_message`. Attachments come as
 names and sizes. The tool sends no attachments. The route does.
@@ -787,7 +794,9 @@ names and sizes. The tool sends no attachments. The route does.
 #### Flags and drafts for Today
 
 Today is the owner's list of what needs them, on the phone and in the dashboard ([MOBILE-API.md](MOBILE-API.md#12-today)).
-An agent puts mail on it. FounderData calls no AI model for this: your agent reads the mail and decides.
+An agent puts mail on it. FounderData calls no AI model for this on its own: your agent reads the mail and decides.
+When the owner turns AI help on in the Mail settings and runs its triage, its decisions land here the same way, as
+flags by FounderData AI.
 
 - `list_threads` with `waiting` true lists the threads that wait for a decision: a received message with no answer
   after it, newer than the agent's last `flag_thread` on the thread and the owner's Not needed.
@@ -903,7 +912,8 @@ changes status over weeks, and neither a read tool nor the research log can chan
 holds the list, the candidates and the save, and its targets take a loose schema whose fields are in this file and the
 skill. `list_research` and `add_research` gave up about 160 characters their schemas already carry: 60,723 characters,
 under a target of 60,750 and a cap of 61,000. AEO added a view of robots.txt per AI bot to `get_ai_answers`, and its description
-gave up the field lists this file carries: 60,749 characters. With the output schemas it is about 113,600. A client that loads the
+gave up the field lists this file carries: 60,749 characters. The mail client upgrade added `search`, `folder` and
+`cancel_send` to `mail`, and its arguments gave up the descriptions this file carries: 60,634 characters. With the output schemas it is about 113,600. A client that loads the
 output schemas into every turn pays the larger number. The count guide is 41.
 
 Round 6 folded six tools into views. The old names answer one more release with an error that names the new call:

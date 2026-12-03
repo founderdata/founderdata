@@ -3811,6 +3811,16 @@ archive instead of the inbox), `domain_id`, and `waiting=true`: the threads that
 Today (a received message with no answer after it, newer than the last `/flag` and the owner's Not needed). `limit` is 1 to 100, 50 by default. `next_cursor` is the `cursor` of
 the next page, `null` on the last.
 
+`folder=needs_reply` lists inbox threads whose newest received message a person wrote and nothing answered yet.
+`folder=waiting` lists threads where your last sent message is newer than anything received, the longest wait first.
+
+`search` (up to 200 characters) finds threads with a matching message, newest match first, in every folder but the
+trash. A word matches the subject, the sender, the recipients and the first 8 KB of text, also as part of a word.
+Quoted text matches as a phrase. `from:`, `to:`, `has:attachment`, `is:unread` and `is:read` narrow it, and another
+operator answers `400`. Each thread then has `hit`, its newest matching message, and the answer has
+`search: { state, indexed_until, truncated }`: `state` is `building` while mail stored before the upgrade is being
+indexed, and `truncated` is true when 1,000 matching messages were read.
+
 ```json
 { "threads": [ { "id": "9a4e1d2c-7b3f-4e5a-8c6d-1f2e3d4c5b6a", "subject": "Refund for order 1042",
                  "snippet": "Hi, I was charged twice for", "last_at": 1795075530123, "unread": 1, "message_count": 2,
@@ -3916,7 +3926,19 @@ Needs `mail:write`. Sends one message and starts a thread, so an answer lands in
 ```
 
 `sent` means Cloudflare took the message. Read its events for what happened next. `to` is who it went to. A repeat
-of an `idempotency_key` answers the first `id` without `to`.
+of an `idempotency_key` answers the first `id` without `to`. A message `{ "message_id", "n" }` in `attachments` names
+a file of a stored message on the key's domains, read when the message leaves.
+
+When the owner holds sends for undo (Mail settings, `undo_seconds`, 10 by default), the send waits before it leaves
+and the answer is:
+
+```json
+{ "id": "0b7d6f1c-2a9e-4c7e-9f0a-3d5b8e1c2a47", "status": "scheduled", "draft_id": "drf_a1b2c3d4e5f6g7h8i9j0",
+  "send_at": 1795075540123, "undo_seconds": 10, "thread_id": null, "to": ["ann@example.net"] }
+```
+
+The message leaves after `send_at`, under that `id`, unless you cancel it. A message that could not go when its time
+came shows `failed` in the owner's Drafts. An answer sent at once has `"draft_id": null`.
 
 | Status | When |
 | --- | --- |
@@ -3928,7 +3950,7 @@ of an `idempotency_key` answers the first `id` without `to`.
 | `502` | Cloudflare's mail service failed. The message is stored as `failed` |
 | `503` | Mail is not set up on this deployment. The error names the missing binding |
 
-A send to one address writes 24 D1 rows, 25 with a template.
+A send to one address writes 26 D1 rows, 27 with a template, and 3 more when held for undo.
 
 ### `POST /api/v1/mail/threads/<id>/reply`
 
@@ -3937,8 +3959,17 @@ address when it set one, from the address that received the thread, with `Re:` i
 keep it in the same conversation. `"reply_all": true` copies the other participants, `from` picks another sender, and
 `attachments` work as in a send. It answers and fails like a send, and `to` in the answer is the address it chose, so
 check it. A replies-only key answers only people already in the thread and does not follow a Reply-To that names
-someone else. When a recipient is on the suppression list, the error of a reply does not name the address. A reply
-writes 22 rows.
+someone else. When a recipient is on the suppression list, the error of a reply does not name the address. `to`,
+`cc` and `bcc` replace the recipients the thread gives; a replies-only key may name only people already in the
+thread. `answers` is the id of the received message you reply to: when a newer one arrived, nothing is sent and the
+answer is `409`. A reply is held for undo like a send. A reply writes 24 rows.
+
+### `GET /api/v1/mail/outbox` and `POST /api/v1/mail/outbox/<draft_id>/cancel`
+
+Need `mail:write`. The outbox lists this key's sends and replies that wait for undo, soonest first:
+`{ "outbox": [{ "id", "state", "send_at", "message_id", "to", "subject", ... }] }`. Cancel stops one before it leaves
+and answers `{ "ok": true, "state": "canceled" }`. Once it left: `409` with `state` and the message `id`. A key cancels
+only its own sends; another key's answers `404`.
 
 ### `POST /api/v1/mail/threads/<id>/read` and `/archive`
 

@@ -222,8 +222,9 @@ A received message, one alert per device that wants it:
 
 ```json
 { "aps": { "alert": { "title": "Ann Example", "subtitle": "Refund for order 1042", "body": "Hi, I was charged twice for..." },
-           "sound": "default", "thread-id": "<threadId>", "badge": 3 },
-  "event": "mail", "threadId": "<threadId>", "domainId": "<domainId>", "messageId": "<messageId>" }
+           "sound": "default", "thread-id": "<threadId>", "badge": 3, "category": "MAIL_MESSAGE" },
+  "event": "mail", "threadId": "<threadId>", "domainId": "<domainId>", "messageId": "<messageId>",
+  "messageAt": 1763450000000, "replyable": true }
 ```
 
 The title is the sender's name, else the address, else `Unknown sender`. The subtitle is the subject, `(no subject)`
@@ -232,6 +233,23 @@ control characters, bidirectional overrides and zero-width characters, folds whi
 title at 80 characters and the subtitle at 120, ending a cut with `…`. Treat them as untrusted all the same. `badge` is
 the number of threads in the inbox (not archived, not in the trash) with unread mail on the domains this device has
 on. Open the thread on a tap with `GET /api/mobile/mail/threads/<threadId>` (section 11). There is no `siteId`.
+
+`category` is `MAIL_MESSAGE` when the phone may answer from the lock screen, and `MAIL_MESSAGE_NOREPLY` when the
+message looked automatic (a mailing list, a noreply sender, an auto-reply) or like spam, or its domain does not send.
+`replyable` says the same for code that reads the payload. `messageAt` is the message's time, for `up_to` on Mark as
+read. Apps from before these fields register no categories and show the push as before.
+
+The app registers these categories at launch. Every action needs the phone unlocked (`.authenticationRequired`):
+
+| Category | Action | Title | Calls |
+| --- | --- | --- | --- |
+| `MAIL_MESSAGE` | `MAIL_REPLY`, a text input with the button Send and the placeholder Your reply | Reply | `POST /api/mobile/mail/threads/<threadId>/reply` `{ "text", "answers": "<messageId>" }` |
+| `MAIL_MESSAGE` and `MAIL_MESSAGE_NOREPLY` | `MAIL_ARCHIVE` | Archive | `POST /api/mobile/mail/threads/<threadId>/archive` `{ "archived": true }` |
+| `MAIL_MESSAGE` and `MAIL_MESSAGE_NOREPLY` | `MAIL_READ` | Mark as read | `POST /api/mobile/mail/threads/<threadId>/read` `{ "read": true, "up_to": <messageAt> }` |
+| `MAIL_SENDING`, a local notification the app posts | `MAIL_UNDO` | Undo | `POST /api/mobile/mail/outbox/<draft_id>/cancel` |
+
+A reply from the lock screen waits for undo like any send. The app then posts a local notification in `MAIL_SENDING`
+until `send_at`. When `answers` is no longer the newest message the reply answers 409 and nothing is sent.
 
 Scheduled push, daily and weekly. It has no `siteId`, so a tap opens Home:
 
@@ -852,12 +870,15 @@ writes 1 D1 row, whatever the number of questions and phones. Questions asked be
 ## 11. Mail
 
 FounderData Pro with mail on your own domains ([MAIL.md](MAIL.md)) lets the phone read five folders (inbox, sent,
-archive, trash, all), mark threads read or unread, archive them, move them to the trash, delete them for good from the
-trash, download attachments and reply in plain text with files. The routes live under `/api/mobile/mail/*`. Push for
-received mail is in section 3, [Mail pushes](#mail-pushes). A core deployment answers 404 on every route here.
+archive, trash, all) and two views (needs reply, waiting), search, mark threads read or unread, archive them, move
+them to the trash, delete them for good from the trash and download attachments. It writes new messages, replies and
+forwards with light formatting and files, keeps drafts on the server, and can undo a send. It reads the customer
+panel and uses AI help. The routes live under `/api/mobile/mail/*`. Push for received mail is in section 3,
+[Mail pushes](#mail-pushes). A core deployment answers 404 on every route here, and a server from before the mail
+client upgrade answers 404 on the routes this section marks as new. Treat such a 404 as "this feature is off".
 
-The phone cannot compose a message to a new recipient, send HTML, change the From address, or delete a thread that is
-not in the trash. Those stay in the dashboard.
+The phone cannot change the From address of a reply, or delete a thread that is not in the trash. Those stay in the
+dashboard.
 
 ### Who may call
 
@@ -878,7 +899,7 @@ not in the trash. Those stay in the dashboard.
 - Errors are `{ "error": "<one sentence for a person>" }` with 400 (bad input), 401, 403, 404 (no such thread,
   message or attachment), 409 (deleting a thread that is not in the trash), 413 (a reply over 21 MB, or files over
   the limits in `/status`), 422 (the mail service refused the reply, or a recipient is
-  suppressed), 429 (the phone's reply cap), 502 (the send failed) or 503 (mail is not set up). A route may add fields;
+  suppressed), 429 (one of the phone's daily caps), 502 (the send failed) or 503 (mail is not set up). A route may add fields;
   they are listed with it.
 - Times are integers, ms since 1970. Ids are strings. Addresses are lowercase.
 - Every answer has `cache-control: no-store`.
@@ -895,7 +916,10 @@ not in the trash. Those stay in the dashboard.
   "domain_id": "dom_k3j2", "address_id": "adr_7f2a", "address": "support@mail.acme.example",
   "archived": false, "trashed": false, "has_sent": true, "has_attachments": false,
   "last_in_at": 1763450000000, "last_out_at": 1763440000000, "sent_status": "delivered", "replied": false,
-  "last_in_from": { "email": "ann@example.net", "name": "Ann Example" }
+  "last_in_from": { "email": "ann@example.net", "name": "Ann Example" },
+  "updated_at": 1763450000000, "automatic": false,
+  "flag": { "important": true, "reason": "Asks for a refund.", "by": "FounderData AI", "at": 1763450000000 },
+  "hit": { "message_id": "6f1c0e2a-...", "at": 1763450000000 }
 }
 
 // Message
@@ -935,6 +959,9 @@ ThreadSummary:
 - `has_sent` is true when the thread holds at least one message that went out, from any sender and with any status,
   whatever folder the thread is in. `has_attachments` is true when at least one of its messages has an attachment,
   inline images included.
+- `updated_at` moves with every change to the thread. `automatic` is true when its newest received message looked
+  automatic or like spam. `flag` is the newest decision an agent or AI help made about it, or null. `hit` is there
+  only with `search`. These four are missing on servers before the mail client upgrade.
 
 Message:
 
@@ -965,11 +992,20 @@ Message:
   "unread_threads": 3,
   "trash_threads": 2,
   "folders": {
-    "inbox": { "threads": 40, "unread": 3 }, "sent": { "threads": 12, "unread": 1 },
+    "inbox": { "threads": 40, "unread": 3 }, "needs_reply": { "threads": 4, "unread": 2 },
+    "waiting": { "threads": 7, "unread": 0 }, "sent": { "threads": 12, "unread": 1 },
     "archive": { "threads": 210, "unread": 0 }, "trash": { "threads": 2, "unread": 1 },
     "all": { "threads": 250, "unread": 3 }
   },
-  "limits": { "reply_attachments": 10, "reply_attachment_bytes": 15728640, "reply_total_bytes": 15728640 },
+  "drafts": 2,
+  "outbox": 0,
+  "undo_seconds": 10,
+  "ai": { "available": true, "enabled": false, "engine": "anthropic", "model": "claude-haiku-5-5", "keys": ["anthropic"] },
+  "search": { "state": "ready", "indexing": false, "indexed_until": null },
+  "limits": {
+    "reply_attachments": 10, "reply_attachment_bytes": 15728640, "reply_total_bytes": 15728640,
+    "send_recipients": 50, "daily_messages": 50, "daily_recipients": 100
+  },
   "domains": [{ "id": "dom_k3j2", "name": "mail.acme.example", "receiving": true, "unread_threads": 3 }]
 }
 ```
@@ -982,8 +1018,14 @@ with at least one unread message, across domains and per domain. Domains come by
 thread can be in two folders: `sent` overlaps the others, and `all` holds inbox and archive. `trash_threads` repeats
 `folders.trash.threads`.
 
-`limits` is what one reply may carry: `reply_attachments` files, each at most `reply_attachment_bytes` and all
-together at most `reply_total_bytes`, counted as decoded bytes. Check them before you upload.
+`limits` is what one message from the phone may carry: `reply_attachments` files, each at most `reply_attachment_bytes`
+and all together at most `reply_total_bytes`, counted as decoded bytes, and `send_recipients` addresses across To, Cc
+and Bcc. Check them before you upload. `daily_messages` and `daily_recipients` are the phone's caps (below).
+
+`drafts` counts drafts and sends that failed before they left, `outbox` the sends that wait for undo. `undo_seconds` is
+how long a send waits. `ai` says whether AI help can run (`available`, a key exists) and is on (`enabled`). `search`
+is `building` while mail stored before the upgrade is still being indexed: `indexed_until` is then the oldest time
+search covers. These fields and the two views are missing on servers before the mail client upgrade.
 
 ### `GET /api/mobile/mail/domains`
 
@@ -992,14 +1034,18 @@ together at most `reply_total_bytes`, counted as decoded bytes. Check them befor
   "domains": [{
     "id": "dom_k3j2", "name": "mail.acme.example", "sending": true, "receiving": true, "unread_threads": 3,
     "addresses": [{ "id": "adr_7f2a", "address": "support@mail.acme.example", "display_name": "Acme support",
-                    "action": "inbox", "threads": 12, "unread": 2 }]
+                    "action": "inbox", "threads": 12, "unread": 2,
+                    "signature_text": "Ann Example\nAcme support", "signature_html": "<p>Ann Example<br>Acme support</p>",
+                    "can_send": true }]
   }]
 }
 ```
 
 For the domain filter and the address filter. `addresses` holds every address of the domain by name, the catch-all
 `*@domain` last. `action` is `inbox`, `forward`, `webhook` or `drop`. `threads` counts the address's unarchived threads
-and `unread` their unread messages, not threads. Both leave out threads in the trash.
+and `unread` their unread messages, not threads. Both leave out threads in the trash. `can_send` is true for an
+address the phone may send from: not the catch-all, on a domain with sending on. The composer puts the address's
+signature into a new draft. The server never adds it.
 
 ### `GET /api/mobile/mail/threads`
 
@@ -1009,7 +1055,8 @@ Query, every part optional:
 | --- | --- |
 | `domain_id` | Threads of one domain. |
 | `address_id` | Threads one address received. |
-| `folder` | `inbox` (default), `sent`, `archive`, `trash` or `all`. See below. |
+| `folder` | `inbox` (default), `needs_reply`, `waiting`, `sent`, `archive`, `trash` or `all`. See below. |
+| `search` | Up to 200 characters. Threads with a matching message, newest match first. See below. |
 | `state` | `unread`: only threads with unread mail. `read`: only threads without. |
 | `attachments=1` | Only threads where some message has an attachment. `0` or left out: no filter. |
 | `unread=1` | The same as `state=unread`. Kept for older apps. |
@@ -1032,9 +1079,22 @@ The folders:
 - `archive`: archived threads that are not in the trash.
 - `trash`: threads in the trash, archived or not.
 - `all`: every thread that is not in the trash.
+- `needs_reply`: inbox threads whose newest received message a person wrote (`automatic` false), with nothing sent
+  after it or a last sent message that never arrived. Newest received first.
+- `waiting`: threads where your last sent message is newer than anything received and went out, archived ones too.
+  The longest wait first with `newest`; `oldest` turns it round.
+
+`search` finds words in the subject, the sender, the recipients and the first 8 KB of each message's text, also as
+part of a word. Quoted text matches as a phrase. `from:` and `to:` match a name or address, `has:attachment` keeps
+threads with a file, `is:unread` and `is:read` keep threads by their unread count. With `search` and no `folder`, every
+folder but the trash counts. Each thread carries `hit`, its newest matching message, and the answer adds
+`"search": { "state": "ready", "indexed_until": null, "truncated": false }`. One search reads the newest 1,000
+matching messages: `truncated` is true at that cap. `sort` other than `newest` answers 400
+`sort cannot be used with search. Results come newest match first.`; another operator answers 400
+`Unknown search operator "in:". Use from:, to:, has:attachment or is:unread.`
 
 Every filter combines with the others, with `sort`, `limit` and `cursor`. An unknown value answers 400:
-`folder must be one of inbox, sent, archive, trash, all.`, `state must be unread or read.` or
+`folder must be one of inbox, needs_reply, waiting, sent, archive, trash, all.`, `state must be unread or read.` or
 `attachments must be 1 or 0.`. So do two parameters that ask for different things, such as `archived=1&folder=inbox`
 or `unread=1&state=read`. The same `archived=1&folder=archive` or `unread=1&state=unread` is fine.
 
@@ -1059,11 +1119,12 @@ the first page after a change you made. Servers before migration 0102 sort every
 ### `GET /api/mobile/mail/threads/:id`
 
 ```json
-{ "thread": ThreadSummary, "messages": [Message] }
+{ "thread": ThreadSummary, "messages": [Message], "draft": DraftSummary }
 ```
 
 Messages oldest first, with their bodies. A thread with more than 100 messages answers its newest 100. Reading does
-not mark the thread read. 404 for an unknown id.
+not mark the thread read. `draft` is the thread's reply draft, or null; open the composer with it. 404 for an unknown
+id.
 
 ### `POST /api/mobile/mail/threads/:id/read`
 
@@ -1144,61 +1205,163 @@ The bytes of one attachment, the `url` of a Message's attachment. Headers: the s
 
 ```json
 {
-  "text": "Thanks, the refund is on its way.", "reply_all": false,
-  "attachments": [{ "filename": "receipt.pdf", "content": "JVBERi0xLjQK...", "content_type": "application/pdf" }]
+  "text": "Thanks, the refund is on its way.", "html": "<p>Thanks, the refund is on its way.</p>",
+  "reply_all": false, "to": ["ann@example.net"], "cc": [], "bcc": [], "answers": "6f1c0e2a-...",
+  "attachments": [
+    { "filename": "receipt.pdf", "content": "JVBERi0xLjQK...", "content_type": "application/pdf" },
+    { "message_id": "6f1c0e2a-...", "n": 0 }
+  ]
 }
 ```
 
-- `text` is plain text, up to 20,000 characters. It is required unless there is at least one attachment; a reply with
-  files may leave it out or send it empty, and then goes as the files alone. `reply_all` is optional, a boolean.
+- `text` is up to 20,000 characters. It is required unless there is `html` or at least one attachment; a reply with
+  files may leave it out and then goes as the files alone. `html` is the light formatting of the composer (bold,
+  italic, links, lists, quotes); with `html` and no `text` the Worker makes the text part from it. `reply_all` is
+  optional, a boolean.
 - `attachments` is optional: up to 10 files (`limits.reply_attachments` in `/status`). Each has `filename`, `content`
   (the file's bytes as base64) and, optionally, `content_type`. Without `content_type` the Worker picks one from the
   file name, `application/octet-stream` when it knows none. One file can be 15 MB and all files together 15 MB, as
-  decoded bytes (`limits.reply_attachment_bytes` and `limits.reply_total_bytes`). As base64 that is a request of about
-  20 MB, and a request over 21 MB is refused before it is read.
-- An attachment with `path` (a URL for the server to fetch) or `content_id` is refused with 400. The phone sends the
-  file itself, and its files are plain attachments.
-- `html`, `from`, `to`, `cc`, `bcc`, `reply_to`, `subject` and `headers` are refused with 400
-  `A reply from the phone is plain text to the people in the thread. Leave out <field>.`.
+  decoded bytes. As base64 that is a request of about 20 MB, and a request over 21 MB is refused before it is read.
+  `{ "message_id", "n" }` names a file of a stored message instead, which the server reads when the reply leaves.
+- An attachment with `path` (a URL for the server to fetch) or `content_id` is refused with 400.
+- `from`, `reply_to`, `subject` and `headers` are refused with 400
+  `A reply from the phone goes from the thread's address with its subject. Leave out <field>.`.
 - From is the address that received the thread, with its display name, else an address of the thread's domain.
-- To is the sender of the thread's last inbound message. A Reply-To on that message is followed only when it names
-  someone already in the thread (a participant, or someone who wrote in it); otherwise the reply goes to the sender.
-  The dashboard follows any Reply-To, the phone does not, because a stranger chose it. With `reply_all`, Cc adds the
-  thread's other people, again only those already in it, never your own addresses.
-- The subject gets `Re: ` once, and In-Reply-To and References come from the thread, so the reply stays in the
-  recipient's thread.
-- It goes through the same path as a reply from the dashboard: the suppression list, the Delivery log, delivery status and
-  webhooks. The Delivery log shows its source as the iPhone app.
+- Without `to`, `cc` and `bcc` the reply goes to the sender of the thread's last inbound message. A Reply-To on that
+  message is followed only when it names someone already in the thread; otherwise the reply goes to the sender. With
+  `reply_all`, Cc adds the thread's other people, again only those already in it. With `to`, `cc` or `bcc` the reply
+  goes to the addresses you typed, 50 at most, and recipients who were not in the thread count against the phone's
+  recipient cap.
+- `answers` is the received message you reply to. When a newer one arrived, nothing is sent: 409
+  `A newer message arrived in this thread. Read it, then send again.`. The lock screen's Reply sends it.
+- The subject gets `Re: ` once, and In-Reply-To and References come from the thread.
+- It goes through the same path as a reply from the dashboard: the undo window, the suppression list, the Delivery
+  log, delivery status and webhooks. The Delivery log shows its source as the iPhone app.
 
-Answers `{ "id": "8a2e...", "status": "sent", "thread_id": "thr_9c1d", "to": ["ann@example.net"] }`.
+Sent at once (`undo_seconds` 0), it answers
+`{ "id": "8a2e...", "status": "sent", "thread_id": "thr_9c1d", "to": ["ann@example.net"], "draft_id": null }`. Held
+for undo, it answers
+
+```json
+{ "id": "8a2e...", "status": "scheduled", "draft_id": "drf_a1b2c3d4e5f6g7h8i9j0", "send_at": 1763450010000,
+  "undo_seconds": 10, "thread_id": "thr_9c1d", "to": ["ann@example.net"] }
+```
+
+and the message leaves after `send_at` unless `POST /outbox/<draft_id>/cancel` stops it. A held send can still end
+`failed` or `suppressed` after the answer; the thread shows it, and `GET /changes` carries the thread.
 
 Errors:
 
-- 400 for the body problems above, and when the thread has nothing to reply to: no message, or only messages you sent
-  to people the thread does not name (`This thread names nobody to reply to from the phone. ...`).
-- 400 for more than 10 files (`A reply from the phone can carry 10 attachments. This one has 11.`), for an attachment
-  that is not an object, has no `filename`, no `content` or content that is not base64, and for `path` or
-  `content_id`. Each sentence names the attachment by its place in the list, from 1.
-- 404 for an unknown thread.
-- 413 for one file over 15 MB (`Attachment 2 is 15.3 MB. One file in a reply from the phone can be 15 MB.`), for
-  files over 15 MB together (`The attachments add up to 15.5 MB. ...`), and for a request over 21 MB
-  (`The reply is larger than 21 MB. ...`). Sizes in these sentences are rounded up to a tenth of a MB.
+- 400 for the body problems above, and when the thread has nothing to reply to (`This thread names nobody to reply to
+  from the phone. ...`).
+- 400 for more than 10 files, for an attachment that is not an object, has no `filename`, no `content` or content that
+  is not base64, and for `path` or `content_id`. Each sentence names the attachment by its place in the list, from 1.
+- 404 for an unknown thread, or a file reference that names no file.
+- 409 for `answers` that is no longer the newest received message.
+- 413 for one file over 15 MB, files over 15 MB together, and a request over 21 MB (`The reply is larger than 21 MB.
+  ...`). Sizes in these sentences are rounded up to a tenth of a MB.
 - 422 when a recipient is on the suppression list or the mail service refused the content, 502 when the send failed.
-  Both add `"id"`, `"status"` (`suppressed` or `failed`) and `"code"` (the provider's code, or null) when the message
-  was stored.
-- 429 when the phone reached its daily cap:
-  `{ "error": "This phone sent 50 replies in the last 24 hours, its cap. ...", "cap": 50, "sent_24h": 50 }`.
+  Both add `"id"`, `"status"` and `"code"` when the message was stored.
+- 429 when the phone reached a daily cap:
+  `{ "error": "This phone sent 50 messages in the last 24 hours, its cap. ...", "cap": 50, "sent_24h": 50, "recipients_cap": 100, "recipients_24h": 12 }`.
 - 503 while mail is not set up.
 
-The cap counts the replies this phone sent in the last 24 hours, so a stolen token cannot send without end. It is 50
-unless the Worker sets `PHONE_MAIL_DAILY_REPLIES`, a whole number from 1 to 1,000. A reply the mail service refused or
-the suppression list stopped does not count. Each phone has its own count. The owner's cookie on this route has no cap,
-as the dashboard has none.
+Two caps limit what a stolen token can send, each over the last 24 hours, per phone, counting sends that wait for undo:
 
-What a call costs: reading writes nothing. Marking read writes 1 row per message whose state changes plus 1, archiving
-1, a move to the trash 3 and out of it 1 (a move that changes nothing writes 0), and a reply 22 rows plus 1 per file,
-1 more than the same reply from the dashboard for the index by device. Deleting for good writes what D1 counts for the
-rows it deletes, 10 for a thread with one received message.
+- `daily_messages`: every message the phone sent, replies, new messages and forwards. 50 unless the Worker sets
+  `PHONE_MAIL_DAILY_REPLIES`, a whole number from 1 to 1,000.
+- `daily_recipients`: recipients who were not in the thread, and every recipient of a new message. 100 unless the
+  Worker sets `PHONE_MAIL_DAILY_RECIPIENTS`, a whole number from 1 to 10,000. The 429 for it says
+  `This phone wrote to 98 new recipients in the last 24 hours, and this message adds 3. The cap is 100. ...`.
+
+A message the mail service refused or the suppression list stopped does not count. The owner's cookie on these routes
+has no cap, as the dashboard has none.
+
+### `POST /api/mobile/mail/send` (new)
+
+```json
+{ "from": "support@mail.acme.example", "to": ["bob@example.net"], "cc": [], "bcc": [],
+  "subject": "Your invoice", "text": "Hi Bob,", "html": "<p>Hi Bob,</p>", "attachments": [] }
+```
+
+A new message. `from` must be one of the addresses `GET /domains` lists with `can_send`; another answers 400. `to` is
+required, 50 recipients at most across To, Cc and Bcc. Attachments and the answer are as for a reply. `reply_to`,
+`headers`, `tags`, `template` and `scheduled_at` are refused with 400. Every recipient counts against
+`daily_recipients`. The message starts a thread once it leaves, so `thread_id` is null in a held answer.
+
+### Drafts (new)
+
+The dashboard's drafts, with urls under `/api/mobile/mail`. A draft started on one device opens on the other.
+
+```json
+// Draft
+{
+  "id": "drf_a1b2c3d4e5f6g7h8i9j0", "kind": "reply", "state": "draft", "origin": "phone",
+  "thread_id": "thr_9c1d", "source_message_id": "6f1c0e2a-...", "reply_all": false,
+  "from": "Acme support <support@mail.acme.example>", "to": ["ann@example.net"], "cc": [], "bcc": [],
+  "subject": "Re: Refund for order 1042", "text": "Hi Ann,", "html": null,
+  "attachments": [{ "n": 0, "filename": "invoice.pdf", "content_type": "application/pdf", "size": 48213,
+                    "source": "message", "message_id": "6f1c0e2a-...", "message_n": 0,
+                    "url": "/api/mobile/mail/messages/6f1c0e2a-.../attachments/0" }],
+  "version": 4, "send_at": null, "message_id": null, "error": null,
+  "created_at": 1763450000000, "updated_at": 1763450004000
+}
+// DraftSummary: Draft without text, html and attachments, plus "snippet" and "attachment_count".
+```
+
+| Route | What it does |
+| --- | --- |
+| `GET /drafts` | Drafts and failed sends, newest change first: `{ "drafts": [DraftSummary], "next_cursor" }`. |
+| `POST /drafts` | `{ "kind": "new" }`, `{ "kind": "reply", "thread_id", "reply_all" }` or `{ "kind": "forward", "source_message_id", "attachments": "all" \| "none" \| [0, 2] }`, plus any field to set. 201 with the Draft; a reply draft for a thread that has one answers 200 with it. |
+| `GET /drafts/:id` | The Draft. |
+| `PUT /drafts/:id` | `{ "version", "from", "to", "cc", "bcc", "subject", "text", "html" }`, fields left out stay. The Draft with `version + 1`. Save at most every 3 seconds, after a change. |
+| `DELETE /drafts/:id` | `{ "ok": true }`. |
+| `POST /drafts/:id/attachments?filename=` | The file's bytes as the body, its type as `content-type`, 15 MB at most. The Draft. |
+| `GET` and `DELETE /drafts/:id/attachments/:n` | The file, or the Draft without it. |
+| `POST /drafts/:id/send` | `{ "version" }`. Answers as a reply, with `draft_id`. The same version again answers the same. |
+| `POST /messages/:id/forward` | `{ "attachments": "all" }`. A forward draft, 201. |
+
+`state` is `draft`, `scheduled`, `sending`, `sent`, `failed` (with `error`), `canceled` or `deleted`. Errors: 404
+`There is no such draft.`; 409 `This draft changed on another device. Here is the newer version.` with `"draft"` for an
+older `version`; 409 `This draft is being sent. Undo the send to edit it.` with `"state"`; 422
+`There are 500 drafts. Send or delete some first.`; 404 `The message to forward is gone, so its text and files cannot be included.`.
+
+### Outbox and undo (new)
+
+`GET /outbox` lists the sends that wait for undo, soonest first: `{ "outbox": [DraftSummary] }` with `send_at` and
+`message_id`. `POST /outbox/:id/cancel` takes the `draft_id` of a held answer and puts the message back in Drafts:
+`{ "ok": true, "state": "draft", "draft": Draft }`. Once it left: 409
+`{ "error": "Too late to undo. The message already left.", "state": "sent", "id": "<message id>" }`.
+
+### `GET /api/mobile/mail/changes?since=&threads=` (new)
+
+What changed since the last poll: the dashboard's route and answer. Without `since`, the counts and a `cursor`. With
+it, `changed`, `unread_threads`, `counts`, `threads`, `removed`, `drafts`, `drafts_removed`, `more` and `reset`. A
+quiet poll answers `changed: false` with null counts. `reset: true` means reload and keep the new cursor. Refresh the
+offline cache with it.
+
+### `GET /api/mobile/mail/contacts?q=&limit=` (new)
+
+Suggestions for To, Cc and Bcc: `{ "contacts": [{ "email", "name", "last_at", "messages" }] }`, addresses and names
+that start with `q` (1 to 100 characters), most messages first, 8 by default and 20 at most.
+
+### `GET /api/mobile/mail/threads/:id/customer` (new)
+
+What your sites know about the thread's person: the dashboard's customer panel, the same answer. `?email=` picks
+another participant. `matches: []` is the empty state.
+
+### AI help and settings (new)
+
+`POST /threads/:id/ai/summary`, `POST /threads/:id/ai/draft` and `POST /ai/triage` answer as the dashboard's. They
+need AI help turned on in the dashboard: 503 with `"ai": false` when no engine has a key, 409 with `"ai": "off"` while
+it is off. `GET /settings` answers `{ "settings": { "undo_seconds", "ai_enabled", "ai_engine", "ai_model" }, "ai": {...} }`.
+The phone reads settings and cannot change them.
+
+What a call costs: reading writes nothing. Marking read writes 1 row per message whose state changes plus 2, archiving
+2, a move to the trash 4 and out of it 2 (a move that changes nothing writes 0), and a reply 24 rows plus 1 per file,
+1 more than the same reply from the dashboard for the index by device. A new message is 26. A send held for undo
+writes 3 rows more (the outbox row, its claim, its sent mark), and Undo and a draft save 1 each. Deleting for good
+writes what D1 counts for the rows it deletes, 11 for a thread with one received message.
 
 ## 12. Today
 
@@ -1207,8 +1370,9 @@ dashboard. It has three kinds of card.
 
 - **Reply**: a mail thread whose newest received message has no answer yet. Either an agent flagged it as one the owner
   must answer, through the MCP tool `mail` ([MCP.md](MCP.md), actions `flag_thread` and `save_draft`), or nobody
-  answered a buyer's mail for 24 hours. The Worker calls no AI model: an agent the owner runs does the reading and the
-  writing.
+  answered a buyer's mail for 24 hours. AI help's triage, which the owner starts in the dashboard or the app with
+  their own AI key, flags threads the same way (as FounderData AI). Otherwise an agent the owner runs does the reading
+  and the writing.
 - **Decide**: an open question of a plan's agent, the same ones section 10 lists, answered through the same route.
 - **Fix**: something that is broken now, such as a payment provider that stopped sending. It goes away when the state
   recovers.
@@ -1357,19 +1521,25 @@ with the dashboard cookie (docs/API.md, "Plan (Pro)"), with the same body. Undo 
 { "message_id": "6f1c0e2a-...", "text": "Hi Dana, ..." }
 ```
 
-Sends the reply of a Reply card at once. The 30-second hold with Undo is the client's: wait, then call this route.
+Sends the reply of a Reply card, held for undo like every send when `undo_seconds` is above 0 (section 11). The client
+holds nothing itself: it calls this route when the owner presses Send and shows Undo while the answer says
+`scheduled`.
 
 - `message_id` is required: the card's `message.id`, the message the owner read.
 - `text` is optional, plain text up to 20,000 characters. Without it the card's draft goes. With it, that text goes,
   which is how an edited draft or a reply to a card without a draft is sent.
 - The reply goes to the sender of that message (`from.email`) and nobody else, from the address that received the
   thread, with `Re: ` and the threading headers, inside the thread, as plain text. It takes the reply path of section 11:
-  the suppression list, the Delivery log and delivery status, and the phone's daily reply cap. The dashboard's login has
-  no cap, as in section 11.
-- One card is sent once. A second send of the same card and message answers 409.
+  the undo window, the suppression list, the Delivery log and delivery status, and the phone's daily caps. The
+  dashboard's login has no cap, as in section 11.
+- One card is sent once. A second send of the same card and message answers 409. Undo of a held send
+  (`POST /api/mobile/mail/outbox/<draft_id>/cancel`) frees the card again, and the reply goes to Drafts.
 
-Answers `{ "id": "8a2e...", "status": "sent", "thread_id": "thr_9c1d", "to": ["dana@reyes.example"], "from_draft": true, "edited": false }`.
-`from_draft` is true when the card had a draft for that message, `edited` when the text sent differs from it.
+Sent at once it answers `{ "id": "8a2e...", "status": "sent", "thread_id": "thr_9c1d", "to": ["dana@reyes.example"], "from_draft": true, "edited": false, "draft_id": null }`.
+Held, it answers the held shape of section 11 (`status: scheduled`, `draft_id`, `send_at`, `undo_seconds`) with
+`from_draft` and `edited`. `from_draft` is true when the card had a draft for that message, `edited` when the text sent
+differs from it. A send from a card writes the reply's rows and 2 more: 25 from the dashboard and 26 from a phone at
+once, plus 3 when held.
 
 Errors:
 
@@ -1382,7 +1552,7 @@ Errors:
   card was sent already.
 - 422 and 502 as for a reply in section 11, with `id`, `status` and `code` when the message was stored. The card stays,
   and a second send may try again.
-- 429: the phone's daily cap, with `cap` and `sent_24h`.
+- 429: one of the phone's daily caps, with `cap`, `sent_24h`, `recipients_cap` and `recipients_24h`.
 
 ### `POST .../reply/:threadId/dismiss`
 
@@ -1456,7 +1626,7 @@ for its text.
 
 | Write | D1 rows |
 | --- | --- |
-| Send a Reply card | the reply's own (22 from the dashboard, 23 from a phone, section 11) + 2 |
+| Send a Reply card | the reply's own (23 from the dashboard, 24 from a phone, section 11) + 2, and 3 more when held for undo |
 | Not needed | 1 |
 | Mute | 1 |
 | Unmute | 1 (0 when the key was not muted) |

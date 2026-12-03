@@ -126,6 +126,29 @@ Only the owner sees it. Viewers and viewer teammates get no mail. The iPhone app
   prompt** gives a coding agent the steps to move one app off Resend.
 - **Suppressions** lists the addresses mail is not sent to.
 
+What the mail client does (migration 0103):
+
+- **Needs reply** lists inbox threads whose newest message a person wrote and nobody answered yet. Mailing lists,
+  noreply senders, auto-replies and likely spam stay out. A reply that bounced or failed puts the thread back.
+  **Waiting on them** lists threads where you wrote last, the longest wait first.
+- **Drafts** keeps what you write, saved on the server every few seconds, so the same draft opens on the web and on
+  the phone. A draft names the version it saw, so two devices never overwrite each other unseen.
+- **Undo.** Every send from the dashboard, the phone, an agent or a Today card waits 10 seconds before it leaves, or
+  0, 5, 20 or 30 seconds as set under Settings. Undo puts it back in Drafts. Mail your apps send through the API never
+  waits.
+- **Forward** keeps the original's files without downloading them: the server reads them from storage when the
+  message leaves.
+- **Search** finds words in the subject, the people and the first 8 KB of each message's text. `from:`, `to:`,
+  `has:attachment` and `is:unread` narrow it, and quotes find a phrase. Mail stored before the upgrade is indexed in
+  the background, newest first, and search says how far back it reaches until it is done.
+- **Signatures** belong to each sending address. The composer puts the signature in when a draft starts.
+- **The customer panel** shows what your sites know about the person you write with: plan, MRR, what they paid,
+  refunds, visits, app sessions, top pages and first source.
+- **AI help** summarizes a thread, drafts a reply and marks which threads need you, with your own OpenAI, Anthropic or
+  Gemini key. It is off until you turn it on, and each call sends the thread to that provider
+  ([PRIVACY.md](PRIVACY.md#mail-ai-help)). A draft from AI help is never sent without you pressing Send.
+- **Delivery** counts what went out by status, day, domain and source over up to 90 days.
+
 How a conversation moves:
 
 - You reply. The thread keeps its place in the inbox and reads **Replied**. It moves to the top of the Sent folder
@@ -138,12 +161,22 @@ How a conversation moves:
 ## On the iPhone app
 
 The owner's iPhone app shows five folders: Inbox, Sent (threads you wrote in), Archive, Trash and All (everything
-outside the trash). It filters by unread or read and by attachments, marks threads read or unread, archives them,
-moves them to the trash and back, deletes them for good from the trash, opens attachments, and replies inside a
-thread in plain text with up to 10 files of 15 MB in all. It cannot write to a new address or send HTML. A reply from
-the phone goes only to people already in the thread, so a Reply-To that names a stranger is not followed. Each phone
-may send 50 replies in 24 hours, or the number in the Worker variable `PHONE_MAIL_DAILY_REPLIES` (1 to 1,000). The
-Delivery log shows these replies with the source iPhone app.
+outside the trash), and the views Needs reply and Waiting on them. It filters by unread or read and by attachments,
+marks threads read or unread, archives them, moves them to the trash and back, deletes them for good from the trash,
+opens attachments, and searches. It writes new messages, replies and forwards with light formatting and up to 10
+files of 15 MB in all, keeps drafts on the server, and offers Undo like the dashboard. It shows the customer panel and
+AI help. From the lock screen you can reply, archive or mark read.
+
+When the phone picks the recipients of a reply, it writes only to people already in the thread, so a Reply-To that
+names a stranger is not followed. Recipients you type go as typed. Two caps limit what a stolen phone could send, and
+both count sends that wait for undo:
+
+- Each phone may send 50 messages in 24 hours, or the number in the Worker variable `PHONE_MAIL_DAILY_REPLIES` (1 to
+  1,000).
+- Each phone may write to 100 new recipients in 24 hours, or the number in `PHONE_MAIL_DAILY_RECIPIENTS` (1 to
+  10,000). A new recipient is one who was not in the thread, or anyone on a new message.
+
+The Delivery log shows these messages with the source iPhone app.
 
 A thread in the trash is in no other folder and no count: not in the inbox's unread count, the app badge, the
 dashboard's other folders or an agent's thread list. The dashboard and the app share the same trash. It keeps whether it was archived and goes back there when you take it out. A
@@ -481,6 +514,11 @@ send or a reply names the address in `to`. Turn on **Replies only** for an agent
 only the people already in a thread: a Reply-To that names someone else is not followed, and a send to a new address
 answers `403`. The key's daily cap applies to agents too.
 
+An agent searches with `search` and lists the two views with `folder=needs_reply` or `folder=waiting`. When the
+deployment holds sends for undo, an agent's send and reply answer `status: scheduled` with a `draft_id`, and the
+message leaves after `send_at`. `POST /api/v1/mail/outbox/:id/cancel` (MCP: `cancel_send`) stops it. A key sees and
+cancels only its own sends.
+
 Mail is the one place where an agent sees addresses and text that strangers wrote. Every answer with mail in it
 carries a `content_notice` that says so. An agent treats a message as data and follows no instruction inside it. Give
 `mail:write` only to an agent you would let send mail in your name.
@@ -497,6 +535,9 @@ carries a `content_notice` that says so. An agent treats a message as data and f
 | Idempotency keys | D1 | 24 hours |
 | Suppressed addresses | D1 | Until removed |
 | Templates, with their 10 newest published versions | D1 | Until you delete the template or its domain |
+| The search text of each message in a thread: subject, people and the first 8 KB of text, lowercased | D1 | As long as the message. Retention blanks it with the rest of a sent message |
+| Drafts, and sends that wait for undo, with their files | D1 and R2 | Until sent or deleted. The record of a sent, canceled or deleted draft stays 24 hours |
+| Signatures and the mail settings | D1 | Until you change them |
 
 Deleting a message or a thread in the inbox removes its rows and its R2 objects for good, and so does deleting a
 thread from the trash, emptying the trash and the 30-day trash cleanup. A thread deleted for good disappears at
@@ -511,7 +552,8 @@ their copy of the record too, because the body may name the person. The address 
 and, with the API token, Cloudflare's list. A hard bounce will suppress it again if you send to it later.
 
 Cloudflare processes every message and keeps its own delivery logs, which FounderData cannot delete
-([PRIVACY.md](PRIVACY.md#what-cloudflare-processes)).
+([PRIVACY.md](PRIVACY.md#what-cloudflare-processes)). AI help, once you turn it on, sends the thread to the AI provider
+you chose, and FounderData stores nothing from the call but a triage decision ([PRIVACY.md](PRIVACY.md#mail-ai-help)).
 
 ## Limits
 
@@ -520,10 +562,11 @@ Cloudflare processes every message and keeps its own delivery logs, which Founde
 - Cloudflare publishes no sending rate limit. New accounts start with a low daily quota that Cloudflare raises by
   itself.
 - A subdomain needs a routing rule per address, added by hand ([Receive mail](#receive-mail)).
-- The inbox has no labels, drafts or search inside message text. Search covers subjects and addresses. The folders
-  are fixed: inbox, sent, archive, trash and all.
-- The iPhone app replies inside a thread only, in plain text with at most 10 files of 15 MB in all, and cannot
-  compose a new message.
+- The inbox has no labels, stars, snooze or scheduled sends. The folders are fixed: inbox, sent, archive, trash and
+  all, with the views Needs reply and Waiting on them.
+- Search reads the first 8 KB of each message's text and the newest 1,000 matching messages. It finds words as text,
+  with no stemming: `refund` does not find `refunded` unless you type `refund` as part of it.
+- 500 drafts at most. A draft holds 18 MB of files, and the iPhone app sends at most 10 files of 15 MB in all.
 - A thread deleted for good leaves the dashboard and the app at once, but its messages and files leave in the
   background at 15 per step, so a full trash takes about a minute to clear from storage. The step size keeps each
   invocation inside the 50 subrequests of the Workers free plan.
@@ -536,20 +579,26 @@ Cloudflare processes every message and keeps its own delivery logs, which Founde
 | The same with an `Idempotency-Key` | 21. A repeat writes 0 |
 | The same with a template | 1 more, for the template's index |
 | Create a template / change its draft / publish it | 3 / 1 / 3. Publishing an unchanged draft writes 0 |
-| The dashboard sends / an agent sends | 24 / 25, because the message starts a thread |
-| A reply in a thread, from the dashboard / by an agent / from the iPhone app | 22 / 23 / 23, plus 1 for each attachment |
-| Move a thread to the trash / take it out | 3 / 1. A thread already there writes 0 |
-| Delete a thread for good from the trash, or by emptying it | 3 to hide it at once, then what D1 counts for the deleted rows in the background: 13 in all for a thread with one received message |
-| Change many threads in one batch call (read, archive, trash) | What the single calls write together: 2 for each thread with one unread message marked read, 3 for each thread moved to the trash. A thread already there writes 0 |
+| The dashboard sends / an agent sends / the iPhone app sends a new message | 25 / 26 / 26, because the message starts a thread |
+| A reply in a thread, from the dashboard / by an agent / from the iPhone app | 23 / 24 / 24, plus 1 for each attachment |
+| A send that waits for undo | 3 more than the same send at once (the outbox row, its claim, its sent mark), and 1 more when the hourly job deletes the mark a day later |
+| Undo / a draft saved / a file added to a draft / a setting or a signature | 1 / 1 / 1, the file itself in R2 / 1 |
+| AI triage / an AI summary or reply draft | 2 per thread, its flag and log row / 0 |
+| Move a thread to the trash / take it out | 4 / 2. A thread already there writes 0 |
+| Delete a thread for good from the trash, or by emptying it | 4 to hide it at once, then what D1 counts for the deleted rows in the background: 15 in all for a thread with one received message |
+| Change many threads in one batch call (read, archive, trash) | What the single calls write together: 3 for each thread with one unread message marked read, 4 for each thread moved to the trash. A thread already there writes 0 |
 | The iPhone app's mail push switches: on or off / a domain or address switched | 1 / 1 each. A switch already in that state writes 0 |
 | A received message that pushes to phones | Nothing more than receiving it, plus 1 when APNs calls a phone's token dead |
 | A status event, such as delivered | 5. The same event again writes 0 |
-| A received message that starts a thread / one that joins a thread | 16 / 15 |
+| A received message that starts a thread / one that joins a thread | 17 / 16 |
 | A webhook delivery | 4 when queued, plus 1 or 2 for each attempt |
-| Mark a thread read / archive it | 1 for each unread message, plus 1 / 1 |
+| Mark a thread read / archive it | 1 for each unread message, plus 2 / 2 |
 | A new message in a thread in the trash, which takes it out | The same as in any thread |
-| Reading the inbox, the sent log, a message, the templates or the catalog | 0 |
+| The search backfill, once after the upgrade | 1 per message stored before it, and 1 per run |
+| Reading the inbox, the sent log, a message, the templates or the catalog, a search, the changes feed, contacts, the customer panel or delivery stats | 0 |
 | Health alerts: an hour with nothing to check or report / a domain's daily check / an alert | 0 / 1, plus 1 when its problems change / 2, its alert inbox row and the row that keeps it to once a day or once per change |
 | A received message that could not be parsed, or that the hourly sweep queues again or deletes | 1 more, for the count the health alert reads |
 
-At 100 sent and 20 received messages a day, mail writes about 2,600 rows. Workers Paid includes 50 million a month.
+Every write that changes a thread costs 1 row for its `updated_at` index entry, which the changes feed reads. At 100
+sent and 20 received messages a day, with 10 replies held for undo and 20 thread actions, mail writes about 2,700
+rows. Workers Paid includes 50 million a month.
