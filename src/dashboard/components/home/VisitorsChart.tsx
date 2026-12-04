@@ -10,12 +10,12 @@ export const VisitorsChart = memo(function VisitorsChart({ series, granularity }
   const total = useMemo(() => rows.reduce((t, r) => t + r.visitors, 0), [rows]);
   const peak = useMemo(() => rows.reduce((m, r) => (r.visitors > m.visitors ? r : m), rows[0] ?? { bucket: '', visitors: 0 }), [rows]);
   return (
-    <section className="card" aria-labelledby="visitors-title">
+    <section className="panel" aria-labelledby="visitors-title">
       <CardHeader
         title={
           <h2 id="visitors-title" className="flex items-center gap-2 text-[13px] font-semibold leading-6 text-ink">
             <span className="h-2 w-2 rounded-[3px] bg-visitors" aria-hidden="true" />
-            Visitors, all sites
+            Visitors per {granularity}, all products
           </h2>
         }
         right={

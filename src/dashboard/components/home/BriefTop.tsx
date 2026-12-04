@@ -1,0 +1,360 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { navigate } from '../../App';
+import { fmtNumber, fmtPct } from '../../lib/format';
+import { InfoTip } from '../InfoTip';
+import { LiveDot, NumberTicker } from '../ui';
+import { fullMoney, hasMoney, mainCurrency, numbersSentence, statusSentence } from './brief';
+import { AreaSpark } from './Spark';
+import { Delta, money, MRR_NOTE, NEW_CUSTOMERS_NOTE, PERIODS, PREVIOUS, REVENUE_NOTE, VISITOR_SUM_NOTE } from './shared';
+import type { HomeData } from './types';
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Count-up once a day
+
+const DAY_KEY = 'fd-brief-counted-day';
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
+
+/**
+ * True on the first Brief of the day in this browser: the vitals count up from zero then, and show their value at once
+ * on every later load, so a screenshot or a slow scroll never catches a 0. The day is written after the first paint.
+ */
+export function useFirstLoadToday(): boolean {
+  const [first] = useState(() => {
+    try {
+      return localStorage.getItem(DAY_KEY) !== today();
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(DAY_KEY, today());
+    } catch {
+      // Storage blocked: no count-up is the safe side.
+    }
+  }, []);
+  return first;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Date line, headline and setup line
+
+function periodWords(period: string) {
+  const label = PERIODS.find((p) => p.value === period)?.label ?? 'Last 30 days';
+  return `${label.charAt(0).toLowerCase()}${label.slice(1)} against ${PREVIOUS[period] ?? 'the period before'}`;
+}
+
+/** "Friday, December 4 · last 30 days against the 30 days before · 3 online". The online count opens Live. */
+export function DateLine({ data, period, right }: { data: HomeData; period: string; right?: ReactNode }) {
+  const day = useMemo(() => {
+    try {
+      return new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', timeZone: data.tz });
+    } catch {
+      return new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' });
+    }
+  }, [data.tz]);
+  const online = data.totals.online;
+  const dot = (
+    <span className="text-stone-300" aria-hidden="true">
+      ·
+    </span>
+  );
+  return (
+    <div className="flex items-center justify-between gap-x-4 gap-y-2">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-stone-500">
+        <span className="font-medium text-stone-600">{day}</span>
+        {/* The top bar shows the period on a phone; the line keeps the day and who is online. */}
+        <span className="hidden sm:contents">
+          {dot}
+          <span>{periodWords(period)}</span>
+        </span>
+        {dot}
+        <a
+          href="/live"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            navigate('/live');
+          }}
+          className="inline-flex items-center gap-1.5 rounded-md transition-colors duration-fast hover:text-ink"
+        >
+          {online > 0 ? <LiveDot size={7} tone="ok" /> : <span className="h-[7px] w-[7px] rounded-full ring-[1.5px] ring-inset ring-stone-300" aria-hidden="true" />}
+          {online > 0 ? `${fmtNumber(online)} online` : 'nobody online'}
+        </a>
+      </p>
+      {right && <div className="-mr-2 flex shrink-0 items-center gap-0.5 sm:mr-0 sm:gap-1">{right}</div>}
+    </div>
+  );
+}
+
+/**
+ * The answer first: what the products made or how many came, and what needs the owner. Built from measured totals, so it
+ * reads the same as the tiles under it. `needs` is null while Pro's queue has not answered, and the status part waits.
+ */
+export function Headline({ data, period, needs }: { data: HomeData; period: string; needs: { broken: number; waiting: number } | null }) {
+  const numbers = numbersSentence(data, PREVIOUS[period] ?? 'the period before');
+  return (
+    <h1 className="mt-3 max-w-[46rem] text-balance text-[26px] font-[520] leading-[1.18] tracking-[-0.03em] text-ink sm:text-[30px] sm:leading-[1.15]">
+      {numbers}{' '}
+      <span className={`text-stone-500 transition-opacity duration-base ${needs ? '' : 'opacity-0'}`}>{needs ? statusSentence(needs.broken, needs.waiting) : 'Checking what needs you.'}</span>
+    </h1>
+  );
+}
+
+function ArrowRight() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8h10M9 4l4 4-4 4" />
+    </svg>
+  );
+}
+
+/** "7 setup steps left · your agent can do 5 · Continue", in place of the old setup card. */
+export function SetupLine({ left, agent, onDismiss }: { left: number; agent: number; onDismiss: () => void }) {
+  return (
+    <div className="mt-3 flex items-center gap-1">
+      <a
+        href="/get-started"
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+          navigate('/get-started');
+        }}
+        className="group inline-flex min-h-9 min-w-0 items-center gap-x-2 whitespace-nowrap rounded-full py-1 pl-3 pr-3.5 text-[13px] text-stone-600 ring-1 ring-inset ring-stone-200/80 transition-colors duration-fast hover:bg-stone-50 hover:text-ink"
+      >
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
+        <span>
+          <span className="font-medium text-ink">{left}</span> setup {left === 1 ? 'step' : 'steps'} left
+        </span>
+        {agent > 0 && (
+          <>
+            <span className="text-stone-300" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-violet-700"><span className="max-sm:hidden">your </span>agent can do {agent === left ? (left === 1 ? 'it' : 'all of them') : agent}</span>
+          </>
+        )}
+        <span className="hidden text-stone-300 sm:inline" aria-hidden="true">
+          ·
+        </span>
+        <span className="inline-flex items-center gap-1 font-medium text-ink">
+          <span className="max-sm:sr-only">Continue</span> <span className="transition-transform duration-fast group-hover:translate-x-0.5">{<ArrowRight />}</span>
+        </span>
+      </a>
+      <button type="button" className="fd-hit grid h-7 w-7 place-items-center rounded-full text-stone-400 transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink" aria-label="Hide the setup line for 7 days" title="Hide for 7 days" onClick={onDismiss}>
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Vitals
+
+interface Vital {
+  key: string;
+  label: string;
+  value: number;
+  prev: number | null;
+  format: (n: number) => string;
+  /** How the change reads: a percent (the default) or points for a rate. */
+  points?: boolean;
+  spark?: number[];
+  tone: 'revenue' | 'visitors' | 'muted';
+  /** The muted line under the change: "$9,512 before". */
+  before?: string;
+  info: string;
+}
+
+const count = (n: number) => fmtNumber(Math.round(n));
+const rate = (r: number) => fmtPct(r, r >= 0.1 ? 0 : 2);
+
+/**
+ * The four numbers: with money, Revenue, MRR (with subscriptions), New customers and Visitors, and Conversion when there
+ * is no MRR. Without money, Visitors, the primary goals added up, a newsletter's or extension's main count, and
+ * conversion to the goal.
+ */
+export function vitalsOf(data: HomeData, previousPhrase = 'before'): Vital[] {
+  const c = data.totals.current;
+  const p = data.totals.previous;
+  const series = data.series;
+  const visitors: Vital = {
+    key: 'visitors',
+    label: 'Visitors',
+    value: c.visitors,
+    prev: p.visitors,
+    format: count,
+    spark: series.map((b) => b.visitors),
+    tone: 'visitors',
+    before: p.visitors ? `${count(p.visitors)} ${previousPhrase}` : undefined,
+    info: VISITOR_SUM_NOTE,
+  };
+  if (hasMoney(data)) {
+    const cc = mainCurrency(data);
+    const m = (n: number) => money(Math.round(n), cc);
+    const out: Vital[] = [
+      {
+        key: 'revenue',
+        label: 'Revenue',
+        value: c.revenue[cc] ?? 0,
+        prev: p.revenue[cc] ?? 0,
+        format: m,
+        spark: series.map((b) => b.revenue[cc] ?? 0),
+        tone: 'revenue',
+        before: p.revenue[cc] ? `${fullMoney(p.revenue[cc], cc)} ${previousPhrase}` : undefined,
+        info: REVENUE_NOTE,
+      },
+    ];
+    const mrr = data.totals.mrr;
+    if (mrr && Object.keys(mrr).length) {
+      const mc = data.currency ?? Object.entries(mrr).sort((a, b) => b[1] - a[1])[0]?.[0] ?? cc;
+      const start = data.totals.mrrStart?.[mc] ?? 0;
+      out.push({
+        key: 'mrr',
+        label: 'MRR',
+        value: mrr[mc] ?? 0,
+        prev: start,
+        format: (n) => money(Math.round(n), mc),
+        spark: (data.totals.mrrSeries ?? []).map((x) => x[mc] ?? 0),
+        tone: 'revenue',
+        before: start ? `${fullMoney(start, mc)} at the start` : undefined,
+        info: MRR_NOTE,
+      });
+    }
+    const hasCustomers = series.some((b) => typeof b.customers === 'number');
+    out.push({
+      key: 'customers',
+      label: 'New customers',
+      value: c.customers,
+      prev: p.customers,
+      format: count,
+      spark: hasCustomers ? series.map((b) => b.customers ?? 0) : undefined,
+      tone: 'muted',
+      before: p.customers ? `${count(p.customers)} ${previousPhrase}` : undefined,
+      info: NEW_CUSTOMERS_NOTE,
+    });
+    out.push(visitors);
+    if (out.length < 4) {
+      const cr = c.visitors ? c.customers / c.visitors : 0;
+      const pr = p.visitors ? p.customers / p.visitors : 0;
+      out.push({
+        key: 'conversion',
+        label: 'Conversion',
+        value: cr,
+        prev: p.visitors ? pr : null,
+        format: rate,
+        points: true,
+        // In percent: the sparkline's scale starts at 1.
+        spark: hasCustomers ? series.map((b) => (b.visitors ? ((b.customers ?? 0) / b.visitors) * 100 : 0)) : undefined,
+        tone: 'muted',
+        before: p.visitors ? `${rate(pr)} ${previousPhrase}` : undefined,
+        info: 'New customers over visitors, all products added up. A product page splits web and app.',
+      });
+    }
+    return out;
+  }
+  const out: Vital[] = [visitors];
+  const withGoal = data.sites.filter((s) => s.goal);
+  if (withGoal.length) {
+    const labels = new Set(withGoal.map((s) => s.goal!.label));
+    const g = withGoal.reduce((t, s) => t + s.goal!.count, 0);
+    const gp = withGoal.reduce((t, s) => t + s.goal!.previous, 0);
+    out.push({
+      key: 'goal',
+      label: labels.size === 1 ? [...labels][0] : 'Goal completions',
+      value: g,
+      prev: gp,
+      format: count,
+      tone: 'muted',
+      before: gp ? `${count(gp)} ${previousPhrase}` : undefined,
+      info: "Each product's primary goal in this period, added up. Settings, Goals, picks a product's primary goal.",
+    });
+  }
+  const typed = data.sites.filter((s) => s.product);
+  if (typed.length) {
+    // The biggest product's main count: subscribers and weekly active do not add up across types.
+    const top = typed
+      .map((s) => ({ s, m: s.product!.metrics.find((x) => x.key === s.product!.headline)! }))
+      .sort((a, b) => b.m.value - a.m.value)[0];
+    out.push({
+      key: 'product',
+      label: typed.length === 1 ? top.m.label : `${top.m.label}, ${top.s.name}`,
+      value: top.m.value,
+      prev: top.m.previous,
+      format: count,
+      tone: 'muted',
+      before: top.m.previous ? `${count(top.m.previous)} ${previousPhrase}` : undefined,
+      info: `${top.s.name}'s main count. Its product page has the rest.`,
+    });
+  }
+  if (withGoal.length) {
+    const v = withGoal.reduce((t, s) => t + s.current.visitors, 0);
+    const pv = withGoal.reduce((t, s) => t + s.previous.visitors, 0);
+    const g = withGoal.reduce((t, s) => t + s.goal!.count, 0);
+    const gp = withGoal.reduce((t, s) => t + s.goal!.previous, 0);
+    out.push({
+      key: 'goal-rate',
+      label: 'Conversion',
+      value: v ? g / v : 0,
+      prev: pv ? gp / pv : null,
+      format: rate,
+      points: true,
+      tone: 'muted',
+      before: pv ? `${rate(gp / pv)} ${previousPhrase}` : undefined,
+      info: 'Primary goal completions over the visitors of the products that have a primary goal.',
+    });
+  }
+  return out.slice(0, 4);
+}
+
+const SWATCH = { revenue: 'bg-revenue', visitors: 'bg-visitors', muted: 'bg-stone-300' };
+const SPARK = { revenue: 'text-revenue', visitors: 'text-visitors', muted: 'text-stone-400' };
+const COLS: Record<number, string> = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' };
+
+function VitalTile({ v, minBase, countUp }: { v: Vital; minBase: number; countUp: boolean }) {
+  const spark = v.spark && v.spark.length > 1 && v.spark.some((x) => x) ? v.spark : null;
+  return (
+    <div className="flex min-w-0 flex-col bg-paper px-4 pb-3 pt-3.5 sm:px-5 sm:pt-4">
+      <div className="flex h-5 items-center gap-1.5 text-[13px] font-medium text-stone-500">
+        <span className={`h-2 w-2 shrink-0 rounded-[3px] ${SWATCH[v.tone]}`} aria-hidden="true" />
+        <span className="truncate">{v.label}</span>
+        <InfoTip label={`How ${v.label.toLowerCase()} is counted`} size={13}>
+          {v.info}
+        </InfoTip>
+      </div>
+      <div className="mt-1.5 truncate text-[24px] font-[520] leading-[30px] tracking-[-0.035em] text-ink sm:text-stat">
+        <NumberTicker value={v.value} format={v.format} countUp={countUp} />
+      </div>
+      <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-0.5">
+        {v.prev === null ? null : v.points ? (
+          <Delta cur={v.value * 100} prev={v.prev * 100} minBase={Infinity} fmt={(n) => `${n.toFixed(2)} pts`} />
+        ) : (
+          <Delta cur={v.value} prev={v.prev} minBase={v.tone === 'revenue' ? 0 : minBase} fmt={v.format} />
+        )}
+        {v.before && <span className="hidden truncate text-xs text-stone-400 sm:inline">{v.before}</span>}
+      </div>
+      <div className="mt-auto pt-2.5">
+        {spark ? <AreaSpark values={spark} height={30} dot className={SPARK[v.tone]} label={`${v.label} per bucket in this period`} /> : <div className="h-[30px]" aria-hidden="true" />}
+      </div>
+    </div>
+  );
+}
+
+/** The vitals in one hairline panel: four across on a wide screen, two by two on a phone. */
+export function Vitals({ data, countUp }: { data: HomeData; countUp: boolean }) {
+  const list = vitalsOf(data, 'before');
+  return (
+    <section aria-label="Vitals" className={`grid grid-cols-2 gap-px overflow-hidden rounded-card border border-stone-200/80 bg-stone-200/80 ${COLS[list.length] ?? 'lg:grid-cols-4'}`}>
+      {list.map((v) => (
+        <VitalTile key={v.key} v={v} minBase={data.minBase} countUp={countUp} />
+      ))}
+      {/* An odd count on a phone: an empty cell keeps the hairline grid closed. */}
+      {list.length % 2 === 1 && <div className="bg-paper lg:hidden" aria-hidden="true" />}
+    </section>
+  );
+}

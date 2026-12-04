@@ -1,57 +1,48 @@
 import type { ReactNode } from 'react';
 import { LogoMark } from '../Logo';
 import { basisNote } from '../BasisChip';
-import { ErrorState, Skeleton, SkeletonChart, SkeletonRows, StatStrip } from '../ui';
+import { ErrorState, Skeleton, SkeletonRows } from '../ui';
 import { ErrorLine } from '../site/primitives';
 import { InfoIcon, Popover, STATUS_NOTE } from './shared';
 import type { SiteRow } from './types';
 
-/** The first load: the shape of Home, block for block, so nothing moves when the numbers arrive. */
-export function HomeSkeleton() {
+/** The Brief's first load: the date line, the sentence, the vitals and both columns, so nothing moves when data lands. */
+export function BriefSkeleton() {
   return (
-    <div role="status" aria-busy="true" aria-live="polite" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+    <div role="status" aria-busy="true" aria-live="polite">
       <span className="sr-only">Loading</span>
-      <div className="card p-5 lg:col-span-6 lg:h-[360px]" aria-hidden="true">
-        <div className="grid gap-8 sm:grid-cols-[1.3fr_1fr]">
-          <div>
-            <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="mt-3 h-11 w-48" />
-            <Skeleton className="mt-3 h-5 w-32" />
-          </div>
-          <div className="hidden sm:block">
-            <Skeleton className="h-3.5 w-12" />
-            <Skeleton className="mt-4 h-8 w-32" />
-            <Skeleton className="mt-3 h-5 w-28" />
-          </div>
-        </div>
-        <SkeletonChart height={150} className="mt-8" />
-      </div>
-      {/* The live globe panel's shape: the count and its rows on the left, the globe's disc on the right. */}
-      <div className="card hidden h-[360px] grid-cols-[minmax(0,1fr)_auto] lg:col-span-6 lg:grid" aria-hidden="true">
-        <div className="p-5">
-          <Skeleton className="h-3.5 w-16" />
-          <Skeleton className="mt-4 h-11 w-28" />
-          <SkeletonRows rows={3} className="mt-8" />
-        </div>
-        <div className="mr-3 grid w-[270px] place-items-center">
-          <Skeleton className="h-[243px] w-[243px] rounded-full" />
-        </div>
-      </div>
-      <div className="lg:col-span-12" aria-hidden="true">
-        <StatStrip>
+      <div aria-hidden="true">
+        <Skeleton className="h-3.5 w-72 max-w-full" />
+        <Skeleton className="mt-5 h-7 w-[min(40rem,100%)]" />
+        <Skeleton className="mt-2.5 h-7 w-[min(28rem,80%)]" />
+        <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-stone-200/80 bg-stone-200/80 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="px-5 py-4">
+            <div key={i} className="bg-paper px-5 py-4">
               <Skeleton className="h-3.5 w-20" />
-              <Skeleton className="mt-2.5 h-7 w-20" />
-              <Skeleton className="mt-2 h-4 w-12" />
+              <Skeleton className="mt-3 h-7 w-24" />
+              <Skeleton className="mt-2.5 h-4 w-14" />
+              <Skeleton className="mt-4 h-[30px] w-full" />
             </div>
           ))}
-        </StatStrip>
-      </div>
-      <div className="card p-5 lg:col-span-12" aria-hidden="true">
-        <Skeleton className="h-5 w-48" />
-        <Skeleton className="mt-2 h-3.5 w-64" />
-        <SkeletonRows rows={5} className="mt-5" />
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="flex flex-col gap-4 lg:col-span-7">
+            <div className="card p-5">
+              <Skeleton className="h-4 w-24" />
+              <SkeletonRows rows={3} className="mt-5" />
+            </div>
+            <div className="card p-5">
+              <Skeleton className="h-4 w-28" />
+              <SkeletonRows rows={4} className="mt-5" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-4 lg:col-span-5">
+            <div className="panel p-5">
+              <Skeleton className="h-4 w-20" />
+              <SkeletonRows rows={5} className="mt-5" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
