@@ -20,6 +20,12 @@
 // owner tasks, an agent API key that called 25 minutes ago, and mail threads from three ShipKit buyers with the agent's
 // flag and draft on them (pro/worker/today/, pro/worker/mail/), so Needs you, the Plan page and the Inbox have an agent
 // to show. Every row is replaced on each run, so seeding twice leaves the same state.
+// Growth on autopilot with proof (round 2): ShipKit's link targets in every status (two drafted, one live and seen on its page),
+// two closed changes with their results kept on the tasks (the Pro price went up and revenue per visitor rose, a home page video
+// made it fall and was taken out), three weekly AI answer checks on four engines with a rising mention rate and one prompt that
+// stopped naming ShipKit, 30 days of Google ranks that agree with the Keywords table, four weekly backlink snapshots, plans for
+// Indie Weekly (nothing to report) and Tabsaver (a short task list, recovered from a 2-day outage), and a clean handoff queue and
+// Needs you list on every reseed (no rq- tasks and no hide or mute rows survive).
 // Freshness: every product but Indie Notes has an event within the last hour; Indie Notes is quiet for 5 days.
 // Usage: npm run seed (runs this, then loads .wrangler/seed.sql into the local DB binding)
 import { createHash } from 'node:crypto';
@@ -95,7 +101,15 @@ const CITY_COORDS = {
 /** One row; the keys are the column names. */
 // The buyers of ShipKit (a payment with an email), for the mail the agent block seeds: their name, address and last payment.
 const shipkitBuyers = new Map();
+// The visits and payments of ShipKit (and the visits of Tabsaver and Indie Weekly) as they go in, so the agent block can
+// give each closed change its verdict and each goal its number from the same rows the Worker will read.
+const tally = { sessions: [], payments: [], notes: [] };
 const insert = (table, row) => {
+  if (table === 'sessions' && ['demo0001', 'demo0004', 'demo0005'].includes(row.site_id)) {
+    tally.sessions.push({ site_id: row.site_id, id: row.id, visitor_id: row.visitor_id, started_at: row.started_at, entry_page: row.entry_page ?? null });
+  }
+  if (table === 'payments' && row.site_id === 'demo0001') tally.payments.push(row);
+  if (table === 'notes' && row.site_id === 'demo0001') tally.notes.push(row);
   if (table === 'payments' && row.site_id === 'demo0001' && row.email && row.kind === 'payment' && !String(row.provider).includes('sandbox')) {
     const before = shipkitBuyers.get(row.email);
     shipkitBuyers.set(row.email, { email: row.email, name: row.name ?? before?.name ?? null, paidAt: Math.max(row.ts ?? 0, before?.paidAt ?? 0) });
@@ -132,13 +146,18 @@ const insertEvents = (siteId, sid, vid, events) => {
 
 const SITE_IDS = ['demo0001', 'demo0002', 'demo0003', 'demo0004', 'demo0005'];
 const ids = SITE_IDS.map(q).join(', ');
-for (const table of ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'subscription_signals', 'subscriptions', 'stripe_objects', 'seo_snapshots', 'site_usage', 'asc_sales', 'notes', 'aso_keywords', 'aso_settings', 'aso_snapshots', 'aso_reviews', 'alert_rules', 'replays', 'plans', 'plan_versions', 'plan_tasks', 'plan_sessions', 'plan_reviews']) {
+for (const table of ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'subscription_signals', 'subscriptions', 'stripe_objects', 'seo_snapshots', 'site_usage', 'asc_sales', 'notes', 'aso_keywords', 'aso_settings', 'aso_snapshots', 'aso_reviews', 'alert_rules', 'replays', 'plans', 'plan_versions', 'plan_tasks', 'plan_sessions', 'plan_reviews', 'link_targets', 'research', 'ai_answers', 'ai_prompts', 'ai_settings', 'ai_spend', 'ai_failures', 'rank_settings', 'rank_keywords', 'rank_removed', 'ranks', 'dfs_spend']) {
   out.push(`DELETE FROM ${table} WHERE site_id IN (${ids});`);
 }
 out.push(`DELETE FROM sites WHERE id IN (${ids});`);
 // Rows without a site id: the demo's rules for all sites and its scoped API keys.
 out.push(`DELETE FROM alert_rules WHERE id LIKE 'ar_demo_%';`);
 out.push(`DELETE FROM api_keys WHERE id LIKE 'demo_%';`);
+// A clean start on every reseed (Needs you and Plan): the tasks handed to the agent from the dashboard (plan_tasks with an
+// rq- id or a request) go with the site's other plan_tasks above, and the Done and Snooze rows (today_mutes, key hide:<row id>,
+// and the Fix cards a reviewer muted) have no site column, so the table is emptied. The seeded handoffs are inserted again below.
+out.push(`DELETE FROM plan_tasks WHERE site_id IN (${ids}) AND ((id >= 'rq-' AND id < 'rq.') OR request IS NOT NULL);`);
+out.push(`DELETE FROM today_mutes;`);
 
 const COUNTRIES = [['US', 'California', 'San Francisco'], ['US', 'New York', 'New York'], ['GB', 'England', 'London'], ['IN', 'Karnataka', 'Bengaluru'], ['IN', 'Maharashtra', 'Mumbai'], ['DE', 'Berlin', 'Berlin'], ['FR', 'Île-de-France', 'Paris'], ['CA', 'Ontario', 'Toronto'], ['SG', 'Singapore', 'Singapore'], ['ES', 'Madrid', 'Madrid'], ['BR', 'São Paulo', 'São Paulo'], ['NL', 'North Holland', 'Amsterdam']];
 const FIRST = ['Vlad', 'Jordan', 'Ricardo', 'Mia', 'Jack', 'Aisha', 'Lucas', 'Priya', 'Noah', 'Emma', 'Ravi', 'Sofia', 'Liam', 'Chloe', 'Tomás', 'Hana', 'Oliver', 'Zara', 'Mateo', 'Ines'];
@@ -755,10 +774,12 @@ for (let d = 59; d >= 4; d--) {
 // target, before and after; docs/API.md "POST /api/v1/notes"), and two are already reviewed, so the change list,
 // the verdicts and the due list have something to show.
 const noteAt = (d, hour) => now - d * DAY - (now % DAY) + hour * 3_600_000;
+const HOUR_MS = 3_600_000;
+const MIN_MS = 60_000;
 const NOTES = [
   ['demo0001', 9, 14, 'Launch thread on X', 'manual', { actor: 'founder', change_kind: 'launch' }],
   ['demo0001', 24, 9, 'Posted on Indie Hackers', 'manual', { actor: 'founder', change_kind: 'launch' }],
-  ['demo0001', 17, 11, 'Pro plan from $79 to $99', 'api', { actor: 'pricing-agent', change_kind: 'pricing', target: '/pricing', before_text: '$79 a month', after_text: '$99 a month', reviewed_at: noteAt(9, 12), review_outcome: 'kept', review_comment: 'Revenue per visitor held, so the higher price stays.' }],
+  ['demo0001', 17, 11, 'Pro plan from $79 to $99', 'api', { actor: 'pricing-agent', change_kind: 'pricing', target: '/pricing', before_text: '$79 a month', after_text: '$99 a month', metric: 'visits', window_days: 14, reviewed_at: now - 2 * DAY - 6 * HOUR_MS + 12 * MIN_MS, review_outcome: 'kept', review_comment: 'Revenue per visitor rose, so the higher price stays.' }],
   [habitly, 30, 8, 'App version 2.3.0 (118)', 'version', { change_kind: 'release' }],
   [habitly, 13, 8, 'App version 2.3.1 (121)', 'version', { change_kind: 'release' }],
   [habitly, 2, 8, 'App version 2.4.0 (124)', 'version', { change_kind: 'release' }],
@@ -772,6 +793,26 @@ const NOTES = [
   ['demo0001', 2, 11, 'Shorter pricing FAQ, 9 questions to 5', 'api', { actor: 'copy-agent', change_kind: 'copy', target: '/pricing', before_text: '9 questions', after_text: '5 questions' }],
 ];
 NOTES.forEach(([site, d, hour, text, kind, extra], i) => insert('notes', { id: `note_demo_${i + 1}`, site_id: site, ts: noteAt(d, hour), text, kind, created_at: noteAt(d, hour), ...extra }));
+// Round 2 (growth on autopilot with proof). Three more notes with the columns the Worker stores for them (migration 0066):
+// - a home page change whose 7-day window closed 3 days ago and came out worse; the agent read it and put the old page back,
+// - an AI answers change, judged on the mention rate over 28 days, so its window is still open,
+// - an outage on Tabsaver: the extension shipped without its tracker call, so the 2 days from day 10 to day 8 hold no data
+//   (the tracker block below sends no event in that gap). It is the product that recovered: data is fresh now.
+const GAP_FROM = noteAt(10, 0);
+const GAP_TO = noteAt(8, 0);
+insert('notes', {
+  id: 'note_demo_video', site_id: 'demo0001', ts: noteAt(10, 14), text: 'Product video above the fold on the home page', kind: 'api', created_at: noteAt(10, 14), actor: 'landing-agent',
+  change_kind: 'copy', target: '/', before_text: 'Three static screenshots', after_text: 'A 45-second product video with sound off by default', metric: 'visits', window_days: 7,
+  reviewed_at: now - 2 * DAY - 6 * HOUR_MS + 20 * MIN_MS, review_outcome: 'reverted', review_comment: 'Revenue per visitor fell, so the three screenshots are back.',
+});
+insert('notes', {
+  id: 'note_demo_answers', site_id: 'demo0001', ts: noteAt(13, 10), text: 'Plain-language answer block on the pricing page', kind: 'api', created_at: noteAt(13, 10), actor: 'seo-agent',
+  change_kind: 'ai', target: null, before_text: 'Price table only', after_text: 'Price table and a three-sentence answer to "how much does ShipKit cost"', metric: 'ai_mention_rate', window_days: 28,
+});
+insert('notes', {
+  id: 'note_demo_outage', site_id: 'demo0004', ts: GAP_FROM, text: 'No data: version 1.4.0 shipped without the tracker call', kind: 'api', created_at: GAP_TO, actor: 'founder', change_kind: 'outage',
+  target: null, before_text: null, after_text: null, metric: null, window_days: null, ends_at: GAP_TO,
+});
 
 // A threshold alert rule on ShipKit (docs/API.md "Alert rules"): it fired 12 days ago, after the Indie Hackers post
 // faded (the webhook's first try got a 503), went back over its line since, and got a test send yesterday.
@@ -801,8 +842,8 @@ insert('alert_rules', {
 });
 insert('alert_rules', {
   ...ruleBase, id: 'ar_demo_worse', site_id: '*', name: 'A change turns worse', metric: 'note_verdict', comparison: 'turns_worse', threshold: 0,
-  win: '7d', min_volume: 0, webhook_url: null, crossed: JSON.stringify(['note_demo_1']),
-  deliveries: JSON.stringify([{ id: 'dlv_demo_worse', at: noteAt(2, 15), kind: 'alert', to: 'push', ok: true, code: 200, attempts: 1, site_id: 'demo0001', note_id: 'note_demo_1', detail: '1 of 1 phone' }]),
+  win: '7d', min_volume: 0, webhook_url: null, crossed: JSON.stringify(['note_demo_1', 'note_demo_video']),
+  deliveries: JSON.stringify([{ id: 'dlv_demo_worse', at: noteAt(3, 15), kind: 'alert', to: 'push', ok: true, code: 200, attempts: 1, site_id: 'demo0001', note_id: 'note_demo_video', detail: '1 of 1 phone' }]),
   created_at: noteAt(14, 9), updated_at: noteAt(14, 9),
 });
 insert('alert_rules', {
@@ -925,6 +966,14 @@ insert('alert_rules', {
 // plan, a ship log and an AI answer panel, as an outside job would push them. pro/worker/seo.ts stores each part as
 // text in seo_snapshots, so the parts are written the same way (and appended in chunks, because one statement may be
 // 100 KB at most). Own random sequence: the rows above stay the same with or without this block.
+// Four weekly backlink snapshots, growing: the newest is the one in meta.backlinks and each also sits in the research log (kind
+// backlinks, block "Research log" below), as an agent that checks the backlinks every week would record them.
+const BACKLINK_HISTORY = [
+  { date: day(now - 27 * DAY), domainRating: 19, backlinks: 1240, linkingWebsites: 177 },
+  { date: day(now - 20 * DAY), domainRating: 20, backlinks: 1331, linkingWebsites: 191 },
+  { date: day(now - 13 * DAY), domainRating: 20, backlinks: 1402, linkingWebsites: 203 },
+  { date: day(now - 6 * DAY), domainRating: 21, backlinks: 1480, linkingWebsites: 214 },
+];
 const seoParts = (() => {
   let s = 11;
   const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
@@ -1176,7 +1225,7 @@ const seoParts = (() => {
         { host: 'backlinko.com', terms: 3, best: 3, sample: 'seo for saas' }, { host: 'baremetrics.com', terms: 2, best: 4, sample: 'saas churn benchmarks' },
       ],
     },
-    backlinks: { date: day(now - 6 * DAY), domainRating: 21, backlinks: 1480, linkingWebsites: 214 },
+    backlinks: { ...BACKLINK_HISTORY.at(-1), history: BACKLINK_HISTORY },
   };
 
   return { meta, gsc_daily: daily, gsc_queries: queryRows, gsc_pages: pageRows, gsc_page_queries: pageQueries };
@@ -1195,6 +1244,8 @@ const seoParts = (() => {
   /** One goal event in the person's session of that day: a new session on the day's first event, as collect.ts does. */
   const sessionsSeen = new Map();
   const goal = (siteId, host, path, vid, ts, name, extra = {}) => {
+    // Tabsaver's outage (note_demo_outage): the extension sent nothing from day 10 to day 8.
+    if (siteId === 'demo0004' && ts >= GAP_FROM && ts < GAP_TO) return;
     const sid = `${vid}-${ymd(ts)}`;
     const key = `${siteId}|${sid}`;
     const s = sessionsSeen.get(key);
@@ -1978,13 +2029,90 @@ const seoParts = (() => {
     insert('api_keys', {
       hash: createHash('sha256').update(secret).digest('hex'), id: 'demo_growth', name: AGENT,
       hint: secret.slice(-4), scopes: JSON.stringify(['read', 'read:revenue', 'notes:write', 'research:write', 'mail:read', 'mail:write']),
-      sites: JSON.stringify(['demo0001', 'demo0002']), created_at: now - 38 * DAY, expires_at: null, last_used_at: now - 25 * MIN, last_write_at: now - 6 * HOUR, hours,
+      sites: JSON.stringify(['demo0001', 'demo0002', 'demo0004', 'demo0005']), created_at: now - 38 * DAY, expires_at: null, last_used_at: now - 25 * MIN, last_write_at: now - 6 * HOUR, hours,
     });
   }
 
   // ----- goals: the numbers FounderData measures now, so a goal's start and line agree with the data
   // Monthly recurring revenue the Subscriptions tab shows now, in cents, rounded: about $460 for ShipKit and $1,010 for Habitly.
   const MRR_NOW = { demo0001: 46_000, demo0002: 100_000 };
+  // ----- verdicts: the rule of src/worker/notes.ts (judge), run over the visits and payments seeded above, so a closed
+  // window's cached result (plan_tasks.result_cache, which the Worker writes when it first judges the task) agrees with
+  // what GET /api/v1/notes/<id>/impact answers. A note aimed at a page counts only the visits that entered on it.
+  const shipVisits = tally.sessions.filter((x) => x.site_id === 'demo0001');
+  const shipVisitById = new Map(shipVisits.map((x) => [x.id, x]));
+  const countOf = (n) => n.toLocaleString('en-US');
+  const moneyOf = (minor) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(minor / 100);
+  const sideCounts = (from, to, page) => {
+    const sess = shipVisits.filter((x) => x.started_at >= from && x.started_at < to && (!page || x.entry_page === page));
+    const pays = tally.payments.filter((p) => p.ts >= from && p.ts < to && p.provider !== 'app_store_sandbox' && (!page || shipVisitById.get(p.session_id)?.entry_page === page));
+    const buyers = new Set(pays.filter((p) => (p.kind ?? 'payment') === 'payment' && (p.renewal ?? 0) === 0).map((p) => p.visitor_id ?? p.customer_id ?? p.id));
+    return { visitors: new Set(sess.map((x) => x.visitor_id)).size, customers: buyers.size, revenue: pays.reduce((a, p) => a + (p.currency === 'USD' ? p.amount : (p.amount_conv ?? 0)), 0) };
+  };
+  const beyondNoise = (a, b) => Math.abs(a - b) >= 2 * Math.sqrt(a + b);
+  const rate4 = (x) => Math.round(x * 10_000) / 10_000;
+  /** notes.ts judge(): `money` false is a key without revenue (the public reading), which judges visitors. */
+  const judgeSides = (b, a, money) => {
+    if (b.visitors < 100 || a.visitors < 100) return { verdict: 'inconclusive', metric: null, reason: `${countOf(b.visitors)} visitors before and ${countOf(a.visitors)} after, but each side needs 100 for a verdict.` };
+    let metric = 'visitors';
+    let [before, after] = [b.visitors, a.visitors];
+    let show = countOf;
+    if (money) {
+      if (b.customers + a.customers < 10) {
+        return { verdict: 'inconclusive', metric: null, reason: `${countOf(b.customers)} new customers before and ${countOf(a.customers)} after, but both sides together need 10 for a verdict.` };
+      }
+      metric = 'revenue_per_visitor';
+      [before, after] = [b.revenue / b.visitors, a.revenue / a.visitors];
+      show = moneyOf;
+    }
+    const label = { revenue_per_visitor: 'Revenue per visitor', visitors: 'Visitors' }[metric];
+    const rel = before ? rate4((after - before) / before) : after > 0 ? Infinity : 0;
+    const span = `from ${show(before)} to ${show(after)}`;
+    const on = metric === 'visitors' ? '' : `, on ${countOf(b.visitors)} visitors before and ${countOf(a.visitors)} after`;
+    const pct = `${Math.round(Math.abs(rel) * 100)}%`;
+    if (rel >= 0.1 || rel <= -0.1) {
+      const moved = rel > 0 ? `rose ${pct}, ` : `fell ${pct}, `;
+      if (metric === 'visitors' && !beyondNoise(a.visitors, b.visitors)) return { verdict: 'inconclusive', metric, reason: `${label} ${moved}${span}${on}. That is within normal ups and downs for numbers this small.` };
+      return { verdict: rel > 0 ? 'better' : 'worse', metric, reason: `${label} ${moved}${span}${on}.` };
+    }
+    return { verdict: 'inconclusive', metric, reason: `${label} moved ${pct}, ${span}, less than the 10% a verdict needs.` };
+  };
+  /** One closed window of a ShipKit note: the numbers, both readings and what the task's cache holds (plan-store.ts judgeNote). */
+  const readWindow = (n, win, titleOfNote) => {
+    const page = typeof n.target === 'string' && n.target.startsWith('/') ? n.target : null;
+    const b = sideCounts(n.ts - win * DAY, n.ts, page);
+    const a = sideCounts(n.ts, n.ts + win * DAY, page);
+    const full = judgeSides(b, a, true);
+    const pub = judgeSides(b, a, false);
+    const rpv = (x) => Math.round(x.visitors ? x.revenue / x.visitors : 0);
+    const proof = (v) =>
+      v.metric === 'revenue_per_visitor' ? { before: rpv(b), after: rpv(a), unit: 'money' } : v.metric === 'visitors' ? { before: b.visitors, after: a.visitors, unit: 'count' } : { before: null, after: null, unit: null };
+    const overlaps = tally.notes
+      .filter((x) => x.id !== n.id && x.ts >= n.ts - win * DAY && x.ts < n.ts + win * DAY && (!page || !String(x.target ?? '').startsWith('/') || String(x.target).replace(/[?#].*$/, '') === page))
+      .sort((x, y) => x.ts - y.ts)
+      .map((x) => ({ id: x.id, task_id: titleOfNote(x.id).task_id, title: titleOfNote(x.id).title ?? x.text, at: new Date(x.ts).toISOString(), side: x.ts < n.ts ? 'before' : 'after' }));
+    const judged = (v) => {
+      const pr = proof(v);
+      return {
+        verdict: v.verdict, metric: v.metric, reason: v.reason, change_pct: pr.before ? rate4((pr.after - pr.before) / pr.before) : null, ...pr,
+        started: day(n.ts), window_days: win, overlaps, before_n: null, after_n: null, n_label: null,
+      };
+    };
+    return { before: b, after: a, full: judged(full), public: judged(pub) };
+  };
+
+  const noteById = (id) => tally.notes.find((x) => x.id === id);
+  const noOverlapInfo = () => ({ task_id: null, title: null });
+  const priceRead = readWindow(noteById('note_demo_3'), 14, noOverlapInfo);
+  const videoRead = readWindow(noteById('note_demo_video'), 7, noOverlapInfo);
+  const paddleRead = readWindow(noteById('note_demo_11'), 7, noOverlapInfo);
+  // The demo promises one change that helped and one that did not. If the generated visits ever stop saying that, say so here
+  // instead of seeding a plan whose results contradict its text.
+  if (priceRead.full.verdict !== 'better' || videoRead.full.verdict !== 'worse') {
+    throw new Error(`The demo's visits no longer give the price change "better" and the home page video "worse": ${priceRead.full.reason} ${videoRead.full.reason}`);
+  }
+  const rpvSpan = (r) => `from ${moneyOf(r.full.before)} to ${moneyOf(r.full.after)}`;
+
   const clicks28 = (endDay) => {
     const rows = seoParts.gsc_daily.filter((r) => r[0] <= endDay).slice(-28);
     return rows.reduce((a, r) => a + r[1], 0);
@@ -2050,9 +2178,13 @@ const seoParts = (() => {
   };
   const REACH_SHIP = { can: ['The website repository on GitHub, through pull requests', 'FounderData'], cannot: ['Stripe', 'Dodo Payments', 'The email tool'] };
   const priceDay = shortDay(noteAt(17, 11));
-  const bodyShip = (when) => `## Where we stand
+  const bodyShip = (when, final = true) => `## Where we stand
 
-ShipKit gets about ${clicksNow.toLocaleString('en-US')} Google clicks a month. Three guides lost a third of their impressions over the last five weeks: the SaaS landing page checklist, the Stripe vs Paddle comparison and the Next.js boilerplate guide. The Pro plan went from $79 to $99 on ${priceDay}, and revenue per visitor rose.
+ShipKit gets about ${clicksNow.toLocaleString('en-US')} Google clicks a month. Three guides lost a third of their impressions over the last five weeks: the SaaS landing page checklist, the Stripe vs Paddle comparison and the Next.js boilerplate guide. ${
+    final
+      ? `The Pro plan went from $79 to $99 on ${priceDay}, and revenue per visitor rose ${rpvSpan(priceRead)} over 14 days, so the price stays. A product video on the home page cut it ${rpvSpan(videoRead)} over 7 days, so the three screenshots are back.`
+      : 'The Pro plan costs $79 a month.'
+  }
 
 ## What we do first
 
@@ -2068,7 +2200,9 @@ ShipKit gets about ${clicksNow.toLocaleString('en-US')} Google clicks a month. T
 ## How we know it works
 
 Each change gets a chart note, and its result shows on this page when its window closes. Last updated ${when}.`;
-  const planNow = now - 9 * DAY - 6 * HOUR;
+  // The check-in 9 days ago saw both windows open. The plan was last rewritten when the results were in, 2 days ago.
+  const reviewAt = now - 9 * DAY - 6 * HOUR;
+  const planNow = now - 2 * DAY - 6 * HOUR + 30 * MIN;
   const bodyNow = bodyShip(shortDay(planNow));
   const shipSession = (n) => now - n;
   const shipVersions = [
@@ -2081,13 +2215,13 @@ Each change gets a chart note, and its result shows on this page when its window
     {
       version: 2, created_at: now - 29 * DAY - 6 * HOUR, title: 'Grow ShipKit to $1,000 a month', reason: 'Added a Google clicks goal after Search Console data came in.',
       summary: 'Win more Google visitors with guides that hold their rank, then turn more of them into customers on the pricing page. Prices and ad spend need your yes first.',
-      body: bodyShip(shortDay(now - 29 * DAY - 6 * HOUR)).replace(/\n\n## How we know it works[\s\S]*$/, ''),
+      body: bodyShip(shortDay(now - 29 * DAY - 6 * HOUR), false).replace(/\n\n## How we know it works[\s\S]*$/, ''),
       goals: shipGoals,
     },
   ];
   const shipPlan = {
     site_id: 'demo0001', created_at: shipCreated, updated_at: planNow, version: 3, version_at: planNow,
-    reason: 'Put the pricing test ahead of ads, because the new price held.',
+    reason: 'Kept the new price and took the home page video out, after their results.',
     title: 'Grow ShipKit to $1,000 a month',
     summary: 'Win more Google visitors with guides that hold their rank, then turn more of them into customers on the pricing page. Prices and ad spend need your yes first.',
     body: nl(bodyNow), rules: JSON.stringify(RULES_SHIP), reach: JSON.stringify(REACH_SHIP),
@@ -2102,7 +2236,7 @@ Each change gets a chart note, and its result shows on this page when its window
     return {
       site_id: siteId, id: t.id, created_at: made, updated_at: t.updated_at ?? done ?? made, title: t.title, detail: nl(t.detail ?? null), why: t.why ?? null,
       owner: t.owner ?? 'agent', status: t.status ?? 'todo', goal_id: t.goal_id ?? null, note_id: t.note_id ?? null, outcome: t.outcome ?? null, due: t.due ?? null,
-      position: t.position ?? 0, done_at: done, done_by: t.done_by ?? null, actor: t.actor ?? (t.owner === 'human' ? null : AGENT), result_cache: null, tick_undo: null,
+      position: t.position ?? 0, done_at: done, done_by: t.done_by ?? null, actor: t.actor ?? (t.owner === 'human' ? null : AGENT), result_cache: t.result_cache ? JSON.stringify(t.result_cache) : null, tick_undo: null,
       kind: t.kind ?? 'task', expect: json(t.expect), allowed_by: json(t.allowed_by), claimed_by: t.claimed_by ?? null, claimed_at: t.claimed_at ?? null, action: json(t.action),
       question: json(t.question), answer: json(t.answer), request: json(t.request),
     };
@@ -2134,27 +2268,42 @@ Each change gets a chart note, and its result shows on this page when its window
       why: 'Prices need your yes.', goal_id: 'g1', outcome: 'Yes',
       answer: { choices: ['yes'], text: null, via: 'app', answered_at: iso(priceApprovalAt) } },
     { id: rid('ship:task:price'), title: 'Raise the Pro plan from $79 to $99', status: 'done', created_at: priceApprovalAt, done_at: noteAt(17, 11) + 30 * MIN, done_by: 'agent', goal_id: 'g1', note_id: 'note_demo_3',
-      outcome: 'Kept. Revenue per visitor rose after the change, so the new price stays.', expect: { text: '+10% revenue per visitor', metric: 'revenue_per_visitor', change_pct: 10 },
+      outcome: `Kept. Revenue per visitor rose ${rpvSpan(priceRead)} over 14 days, so the new price stays.`, expect: { text: '+10% revenue per visitor', metric: 'revenue_per_visitor', change_pct: 10 },
       allowed_by: { kind: 'approval', task_id: approvalId, at: iso(priceApprovalAt), title: 'Approve raising the Pro plan from $79 to $99' } },
     { id: rid('ship:task:paddle-guide'), title: 'Refresh the Stripe vs Paddle guide with 2026 fees', status: 'done', created_at: noteAt(13, 9), done_at: noteAt(11, 10) + 30 * MIN, done_by: 'agent', goal_id: 'g2', note_id: 'note_demo_11',
       outcome: 'Published the new fee table and an FAQ.', expect: { text: '+20% visitors to the guide', metric: 'visitors', change_pct: 20 }, allowed_by: ruleBy(RULES_SHIP.alone[0]) },
+    { id: rid('ship:task:video'), title: 'Put a product video above the fold on the home page', status: 'done', created_at: noteAt(11, 9), updated_at: now - 2 * DAY - 6 * HOUR + 25 * MIN, done_at: noteAt(10, 14) + 30 * MIN, done_by: 'agent',
+      goal_id: 'g1', note_id: 'note_demo_video', outcome: `Taken out after 7 days. Revenue per visitor fell ${rpvSpan(videoRead)}, so the three screenshots are back.`,
+      expect: { text: '+10% revenue per visitor', metric: 'revenue_per_visitor', change_pct: 10 }, allowed_by: ruleBy(RULES_SHIP.alone[1]) },
     { id: rid('ship:task:hero'), title: 'Rewrite the home page headline', status: 'done', created_at: noteAt(7, 10), done_at: noteAt(5, 16) + 30 * MIN, done_by: 'agent', goal_id: 'g1', note_id: 'note_demo_12',
       outcome: 'Live as "Launch a paid SaaS this weekend".', expect: { text: '+10% conversion rate', metric: 'conversion_rate', change_pct: 10 }, allowed_by: ruleBy(RULES_SHIP.alone[1]) },
     { id: rid('ship:task:faq'), title: 'Cut the pricing FAQ from 9 questions to 5', status: 'done', created_at: noteAt(4, 10), done_at: noteAt(2, 11) + 30 * MIN, done_by: 'agent', goal_id: 'g1', note_id: 'note_demo_14',
       outcome: 'Live. The four removed answers moved into the docs.', expect: { text: '+5% conversion rate', metric: 'conversion_rate', change_pct: 5 }, allowed_by: ruleBy(RULES_SHIP.alone[1]) },
   ];
 
+  // The results the Worker keeps on a task once its window has closed (plan-store.ts cacheVerdicts): the price change, the
+  // Stripe vs Paddle refresh and the home page video. The other two changes are still measuring and have none.
+  {
+    const linked = new Map(shipTasks.filter((t) => t.note_id).map((t) => [t.note_id, t]));
+    const titleOfNote = (id) => ({ task_id: linked.get(id)?.id ?? null, title: linked.get(id)?.title ?? null });
+    for (const [noteId, win] of [['note_demo_3', 14], ['note_demo_11', 7], ['note_demo_video', 7]]) {
+      const t = linked.get(noteId);
+      const r = readWindow(noteById(noteId), win, titleOfNote);
+      t.result_cache = { note_id: noteId, asked: t.expect?.metric ?? null, full: r.full, public: r.public };
+    }
+  }
+
   const shipSessions = [
     [6 * HOUR, 'schedule', 'Checked the last day. Revenue per visitor is steady. Started rewriting the landing page checklist, which lost a third of its Google impressions.',
       'Read the plan and the last 7 days.\n\n- Visitors, trials and revenue are flat against the week before.\n- The home page headline is still inside its 7-day window, so I left it alone.\n- The landing page checklist sits at position 9, down from 5 five weeks ago. It came from your handed list, so I took it first and wrote the 2026 examples.\n\nI did not touch prices. The yearly plan test is in To do, and I will ask you before I start it.',
       'Finish the checklist rewrite and open the pull request. Then start the LaunchFast comparison table.'],
-    [2 * DAY + 6 * HOUR, 'schedule', 'Read the last 7 days. Nothing needed action, so I ordered To do by the clicks at stake and started the LaunchFast table.',
-      'Search clicks are flat. Three guides still lose impressions and the landing page checklist is the biggest. I left prices alone and kept the demo video on your list.',
-      'Start with the landing page checklist.'],
-    [5 * DAY + 6 * HOUR, 'manual', 'You asked how the price test went. It held, so I kept the new price and moved on to the guides.',
-      'Revenue per visitor rose after the Pro plan went from $79 to $99, on enough visitors to trust it. The Stripe vs Paddle refresh is on a small page, so visits will not settle it. Next I work on the pages that lose Google clicks.',
+    [2 * DAY + 6 * HOUR, 'schedule', `Both results are in. The Pro price stays, and the home page video comes out. Then I started the LaunchFast table.`,
+      `The windows of two changes closed.\n\n- Pro plan from $79 to $99: revenue per visitor ${rpvSpan(priceRead)} over 14 days. Better, so I kept it and marked the change reviewed.\n- Product video on the home page: revenue per visitor ${rpvSpan(videoRead)} over 7 days. Worse, so I opened a pull request that brings the three screenshots back and marked the change reverted.\n- Stripe vs Paddle refresh: ${paddleRead.before.visitors} visitors before and ${paddleRead.after.visitors} after, too few for a verdict. I left it as is.\n\nI did not touch prices.`,
+      'Finish the landing page checklist, then the LaunchFast table.'],
+    [5 * DAY + 6 * HOUR, 'manual', 'You asked how the price test is going. Revenue per visitor is up after 12 of 14 days, so I keep the new price and wait for the last two.',
+      'The Pro plan went from $79 to $99 12 days ago and revenue per visitor is up on enough visitors to trust it. The home page video is on day 5 of 7 and looks worse than the screenshots did, so I wait for its window to close before I act. The Stripe vs Paddle refresh is on a small page, so visits will not settle it. Next I work on the pages that lose Google clicks.',
       'Rewrite the landing page checklist.'],
-    [9 * DAY + 6 * HOUR, 'schedule', 'Wrote the second check-in. The price change worked and the Stripe vs Paddle result is still open.', null, 'Move to the guides that lose clicks.'],
+    [9 * DAY + 6 * HOUR, 'schedule', 'Wrote the second check-in. The price change looks good after 8 days and the home page video is still measuring.', null, 'Wait for both windows to close and move to the guides that lose clicks.'],
     [14 * DAY + 6 * HOUR, 'schedule', 'Read the week. The price change is still measuring. Drafted the Stripe vs Paddle fee table.', null, 'Publish the fee table and log it.'],
     [21 * DAY + 6 * HOUR, 'schedule', 'Wrote the price test and put the approval on your list.', null, 'Wait for your yes on the price.'],
     [29 * DAY + 6 * HOUR, 'schedule', 'Read the Search Console data and added the Google clicks goal to the plan.', null, 'Rank the guides by the clicks they lost.'],
@@ -2163,21 +2312,21 @@ Each change gets a chart note, and its result shows on this page when its window
     site_id: 'demo0001', started_at: now - ago, id: rid(`ship:session:${i}`), summary, body: nl(body), next, trigger, actor: AGENT, idempotency_key: null, status: 'ok', cause: null, link: null,
   }));
 
-  const r2At = planNow;
+  const r2At = reviewAt;
   const mrr9 = Math.round(shipMrr * 0.9);
   const shipReviewGoals = reviewGoals(shipGoals, { g1: mrr9, g2: Math.round(clicksNow * 0.93) }, r2At);
   const g1Line = goalMath(shipGoals[0], mrr9, r2At);
   const shipReview = {
     site_id: 'demo0001', created_at: r2At, id: rid('ship:review:2'), from_day: day(shipCreated), to_day: day(r2At),
-    title: 'The new price held, so the guides come next',
+    title: 'The new price looks good so far, the guides come next',
     body: nl(
-      `The price change worked. Revenue per visitor rose by more than half after the Pro plan went from $79 to $99, so the new price stays. The Stripe vs Paddle refresh is still measuring, and the page is too small for visits to settle it.\n\n` +
+      `The Pro plan went from $79 to $99 eight days ago and revenue per visitor is up so far. The 14-day window closes in six days, so the price stays until then. The Stripe vs Paddle refresh and a product video on the home page are measuring too, and the Stripe vs Paddle page is too small for visits to settle it.\n\n` +
       `Monthly income is at ${usd(mrr9)}. The line to ${usd(100_000)} asks for ${usd(g1Line.expected)} by now, so we are ${g1Line.pace === 'behind' ? 'behind' : 'on track'}. ` +
       `The next two weeks go to the three guides that lose Google clicks, starting with the landing page checklist. Prices stay where they are.`),
     numbers: JSON.stringify({
       goals: shipReviewGoals,
-      tasks: { done: 3, dropped: 0, open: 4, measured: 1, measuring: 1 },
-      verdicts: { better: 1, worse: 0, inconclusive: 0, measuring: 1, not_judged: 0 },
+      tasks: { done: 4, dropped: 0, open: 4, measured: 0, measuring: 3 },
+      verdicts: { better: 0, worse: 0, inconclusive: 0, measuring: 3, not_judged: 0 },
       sessions: 5,
     }),
     actor: AGENT, idempotency_key: null,
@@ -2235,6 +2384,111 @@ About half of Habitly's trials turn paid. Installs come from App Store search, T
     },
   ];
 
+  // ----- Indie Weekly and Tabsaver (round 2): the plan of a quiet, healthy product with nothing to report, and the plan of a
+  // product that recovered from an outage. Indie Weekly's agent read the week and has nothing for the owner: no open task.
+  // Tabsaver reported nothing from day 10 to day 8 (note_demo_outage); its agent found the cause, the data is fresh again,
+  // and a short list of tasks is left.
+  const uniques30 = (site, at) => new Set(tally.sessions.filter((x) => x.site_id === site && x.started_at >= at - 30 * DAY && x.started_at < at).map((x) => x.visitor_id)).size;
+  const visitorsGoal = (site, created, text) => {
+    const current = uniques30(site, now);
+    const target = Math.ceil((current * 1.3) / 50) * 50;
+    return { id: 'g1', text: text(target), metric: 'visitors_30d', target, baseline: uniques30(site, now - 30 * DAY), start: day(created), due: dueDay, status: 'active' };
+  };
+  const smallPlan = (site, created, goal, p) => ({
+    site_id: site, created_at: created, updated_at: created, version: 1, version_at: created, reason: null, title: p.title, summary: p.summary, body: nl(p.body),
+    rules: JSON.stringify(p.rules), reach: JSON.stringify(p.reach), share: JSON.stringify(p.share), goals: JSON.stringify([goal]), cadence_hours: 24,
+    last_session_at: p.lastSession, away_alerted_at: null, last_failure: null, actor: AGENT, questions_pushed_at: p.lastSession,
+  });
+  const smallSessions = (site, key, list) =>
+    list.map(([ago, trigger, summary, body, next], i) => ({
+      site_id: site, started_at: now - ago, id: rid(`${key}:session:${i}`), summary, body: nl(body), next, trigger, actor: AGENT, idempotency_key: null, status: 'ok', cause: null, link: null,
+    }));
+
+  const weeklyCreated = now - 24 * DAY - 5 * HOUR;
+  const weeklyGoal = visitorsGoal('demo0005', weeklyCreated, (n) => `Reach ${n.toLocaleString('en-US')} unique visitors a month`);
+  const weeklyPlan = smallPlan('demo0005', weeklyCreated, weeklyGoal, {
+    title: 'Keep Indie Weekly growing at a steady pace',
+    summary: 'Watch each Tuesday issue and tell you when opens, signups or unsubscribes move enough to act on. Nothing is sent without you.',
+    body: `## Where we stand
+
+Indie Weekly sends an issue every Tuesday. Opens and signups are steady from week to week, and unsubscribes stay low after each issue.
+
+## What we do first
+
+1. Read opens, signups and unsubscribes after every issue.
+2. Tell you when a number moves enough to act on.
+
+## What we leave alone
+
+- What goes in the issue. You write it.
+- The list and the sending. You run those.
+
+## How we know it works
+
+Each session note says what the agent read and whether anything needs you. Last updated ${shortDay(weeklyCreated)}.`,
+    rules: { alone: ['Fix typos and broken links on the signup page'], ask: ['Anything sent to subscribers', 'Ad spend'], never: ['Email the list', 'Buy subscribers'] },
+    reach: { can: ['FounderData'], cannot: ['The email tool', 'The sign-up form'] }, share: { hours_per_week: 1, money_per_month: 0 }, lastSession: now - 7 * HOUR,
+  });
+  const weeklyTasks = [
+    { id: rid('weekly:task:check'), title: 'Set up the weekly read of opens, signups and unsubscribes', status: 'done', created_at: weeklyCreated + HOUR, done_at: weeklyCreated + 3 * HOUR, done_by: 'agent', goal_id: 'g1',
+      outcome: 'Done. After each Tuesday issue I read the three numbers and write a session note.' },
+  ];
+  const weeklySessions = smallSessions('demo0005', 'weekly', [
+    [7 * HOUR, 'schedule', 'Read the last 7 days. Opens, signups and unsubscribes match the weeks before, so there is nothing for you to act on.',
+      'Read the plan and the last 7 days.\n\n- Signups are in line with the weeks before.\n- Opens after Tuesday\'s issue are in line too.\n- Unsubscribes stayed low.\n\nNo change needs your yes, and I started no task.',
+      'Read the numbers again after Tuesday\'s issue.'],
+    [8 * DAY + 7 * HOUR, 'schedule', 'Read the week after the last issue. Nothing moved enough to report.', null, 'Read the numbers again after the next issue.'],
+    [15 * DAY + 7 * HOUR, 'schedule', 'Read the week after the last issue. Nothing moved enough to report.', null, 'Read the numbers again after the next issue.'],
+    [24 * DAY + 5 * HOUR, 'manual', 'Read the site and wrote the plan with one goal.', null, 'Read opens, signups and unsubscribes after each issue.'],
+  ]);
+
+  const tabCreated = now - 21 * DAY - 4 * HOUR;
+  const tabGoal = visitorsGoal('demo0004', tabCreated, (n) => `Reach ${n.toLocaleString('en-US')} unique visitors a month`);
+  const tabPlan = smallPlan('demo0004', tabCreated, tabGoal, {
+    title: 'Grow Tabsaver and keep its numbers flowing',
+    summary: 'Win more Chrome Web Store installs and find out why people uninstall. The agent writes listing text alone and asks before it touches anything that ships in the extension.',
+    body: `## Where we stand
+
+Tabsaver gains about 7 installs a day, and about one in 200 installed browsers uninstalls each day. It reported nothing for two days after version 1.4.0, which shipped without the tracker call. Version 1.4.1 fixed that and the numbers are flowing again.
+
+## What we do first
+
+1. Rewrite the Chrome Web Store description around tab groups.
+2. Ask people who uninstall why, with one question on the uninstall page.
+
+## What we leave alone
+
+- The extension code and the Chrome Web Store account. You ship those.
+
+## How we know it works
+
+Each change gets a chart note, and its result shows on this page when its window closes. Last updated ${shortDay(now - 7 * DAY - 6 * HOUR)}.`,
+    rules: { alone: ['Rewrite the Chrome Web Store description'], ask: ['Anything that ships in the extension', 'Ad spend'], never: ['Publish an extension update', 'Buy reviews or installs'] },
+    reach: { can: ['FounderData'], cannot: ['The extension code', 'The Chrome Web Store account'] }, share: { hours_per_week: 2, money_per_month: 0 }, lastSession: now - 5 * HOUR,
+  });
+  const tabTasks = [
+    { id: rid('tab:task:build-check'), owner: 'human', title: 'Add a check that fails the build when the tracker call is missing', created_at: now - 7 * DAY - 6 * HOUR, goal_id: 'g1', position: 0,
+      why: 'I cannot change the extension code. Version 1.4.0 shipped without the tracker call and Tabsaver reported nothing for two days.' },
+    { id: rid('tab:task:listing'), title: 'Rewrite the Chrome Web Store description around tab groups', status: 'doing', created_at: now - 4 * DAY, updated_at: now - 5 * HOUR, goal_id: 'g1', position: 0,
+      detail: 'The first draft is done: a one-line promise, three short benefits and a sentence on privacy. Next: the screenshot captions.', claimed_by: AGENT, claimed_at: now - 4 * DAY,
+      expect: { text: '+10% installs', metric: null, change_pct: 10 }, allowed_by: ruleBy('Rewrite the Chrome Web Store description') },
+    { id: rid('tab:task:uninstall-survey'), title: 'Add a one-question survey to the uninstall page', created_at: now - 4 * DAY, goal_id: 'g1', position: 1,
+      why: 'About one in 200 installed browsers uninstalls each day and we do not know why. One question on the uninstall page would tell us.' },
+    { id: rid('tab:task:gap'), title: 'Find out why Tabsaver reported nothing for two days', status: 'done', created_at: noteAt(8, 6), done_at: noteAt(7, 9), done_by: 'agent', goal_id: 'g1',
+      outcome: 'Version 1.4.0 shipped without the tracker call. Version 1.4.1 put it back and data has flowed since. The two days are marked as an outage on the chart.' },
+  ];
+  const tabSessions = smallSessions('demo0004', 'tab', [
+    [5 * HOUR, 'schedule', 'Data has flowed since the 1.4.1 update. Started the Web Store description.',
+      'Read the plan and the last 7 days.\n\n- Installs and active browsers are back at their usual level after the two-day gap.\n- Uninstalls are about one in 200 browsers a day, as before.\n- The gap is marked on the chart as an outage, so it stays out of every comparison.\n\nThe first draft of the description is done.',
+      'Finish the screenshot captions and put the description on your list.'],
+    [3 * DAY + 5 * HOUR, 'schedule', 'Read the last 7 days. Nothing needed action, so I picked the Web Store description as the first task.', null, 'Write the first draft of the description.'],
+    [7 * DAY + 6 * HOUR, 'alert', 'Tabsaver had no data for two days. Version 1.4.0 shipped without the tracker call, and 1.4.1 fixed it.',
+      'The alert said no visits for 24 hours.\n\n- The tracker call was missing from version 1.4.0, which went out 10 days ago.\n- Version 1.4.1 has it again and events arrived within the hour.\n- I marked the gap on the chart as an outage and put a build check on your list.\n\nI cannot fix the build myself.',
+      'Wait for the build check, and keep reading daily.'],
+    [14 * DAY + 5 * HOUR, 'schedule', 'Read the week. Installs and uninstalls are steady.', null, 'Pick the first tasks.'],
+    [21 * DAY + 4 * HOUR, 'manual', 'Read the site and wrote the plan with one goal.', null, 'Pick the first tasks and ask for what I need.'],
+  ]);
+
   // ----- Indie Notes: no plan. The owner handed over the quiet-site item, and no agent has taken it.
   const quietTask = taskRow('demo0003', {
     id: requestId('quiet:demo0003'), title: 'Find out why Indie Notes has had no visits for 5 days', created_at: now - 3 * HOUR, actor: 'owner', position: 0,
@@ -2251,6 +2505,8 @@ About half of Habitly's trials turn paid. Installs come from App Store search, T
   const planRow = (p) => ({ ...p });
   insert('plans', planRow(shipPlan));
   insert('plans', planRow(habitPlan));
+  insert('plans', planRow(weeklyPlan));
+  insert('plans', planRow(tabPlan));
   for (const v of shipVersions) {
     insert('plan_versions', {
       site_id: 'demo0001', version: v.version, created_at: v.created_at, title: v.title, summary: v.summary, body: nl(v.body),
@@ -2259,8 +2515,10 @@ About half of Habitly's trials turn paid. Installs come from App Store search, T
   }
   for (const t of shipTasks) insert('plan_tasks', taskRow('demo0001', t));
   for (const t of habitTasks) insert('plan_tasks', taskRow('demo0002', t));
+  for (const t of weeklyTasks) insert('plan_tasks', taskRow('demo0005', t));
+  for (const t of tabTasks) insert('plan_tasks', taskRow('demo0004', t));
   insert('plan_tasks', quietTask);
-  for (const s of [...shipSessions, ...habitSessions]) insert('plan_sessions', s);
+  for (const s of [...shipSessions, ...habitSessions, ...weeklySessions, ...tabSessions]) insert('plan_sessions', s);
   insert('plan_reviews', shipReview);
 
   // ----- mail: three ShipKit buyer threads with the agent's flag and draft, and five more that wait for a reply
@@ -2435,6 +2693,263 @@ About half of Habitly's trials turn paid. Installs come from App Store search, T
     breaks('mail_drafts', 'text', `written_by = ${q(AGENT)}`),
   );
   mailBodies.push(...bodies);
+}
+
+// ---------- Round 2: growth on autopilot with proof (link building, AI answers, Google ranks, backlink history)
+// ShipKit's agent has been at work for five weeks, so the pages that show its work have something to show: link targets in
+// every status, three weekly AI answer checks with a rising mention rate, 30 days of Google ranks that agree with the
+// Keywords table, and four weekly backlink snapshots. Each row is shaped as the Worker writes it (migrations 0100 link_targets,
+// 0041 and 0079 and 0101 ai_*, 0040 and 0068 ranks, 0037 research). Every row goes away with the site's other rows on a reseed.
+// Own random sequence and no rand() above: every row before this block stays the same.
+{
+  const DAY_MS = DAY;
+  const AGENT_NAME = 'growth-agent';
+  const SITE = shipkit;
+  const SITE_HOST = 'shipkit.example.com';
+  const nlq = (v) => (typeof v === 'string' ? v.replace(/\n/g, '\\n') : v);
+  const sha = (text) => createHash('sha256').update(text).digest('hex');
+  const mid = (d, h = 9, m = 0) => Date.parse(`${day(now - d * DAY_MS)}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`);
+  const hostOf = (url) => new URL(url).host.replace(/^www\./, '');
+
+  // ----- link building: pages the agent wants a link from, and where each pitch stands (pro/worker/links.ts)
+  // The owner sends the pitches from their own inbox. Two are drafted and wait for that (Needs you), one is answered and waits for
+  // a reply, one link is live and was seen on its page 2 days ago, one author declined.
+  {
+    const link = (url, o) => {
+      const history = o.history.map(([ago, status, actor, note]) => [mid(ago, 10, 15), status, actor, note]);
+      const last = history.at(-1);
+      insert('link_targets', {
+        site_id: SITE, url, domain: hostOf(url), title: o.title, kind: o.kind, status: o.status, status_at: last[0], found_via: o.via, found_for: o.for,
+        competitors: JSON.stringify(o.competitors ?? []), contact: o.contact ?? null, angle: o.angle, draft: nlq(o.draft ?? null), link_url: o.link_url ?? null, rel: o.rel ?? null,
+        authority: o.authority ?? null, authority_source: o.authority === undefined ? null : 'Domain rating from a backlink tool', price_minor: o.price ?? null, price_currency: o.price ? 'USD' : null,
+        follow_up_on: o.follow_up_in === undefined ? null : day(now + o.follow_up_in * DAY_MS), follow_ups: o.follow_ups ?? 0, checked_at: o.checked_ago === undefined ? null : mid(o.checked_ago, 8, 40),
+        history: JSON.stringify(history), actor: AGENT_NAME, created_at: history[0][0], updated_at: Math.max(last[0], o.checked_ago === undefined ? 0 : mid(o.checked_ago, 8, 40)),
+      });
+    };
+    const ME = 'owner';
+    link('https://indiestack-weekly.example.com/best-saas-starter-kits', {
+      title: 'The best SaaS starter kits for 2026', kind: 'list', status: 'found', via: 'serp', for: 'nextjs saas boilerplate', competitors: ['LaunchFast', 'ShipFast'], authority: 48,
+      contact: 'Contact form: https://indiestack-weekly.example.com/contact',
+      angle: 'The list names LaunchFast and ShipFast and asks every kit to have a live demo and billing set up. ShipKit has both and is not on it.',
+      history: [[3, 'found', AGENT_NAME, 'In the top 10 for "nextjs saas boilerplate"']],
+    });
+    link('https://devtools-digest.example.com/resources/launch-checklists', {
+      title: 'Launch checklists for solo founders', kind: 'resource', status: 'found', via: 'competitor_links', for: 'launch on product hunt', competitors: ['LaunchFast'], authority: 37,
+      contact: 'Submit a resource: https://devtools-digest.example.com/submit',
+      angle: 'It links LaunchFast\'s launch checklist and no other kit. ShipKit\'s Product Hunt guide covers the same ground with a day-by-day plan.',
+      history: [[1, 'found', AGENT_NAME, 'Links a competitor, found in its backlinks']],
+    });
+    link('https://makers-journal.example.com/guides/first-100-customers', {
+      title: 'How to get your first 100 customers', kind: 'mention', status: 'drafted', via: 'mention', for: 'how to get first customers for saas', authority: 44,
+      contact: 'Editor: Dana Whitfield, dana@makers-journal.example.com', link_url: 'https://shipkit.example.com/blog/how-to-get-first-customers',
+      angle: 'The guide names ShipKit in its tools list without a link, so readers cannot reach the site.',
+      draft: `Hi Dana,\n\nYour guide on getting the first 100 customers names ShipKit in the tools list. Thank you. The mention has no link, so readers cannot reach us from it.\n\nCould you link the name to https://shipkit.example.com/? If you want a page for the guide's topic, https://shipkit.example.com/blog/how-to-get-first-customers lists the ten steps we used for ShipKit's own first 100.\n\nThanks,\nAlex`,
+      history: [[4, 'found', AGENT_NAME, 'Names ShipKit with no link'], [1, 'drafted', AGENT_NAME, 'Pitch written, waiting for the owner to send it']],
+    });
+    link('https://launchpad-list.example.com/tools/saas-boilerplates', {
+      title: 'SaaS boilerplates worth paying for', kind: 'list', status: 'drafted', via: 'ai_answer', for: 'Alternatives to LaunchFast', competitors: ['LaunchFast', 'ShipFast', 'Supastarter'], authority: 41,
+      contact: 'Submit form: https://launchpad-list.example.com/submit', link_url: 'https://shipkit.example.com/templates/saas-starter',
+      angle: 'An AI answer to "Alternatives to LaunchFast" cites this page. It lists three kits and not ShipKit.',
+      draft: `Hi,\n\nYour list of SaaS boilerplates names LaunchFast, ShipFast and Supastarter. ShipKit fits it: Next.js, billing through Stripe and Dodo Payments, auth, and a live demo you can click through without signing up.\n\nDemo: https://shipkit.example.com/templates/saas-starter\nLicenses start at $49.\n\nWould you add it? I can send screenshots or a trial account.\n\nAlex`,
+      history: [[2, 'found', AGENT_NAME, 'Cited in an AI answer for "Alternatives to LaunchFast"'], [1, 'drafted', AGENT_NAME, 'Pitch written, waiting for the owner to send it']],
+    });
+    link('https://indie-founders.example.com/resources/pricing-page-teardowns', {
+      title: 'Pricing page teardowns', kind: 'resource', status: 'sent', via: 'serp', for: 'saas pricing page examples', competitors: ['ShipFast'], authority: 35,
+      contact: 'Editor: Priya Raman, priya@indie-founders.example.com', link_url: 'https://shipkit.example.com/pricing',
+      angle: 'The teardowns collect pricing pages founders can copy. ShipKit\'s pricing page changed from $79 to $99 and the numbers behind it are public.',
+      draft: `Hi Priya,\n\nYour pricing page teardowns are the best list I found for the search "saas pricing page examples". ShipKit's pricing page moved from $79 to $99 a month last month, and revenue per visitor went up after it. I wrote up what we changed and what we measured: https://shipkit.example.com/blog/saas-pricing-page-examples\n\nIt could be a short entry in your list, if it fits.\n\nThanks,\nAlex`,
+      follow_up_in: 2,
+      history: [[9, 'found', AGENT_NAME, 'In the top 10 for "saas pricing page examples"'], [8, 'drafted', AGENT_NAME, 'Pitch written'], [6, 'sent', ME, 'Sent from my inbox']],
+    });
+    link('https://builders-newsletter.example.com/write-for-us', {
+      title: 'Write for Builders Weekly', kind: 'guest_post', status: 'replied', via: 'manual', for: 'how to get first customers for saas', authority: 53,
+      contact: 'Editor: Jonas Meier, jonas@builders-newsletter.example.com', link_url: 'https://shipkit.example.com/',
+      angle: 'They take one guest post a month from founders. A post on pricing a SaaS starter kit would link ShipKit twice.',
+      draft: `Hi Jonas,\n\nI run ShipKit, a SaaS starter kit. I would like to write one post for Builders Weekly: how we moved the Pro plan from $79 to $99 and what happened to revenue per visitor, with the numbers. About 900 words, no sales pitch.\n\nWould that fit your guest post slots?\n\nAlex`,
+      history: [[12, 'found', ME, 'Found on their write-for-us page'], [11, 'drafted', AGENT_NAME, 'Pitch written'], [9, 'sent', ME, 'Sent from my inbox'], [2, 'replied', ME, 'Jonas replied: the next free slot is Dec 18, send a draft by Dec 11']],
+    });
+    link('https://stackpicks.example.com/tools/saas-starters', {
+      title: 'SaaS starter picks', kind: 'list', status: 'live', via: 'serp', for: 'nextjs saas boilerplate', competitors: ['LaunchFast', 'ShipFast'], authority: 52,
+      contact: 'Contact form: https://stackpicks.example.com/contact', link_url: 'https://shipkit.example.com/', rel: 'follow', checked_ago: 2,
+      angle: 'The list names two kits and had no entry for ShipKit.',
+      draft: `Hi,\n\nYour SaaS starter picks list names LaunchFast and ShipFast. ShipKit is the third kit I would put next to them: Next.js, Stripe and Dodo Payments billing, auth, and a live demo at https://shipkit.example.com/templates/saas-starter.\n\nWould you add it?\n\nAlex`,
+      history: [[26, 'found', AGENT_NAME, 'In the top 10 for "nextjs saas boilerplate"'], [25, 'drafted', AGENT_NAME, 'Pitch written'], [24, 'sent', ME, 'Sent from my inbox'], [17, 'replied', ME, 'They will add it after the next update'], [12, 'live', AGENT_NAME, 'link seen on the page'], [2, 'live', AGENT_NAME, 'link seen on the page']],
+    });
+    link('https://oldschool-seo.example.com/best-saas-tools', {
+      title: 'Best SaaS tools, updated yearly', kind: 'list', status: 'declined', via: 'serp', for: 'stripe vs paddle', competitors: ['LaunchFast'], authority: 61, price: 15_000,
+      contact: 'Contact form: https://oldschool-seo.example.com/advertise',
+      angle: 'It ranks 7 for "stripe vs paddle" and lists kits, but takes paid placements only.',
+      draft: `Hi,\n\nYour best SaaS tools list ranks for "stripe vs paddle". ShipKit would fit next to the kits it already lists. Is there a way to be included without a paid placement?\n\nAlex`,
+      history: [[22, 'found', AGENT_NAME, 'Ranks 7 for "stripe vs paddle"'], [21, 'drafted', AGENT_NAME, 'Pitch written'], [20, 'sent', ME, 'Sent from my inbox'], [14, 'declined', ME, 'They only list paid placements and asked $150. We do not buy links.']],
+    });
+    late.push(`UPDATE link_targets SET draft = replace(draft, '\\n', char(10)) WHERE site_id = ${q(SITE)} AND draft IS NOT NULL;`);
+  }
+
+  // ----- AI answers: three weekly checks of the saved prompts on four engines (pro/worker/ai-visibility.ts answerRow)
+  const AI = (() => {
+    const PROMPTS = [
+      ['What is a good tool to track SaaS revenue by marketing source?', 'For tracking SaaS revenue by marketing source, the usual picks are', ['Plausible', 'Baremetrics'], '/features', 'saas revenue by marketing source tool'],
+      ['Best analytics for indie hackers who sell through Stripe', 'Indie hackers who sell through Stripe usually look at', ['Plausible', 'Fathom', 'Baremetrics'], '/features', 'best analytics indie hackers stripe'],
+      ['How do I see which blog post brings paying customers?', 'To see which blog post brings paying customers, founders usually use', ['Plausible'], '/blog/how-to-get-first-customers', 'which blog post brings paying customers'],
+      ['Alternatives to LaunchFast', 'People looking for alternatives to LaunchFast usually compare', ['ShipFast', 'Supastarter'], '/vs/launchfast', 'launchfast alternatives'],
+      ['How to get the first 100 customers for a SaaS', 'For the first 100 customers of a SaaS, the advice usually points to', ['Indie Hackers', 'Y Combinator'], '/blog/how-to-get-first-customers', 'first 100 customers saas'],
+      ['Stripe vs Paddle for a solo founder', 'For a solo founder choosing between Stripe and Paddle, the answers usually name', ['Lemon Squeezy', 'Paddle'], '/blog/stripe-vs-paddle-for-indie-saas', 'stripe vs paddle solo founder'],
+      ['Which SaaS pricing pages are worth copying?', 'Pricing pages worth copying usually come from', ['Linear', 'Notion'], '/blog/saas-pricing-page-examples', 'saas pricing pages worth copying'],
+    ].map(([prompt, intro, competitors, page, search]) => ({ prompt, intro, competitors, page, search, id: sha(prompt.toLowerCase()).slice(0, 12) }));
+    // Engines in the order that the first k of them name ShipKit: Perplexity cites sources most, Gemini least.
+    const ENGINES = [
+      ['perplexity', 'Perplexity', 'sonar', 9_000], ['openai', 'OpenAI API', 'gpt-6-luna', 21_000], ['anthropic', 'Anthropic API', 'claude-haiku-5-5', 17_000], ['gemini', 'Gemini API', 'gemini-3.8-flash', 6_000],
+    ];
+    // How many of the 4 engines name ShipKit, per prompt, in the checks 15, 8 and 1 days ago: 7, 10 and 13 of 28 answers. The
+    // second prompt-by-prompt story: "How do I see which blog post brings paying customers?" named ShipKit on 3 engines twice
+    // and on none in the last check, a miss to hand to the agent.
+    const NAMED = [[1, 2, 3], [0, 1, 2], [3, 3, 0], [2, 2, 3], [1, 1, 2], [0, 0, 1], [0, 1, 2]];
+    const CHECKS = [15, 8, 1];
+    const DOMAIN_OF = {
+      Plausible: 'plausible.io', Baremetrics: 'baremetrics.com', Fathom: 'usefathom.com', ShipFast: 'shipfa.st', Supastarter: 'supastarter.dev', 'Indie Hackers': 'indiehackers.com',
+      'Y Combinator': 'ycombinator.com', 'Lemon Squeezy': 'lemonsqueezy.com', Paddle: 'paddle.com', Linear: 'linear.app', Notion: 'notion.so',
+    };
+    const rows = [];
+    CHECKS.forEach((ago, week) => {
+      const dayText = day(now - ago * DAY_MS);
+      PROMPTS.forEach((p, pi) => {
+        ENGINES.forEach(([engine, label, model, cost], ei) => {
+          const mentioned = ei < NAMED[pi][week];
+          const names = [...p.competitors];
+          if (mentioned) names.splice((pi + ei) % (names.length + 1), 0, 'ShipKit');
+          const text = `${p.intro} ${names.join(', ')}.${mentioned ? ' ShipKit is the one that ties each sale to the page or channel behind it.' : ''}`;
+          const cites = mentioned && (engine === 'perplexity' || engine === 'gemini' || (pi + ei) % 2 === 0);
+          const urls = [...(cites ? [`https://${SITE_HOST}${p.page}`] : []), ...p.competitors.filter((c, k) => (k + ei + week) % 2 === 0 || k === 0).map((c) => `https://${DOMAIN_OF[c]}/`), ...((pi === 1 || pi === 5) && ei % 2 === 0 ? ['https://www.reddit.com/r/SaaS/'] : [])];
+          const mentions = names.map((name, k) => ({ name, kind: name === 'ShipKit' ? 'brand' : 'competitor', position: k + 1, count: name === 'ShipKit' ? 2 : 1 }));
+          const at = Date.parse(`${dayText}T06:00:00Z`) + (pi * 4 + ei) * 90_000;
+          rows.push({
+            day: dayText, surface: label, prompt: p.prompt, sample: 0, prompt_id: p.id, checked_at: at, measured: 1, mentioned: mentioned ? 1 : 0,
+            rank_position: mentioned ? names.indexOf('ShipKit') + 1 : null, cited_urls: JSON.stringify(urls), domain_cited: cites ? 1 : 0, competitors: JSON.stringify(p.competitors),
+            factual_errors: '[]', model_label: model, signed_in: null, country: null, language: null, excerpt: text, reason: null, actor: 'ai-runner', updated_at: at, engine,
+            mentions: JSON.stringify(mentions), cited_domains: JSON.stringify([...new Set(urls.map(hostOf))]), cost_micro: cost, aio_present: null, answer_text: text,
+            sentiment: null, sentiment_reason: null, sentiment_at: null,
+            queries: JSON.stringify([p.search, `${p.search} ${new Date(at).getUTCFullYear()}`]),
+          });
+        });
+      });
+    });
+    return { PROMPTS, ENGINES, rows, CHECKS, NAMED };
+  })();
+  const created22 = mid(22, 9);
+  for (const p of AI.PROMPTS) insert('ai_prompts', { site_id: SITE, id: p.id, prompt: p.prompt, created_at: created22 });
+  insert('ai_settings', {
+    site_id: SITE, brands: JSON.stringify(['ShipKit']), competitors: JSON.stringify([...new Set(AI.PROMPTS.flatMap((p) => p.competitors)), 'LaunchFast']),
+    engines: JSON.stringify(Object.fromEntries(AI.ENGINES.map(([id, , model]) => [id, { enabled: true, model }]))), monthly_cap_micro: 20_000_000, errors: '{}', updated_at: created22,
+    sentiment_per_day: 0, schedule: 'smart', done_day: day(now),
+  });
+  for (const r of AI.rows) insert('ai_answers', { site_id: SITE, ...r });
+  {
+    const spend = new Map();
+    for (const r of AI.rows) {
+      const key = `${r.day.slice(0, 7)}|${r.engine}`;
+      const e = spend.get(key) ?? { spent_micro: 0, checks: 0, searches: 0 };
+      e.spent_micro += r.cost_micro;
+      e.checks += 1;
+      e.searches += JSON.parse(r.queries).length;
+      spend.set(key, e);
+    }
+    for (const [key, e] of spend) insert('ai_spend', { site_id: SITE, month: key.split('|')[0], engine: key.split('|')[1], ...e });
+  }
+
+  // ----- Google ranks: one row per tracked keyword and day for the last 30 days (pro/worker/dataforseo.ts), ending at the
+  // positions the Keywords table shows (the targets' latest SERP check, 3 days ago, and no change since).
+  {
+    const targets = seoParts.meta.targets;
+    // Where each ranking keyword stood 29 days ago. Keywords with no SERP position stay out of the first 20 results.
+    const START = { shipkit: 1, 'shipkit pricing': 1, 'shipkit alternative': 7, 'seo for saas': 13, 'how to get first customers for saas': 9, 'saas pricing page examples': 10, 'launch on product hunt': 8, 'stripe vs paddle': 5, 'saas landing page checklist': 6, 'nextjs saas boilerplate': 7 };
+    let s = 77;
+    const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+    const POOL = ['ahrefs.com', 'reddit.com', 'stripe.com', 'indiehackers.com', 'producthunt.com', 'backlinko.com', 'baremetrics.com', 'semrush.com', 'medium.com', 'dev.to', 'hubspot.com', 'paddle.com', 'lemonsqueezy.com', 'vercel.com'];
+    // Pages from the link targets that hold a top 10 place for a tracked keyword, so Links can offer them as candidates.
+    const EXTRA = {
+      'nextjs saas boilerplate': [[3, 'indiestack-weekly.example.com', '/best-saas-starter-kits'], [5, 'stackpicks.example.com', '/tools/saas-starters']],
+      'launch on product hunt': [[6, 'devtools-digest.example.com', '/resources/launch-checklists']],
+      'how to get first customers for saas': [[4, 'makers-journal.example.com', '/guides/first-100-customers']],
+      'saas pricing page examples': [[5, 'indie-founders.example.com', '/resources/pricing-page-teardowns']],
+      'stripe vs paddle': [[7, 'oldschool-seo.example.com', '/best-saas-tools']],
+    };
+    const slug = (t) => t.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const DAYS = 30;
+    const months = new Map();
+    insert('rank_settings', { site_id: SITE, enabled: 1, location_code: 2840, language_code: 'en', device: 'desktop', depth: 20, ai_overview: 1, monthly_cap_micros: 5_000_000, last_error: null, last_error_at: null, done_day: day(now) });
+    targets.forEach((t, k) => {
+      insert('rank_keywords', { site_id: SITE, keyword: t.term, created_at: mid(DAYS, 7) });
+      const end = t.serp.selfPosition;
+      const start = end === null ? null : (START[t.term] ?? end);
+      const owned = t.role === 'brand';
+      const aio = t.serp.aiOverview ? 1 : 0;
+      const features = JSON.stringify({
+        types: [...(t.serp.aiOverview ? ['ai_overview'] : []), ...(t.serp.peopleAlsoAsk ? ['people_also_ask'] : []), 'related_searches', ...(t.serp.sponsored ? ['paid'] : []), ...(t.serp.video ? ['video'] : [])].sort(),
+        snippet: t.term === 'stripe vs paddle' ? 'stripe.com' : null, paa: t.serp.peopleAlsoAsk ? [`How does ${t.term} work?`, `Is ${t.term} worth it?`] : [],
+      });
+      for (let i = 0; i < DAYS; i++) {
+        const d = day(now - (DAYS - 1 - i) * DAY_MS);
+        let pos = null;
+        if (end !== null) {
+          const flat = i >= DAYS - 4 ? 1 : Math.min(1, i / (DAYS - 5));
+          const jitter = owned || i >= DAYS - 4 || i === 0 ? 0 : Math.round((r() - 0.5) * 1.6);
+          pos = Math.max(1, Math.round(start + (end - start) * flat) + jitter);
+          if (i >= DAYS - 4) pos = end;
+        } else r();
+        // The first 10 organic results: the site at its place when it is in them, the other pages around it.
+        const top = [];
+        const taken = new Set(pos !== null && pos <= 10 ? [pos] : []);
+        for (const [rank, host, path] of EXTRA[t.term] ?? []) {
+          let at = rank;
+          while (taken.has(at) && at < 10) at++;
+          if (!taken.has(at)) (taken.add(at), top.push([at, host, `https://${host}${path}`]));
+        }
+        if (pos !== null && pos <= 10) top.push([pos, SITE_HOST, `https://${SITE_HOST}${t.page ?? '/'}`]);
+        for (let rank = 1, n = 0; rank <= 10; rank++) {
+          if (taken.has(rank)) continue;
+          const host = POOL[(k * 3 + n++) % POOL.length];
+          top.push([rank, host, `https://${host}/${slug(t.term)}`]);
+        }
+        top.sort((a, b) => a[0] - b[0]);
+        insert('ranks', {
+          site_id: SITE, keyword: t.term, day: d, position: pos, url: pos === null ? null : `https://${SITE_HOST}${t.page ?? '/'}`, aio, aio_cited: aio && t.serp.aiOverviewCitesUs ? 1 : 0,
+          serp_top: JSON.stringify(top), serp_features: features,
+        });
+        months.set(d.slice(0, 7), (months.get(d.slice(0, 7)) ?? 0) + 1);
+      }
+    });
+    // What the checks cost: about $0.0018 each, a search and an AI Overview.
+    for (const [month, tasks] of months) insert('dfs_spend', { site_id: SITE, month, micros: tasks * 1800, calls: tasks, post_micros: tasks * 1800, post_tasks: tasks });
+  }
+
+  // ----- research log (pro/worker/agent-memory.ts): the weekly backlink snapshots, and what each AI answers check found
+  {
+    const rid8 = (label) => sha(`founderdata-demo:research:${label}`).slice(0, 8);
+    BACKLINK_HISTORY.forEach((b, i) => {
+      const prev = BACKLINK_HISTORY[i - 1];
+      const at = Date.parse(`${b.date}T09:00:00Z`);
+      insert('research', {
+        site_id: SITE, created_at: at, id: rid8(`backlinks:${b.date}`), kind: 'backlinks',
+        title: `Backlinks: domain rating ${b.domainRating}, ${b.backlinks.toLocaleString('en-US')} backlinks from ${b.linkingWebsites} websites`,
+        body: prev
+          ? `Domain rating ${b.domainRating} (${b.domainRating - prev.domainRating >= 0 ? '+' : ''}${b.domainRating - prev.domainRating} in a week). ${b.backlinks.toLocaleString('en-US')} backlinks, ${b.backlinks - prev.backlinks} more. ${b.linkingWebsites} linking websites, ${b.linkingWebsites - prev.linkingWebsites} more.`
+          : `First snapshot. Domain rating ${b.domainRating}, ${b.backlinks.toLocaleString('en-US')} backlinks from ${b.linkingWebsites} linking websites.`,
+        urls: '[]', cost_minor: null, cost_currency: null, actor: AGENT_NAME, tags: JSON.stringify(['backlinks', 'weekly']), valid_until: at + 7 * DAY_MS, idempotency_key: `backlinks:${b.date}`,
+      });
+    });
+    AI.CHECKS.forEach((ago, week) => {
+      const rows = AI.rows.filter((x) => x.day === day(now - ago * DAY_MS));
+      const named = rows.filter((x) => x.mentioned).length;
+      const lost = week ? AI.PROMPTS.filter((p, pi) => AI.NAMED[pi][week - 1] > 0 && AI.NAMED[pi][week] === 0) : [];
+      const at = Date.parse(`${day(now - ago * DAY_MS)}T07:30:00Z`);
+      insert('research', {
+        site_id: SITE, created_at: at, id: rid8(`ai:${ago}`), kind: 'ai_answers',
+        title: `AI answers: ShipKit named in ${named} of ${rows.length} answers (${Math.round((named / rows.length) * 100)}%)`,
+        body: `${AI.PROMPTS.length} saved prompts on ${AI.ENGINES.length} engines. ${lost.length ? `Stopped naming ShipKit on every engine: "${lost[0].prompt}".` : 'No prompt stopped naming ShipKit since the last check.'}`,
+        urls: '[]', cost_minor: Math.round(rows.reduce((a, x) => a + x.cost_micro, 0) / 10_000), cost_currency: 'USD', actor: AGENT_NAME, tags: JSON.stringify(['ai-visibility', 'weekly']), valid_until: at + 7 * DAY_MS, idempotency_key: `ai:${day(at)}`,
+      });
+    });
+  }
 }
 
 // Nothing a product records lies in the future: the last visits of the 60 days run a few minutes past `now`.
