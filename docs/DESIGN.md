@@ -183,6 +183,15 @@ import { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartAnim, 
   (`lib/chartMarks.ts`).
 - Inline SVG charts take the same CSS variables: `--chart-grid`, `--chart-axis`, `--chart-cursor`, `--chart-dot-ring`.
 
+### Today so far
+
+A period that ends now has a running last bucket, and drawn like the others it reads as a crash to zero. `/api/home`
+answers `partial` for it. `splitPartial(rows, keys, partial)` adds `<key>Full` (the finished buckets) and `<key>SoFar`
+(the last finished bucket and the running one); draw the first as usual and the second with `chartSoFar(color)`,
+dashed and lighter, and add `SO_FAR` to the running bucket's tooltip title. A bar chart gives the running bar
+`SO_FAR_BAR_OPACITY`. `Sparkline partial` and the Brief's `AreaSpark partial` draw the last segment dashed with a
+hollow dot. A "busiest day" or peak counts finished buckets only.
+
 ## Loading, empty, error
 
 Every block that loads data has these three states, and each has one look across the app.
@@ -251,7 +260,7 @@ add only what is specific to your control.
 
 ## Density and words
 
-The dashboard is calm because it says less. Four rules, in the order they bite:
+The dashboard is calm because it says less. Five rules, in the order they bite:
 
 1. **No walls of text.** A card never opens with a paragraph. One short line (about 70 characters, `text-stone-500`) is
    the most a card shows by itself. Longer explanations go in an `InfoTip` on the card header or behind `Note`'s
@@ -264,6 +273,10 @@ The dashboard is calm because it says less. Four rules, in the order they bite:
 4. **Empty states are small.** A missing integration inside a card is one `SetupRow` (about 64 px: icon, title, one
    muted line, one button). A whole empty section is a small centered `EmptyState`. Setup detail lives in Settings; the
    button links there.
+
+5. **One compact rule for numbers.** Tiles, lists and chips show full numbers under 100,000 ("13,512", "$21,075");
+   from 100,000 a compact one with a capital K or M ("128.4K", "$1.2M"), from `fmtNumber` and `fmtMoney(..., true)`
+   in `lib/format.ts`. A column never mixes "$21K" with "$4,216".
 
 Copy follows `unslop`: sentence case, one idea per sentence, numbers over adjectives, no em dashes. Shortening a
 visible label moves the full definition into the InfoTip; it never drops it.
@@ -465,32 +478,39 @@ The frame around every signed-in page except Get started (`components/shell/`). 
 nothing in it reloads or moves on a page change. `index.html` paints its frame before any script runs, and the session
 check's skeleton (`Shell skeleton`) draws the same frame.
 
-- **Sidebar, from 768 px.** 232 px from 1280 px, a 64 px rail of icons and dots below. The toggle at the top switches
+- **Sidebar, from 768 px.** 232 px from 1024 px, a 64 px rail of icons and dots below. The toggle at the top switches
   between them at any width, and `localStorage` `fd-sidebar` keeps the choice (`index.html` reads it before first
   paint, `data-side` on `<html>`). `.fd-shell` sets `--fd-side` to the width; the content's left padding and the top
   bar's full-bleed backing (`.fd-bleed`) read it.
 - **Order, top to bottom.** The logo (to the Brief) and the toggle. Brief with its one `CountBadge`: the Needs you
-  count the Brief's headline says, red when something is broken. Pro's Plan and Inbox. Products: one row per product,
-  A to Z, with a health dot, the name and one short number, then "Add product" (the Add site flow); in the rail a
-  letter tile with the dot on its corner. Pro's Views. At the foot Settings (the open product's, else the last one
+  count the Brief's headline says, red when something is broken. Pro's Plan and Inbox. Products: one row per product
+  in the one product order (`rankProducts`: broken first, then by the period's revenue, then by the main count), with
+  a health dot, the name and one short number, then "Add product" (the Add site flow). In the rail each product is a
+  tile with its favicon or type icon over two letters ("IN", "IW"), the dot on its corner. A rail badge sits on the
+  icon's top right edge with a ring of the page color, inside the rail. `SidebarLink hideInRail` drops a row from the
+  rail (Pro's "New view"). Pro's Views. At the foot Settings (the open product's, else the last one
   opened, else the first), the account menu and the theme, both opening upward.
 - **Needs you count.** One number in three places: the Brief's headline ("One thing is broken and two things wait on
   you"), the sidebar's Brief badge and the phone's Brief tab. The Brief writes the count it shows to
   `setShownNeeds` in `components/shell/state.ts`; the badge reads it. Before the Brief has drawn in this tab, the
   shell counts core's list itself from the cached Brief answer, with the same function
   (`needsCounts(coreNeedsYou(...))` in `components/home/brief.ts`). Pro's queue reports its count through the
-  `briefNeedsYou` slot's `onCount`, and the Brief passes it on.
-- **Product health.** One rule, `productHealth` in `components/shell/health.ts`, for the sidebar's dot, the Brief's
-  Products panel and the product header's chip:
-  - Green: growing or steady.
-  - Amber, quiet: no data for 24 to 72 hours, nothing yet from a product added one to three days ago, or down against
-    the period before.
-  - Red, silent or broken: no data for over 72 hours, or an integration that fails now (payments stopped, a refused
-    webhook, a failing integration, a setup step set up and failing, the write cap reached).
-  - Gray: added in the last day with nothing sent yet, or an extension or newsletter with no numbers yet.
-
-  An extension or a newsletter sends events, not sessions, so its time without data comes from the server's quiet
-  verdict. The row's tooltip, the chip and the accessible name say the state in words: "No data for 5 days".
+  `briefNeedsYou` slot's `onCount`, and the Brief passes it on; Pro's `sidebarPro` slot writes it on every other page.
+  In a Pro build the shell never counts core's shorter list: until Pro writes, there is no badge, never a different
+  number.
+- **Product health.** Two signals from one rule, `productHealth` in `components/shell/health.ts`, for the sidebar,
+  the Brief's Products panel, the product header and Settings:
+  - The dot is performance against the period before (`PERFORMANCE_DOT`): green growing, neutral gray steady, amber
+    falling, red broken, a hollow ring when nothing is measured yet. Red means broken and nothing milder: an
+    integration that fails now (payments stopped, a refused webhook, a failing integration or setup step, the write
+    cap), or data that stopped arriving past the product's normal gap.
+  - The normal gap (`lateAfterHours`) is eight of the product's usual gaps between visits, from 12 to 72 hours: a
+    product with 1,000 visits a day is late after 12 hours, one with 3 a day after 64. An extension or a newsletter
+    sends events, so the server's quiet verdict decides for them.
+  - Freshness is its own signal, shown only once data is late, always in the words of `freshnessText()`: "No data
+    since Dec 3, 14:00". The sidebar puts it in the row's tooltip and accessible name, the Products panel on the
+    row's verdict line, the product header and Settings' tracker card in their chip.
+  - The Products panel's info button holds the legend (`PERFORMANCE_LEGEND`).
 - **The number.** The period's revenue when the product takes payments, else the product type's main count
   (subscribers, weekly active), else visitors. It comes from the Brief's answer (`/api/home`) in the tab's cache; a tab
   that opened on a product page asks for it once, after the page's own requests. Until then the rows show visitors in
@@ -523,13 +543,43 @@ with the real controls; the loading skeleton (`RouteFallback`) renders the same 
   `<Header periodExtra>` adds rows under the list at every width: a product page adds its custom range and Group by,
   so a phone and a tablet get them too. With extra rows the panel holds a form, so it opens as a dialog named
   "Period" with `aria-pressed` buttons; without them it is a menu of `menuitemradio` rows.
-- **Live.** A pulse dot and the number of people on any product in the last 5 minutes (from `/api/sites`). Mint and
-  pulsing above 0, gray at 0. It opens `/live`.
+- **Arrows.** `PeriodWithArrows` puts a back and a forward arrow around the control from lg up, on every page that
+  shows the period, with the same step as a product page's toolbar (`periodStep`: the same span before or after, or
+  the calendar quarter). All time has none.
+- **Live.** With someone on any product in the last 5 minutes (from `/api/sites`), a pulsing dot and "3 online". With
+  nobody, muted "Nobody online" from lg up and nothing on a phone, so no gray dot reads as a status light. It opens
+  `/live`.
+- **Links keep the period.** `withPeriod(href)` in `components/shell/period.tsx` carries `period` (or `from` and `to`)
+  into an in-app link and nothing else. The sidebar, the phone tabs, the Products sheet, every Brief row and product
+  links use it.
 - **Page row.** Under the bar, 48 px: `context`, `tabs` (a product's lens row) and `aside`. From lg it is one row and,
   with tabs, pins under the bar on screens 800 px tall or more; below lg it stacks context, tabs, controls.
 - **Exception.** A share link (`/share/<token>`) is for people without a session: the bar with the logo and the word
   mark at every width, no ask bar, and the theme button as its right cluster.
 - Layout checks read the `data-header` boxes; keep the attributes.
+
+## Brief
+
+`pages/Home.tsx` and `components/home/`. The answer first: the headline, four vitals, then what needs the owner.
+
+- **Severity.** Three tones for Needs you, in this order (`sortNeeds` in `components/home/brief.ts`, which Pro's queue
+  uses too): `broken` (red: data late past the product's normal gap, payments or webhooks failing, an error hitting
+  paying customers, the write cap), `money` (teal: revenue at risk, a declined card, a refund ask, a decision that
+  spends money), `waits` (neutral: replies and other decisions). Products whose data stopped in the same hour share
+  one row: "No data from 4 products since Dec 3, 14:00".
+- **Headline.** Counts broken first: "One thing is broken and three things wait on you." When data is late, a muted
+  line with a red dot sits under it: "Data is 28 hours old for 4 products." (`staleCaveat`).
+- **Rows.** The title wraps to two lines and never cuts its money; the worth chip sits beside it. The actions have
+  their own line under the evidence, visible at rest, and wrap on a phone. Hand to agent shows only on items with
+  something to do (`agentCanHelp`): never on good news or the agent's own log.
+- **Products panel.** The sidebar's order, a one-line verdict per product ("+$1,799, up 44%", "Down 12%", or what
+  broke), the 8-week line from xl up, and the dot legend behind the heading's info button.
+- **Revenue vital.** One basis per number: a total that adds net payments and App Store gross shows its two parts
+  under the change ("$21,764 net · $4,307 App Store gross") instead of a chip.
+- **Surfaces.** Needs you, What changed and Grow are filled cards, because you act on them. Products, sources, the
+  agent, the charts, the ranking and the payments are hairline panels.
+- **More detail.** Desktop: the revenue and visitors charts beside the latest payments, then the ranking. A phone gets
+  one link per product into its page and the five latest payments, so the Brief ends after about three screens.
 
 ## Product page
 
