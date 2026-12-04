@@ -160,8 +160,22 @@ export function storyLine(s: StoryInput): string {
   return top ? `${lead} ${top.label} brought the most, ${fmtNumber(top.visitors)}.` : lead;
 }
 
-/** The line's look: one sentence in large type, the answer before the evidence. */
-const LINE = 'mb-4 mt-1 max-w-[860px] text-pretty text-[19px] font-medium leading-7 tracking-[-0.01em] text-ink sm:text-[21px] sm:leading-8';
+/**
+ * The line's look: large, light and tight, in the site's title voice. The first sentence (the answer) is ink, what
+ * follows it (the evidence) is set back in the muted title shade, as the site's two-part titles are.
+ */
+const LINE = 'mb-5 mt-2 max-w-[920px] text-pretty text-[22px] font-[450] leading-[1.25] tracking-[-0.03em] text-ink sm:text-[28px] sm:leading-[1.2]';
+
+/** "Revenue $21,769, up 237%." in ink, then the rest set back. The text reads the same to a screen reader. */
+export function TwoPart({ text }: { text: string }) {
+  const at = text.indexOf('. ');
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at + 1)} <span className="title-mute">{text.slice(at + 2)}</span>
+    </>
+  );
+}
 
 /**
  * The story line on top of a lens view. Three ways to fill it, all optional, so any lens can use it:
@@ -193,7 +207,7 @@ export function StoryLine({
     if (loading || !line) return loading ? <Placeholder /> : null;
     return (
       <p className={LINE} aria-live="polite" data-lens={lens}>
-        {line}
+        <TwoPart text={line} />
       </p>
     );
   }
@@ -201,7 +215,7 @@ export function StoryLine({
 }
 
 function Placeholder() {
-  return <div className="mb-4 mt-1 h-7 w-2/3 max-w-[520px] rounded-full bg-ink/[0.05]" aria-hidden="true" />;
+  return <div className="mb-5 mt-2 h-8 w-2/3 max-w-[560px] rounded-full bg-ink/[0.05]" aria-hidden="true" />;
 }
 
 /** The Overview's line: the overview answer, the Channel card's rows (the same URL, so cached) and what moved them. */
@@ -230,7 +244,7 @@ function OverviewStory({ overview }: { overview: Overview | null }) {
   });
   return (
     <p className={LINE} aria-live="polite" data-lens="overview">
-      {text}
+      <TwoPart text={text} />
     </p>
   );
 }

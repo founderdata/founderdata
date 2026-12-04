@@ -52,15 +52,15 @@ export function ProductHeader({ site, view }: { site: Site; view: View | null })
         {type === 'extension' || type === 'newsletter' ? (
           // An extension and a newsletter wear their type's glyph: a favicon says nothing about what the product is.
           <span aria-hidden="true" className="flex shrink-0">
-            <TypeGlyph type={type} size={36} />
+            <TypeGlyph type={type} size={44} />
           </span>
         ) : (
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field bg-ink/[0.045] ring-1 ring-inset ring-stone-200/70" aria-hidden="true">
-            <SiteIcon domain={site.domain} app={!!site.app_bundle_id} size={20} />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-white ring-1 ring-inset ring-stone-200/70" aria-hidden="true">
+            <SiteIcon domain={site.domain} app={!!site.app_bundle_id} size={22} />
           </span>
         )}
         <div className="min-w-0">
-          <p className="truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{site.name}</p>
+          <p className="truncate text-[26px] font-[480] leading-8 tracking-[-0.035em] text-ink">{site.name}</p>
           <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[13px] text-stone-500">{kindLabel(site)}</span>
             {/* Two signals (docs/DESIGN.md, "Product health"): how the product performs, and, only once data is late, since when. */}
@@ -128,12 +128,15 @@ export function LensNav({ site, view }: { site: Site; view: View | null }) {
   }, [open]);
   return (
     <>
-      <nav aria-label="Lenses" className="relative mt-4 border-b border-stone-200/80">
+      <nav aria-label="Lenses" className="relative mt-5">
         <ScrollX focusable={false} className="min-w-0 max-w-full" label="Lenses">
-          <div ref={row} className="-ml-2 flex w-max items-end gap-1 sm:gap-2">
-            {ready.map((l) => (
-              <LensTab key={l.id} lens={l} site={site} on={l.id === open} ghost={!lensReady(site, l)} />
-            ))}
+          {/* The site's pill track: the lenses on a translucent tint, the open one raised. Ghost lenses follow it. */}
+          <div ref={row} className="flex w-max items-center gap-2">
+            <div className="flex items-center gap-0.5 rounded-full bg-ink/[0.045] p-[3px]">
+              {ready.map((l) => (
+                <LensTab key={l.id} lens={l} site={site} on={l.id === open} ghost={!lensReady(site, l)} />
+              ))}
+            </div>
             {ghosts.map((l) => (
               <LensTab key={l.id} lens={l} site={site} on={false} ghost />
             ))}
@@ -169,17 +172,17 @@ export function LensNav({ site, view }: { site: Site; view: View | null }) {
 
 function LensTab({ lens, site, on, ghost }: { lens: Lens; site: Site; on: boolean; ghost: boolean }) {
   const href = sectionUrl(site.id, lensHome(site, lens));
-  const base = 'relative flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2 text-[14px] font-medium transition-colors duration-fast sm:min-h-[40px]';
+  const base = 'relative flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full text-[14px] font-medium tracking-[-0.01em] transition-[color,background-color,box-shadow] duration-fast sm:min-h-[34px]';
   return (
     <a
       href={href}
       onClick={go(href)}
       aria-current={on ? 'page' : undefined}
       title={ghost ? lens.about : undefined}
-      className={`${base} ${on ? 'text-ink' : ghost ? 'text-stone-400 hover:text-stone-600' : 'text-stone-500 hover:text-ink'}`}
+      className={`${base} ${ghost && !on ? 'text-stone-400 hover:text-stone-600' : on ? 'fd-raised-tab px-4 text-ink' : 'px-4 text-stone-500 hover:text-ink'}`}
     >
       {ghost && !on ? (
-        <span className="flex h-7 items-center gap-1 rounded-full border border-dashed border-stone-300 px-2.5 text-[13px]">
+        <span className="flex h-[34px] items-center gap-1 rounded-full border border-dashed border-stone-300 px-3 text-[13px]">
           <span aria-hidden="true">+</span>
           {lens.label}
           <span className="sr-only">, not set up</span>
@@ -187,7 +190,6 @@ function LensTab({ lens, site, on, ghost }: { lens: Lens; site: Site; on: boolea
       ) : (
         lens.label
       )}
-      {on && <span className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-ink" aria-hidden="true" />}
     </a>
   );
 }
@@ -204,7 +206,7 @@ function SubviewPill({ v, site, on }: { v: View; site: Site; on: boolean }) {
       aria-current={on ? 'page' : undefined}
       title={why ? `${label}: ${why}` : undefined}
       className={`flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors duration-fast sm:min-h-[32px] ${
-        on ? 'bg-ink/[0.07] text-ink' : why ? 'text-stone-400 hover:text-stone-600' : 'text-stone-500 hover:bg-ink/[0.04] hover:text-ink'
+        on ? 'bg-ink/[0.07] text-ink' : why ? 'text-stone-400 hover:text-stone-600' : 'text-stone-500 hover:bg-ink/[0.045] hover:text-ink'
       }`}
     >
       {why && <span className="h-1.5 w-1.5 shrink-0 rounded-full border border-stone-400" aria-hidden="true" />}

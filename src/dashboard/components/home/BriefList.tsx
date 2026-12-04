@@ -205,7 +205,7 @@ export function BriefRows({ items, sites, shown, label, agent = true }: { items:
 export function SectionTitle({ id, title, count, tone = 'ink', right }: { id: string; title: string; count?: number; tone?: 'ink' | 'red'; right?: ReactNode }) {
   return (
     <div className="flex min-h-12 items-center justify-between gap-3 px-5 pt-3">
-      <h2 id={id} className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-ink">
+      <h2 id={id} className="flex items-center gap-2 text-[17px] font-medium tracking-[-0.02em] text-ink">
         {title}
         {count !== undefined && count > 0 && (
           <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${tone === 'red' ? 'bg-red-50 text-red-700' : 'bg-ink/[0.07] text-stone-600'}`}>{count}</span>

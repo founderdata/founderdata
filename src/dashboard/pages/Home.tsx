@@ -122,7 +122,8 @@ export function Home() {
           </Reveal>
         ) : (
           <div aria-busy={refreshing || undefined}>
-            <Reveal>
+            {/* The page's one atmosphere: a soft glow and a dotted grid behind the headline, as behind the site's hero. */}
+            <Reveal className="fd-atmos">
               <DateLine
                 data={data}
                 period={period}
@@ -217,10 +218,10 @@ export function Home() {
 
             <section className="mt-14" aria-labelledby="more-title">
               <div className="flex items-center gap-4">
-                <h2 id="more-title" className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+                <h2 id="more-title" className="text-title text-ink">
                   More detail
                 </h2>
-                <span className="h-px flex-1 bg-stone-200/70" aria-hidden="true" />
+                <span className="divider-glow flex-1" aria-hidden="true" />
               </div>
               {/* A phone gets links into the products and the five latest payments; the charts and the ranking live
                   on the product pages there, so the Brief ends after three screens. */}

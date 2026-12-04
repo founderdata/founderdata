@@ -61,7 +61,7 @@ export function SidebarLink({
   if (collapsed && hideInRail) return null;
   const cls = collapsed
     ? 'fd-side-row relative mx-auto flex h-10 w-10 items-center justify-center rounded-[11px]'
-    : 'fd-side-row flex h-9 items-center gap-2.5 rounded-[10px] px-2.5';
+    : 'fd-side-row flex h-9 items-center gap-2.5 rounded-full px-3';
   return (
     <a
       href={to}
@@ -87,7 +87,7 @@ export function SidebarSection({ title, collapsed, children, action }: { title: 
       {collapsed ? (
         <div className="mx-auto mb-2 h-px w-6 bg-stone-200" aria-hidden="true" />
       ) : (
-        <div className="mb-1 flex h-7 items-center justify-between px-2.5">
+        <div className="mb-1 flex h-7 items-center justify-between pl-3.5 pr-2.5">
           <h2 className="text-[12px] font-medium tracking-normal text-stone-400">{title}</h2>
           {action}
         </div>

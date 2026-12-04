@@ -63,7 +63,7 @@ export function ProductLink({ row, current, collapsed, onPick }: { row: ProductR
       </a>
     );
   return (
-    <a href={to} className="fd-side-row flex h-8 items-center gap-2.5 rounded-[10px] pl-3 pr-2.5" aria-current={current ? 'page' : undefined} aria-label={name} title={row.performanceText} onClick={go(to, onPick)}>
+    <a href={to} className="fd-side-row flex h-8 items-center gap-2.5 rounded-full pl-3.5 pr-3" aria-current={current ? 'page' : undefined} aria-label={name} title={row.performanceText} onClick={go(to, onPick)}>
       <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${PERFORMANCE_DOT[row.performance]}`} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{row.name}</span>
       {row.value && (
@@ -128,8 +128,8 @@ export function Sidebar({
     <aside id="fd-sidebar" aria-label="Sidebar" data-collapsed={collapsed || undefined} className="fd-sidebar fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-stone-200/80 bg-paper md:flex">
       <div className={`flex h-[60px] shrink-0 items-center ${collapsed ? 'justify-center' : 'justify-between pl-[19px] pr-2.5'}`}>
         <a href="/" onClick={go('/')} className="fd-hit flex items-center gap-2.5 rounded-field" aria-label="FounderData: Brief" title={collapsed ? 'Brief' : undefined}>
-          <LogoMark size={26} className="rounded-[22%] shadow-[0_0_0_1px_rgb(255_255_255/0.06)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.14)]" />
-          {!collapsed && <span className="text-[15px] font-[560] tracking-[-0.02em]">FounderData</span>}
+          <LogoMark size={28} className="rounded-[22%] shadow-[0_0_0_1px_rgb(255_255_255/0.06)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.14)]" />
+          {!collapsed && <span className="text-[15px] font-[540] tracking-[-0.02em]">FounderData</span>}
         </a>
         {!collapsed && toggle}
       </div>
@@ -162,7 +162,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={onAdd}
-              className={collapsed ? 'fd-side-row mx-auto flex h-10 w-10 items-center justify-center rounded-[11px] text-stone-400' : 'fd-side-row flex h-8 items-center gap-2.5 rounded-[10px] pl-[9px] pr-2.5 text-stone-400'}
+              className={collapsed ? 'fd-side-row mx-auto flex h-10 w-10 items-center justify-center rounded-[11px] text-stone-400' : 'fd-side-row flex h-8 items-center gap-2.5 rounded-full pl-[11px] pr-3 text-stone-400'}
               aria-label={collapsed ? 'Add product' : undefined}
               title={collapsed ? 'Add product' : undefined}
             >

@@ -179,7 +179,7 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="fd-evidence absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-[20px] bg-white shadow-overlay outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[420px] sm:rounded-none sm:rounded-l-[20px]"
+        className="fd-evidence absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-card bg-raised shadow-float outline-none sm:inset-y-2 sm:left-auto sm:right-2 sm:max-h-none sm:w-[420px] sm:rounded-card"
       >
         {/* The sheet's grabber on a phone: a hint that it is a sheet, not a control. */}
         <div className="flex justify-center pt-2 sm:hidden" aria-hidden="true">
@@ -187,8 +187,11 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
         </div>
         <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-3 sm:px-6 sm:pt-6">
           <div className="min-w-0">
-            <p className="text-[13px] text-stone-500">{e.movers?.length ? 'What moved it and how it is counted' : "How it's counted"}</p>
-            <h2 id={titleId} className="mt-0.5 text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">
+            <p className="eyebrow font-normal">
+              <span className="eyebrow-dot" aria-hidden="true" />
+              {e.movers?.length ? 'What moved it and how it is counted' : "How it's counted"}
+            </p>
+            <h2 id={titleId} className="mt-2 text-[24px] font-[480] leading-8 tracking-[-0.03em] text-ink">
               {e.title}
             </h2>
           </div>
@@ -202,13 +205,13 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
           {/* The number now and before, side by side. A card's fine print alone has no number. */}
           {e.value !== '' && (
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-inset bg-stone-200/70">
-            <div className="bg-white py-3 pr-3">
-              <dt className="text-[12px] text-stone-500">{e.period}</dt>
-              <dd className="mt-0.5 text-[22px] font-semibold tabular-nums leading-7 text-ink">{e.value}</dd>
+            <div className="bg-raised py-3 pr-3">
+              <dt className="stat-label">{e.period}</dt>
+              <dd className="stat-num mt-1 text-[28px] leading-8">{e.value}</dd>
             </div>
-            <div className="bg-white py-3 pl-4">
-              <dt className="text-[12px] text-stone-500">{e.previous ? e.previous.period : 'The period before'}</dt>
-              <dd className="mt-0.5 text-[22px] font-semibold tabular-nums leading-7 text-stone-500">{e.previous ? e.previous.value : '–'}</dd>
+            <div className="bg-raised py-3 pl-4">
+              <dt className="stat-label">{e.previous ? e.previous.period : 'The period before'}</dt>
+              <dd className="stat-num mt-1 text-[28px] leading-8 !text-stone-500">{e.previous ? e.previous.value : '–'}</dd>
               {e.previous?.change && <dd className="mt-0.5 text-[12px] text-stone-500">{e.previous.change}</dd>}
             </div>
           </dl>

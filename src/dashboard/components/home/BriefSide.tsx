@@ -27,7 +27,7 @@ function Panel({ id, title, right, children, className = '', card = false, tip }
   return (
     <section className={`${card ? 'card' : 'panel'} overflow-hidden ${className}`} aria-labelledby={id}>
       <div className="flex min-h-11 items-center justify-between gap-3 px-5 pt-3">
-        <h2 id={id} className="flex items-center gap-1.5 text-[15px] font-semibold tracking-[-0.01em] text-ink">
+        <h2 id={id} className="flex items-center gap-1.5 text-[17px] font-medium tracking-[-0.02em] text-ink">
           {title}
           {tip}
         </h2>

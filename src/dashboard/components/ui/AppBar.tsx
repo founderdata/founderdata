@@ -34,7 +34,7 @@ export const openPalette = () => window.dispatchEvent(new Event('fd:palette'));
  */
 export function AskBar({ skeleton = false }: { skeleton?: boolean }) {
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-  if (skeleton) return <span data-header="ask" className="h-10 w-10 shrink-0 rounded-full bg-ink/[0.05] sm:h-9 sm:w-full sm:max-w-[420px] sm:flex-1" aria-hidden="true" />;
+  if (skeleton) return <span data-header="ask" className="h-10 w-10 shrink-0 rounded-full bg-ink/[0.05] sm:h-[38px] sm:w-full sm:max-w-[420px] sm:flex-1" aria-hidden="true" />;
   return (
     <button
       type="button"
@@ -43,7 +43,7 @@ export function AskBar({ skeleton = false }: { skeleton?: boolean }) {
       aria-label="Ask or jump to a page"
       aria-keyshortcuts="Meta+K Control+K"
       title={`Ask or jump to a page (${mac ? '⌘K' : 'Ctrl K'})`}
-      className="fd-ask group/ask flex h-10 w-10 shrink-0 sm:min-w-[180px] sm:shrink items-center justify-center gap-2.5 rounded-full text-stone-500 transition-[background-color,border-color,color] duration-fast hover:text-ink sm:h-9 sm:w-full sm:max-w-[420px] sm:flex-1 sm:justify-start sm:pl-3 sm:pr-1.5"
+      className="fd-ask group/ask flex h-10 w-10 shrink-0 sm:min-w-[180px] sm:shrink items-center justify-center gap-2.5 rounded-full text-stone-500 transition-[background-color,border-color,color] duration-fast hover:text-ink sm:h-[38px] sm:w-full sm:max-w-[420px] sm:flex-1 sm:justify-start sm:pl-4 sm:pr-2"
     >
       <AskIcon size={16} />
       <span className="hidden min-w-0 flex-1 truncate text-left text-[13px] font-normal text-stone-400 group-hover/ask:text-stone-500 sm:block">Ask or jump to a page</span>
@@ -60,7 +60,7 @@ function BarLogo({ link, always }: { link: boolean; always: boolean }) {
     return (
       <span data-header="logo" className={cls}>
         {mark}
-        {always && <span className="hidden text-[16px] font-[560] tracking-[-0.02em] sm:inline">FounderData</span>}
+        {always && <span className="hidden text-[16px] font-[540] tracking-[-0.02em] sm:inline">FounderData</span>}
       </span>
     );
   return (

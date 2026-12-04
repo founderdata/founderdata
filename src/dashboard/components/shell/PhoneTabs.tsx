@@ -96,7 +96,7 @@ function ProductsSheet({ rows, siteId, settingsSite, onClose, onAdd }: { rows: P
         className="fd-sheet absolute inset-x-0 flex max-h-[72vh] flex-col rounded-t-[22px] bg-raised shadow-overlay outline-none"
       >
         <div className="flex h-12 shrink-0 items-center justify-between px-5 pt-1">
-          <h2 className="text-[15px] font-[560] tracking-[-0.01em]">Products</h2>
+          <h2 className="text-[15px] font-[540] tracking-[-0.01em]">Products</h2>
           {rows && <span className="text-[13px] text-stone-400">{rows.length}</span>}
         </div>
         <div className="fd-sheet-list flex min-h-0 flex-col gap-px overflow-y-auto px-2 pb-2">

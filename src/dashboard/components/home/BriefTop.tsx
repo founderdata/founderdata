@@ -65,7 +65,8 @@ export function DateLine({ data, period, previous, right }: { data: HomeData; pe
   }, [data.tz]);
   return (
     <div className="flex items-center justify-between gap-x-4 gap-y-2">
-      <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-stone-500">
+      <p className="eyebrow min-w-0 flex-wrap gap-x-2 gap-y-0.5 font-normal">
+        <span className="eyebrow-dot" aria-hidden="true" />
         <span className="font-medium text-stone-600">{day}</span>
         {/* The top bar shows the period on a phone; the line keeps the day. */}
         <span className="hidden sm:contents">
@@ -88,13 +89,13 @@ export function Headline({ data, previous, needs, caveat }: { data: HomeData; pr
   const numbers = numbersSentence(data, previous);
   return (
     <>
-      <h1 className="mt-3 max-w-[46rem] text-balance text-[26px] font-[520] leading-[1.18] tracking-[-0.03em] text-ink sm:text-[30px] sm:leading-[1.15]">
+      <h1 className="mt-4 max-w-[60rem] text-balance text-brief text-ink">
         {numbers}{' '}
-        <span className={`text-stone-500 transition-opacity duration-base ${needs ? '' : 'opacity-0'}`}>{needs ? statusSentence(needs.broken, needs.waiting) : 'Checking what needs you.'}</span>
+        <span className={`title-mute transition-opacity duration-base ${needs ? '' : 'opacity-0'}`}>{needs ? statusSentence(needs.broken, needs.waiting) : 'Checking what needs you.'}</span>
       </h1>
       {/* Late data makes every total above it short: say so under the sentence, before anyone quotes it. */}
       {caveat && (
-        <p className="mt-2 flex items-center gap-2 text-[13px] text-stone-500">
+        <p className="mt-3 flex items-center gap-2 text-[13px] text-stone-500">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
           {caveat}
         </p>
@@ -334,21 +335,23 @@ export function vitalsOf(data: HomeData, previousPhrase = 'before'): Vital[] {
 
 const SWATCH = { revenue: 'bg-revenue', visitors: 'bg-visitors', muted: 'bg-stone-300' };
 const SPARK = { revenue: 'text-revenue', visitors: 'text-visitors', muted: 'text-stone-400' };
+/** The number in its data color, as on the site's product panels: money teal, visitors blue, the rest ink. */
+const NUM = { revenue: 'stat-num-revenue', visitors: 'stat-num-visitors', muted: '' };
 const COLS: Record<number, string> = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' };
 
 function VitalTile({ v, minBase, countUp, partial }: { v: Vital; minBase: number; countUp: boolean; partial: boolean }) {
   const spark = v.spark && v.spark.length > 1 && v.spark.some((x) => x) ? v.spark : null;
   return (
-    <div className="flex min-w-0 flex-col bg-paper px-4 pb-3 pt-3.5 sm:px-5 sm:pt-4">
-      <div className="flex h-5 items-center gap-1.5 text-[13px] font-medium text-stone-500">
-        <span className={`h-2 w-2 shrink-0 rounded-[3px] ${SWATCH[v.tone]}`} aria-hidden="true" />
+    <div className="flex min-w-0 flex-col bg-paper px-4 pb-3.5 pt-4 sm:px-6 sm:pt-5">
+      <div className="stat-label flex h-5 items-center gap-1.5">
+        <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${SWATCH[v.tone]}`} aria-hidden="true" />
         <span className="truncate">{v.label}</span>
         {v.basis && <BasisChip basis={v.basis} />}
         <InfoTip label={`How ${v.label.toLowerCase()} is counted`} size={13}>
           {v.info}
         </InfoTip>
       </div>
-      <div className="mt-1.5 truncate text-[24px] font-[520] leading-[30px] tracking-[-0.035em] text-ink sm:text-stat">
+      <div className={`stat-num mt-2 truncate text-[28px] leading-[34px] sm:text-[34px] sm:leading-[40px] ${NUM[v.tone]}`}>
         <NumberTicker value={v.value} format={v.format} countUp={countUp} />
       </div>
       <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-0.5">

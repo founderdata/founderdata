@@ -49,7 +49,7 @@ describe('round 4 dialogs, forms and shell', () => {
     // The name block takes the room that is left and truncates the name; Plan and Settings never shrink.
     const header = read('src/dashboard/components/product/ProductHeader.tsx');
     expect(header).toContain('<div className="flex min-w-0 flex-1 items-center gap-3">');
-    expect(header).toContain('<p className="truncate text-[20px]');
+    expect(header).toContain('<p className="truncate text-[26px]');
     expect(header).toContain('<div className="flex shrink-0 items-center gap-1">');
   });
 

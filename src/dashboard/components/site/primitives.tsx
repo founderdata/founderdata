@@ -75,7 +75,7 @@ export function Card({ title, right, children, note, info, infoLabel, sub, class
       <div className="flex flex-wrap items-start justify-between gap-2 pb-2">
         <div className="min-w-0">
           <div className="flex min-h-8 min-w-0 items-center gap-1.5">
-            {typeof title === 'string' ? <CardTitle className="truncate px-2 text-[13px] font-semibold text-ink">{title}</CardTitle> : <div className="tabs">{title}</div>}
+            {typeof title === 'string' ? <CardTitle className="truncate px-2 text-[15px] font-[520] tracking-[-0.015em] text-ink">{title}</CardTitle> : <div className="tabs">{title}</div>}
             {info && <InfoTip label={infoLabel ?? (typeof title === 'string' ? `How ${title} is counted` : 'How this card is counted')}>{info}</InfoTip>}
           </div>
           {sub && <div className="-mt-1 px-2 pb-1 text-[13px] text-stone-500">{sub}</div>}

@@ -61,14 +61,18 @@
   --white: 245 245 242;
   --paper: 255 255 255;
   --raised: 255 255 255;
+  /* surface sits between the page and a panel (#fafaf8): the evidence drawer, a quiet band. */
+  --surface: 250 250 248;
+  /* The second half of a two-part title (.title-mute): set back, 3:1 or more on the page and a panel for large text. */
+  --title-mute: 136 136 142;
   /* The one accent: the primary button is ink on light and mint on dark, as on founderdata.app. */
   --btn-bg: 26 26 28;
   --btn-bg-hover: 0 0 0;
   --btn-fg: 255 255 255;
-  --ink: 20 20 19;
+  --ink: 26 26 28;
   /* Text on a teal, blue or mint fill: dark in both themes (AA on all three; white on these fills is 3:1 or less). */
-  --on-fill: 20 20 19;
-  --border-default: 225 225 221;
+  --on-fill: 20 20 22;
+  --border-default: 229 229 231;
   /* Series. Deep teal is money (revenue, MRR, worth), blue is visitors. Teal is 5.5:1 on the page and 5:1 on a panel. */
   --visitors: 59 125 221;
   --revenue: 15 118 110;
@@ -91,18 +95,19 @@
   --brand-text: 10 122 86;
   --brand-navy: 22 32 63;
   --brand-soft: 222 247 237;
-  --focus: 10 122 86;
-  --stone-50: 237 237 233;
-  --stone-100: 232 232 228;
-  --stone-200: 225 225 221;
-  --stone-300: 204 204 200;
-  --stone-400: 104 104 100;
-  --stone-500: 92 92 88;
-  --stone-600: 72 72 69;
-  --stone-700: 54 54 52;
-  --stone-800: 36 36 34;
-  --stone-900: 23 23 22;
-  --stone-950: 10 10 10;
+  /* The focus ring: ink on the light page, mint in dark, as on the site. */
+  --focus: 26 26 28;
+  --stone-50: 236 236 232;
+  --stone-100: 230 230 227;
+  --stone-200: 229 229 231;
+  --stone-300: 200 200 204;
+  --stone-400: 106 106 111;
+  --stone-500: 96 96 101;
+  --stone-600: 72 72 76;
+  --stone-700: 56 56 59;
+  --stone-800: 38 38 41;
+  --stone-900: 26 26 28;
+  --stone-950: 10 10 11;
   --amber-50: 255 250 235;
   --amber-100: 254 242 199;
   --amber-200: 253 228 150;
@@ -132,15 +137,19 @@
   --sky-200: 190 220 250;
   --sky-700: 30 100 180;
 
-  /* Elevation: panels rest flat (no shadow); raised (hover lift), pop (menus, tooltips), overlay (dialogs) float. */
+  /* Elevation, as on founderdata.app: panels rest flat. raised lifts an item, pop is a menu or a tooltip, float (and
+     its older name overlay) is a dialog, the palette or the evidence drawer. */
   --shadow-card: none;
-  --shadow-raised: 0 1px 2px rgb(20 20 19 / 0.04), 0 6px 16px -6px rgb(20 20 19 / 0.1);
-  --shadow-pop: 0 12px 32px -4px rgb(20 20 19 / 0.14), 0 2px 6px rgb(20 20 19 / 0.06);
-  --shadow-overlay: 0 24px 64px -12px rgb(20 20 19 / 0.25), 0 4px 12px rgb(20 20 19 / 0.08);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 32px -14px rgb(0 0 0 / 0.16);
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.04), 0 16px 40px -12px rgb(0 0 0 / 0.18);
+  --shadow-float: 0 2px 4px rgb(0 0 0 / 0.04), 0 40px 90px -30px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(0 0 0 / 0.04);
+  --shadow-overlay: var(--shadow-float);
+  /* The primary button's own lift (.btn-dark, .btn-brand). */
+  --shadow-btn: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 24px -12px rgb(0 0 0 / 0.45);
   /* The page backdrop: none. The page is plain, as on the site; panels separate by fill. */
   --backdrop: none;
   /* Skeletons: a block that reads on the page and on a panel (about 1.25:1 on the panel), and the band that sweeps it. */
-  --skeleton: rgb(20 20 19 / 0.095);
+  --skeleton: rgb(0 0 0 / 0.09);
   --skeleton-shine: rgb(255 255 255 / 0.75);
 
   /* Motion. Durations stay between 120 and 320 ms; only transform and opacity animate. */
@@ -153,13 +162,13 @@
   --dur-slower: 320ms;
 
   /* Charts (Recharts and inline SVG take these as fill and stroke values). Gridlines are solid hairlines. */
-  --chart-grid: #e4e4e0;
-  --chart-axis: #70706c;
-  --chart-cursor: rgba(20, 20, 19, 0.035);
-  --chart-cursor-line: #d0d0cc;
+  --chart-grid: #ebebed;
+  --chart-axis: #707076;
+  --chart-cursor: rgba(0, 0, 0, 0.035);
+  --chart-cursor-line: #d0d0d4;
   --chart-dot-ring: #ffffff;
   --chart-note: #48484a;
-  --chart-note-line: #c4c4c0;
+  --chart-note-line: #c6c6ca;
   /* Chart note kinds (ChartNotes.tsx): the marker on the chart and the chip in the changes list. */
   --note-pricing: #d97706;
   --note-release: #ea580c;
@@ -178,13 +187,15 @@
   /* Near-black page with a hint of the logo's navy, one step up for cards, more for raised controls (stone-100). */
   --white: 16 17 22;
   --paper: 7 8 11;
-  --raised: 24 25 31;
+  --raised: 22 23 29;
+  --surface: 12 13 17;
+  --title-mute: 107 109 116;
   --btn-bg: 46 230 166;
   --btn-bg-hover: 92 240 189;
   --btn-fg: 4 19 13;
   --ink: 242 242 240;
   --on-fill: 16 17 20;
-  --border-default: 36 37 44;
+  --border-default: 32 33 39;
   --visitors: 79 143 234;
   --revenue: 45 190 190;
   --visitors-soft: 26 36 54;
@@ -201,7 +212,7 @@
   --focus: 72 232 176;
   --stone-50: 23 24 30;
   --stone-100: 28 29 36;
-  --stone-200: 38 39 46;
+  --stone-200: 32 33 39;
   --stone-300: 56 57 64;
   --stone-400: 132 133 139;
   --stone-500: 160 161 166;
@@ -239,11 +250,13 @@
   --sky-200: 26 64 96;
   --sky-700: 130 190 250;
 
-  /* In dark, depth comes from a lit top edge and a darker drop, not from a gray shadow. */
+  /* In dark, depth comes from a lit top edge and a darker drop, not from a gray shadow (the site's product panels). */
   --shadow-card: none;
-  --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.6);
-  --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 16px 40px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.04);
-  --shadow-overlay: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 32px 80px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 12px 32px -12px rgb(0 0 0 / 0.7);
+  --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 16px 40px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 40px 100px -20px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-overlay: var(--shadow-float);
+  --shadow-btn: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 24px -12px rgb(46 230 166 / 0.35);
   --backdrop: none;
   --skeleton: rgb(255 255 255 / 0.075);
   --skeleton-shine: rgb(255 255 255 / 0.06);
@@ -280,9 +293,10 @@
   body {
     font-size: 14px;
     /* Tabular figures everywhere, so numbers line up in every table; prose that reads oddly with them takes
-       normal-nums. cv11 is Inter's single-storey a. */
+       normal-nums. cv11 is Inter's single-storey a, ss03 its rounder quotes and commas, as on the site. */
     font-variant-numeric: tabular-nums;
-    font-feature-settings: 'cv11' 1;
+    font-feature-settings: 'cv11' 1, 'ss03' 1;
+    letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
@@ -295,12 +309,12 @@
     pointer-events: none;
     background: var(--backdrop);
   }
-  h1, h2, h3 { letter-spacing: -0.018em; }
+  h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
   ::selection { background: rgb(var(--brand) / 0.28); }
   .dark ::selection { background: rgb(var(--brand) / 0.22); }
 
-  /* One focus ring for every control: keyboard only, in the brand green, following the control's radius. */
-  :focus-visible { outline: 2px solid rgb(var(--focus) / 0.7); outline-offset: 2px; }
+  /* One focus ring for every control: keyboard only, ink in light and mint in dark, following the control's radius. */
+  :focus-visible { outline: 2px solid rgb(var(--focus) / 0.85); outline-offset: 2px; }
   input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
 
   /* Thin scrollbars in the theme's own grays. */
@@ -346,6 +360,51 @@
   .fd-scroll[data-sticky][data-scrolled] .fd-table > * > tr > :first-child { box-shadow: 1px 0 0 rgb(var(--stone-200)), 8px 0 8px -8px rgb(20 20 19 / 0.12); }
   /* A well inside a card: a table's frame, a setup row, a code or note block. */
   .card-inset { @apply rounded-inset border border-transparent bg-stone-50; }
+  /* The site's names for the same two surfaces: .card-well is .card-inset. */
+  .card-well { @apply rounded-inset border border-transparent bg-stone-50; --fd-surface: rgb(var(--stone-50)); }
+
+  /*
+   * The landing's voice (founderdata.app global.css). .eyebrow: a 13 px muted label in sentence case with a 7 px mint
+   * dot (.eyebrow-dot) in front, never uppercase. .title-mute: the second half of a two-part title, the same size, set
+   * back. .divider-glow: a 1 px rule that fades out at both ends, for a break between two bands of a page.
+   */
+  .eyebrow { @apply inline-flex items-center gap-2 text-[13px] font-medium text-stone-500; }
+  .eyebrow-dot { @apply h-[7px] w-[7px] shrink-0 rounded-full bg-brand; }
+  .title-mute { color: rgb(var(--title-mute)); }
+  .divider-glow { height: 1px; background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.12), transparent); }
+  /*
+   * A stat as on the site's product panels: a muted 13 px label over a large, tight number. The number takes its data
+   * color with .stat-num-revenue or .stat-num-visitors (the AA text shades); any other number stays ink.
+   */
+  .stat-label { @apply text-[13px] font-medium leading-5 text-stone-500; }
+  .stat-num { @apply font-medium tabular-nums tracking-[-0.04em] text-ink; }
+  .stat-num-revenue { color: rgb(var(--revenue-text)); }
+  .stat-num-visitors { color: rgb(var(--visitors-text)); }
+  /*
+   * The one atmosphere a page may have (the Brief's header): a soft mint and blue glow over a faint dotted grid that
+   * fades out toward the content, as behind the site's hero. Decoration only; it never sits behind numbers.
+   */
+  .fd-atmos { position: relative; isolation: isolate; }
+  .fd-atmos::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: -28px -48px -40px -48px;
+    background:
+      radial-gradient(45% 80% at 12% 40%, rgb(var(--brand) / 0.09), transparent 70%),
+      radial-gradient(40% 70% at 70% 10%, rgb(var(--visitors) / 0.05), transparent 70%),
+      radial-gradient(circle at 1px 1px, rgb(var(--ink) / 0.075) 1px, transparent 1.5px) 0 0 / 22px 22px;
+    -webkit-mask-image: radial-gradient(80% 90% at 30% 35%, #000 25%, transparent 85%);
+    mask-image: radial-gradient(80% 90% at 30% 35%, #000 25%, transparent 85%);
+  }
+  .dark .fd-atmos::before {
+    background:
+      radial-gradient(45% 80% at 12% 40%, rgb(var(--brand) / 0.06), transparent 70%),
+      radial-gradient(40% 70% at 70% 10%, rgb(var(--visitors) / 0.05), transparent 70%),
+      radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.06) 1px, transparent 1.5px) 0 0 / 22px 22px;
+  }
+
   /* A card that answers on hover: for cards that are links or buttons. The fill deepens one step; nothing moves. */
   .card-hover { @apply transition-[background-color] duration-base ease-out hover:bg-stone-50 active:bg-stone-100; }
   /*
@@ -353,7 +412,7 @@
    * filled .card is left for things you act on (a queue item, a setup step). Wells inside it keep stone-50.
    */
   .panel { @apply rounded-card border border-stone-200/80 bg-paper; --fd-surface: rgb(var(--paper)); }
-  .dark .panel { border-color: rgb(255 255 255 / 0.07); }
+  .dark .panel { border-color: rgb(255 255 255 / 0.08); }
   .panel .card { @apply rounded-inset bg-stone-50 shadow-none; }
 
   /*
@@ -395,33 +454,34 @@
 
   /*
    * One button family, all pills (the site's .btn): secondary (.btn, a translucent ink fill that reads on the page and
-   * on a panel), primary (.btn-dark, ink on light and mint on dark), ghost (.btn-ghost). Sizes: md (36 px) and .btn-sm
-   * (32 px). The border is transparent so a button keeps the size it had.
+   * on a panel), primary (.btn-dark, ink on light and mint on dark, with the site's lift), ghost (.btn-ghost). Sizes: md
+   * (38 px), .btn-sm (32 px) and .btn-lg (44 px). The border is transparent so a button keeps the size it had.
    */
   .btn {
-    @apply inline-flex h-9 select-none items-center justify-center gap-2 rounded-full border border-transparent bg-ink/[0.055] px-3.5 text-[13px] font-medium text-ink
+    @apply inline-flex h-[38px] select-none items-center justify-center gap-2 rounded-full border border-transparent bg-ink/[0.05] px-4 text-[13px] font-medium tracking-[-0.01em] text-ink
       transition-[background-color,color,transform] duration-fast ease-out
       hover:bg-ink/[0.09] active:scale-[0.97] active:bg-ink/[0.12] disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-dark {
-    @apply inline-flex h-9 select-none items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium
-      transition-[background-color,transform] duration-fast ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45;
+    @apply inline-flex h-[38px] select-none items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium tracking-[-0.01em]
+      transition-[background-color,transform,box-shadow] duration-fast ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45;
     background-color: rgb(var(--btn-bg));
     color: rgb(var(--btn-fg));
+    box-shadow: var(--shadow-btn);
   }
   .btn-dark:hover { background-color: rgb(var(--btn-bg-hover)); }
   /* A disabled primary keeps its shape on a quiet tint, so it reads as "not yet", not as a broken grey slab. */
-  .btn-dark:disabled { @apply bg-ink/[0.08] text-stone-400 opacity-100; }
+  .btn-dark:disabled { @apply bg-ink/[0.08] text-stone-400 opacity-100; box-shadow: none; }
   /* A destructive action (Delete, Remove): red text on the secondary tint, red tint on hover. */
   .btn-danger {
-    @apply inline-flex h-9 select-none items-center justify-center gap-2 rounded-full bg-ink/[0.055] px-3.5 text-[13px] font-medium text-red-700
+    @apply inline-flex h-[38px] select-none items-center justify-center gap-2 rounded-full bg-ink/[0.05] px-4 text-[13px] font-medium text-red-700
       transition-[background-color,color,transform] duration-fast ease-out hover:bg-red-50 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-danger { position: relative; }
   /* The confirming button of a destructive dialog ("Delete note"): white on a deep red that is the same in both
      themes, 5.6:1 at rest and 6.6:1 on hover. The theme's red tokens lighten in dark, where white on them is 2.6:1. */
   .btn-danger-fill {
-    @apply inline-flex h-9 select-none items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium text-[#fff]
+    @apply inline-flex h-[38px] select-none items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium text-[#fff]
       transition-[background-color,transform] duration-fast ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
     background-color: rgb(196 46 42);
   }
@@ -429,8 +489,8 @@
   .btn-danger-fill { position: relative; }
   .btn-danger-fill::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
   .btn-danger::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
-  /* Sizes and shapes on any button: 40 px (.btn-lg), a round icon-only button (.btn-icon, 36 or 32 px with .btn-sm). */
-  .btn-lg { @apply h-10 px-5 text-sm; }
+  /* Sizes and shapes on any button: 44 px (.btn-lg), a round icon-only button (.btn-icon, 38 or 32 px with .btn-sm). */
+  .btn-lg { @apply h-11 px-5 text-sm; }
   /* A 24 px text button at a card's foot or a list's end ("Show all 31", "Export CSV", Last touch and First touch):
      quiet text that takes the ink tint on hover; aria-pressed="true" keeps the tint. Its hit area is 40 px. */
   .btn-xs {
@@ -439,17 +499,17 @@
   }
   .btn-xs[aria-pressed='true'] { @apply bg-ink/[0.06] text-ink; }
   .btn-ghost {
-    @apply inline-flex h-9 select-none items-center justify-center gap-2 rounded-full px-3 text-[13px] font-medium text-stone-500
+    @apply inline-flex h-[38px] select-none items-center justify-center gap-2 rounded-full px-3 text-[13px] font-medium text-stone-500
       transition-[background-color,color,transform] duration-fast ease-out hover:bg-ink/[0.055] hover:text-ink active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40;
   }
   .btn-sm { @apply h-8 px-3 text-[12px]; }
   /* An icon-only round button. After every family and size, so their side padding never squeezes the icon. */
-  .btn-icon { @apply w-9 shrink-0 px-0; }
+  .btn-icon { @apply w-[38px] shrink-0 px-0; }
   .btn-icon.btn-sm { @apply w-8; }
   /* An icon inside any button keeps its drawn size. */
   :is(.btn, .btn-dark, .btn-ghost, .btn-danger, .btn-danger-fill, .btn-xs) > svg { flex-shrink: 0; }
-  /* A chip: a short label or a removable filter, a 28 px pill on the translucent ink fill. */
-  .chip { @apply inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/[0.055] px-3 text-[12px] font-medium text-stone-600; }
+  /* A chip: a short label or a removable filter, a 24 px pill on a 6 % ink tint (the site's .chip). */
+  .chip { @apply inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/[0.06] px-2.5 text-[12px] font-medium tracking-[-0.005em] text-stone-600; }
   /* A 22 px badge beside a label (a kind, a count, "gross"): the chip at StatusChip's size. */
   .chip-sm { @apply h-[22px] gap-1 px-2 text-[11px]; }
   /* Something still pending or estimated ("Measuring until Dec 20"): a dashed outline instead of a fill. */
@@ -478,7 +538,7 @@
   /* A select among pill controls (a filter in a toolbar: "Any device", "Every address"): a 36 px pill on the ink tint,
      like .btn, with the house chevron. Add .btn-sm's size with .select-sm. For a select inside a form, use .input. */
   .select {
-    @apply h-9 max-w-full cursor-pointer truncate rounded-full border-0 bg-ink/[0.055] pl-3.5 pr-8 text-[13px] font-medium text-ink outline-none
+    @apply h-[38px] max-w-full cursor-pointer truncate rounded-full border-0 bg-ink/[0.05] pl-4 pr-8 text-[13px] font-medium text-ink outline-none
       transition-colors duration-fast hover:bg-ink/[0.09] focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-50;
     -webkit-appearance: none;
     appearance: none;
@@ -492,7 +552,7 @@
   @media (max-width: 1023px) { .select { min-height: 40px; } }
   /* A field in a toolbar (search, filter): a 36 px pill; .input-sm is 32 px. An icon inside takes .input-icon on a
      wrapper (relative) and pl-9 on the field. */
-  .input-pill { @apply h-9 rounded-full px-3.5 py-0 text-[13px]; }
+  .input-pill { @apply h-[38px] rounded-full px-4 py-0 text-[13px]; }
   .input-sm { @apply h-8 py-0 text-[13px]; }
   .input-icon { @apply pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400; }
   .dark .input { border-color: rgb(255 255 255 / 0.08); }
@@ -501,18 +561,22 @@
   .dark .input[aria-invalid='true'] { border-color: rgb(var(--red-500) / 0.7); }
   .label { @apply mb-1.5 block text-[13px] font-medium text-stone-600; }
 
-  /* Tabs: pills of quiet text, the active one on a light ink tint. ui/Tabs slides the tint between tabs. */
-  .tabs { @apply inline-flex items-center gap-0.5; }
-  .tab { @apply relative whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink active:text-ink; }
-  .tab-active { @apply bg-ink/[0.06] text-ink hover:text-ink; }
+  /* Tabs: the site's pill track. Quiet tabs on a translucent ink track, the active one raised on white (lit in dark).
+     ui/Tabs slides the raised thumb between tabs. */
+  .tabs { @apply inline-flex items-center gap-0.5 rounded-full bg-ink/[0.045] p-[3px]; }
+  .tab { @apply relative whitespace-nowrap rounded-full px-3 py-[5px] text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink active:text-ink; }
+  .tab-active { @apply bg-raised text-ink hover:text-ink; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 12px -6px rgb(0 0 0 / 0.12); }
+  .dark .tab-active { background: rgb(255 255 255 / 0.1); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
   /* On a phone and a tablet a tab is a 40 px tap target; with a mouse (lg up) its hit area does the job. */
   @media (max-width: 1023px) { .tab { min-height: 40px; } }
-  .tabs[data-indicator] .tab-active { background: transparent; }
+  .tabs[data-indicator] .tab-active { background: transparent; box-shadow: none; }
+  /* A tab row inside another (a card title that wraps its own TabRow) keeps one track. */
+  .tabs .tabs { background: transparent; padding: 0; }
 
   /* A segmented control: the same tabs on a tray, for a choice that switches the whole page. ui/Segmented and
      ui/SegTrack slide a thumb under the pressed button; without them the pressed button gets the chip itself. */
   /* A pill tray of translucent ink; the pressed option sits on a white (in dark, a lit) thumb, like the site's tabs. */
-  .seg { @apply relative inline-flex h-9 items-center gap-0.5 rounded-full border border-transparent bg-ink/[0.055] p-[3px]; }
+  .seg { @apply relative inline-flex h-[38px] items-center gap-0.5 rounded-full border border-transparent bg-ink/[0.045] p-[3px]; }
   .seg > button { @apply relative z-[1] h-full whitespace-nowrap rounded-full px-3 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink; }
   .seg > button[aria-pressed='true'] { @apply bg-raised text-ink; }
   .seg[data-thumb] [aria-pressed='true'] { background: transparent; }
@@ -523,8 +587,11 @@
     @apply pointer-events-none absolute left-0 top-0 rounded-full bg-ink/[0.06];
     transition: transform var(--dur-slow) var(--ease-out), width var(--dur-slow) var(--ease-out), opacity var(--dur-fast) linear;
   }
-  .seg .fd-thumb { background: rgb(var(--raised)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 3px 10px -4px rgb(0 0 0 / 0.14); }
-  .dark .seg .fd-thumb { background: rgb(255 255 255 / 0.12); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+  /* A raised tab drawn without the sliding thumb (the product's lens track). */
+  .fd-raised-tab { background: rgb(var(--raised)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 12px -6px rgb(0 0 0 / 0.12); }
+  .dark .fd-raised-tab { background: rgb(255 255 255 / 0.1); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+  .seg .fd-thumb, .tabs .fd-thumb { background: rgb(var(--raised)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 12px -6px rgb(0 0 0 / 0.12); }
+  .dark .seg .fd-thumb, .dark .tabs .fd-thumb { background: rgb(255 255 255 / 0.1); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
 
   .pop { @apply rounded-menu border border-stone-200/70 bg-raised; box-shadow: var(--shadow-pop); }
   .dark .pop { border-color: rgb(255 255 255 / 0.08); }
@@ -565,14 +632,14 @@
   .btn-brand {
     @apply inline-flex h-11 select-none items-center justify-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-white
       transition-[opacity,transform,box-shadow] duration-fast ease-out hover:opacity-90 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45;
-    box-shadow: 0 1px 2px rgb(var(--ink) / 0.2), 0 10px 24px -12px rgb(var(--ink) / 0.45);
+    box-shadow: var(--shadow-btn);
   }
   .dark .btn-brand {
     background-color: rgb(var(--brand));
     color: rgb(var(--on-fill));
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 10px 30px -12px rgb(var(--brand) / 0.5);
   }
-  .ob-panel { @apply rounded-[28px] border border-stone-200/60 bg-stone-50; }
+  .ob-panel { @apply rounded-card border border-stone-200/60 bg-stone-50; }
   .dark .ob-panel { border-color: rgb(255 255 255 / 0.07); background-image: linear-gradient(180deg, rgb(255 255 255 / 0.02), rgb(255 255 255 / 0) 120px); }
   /* The pulse while Get started waits for the first visit: a ring that breathes out of the dot. */
   .ob-pulse { animation: fd-ping 2.4s var(--ease-out) infinite; }
@@ -725,14 +792,10 @@ header[data-appbar][data-stuck] > .fd-bar-backing {
 .fd-side-scroll { scrollbar-gutter: stable; }
 .fd-sidebar[data-collapsed] .fd-side-scroll { scrollbar-width: none; }
 
-/* The ask-or-jump bar: a field on the page, a hairline that firms up on hover. On a phone, a round icon button. */
-@media (min-width: 640px) {
-  .fd-ask { border: 1px solid rgb(var(--stone-200)); background-color: rgb(var(--paper)); box-shadow: 0 1px 2px rgb(20 20 19 / 0.03); }
-  .fd-ask:hover { border-color: rgb(var(--stone-300)); }
-  .dark .fd-ask { border-color: rgb(255 255 255 / 0.09); background-color: rgb(255 255 255 / 0.02); box-shadow: none; }
-  .dark .fd-ask:hover { border-color: rgb(255 255 255 / 0.16); }
-}
-@media (max-width: 639px) { .fd-ask { background-color: rgb(var(--ink) / 0.055); } }
+/* The ask-or-jump bar: a 38 px pill on the same translucent tint as the period track beside it, so the top bar reads
+   as one row of the site's pills. On a phone, a round icon button on the tint. */
+.fd-ask { background-color: rgb(var(--ink) / 0.045); }
+.fd-ask:hover { background-color: rgb(var(--ink) / 0.07); }
 
 /* The phone's bottom tabs and the Products sheet that rises above them. */
 .fd-phone-tabs {
