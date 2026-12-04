@@ -6,6 +6,8 @@ import { prefetchProps } from '../../lib/prefetch';
 import { headlineOf, METRIC_NOTE, type ProductNumbers } from '../ProductType';
 import { CardHeader } from '../ui';
 import { WeekSpark } from './Spark';
+import { healthOf } from './brief';
+import { PERFORMANCE_DOT } from '../shell/health';
 import {
   Change,
   InfoIcon,
@@ -25,7 +27,17 @@ import {
   TrendChip,
   useEntrance,
 } from './shared';
-import type { SiteGoal, SiteRow } from './types';
+import type { HomeData, SiteGoal, SiteRow } from './types';
+
+/**
+ * The dot and words for a quiet product, from the same health rule as the sidebar and the Products panel: red with
+ * "No data since ..." once its data is past the product's normal gap, else amber. Without the Brief's answer, amber.
+ */
+function quietMark(s: SiteRow, data: HomeData | undefined): { dot: string; words: string } {
+  const h = data ? healthOf(s, data, null) : null;
+  if (h?.performance === 'broken') return { dot: PERFORMANCE_DOT.broken, words: h.freshness ?? h.text };
+  return { dot: PERFORMANCE_DOT.falling, words: `Quiet: no visit or app session for ${TREND_RULES.quietHours} hours` };
+}
 
 type Drop = { site: SiteRow; what: ReactNode };
 
@@ -65,7 +77,7 @@ function Fact({ label, children, title }: { label: string; children: ReactNode; 
  * Every site and app in one list, biggest revenue gain first and biggest loss last, with a status chip each
  * (siteTrend in src/worker/home.ts). Changes are in each site's own currency.
  */
-export const Ranking = memo(function Ranking({ sites, period, minBase, tz }: { sites: SiteRow[]; period: string; minBase: number; tz: string }) {
+export const Ranking = memo(function Ranking({ sites, period, minBase, tz, data }: { sites: SiteRow[]; period: string; minBase: number; tz: string; data?: HomeData }) {
   const rows = useMemo(
     () =>
       [...sites].sort(
@@ -124,7 +136,7 @@ export const Ranking = memo(function Ranking({ sites, period, minBase, tz }: { s
         </Fact>
         {quiet.length > 0 && (
           <Fact label="Quiet" title={quietTitle}>
-            <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-amber-500" aria-hidden="true" />
+            <span className={`h-1.5 w-1.5 shrink-0 self-center rounded-full ${quietMark(showQuiet[0], data).dot}`} aria-hidden="true" />
             <span className="min-w-0 truncate">{showQuiet.map((r) => r.name).join(', ')}</span>
             {quiet.length > showQuiet.length && <span className="shrink-0 text-xs font-normal text-stone-400">+{quiet.length - showQuiet.length}</span>}
           </Fact>
@@ -146,12 +158,12 @@ export const Ranking = memo(function Ranking({ sites, period, minBase, tz }: { s
           <RankRow key={s.id} site={s} period={period} minBase={minBase} tz={tz} />
         ))}
       </ul>
-      {idle.length > 0 && <NoRevenue sites={idle} period={period} first={earning.length === 0} />}
+      {idle.length > 0 && <NoRevenue sites={idle} period={period} first={earning.length === 0} data={data} />}
     </section>
   );
 });
 
-function NoRevenue({ sites, period, first }: { sites: SiteRow[]; period: string; first: boolean }) {
+function NoRevenue({ sites, period, first, data }: { sites: SiteRow[]; period: string; first: boolean; data?: HomeData }) {
   return (
     <div className={`px-5 pb-5 pt-4 ${first ? '' : 'border-t border-stone-200/60'}`}>
       <div className="pb-2.5 text-xs font-medium text-stone-500">No revenue · {sites.length}</div>
@@ -161,6 +173,7 @@ function NoRevenue({ sites, period, first }: { sites: SiteRow[]; period: string;
           const n = h ? h.value : s.current.visitors;
           const what = h ? h.label.toLowerCase() : 'visitors';
           const quiet = s.trend.status === 'quiet';
+          const mark = quiet ? quietMark(s, data) : null;
           return (
             <li key={s.id}>
               <button
@@ -171,14 +184,7 @@ function NoRevenue({ sites, period, first }: { sites: SiteRow[]; period: string;
               >
                 <SiteIcon site={s} size={16} />
                 <span className={`min-w-0 flex-1 truncate ${quiet ? 'text-stone-500' : 'font-medium text-ink'}`}>{s.name}</span>
-                {quiet && (
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
-                    title={`Quiet: no visit or app session for ${TREND_RULES.quietHours} hours`}
-                    role="img"
-                    aria-label={`Quiet: no visit or app session for ${TREND_RULES.quietHours} hours`}
-                  />
-                )}
+                {mark && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${mark.dot}`} title={mark.words} role="img" aria-label={mark.words} />}
                 <span className={`shrink-0 tabular-nums ${n ? 'text-ink' : 'text-stone-400'}`}>{fmtNumber(n)}</span>
                 <span className="shrink-0 text-[11px] text-stone-400">{what}</span>
               </button>

@@ -360,7 +360,7 @@ function VitalTile({ v, minBase, countUp, partial }: { v: Vital; minBase: number
         ) : (
           <Delta cur={v.value} prev={v.prev} minBase={v.tone === 'revenue' ? 0 : minBase} fmt={v.format} />
         )}
-        {v.before && <span className="hidden truncate text-xs text-stone-400 sm:inline">{v.before}</span>}
+        {v.before && <span className="hidden min-w-0 text-xs leading-4 text-stone-400 sm:inline">{v.before}</span>}
       </div>
       {v.split && <p className="mt-1 text-xs leading-4 text-stone-500">{v.split}</p>}
       <div className="mt-auto pt-2.5">

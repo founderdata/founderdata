@@ -257,7 +257,7 @@ export function Home() {
                   <Payments payments={data.payments} />
                 </div>
                 <div className="min-w-0 lg:col-span-12">
-                  <Ranking sites={data.sites} period={period} minBase={data.minBase} tz={data.tz} />
+                  <Ranking sites={data.sites} period={period} minBase={data.minBase} tz={data.tz} data={data} />
                 </div>
               </div>
             </section>
