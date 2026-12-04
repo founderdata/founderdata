@@ -118,8 +118,8 @@ export const PRO_CARDS: [group: string, name: string, line: string][][] = [
     ['Agents', 'Custom dashboards', 'Your agent builds a dashboard of live charts and tables over MCP.'],
     ['Agents', 'Alert rules', 'A threshold on any number, with a webhook that can wake your agent.'],
     ['Agents', 'Growth plan', 'Your agent keeps a plan per site: goals, tasks, and what each change led to.'],
-    ['Home', 'Next actions', 'The top 6 actions across your sites, each with what it is worth in a month.'],
-    ['Home', 'Change verdicts', 'Log a change and see whether it moved the number it was meant to move.'],
+    ['Brief', 'Next actions', 'The top 6 actions across your sites, each with what it is worth in a month.'],
+    ['Brief', 'Change verdicts', 'Log a change and see whether it moved the number it was meant to move.'],
   ],
 ];
 

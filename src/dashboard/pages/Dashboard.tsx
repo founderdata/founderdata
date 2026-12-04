@@ -155,14 +155,14 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
         <EmptyState
           icon={EmptyIcons.search}
           heading="h1"
-          title="There is no site with this address"
+          title="There is no product with this address"
           action={
             <button className="btn-dark" onClick={() => navigate('/')}>
-              All sites and apps
+              Back to the Brief
             </button>
           }
         >
-          No site or app here has the id <span className="break-all rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[12px] text-ink">{siteId}</span>. It may have been deleted, or the link has a typo.
+          No product here has the id <span className="break-all rounded-md bg-ink/[0.055] px-1.5 py-px font-mono text-[12px] text-ink">{siteId}</span>. It may have been deleted, or the link has a typo.
         </EmptyState>
       </SiteProblem>
     );
@@ -455,7 +455,7 @@ function MissingPage({ site, sites, q, update }: { site: Site; sites: Site[]; q:
                 Open the overview
               </button>
               <button className="btn" onClick={() => navigate('/')}>
-                All sites and apps
+                Back to the Brief
               </button>
             </div>
           }

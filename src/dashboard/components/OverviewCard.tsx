@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { isPro } from '../lib/pro';
 import { Area, Bar, CartesianGrid, ComposedChart, LabelList, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { qs, type Coverage, type Kpis, type Overview } from '../lib/api';
 import { useDash } from '../lib/context';
@@ -119,8 +120,9 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
   const c = data?.current;
   const p = data?.previous;
   // An app that takes payments leads with what pays: revenue, MRR, trial to paid and the Search Ads cost per paid user.
-  // Visit numbers (visitors, bounce rate, session time) move to a smaller row under them.
-  const lead = !!site.app_bundle_id && site.payments_connected !== false && (data?.kind === 'app' || isAppOnly(site) || q.filters.platform === 'iOS');
+  // Visit numbers (visitors, bounce rate, session time) move to a smaller row under them. MRR, trial to paid and Search
+  // Ads come from Pro's routes, so a core build keeps the usual tiles instead of three dashes.
+  const lead = isPro && !!site.app_bundle_id && site.payments_connected !== false && (data?.kind === 'app' || isAppOnly(site) || q.filters.platform === 'iOS');
   const subsRes = useApi<SubsLead>(lead ? `/api/sites/${site.id}/subscriptions?${qs(q)}` : null, reloadKey);
   const trialRes = useApi<TrialLead>(lead ? `/api/sites/${site.id}/app/paywall?${qs(q, { split: 'source' })}` : null, reloadKey);
   const trialBefore = useApi<TrialLead>(lead ? `/api/sites/${site.id}/app/paywall?${qs(q, { split: 'source', compare: 'previous' })}` : null, reloadKey).data;

@@ -275,7 +275,7 @@ function Sites({ data, span }: { data: LiveData | null; span: GlobeWindow }) {
   return (
     <div className={panel}>
       <div className="flex items-baseline justify-between gap-3">
-        <div className={heading}>Sites</div>
+        <div className={heading}>Products</div>
         <div className="text-[12px] text-stone-400">{past ? 'Visitors' : 'Online now'}</div>
       </div>
       <ul className="mt-3 space-y-2.5 2xl:space-y-3.5">

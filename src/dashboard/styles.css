@@ -162,7 +162,7 @@
   --chart-note-line: #c4c4c0;
   /* Chart note kinds (ChartNotes.tsx): the marker on the chart and the chip in the changes list. */
   --note-pricing: #d97706;
-  --note-release: #0d9488;
+  --note-release: #ea580c;
   --note-copy: #0284c7;
   --note-seo: #65a30d;
   --note-aso: #c026d3;
@@ -186,10 +186,10 @@
   --on-fill: 16 17 20;
   --border-default: 36 37 44;
   --visitors: 79 143 234;
-  --revenue: 63 208 189;
+  --revenue: 45 190 190;
   --visitors-soft: 26 36 54;
-  --revenue-soft: 15 46 43;
-  --revenue-text: 95 220 203;
+  --revenue-soft: 14 44 46;
+  --revenue-text: 96 214 212;
   --visitors-text: 79 143 234;
   --agent: 169 139 255;
   --agent-soft: 38 31 62;
@@ -256,7 +256,7 @@
   --chart-note: #bcbdc1;
   --chart-note-line: #3a3b42;
   --note-pricing: #f5a623;
-  --note-release: #2dd4bf;
+  --note-release: #fb923c;
   --note-copy: #38bdf8;
   --note-seo: #a3e635;
   --note-aso: #e879f9;

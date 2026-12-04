@@ -242,7 +242,7 @@ export const PAGE_REVENUE_NOTE = 'A customer counts on every page they viewed, s
 function revenueHint(dim: string): string {
   if (dim === 'page') return 'Revenue from customers who viewed this page in the period. A customer who viewed 3 pages counts on each of them.';
   if (dim === 'exit_link') return 'Exit links have no revenue.';
-  return 'Revenue from payments linked to these visits. The coral line under each row is its revenue against the top row.';
+  return 'Revenue from payments linked to these visits. The teal line under each row is its revenue against the top row.';
 }
 
 const perVisitor = (r: BreakdownRow) => (r.visitors ? r.revenue / r.visitors : 0);
@@ -250,7 +250,7 @@ const conversion = (r: BreakdownRow) => (r.visitors ? (r.customers ?? 0) / r.vis
 
 /** Column headers on the right of the panel: Visitors, Revenue and, for entry pages, revenue per visitor. Click to sort. */
 function Columns({ cols, sort, onSort, dim, earns, ownLine }: { cols: Sort[]; sort: Sort; onSort?: (s: Sort) => void; dim: string; earns: boolean; ownLine: boolean }) {
-  // The swatches look like the marks in the rows: a soft blue block for visitors, a thin coral line for revenue.
+  // The swatches look like the marks in the rows: a soft blue block for visitors, a thin teal line for revenue.
   const meta: Record<Sort, { label: string; swatch?: string; title: string }> = {
     visitors:
       dim === 'heard_about'
@@ -328,7 +328,7 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
   return (
     <div className="space-y-0.5">
       {shown.map((r, i) => {
-        // Visitors fill the row from the left; revenue is a thin coral line along its bottom, each on its own scale,
+        // Visitors fill the row from the left; revenue is a thin teal line along its bottom, each on its own scale,
         // so the two never share an edge or blend into one color.
         const vw = (r.visitors / maxV) * 100;
         const rw = hasRevenue ? (Math.max(0, r.revenue) / maxR) * 100 : 0;
