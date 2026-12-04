@@ -4,7 +4,8 @@
 //   Stripe subscriptions on monthly and annual plans (an upgrade, cancellations, failed payments).
 // - Habitly (demo0002): an iOS app with onboarding, paywalls, App Store trials and purchases on weekly and yearly plans,
 //   Apple Search Ads installs, consented installs (retention) and Apple's sales report (App Store tab).
-// - Indie Notes (demo0003): a small blog that stopped sending visits 4 days ago, so Home shows a quiet site.
+// - Indie Notes (demo0003): a small blog that stopped sending visits 5 days ago, so Home shows a quiet site. It has no
+//   growth plan, only an item the owner handed to the agent, so the Plan page's empty state can be judged.
 // - Tabsaver (demo0004): a Chrome extension (product type extension): install, active and uninstall events.
 // - Indie Weekly (demo0005): a newsletter (product type newsletter): subscribe, unsubscribe and open events.
 // ShipKit also gets an SEO snapshot (docs/SEO.md): 60 days of Search Console rows with three decaying pages, keyword
@@ -14,9 +15,18 @@
 // The rows look like the ones the Worker writes: src/worker/collect.ts (web), app.ts (app), appstore.ts (App Store
 // purchases and trials), stripe.ts and payments.ts (web payments), ascsales.ts (Apple's report), subscriptions.ts
 // (one row per subscription, the Subscriptions tab), seo.ts (SEO snapshot parts, stored as text).
+// The agent loop (last block of the file): ShipKit and Habitly each get a growth plan the way the Worker writes it
+// (pro/worker/plan.ts, plan-store.ts), with goals, rules, tasks, sessions and check-ins, a Decide question on Habitly,
+// owner tasks, an agent API key that called 25 minutes ago, and mail threads from three ShipKit buyers with the agent's
+// flag and draft on them (pro/worker/today/, pro/worker/mail/), so Needs you, the Plan page and the Inbox have an agent
+// to show. Every row is replaced on each run, so seeding twice leaves the same state.
+// Freshness: every product but Indie Notes has an event within the last hour; Indie Notes is quiet for 5 days.
 // Usage: npm run seed (runs this, then loads .wrangler/seed.sql into the local DB binding)
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 
 const DAY = 86_400_000;
 const now = Date.now();
@@ -67,6 +77,8 @@ const out = [];
 // Round 7 (plan 5.1): statements that must run after every row is in, such as a site switch on the sites row the
 // flush writes (sites.exp_live, sites.surveys, maps_on, errors_on). Each lane's block below pushes into it.
 const late = [];
+// The text of each mail message the agent block seeds, put in the local R2 bucket after the SQL is written.
+const mailBodies = [];
 // Rows wait here per table and column list, and leave as multi-row INSERTs of up to ~90 KB (D1 takes 100 KB per
 // statement). Some 1,500 statements load in seconds; one statement per row took minutes.
 const rowsByTarget = new Map();
@@ -81,7 +93,13 @@ const CITY_COORDS = {
   'Mexico City': [19.4, -99.1], Seoul: [37.6, 127], Stockholm: [59.3, 18.1],
 };
 /** One row; the keys are the column names. */
+// The buyers of ShipKit (a payment with an email), for the mail the agent block seeds: their name, address and last payment.
+const shipkitBuyers = new Map();
 const insert = (table, row) => {
+  if (table === 'payments' && row.site_id === 'demo0001' && row.email && row.kind === 'payment' && !String(row.provider).includes('sandbox')) {
+    const before = shipkitBuyers.get(row.email);
+    shipkitBuyers.set(row.email, { email: row.email, name: row.name ?? before?.name ?? null, paidAt: Math.max(row.ts ?? 0, before?.paidAt ?? 0) });
+  }
   if (table === 'sessions' && !('lat' in row)) {
     const at = CITY_COORDS[row.city] ?? [null, null];
     row = { ...row, lat: at[0], lon: at[1] };
@@ -114,7 +132,7 @@ const insertEvents = (siteId, sid, vid, events) => {
 
 const SITE_IDS = ['demo0001', 'demo0002', 'demo0003', 'demo0004', 'demo0005'];
 const ids = SITE_IDS.map(q).join(', ');
-for (const table of ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'subscription_signals', 'subscriptions', 'stripe_objects', 'seo_snapshots', 'site_usage', 'asc_sales', 'notes', 'aso_keywords', 'aso_settings', 'aso_snapshots', 'aso_reviews', 'alert_rules', 'replays']) {
+for (const table of ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'subscription_signals', 'subscriptions', 'stripe_objects', 'seo_snapshots', 'site_usage', 'asc_sales', 'notes', 'aso_keywords', 'aso_settings', 'aso_snapshots', 'aso_reviews', 'alert_rules', 'replays', 'plans', 'plan_versions', 'plan_tasks', 'plan_sessions', 'plan_reviews']) {
   out.push(`DELETE FROM ${table} WHERE site_id IN (${ids});`);
 }
 out.push(`DELETE FROM sites WHERE id IN (${ids});`);
@@ -719,6 +737,8 @@ for (let d = 59; d >= 4; d--) {
     // random numbers after it are the same as before.
     chance(0.05);
     if (++blogVisits % 20 === 0) events.push({ ts: start + pages.length * 40_000, type: 'goal', name: 'newsletter_signup', path: pages.at(-1) });
+    // Quiet for 5 days: the visits of the last 5 days are drawn (so every later number stays the same) and not stored.
+    if (d < 5) continue;
     insert('visitors', { site_id: blog, id: vid, first_seen: start });
     insert('sessions', {
       site_id: blog, id: sid, visitor_id: vid, started_at: start, last_seen_at: events.at(-1).ts, duration: events.at(-1).ts - start, pageviews: pages.length,
@@ -1919,7 +1939,507 @@ const seoParts = (() => {
   late.push(`UPDATE alert_events SET text = replace(text, '\\n', char(10)) WHERE id IN ('evt_demo_err1', 'evt_demo_err2');`);
 }
 
+// ---------- The agent loop: growth plans, Decide questions, handed items, agent mail drafts (FounderData Pro's Plan, Needs you)
+// ShipKit and Habitly each get a growth plan written the way pro/worker/plan.ts writes it, an agent API key that called
+// 25 minutes ago, and, for ShipKit, mail from three buyers with the agent's flag and draft on each (pro/worker/today/,
+// pro/worker/mail/). Indie Notes has no plan, only an item the owner handed over. Times are relative to `now`, so the
+// plan stays fresh on every run. No rand() here: every row above stays the same. The core migrations create these
+// tables (0077 plan, 0081 questions, 0084 today, 0070 and 0103 mail, 0104 handoffs), so core can seed them.
+{
+  const HOUR = 3_600_000;
+  const MIN = 60_000;
+  const AGENT = 'growth-agent';
+  const iso = (t) => new Date(t).toISOString();
+  const usd = (minor) => `$${Math.round(minor / 100).toLocaleString('en-US')}`;
+  const shortDay = (t) => new Date(t).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  /** A fixed id from a label, so the rows are the same on every run and the next run can replace them. */
+  const hash = (label) => createHash('sha256').update(`founderdata-demo:${label}`).digest('hex');
+  const fid = (label) => {
+    const h = hash(label);
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  };
+  // The loader runs one statement per line (test/round-trips.test.ts), so a newline in a text value goes in as the two
+  // characters \n and the UPDATEs at the end of this block turn it back into a line break.
+  const nl = (v) => (typeof v === 'string' ? v.replace(/\n/g, '\\n') : v);
+  /** The 8 letters and digits randomId(8) gives a plan task, session or check-in. */
+  const rid = (label) => hash(label).slice(0, 8);
+  /** A handed item's task id: "rq-" and 16 hex characters of the SHA-256 of its key (pro/worker/handoff.ts requestId). */
+  const requestId = (key) => `rq-${createHash('sha256').update(key).digest('hex').slice(0, 16)}`;
+  const HOST = 'https://founderdata.example.com';
+
+  // ----- the agent's API key: the plan agent, last call 25 minutes ago, last write at its last session
+  {
+    const hourNow = Math.floor(now / HOUR);
+    const hours = JSON.stringify(Array.from({ length: 24 }, (_, slot) => {
+      const h = hourNow - ((((hourNow - slot) % 24) + 24) % 24);
+      return [h, (hourNow - h) % 5 === 0 ? 7 : 2];
+    }));
+    const secret = `fdk_demo_${hash(`key:${now}`).slice(0, 24)}`;
+    insert('api_keys', {
+      hash: createHash('sha256').update(secret).digest('hex'), id: 'demo_growth', name: AGENT,
+      hint: secret.slice(-4), scopes: JSON.stringify(['read', 'read:revenue', 'notes:write', 'research:write', 'mail:read', 'mail:write']),
+      sites: JSON.stringify(['demo0001', 'demo0002']), created_at: now - 38 * DAY, expires_at: null, last_used_at: now - 25 * MIN, last_write_at: now - 6 * HOUR, hours,
+    });
+  }
+
+  // ----- goals: the numbers FounderData measures now, so a goal's start and line agree with the data
+  // Monthly recurring revenue the Subscriptions tab shows now, in cents, rounded: about $460 for ShipKit and $1,010 for Habitly.
+  const MRR_NOW = { demo0001: 46_000, demo0002: 100_000 };
+  const clicks28 = (endDay) => {
+    const rows = seoParts.gsc_daily.filter((r) => r[0] <= endDay).slice(-28);
+    return rows.reduce((a, r) => a + r[1], 0);
+  };
+  const lastClickDay = seoParts.gsc_daily.at(-1)[0];
+  const clicksThen = clicks28(day(Date.parse(`${lastClickDay}T00:00:00Z`) - 30 * DAY));
+  const clicksNow = clicks28(lastClickDay);
+  // The end of the quarter after next month: Mar 31 when the seed runs in December.
+  const dueDay = (() => {
+    const d = new Date(now + 60 * DAY);
+    return day(Date.UTC(d.getUTCFullYear(), Math.floor(d.getUTCMonth() / 3) * 3 + 3, 0));
+  })();
+  const goalMath = (g, current, at) => {
+    // Progress and pace as plan-store.ts goalOut computes them: a straight line from start to due, a 10% band around it.
+    const span = g.target - g.baseline;
+    const progress = span === 0 ? null : Math.min(1, Math.max(0, (current - g.baseline) / span));
+    const t0 = Date.parse(`${g.start}T00:00:00Z`);
+    const t1 = Date.parse(`${g.due}T00:00:00Z`);
+    const share = Math.min(1, Math.max(0, (Date.parse(`${day(at)}T00:00:00Z`) - t0) / (t1 - t0)));
+    const exact = g.baseline + span * share;
+    const expected = Math.abs(span) < 1 ? Math.round(exact * 1000) / 1000 : Math.round(exact);
+    const off = (current - expected) / span;
+    return { progress: progress === null ? null : Math.round(progress * 10_000) / 10_000, pace: off > 0.1 ? 'ahead' : off < -0.1 ? 'behind' : 'on_track', expected };
+  };
+  const reviewGoals = (goals, currents, at) =>
+    goals.map((g) => {
+      const current = currents[g.id];
+      const { progress, pace } = goalMath(g, current, at);
+      return { id: g.id, text: g.text, metric: g.metric, baseline: g.baseline, current, target: g.target, progress, pace, status: g.status };
+    });
+
+  const PLAN_AGE = 37 * DAY + 7 * HOUR;
+  const shipCreated = now - PLAN_AGE;
+  const shipMrr = MRR_NOW.demo0001;
+  const shipGoals = [
+    {
+      id: 'g1', text: `Reach ${usd(100_000)} a month by ${shortDay(Date.parse(`${dueDay}T00:00:00Z`))}`, metric: 'mrr', target: 100_000,
+      baseline: Math.round((shipMrr * 0.6) / 1000) * 1000, start: day(shipCreated), due: dueDay, status: 'active',
+    },
+    {
+      id: 'g2', text: `Reach ${(Math.round((clicksNow * 1.5) / 100) * 100).toLocaleString('en-US')} Google clicks a month`, metric: 'google_clicks_28d', target: Math.round((clicksNow * 1.5) / 100) * 100,
+      baseline: clicksThen, start: day(now - 29 * DAY), due: dueDay, status: 'active',
+    },
+  ];
+  const habitMrr = MRR_NOW.demo0002;
+  const habitGoals = [
+    {
+      id: 'g1', text: `Reach ${usd(150_000)} a month by ${shortDay(Date.parse(`${dueDay}T00:00:00Z`))}`, metric: 'mrr', target: 150_000,
+      baseline: Math.round((habitMrr * 0.85) / 1000) * 1000, start: day(now - 30 * DAY), due: dueDay, status: 'active',
+    },
+    { id: 'g2', text: 'Turn 6 in 10 trials into paying users', metric: 'trial_to_paid_30d', target: 0.6, baseline: 0.45, start: day(now - 30 * DAY), due: dueDay, status: 'active' },
+  ];
+
+  // ----- ShipKit's plan
+  const RULES_SHIP = {
+    alone: [
+      'Rewrite and add guides and docs pages, sent as pull requests',
+      'Change titles, descriptions and copy on the home and pricing pages, sent as pull requests',
+      'Fix broken links and typos',
+    ],
+    ask: ['Prices and plans', 'Ad spend', 'Emails to customers'],
+    never: ['Merge or deploy anything', 'Buy links, reviews or followers'],
+  };
+  const REACH_SHIP = { can: ['The website repository on GitHub, through pull requests', 'FounderData'], cannot: ['Stripe', 'Dodo Payments', 'The email tool'] };
+  const priceDay = shortDay(noteAt(17, 11));
+  const bodyShip = (when) => `## Where we stand
+
+ShipKit gets about ${clicksNow.toLocaleString('en-US')} Google clicks a month. Three guides lost a third of their impressions over the last five weeks: the SaaS landing page checklist, the Stripe vs Paddle comparison and the Next.js boilerplate guide. The Pro plan went from $79 to $99 on ${priceDay}, and revenue per visitor rose.
+
+## What we do first
+
+1. Rewrite the three guides that lose Google clicks, starting with the landing page checklist.
+2. Add a comparison table to the LaunchFast page, which ranks around position 6.
+3. Change one pricing page element at a time and wait for each result before the next.
+
+## What we leave alone
+
+- The free trial length.
+- Social posts. You write those.
+
+## How we know it works
+
+Each change gets a chart note, and its result shows on this page when its window closes. Last updated ${when}.`;
+  const planNow = now - 9 * DAY - 6 * HOUR;
+  const bodyNow = bodyShip(shortDay(planNow));
+  const shipSession = (n) => now - n;
+  const shipVersions = [
+    {
+      version: 1, created_at: shipCreated, title: 'Grow ShipKit to $1,000 a month', reason: null,
+      summary: 'Win more Google visitors with guides that hold their rank. Prices and ad spend need your yes first.',
+      body: `## Where we stand\n\nShipKit sells mostly to founders who find it through Google and the guides. Revenue per visitor is the number to move.\n\n## What we do first\n\n1. Fix the guides that lose Google clicks.\n\n## What we leave alone\n\n- The free trial length.`,
+      goals: [shipGoals[0]],
+    },
+    {
+      version: 2, created_at: now - 29 * DAY - 6 * HOUR, title: 'Grow ShipKit to $1,000 a month', reason: 'Added a Google clicks goal after Search Console data came in.',
+      summary: 'Win more Google visitors with guides that hold their rank, then turn more of them into customers on the pricing page. Prices and ad spend need your yes first.',
+      body: bodyShip(shortDay(now - 29 * DAY - 6 * HOUR)).replace(/\n\n## How we know it works[\s\S]*$/, ''),
+      goals: shipGoals,
+    },
+  ];
+  const shipPlan = {
+    site_id: 'demo0001', created_at: shipCreated, updated_at: planNow, version: 3, version_at: planNow,
+    reason: 'Put the pricing test ahead of ads, because the new price held.',
+    title: 'Grow ShipKit to $1,000 a month',
+    summary: 'Win more Google visitors with guides that hold their rank, then turn more of them into customers on the pricing page. Prices and ad spend need your yes first.',
+    body: nl(bodyNow), rules: JSON.stringify(RULES_SHIP), reach: JSON.stringify(REACH_SHIP),
+    share: JSON.stringify({ hours_per_week: 3, money_per_month: 5_000 }), goals: JSON.stringify(shipGoals), cadence_hours: 24,
+    last_session_at: shipSession(6 * HOUR), away_alerted_at: null, last_failure: null, actor: AGENT, questions_pushed_at: shipSession(6 * HOUR),
+  };
+
+  /** A plan_tasks row with the Worker's defaults (migration 0077, 0081, 0104). */
+  const taskRow = (siteId, t) => {
+    const made = t.created_at;
+    const done = t.done_at ?? null;
+    return {
+      site_id: siteId, id: t.id, created_at: made, updated_at: t.updated_at ?? done ?? made, title: t.title, detail: nl(t.detail ?? null), why: t.why ?? null,
+      owner: t.owner ?? 'agent', status: t.status ?? 'todo', goal_id: t.goal_id ?? null, note_id: t.note_id ?? null, outcome: t.outcome ?? null, due: t.due ?? null,
+      position: t.position ?? 0, done_at: done, done_by: t.done_by ?? null, actor: t.actor ?? (t.owner === 'human' ? null : AGENT), result_cache: null, tick_undo: null,
+      kind: t.kind ?? 'task', expect: json(t.expect), allowed_by: json(t.allowed_by), claimed_by: t.claimed_by ?? null, claimed_at: t.claimed_at ?? null, action: json(t.action),
+      question: json(t.question), answer: json(t.answer), request: json(t.request),
+    };
+  };
+  const ruleBy = (rule) => ({ kind: 'rule', rule });
+  const approvalId = rid('ship:task:price-approval');
+  const priceApprovalAt = noteAt(18, 9);
+  const shipTasks = [
+    // Waiting on the owner
+    { id: rid('ship:task:demo-video'), owner: 'human', title: 'Record a 60-second demo for the pricing page', created_at: now - 12 * DAY, goal_id: 'g1', position: 0,
+      why: 'I cannot film you. Visitors read the pricing page and leave without seeing the product, and a short demo shows it without a call.' },
+    // Doing
+    { id: requestId('seo_decay:demo0001'), title: 'Refresh the SaaS landing page checklist', status: 'doing', created_at: now - 3 * DAY, updated_at: now - 6 * HOUR, goal_id: 'g2', position: 0,
+      detail: `Its Google impressions fell by a third and its average position slid from 5 to 9 over the last five weeks.\n\nScreen: ${HOST}/site/demo0001/seo/pages\n\nHalf rewritten. The 2026 examples are in. Next: the checklist table and a new intro.`,
+      claimed_by: AGENT, claimed_at: now - 6 * HOUR, actor: AGENT, request: { key: 'seo_decay:demo0001', href: '/site/demo0001/seo/pages', by: 'owner' },
+      expect: { text: '+15% search clicks', metric: 'search_clicks', change_pct: 15 } },
+    { id: rid('ship:task:launchfast-table'), title: 'Add a comparison table to the LaunchFast page', status: 'doing', created_at: now - 2 * DAY, updated_at: now - 2 * DAY - 6 * HOUR, goal_id: 'g2', position: 1,
+      why: 'The page ranks around position 6 for "launchfast alternative". Searchers want the comparison in one table.',
+      claimed_by: AGENT, claimed_at: now - 2 * DAY - 6 * HOUR, expect: { text: '+10% search clicks', metric: 'search_clicks', change_pct: 10 } },
+    // To do
+    { id: rid('ship:task:nextjs-guide'), title: 'Refresh the Next.js SaaS boilerplate guide', created_at: now - 12 * DAY, goal_id: 'g2', position: 0,
+      why: 'It lost a third of its impressions over the last five weeks and slid from position 6 to 10.', expect: { text: '+10% search clicks', metric: 'search_clicks', change_pct: 10 } },
+    { id: rid('ship:task:revenue-guide'), title: 'Write a guide on tracking SaaS revenue by source', created_at: now - 12 * DAY, goal_id: 'g2', position: 1,
+      why: 'The query "how to track saas revenue by source" ranks around position 14 and has no page of ours that answers it.', expect: { text: '+5% search clicks', metric: 'search_clicks', change_pct: 5 } },
+    { id: rid('ship:task:yearly-test'), title: 'Test a yearly plan with two months free', created_at: now - 12 * DAY, goal_id: 'g1', position: 2,
+      why: 'Customers on yearly plans cancel less often. A discount is a price change, so I will ask you before I start.', expect: { text: '+5% revenue per visitor', metric: 'revenue_per_visitor', change_pct: 5 } },
+    // Done: the approval, then four changes with a chart note each. Two windows are closed, two are still measuring.
+    { id: approvalId, owner: 'human', kind: 'approval', status: 'done', title: 'Approve raising the Pro plan from $79 to $99', created_at: now - 21 * DAY - 6 * HOUR + 30 * MIN, done_at: priceApprovalAt, done_by: 'human',
+      why: 'Prices need your yes.', goal_id: 'g1', outcome: 'Yes',
+      answer: { choices: ['yes'], text: null, via: 'app', answered_at: iso(priceApprovalAt) } },
+    { id: rid('ship:task:price'), title: 'Raise the Pro plan from $79 to $99', status: 'done', created_at: priceApprovalAt, done_at: noteAt(17, 11) + 30 * MIN, done_by: 'agent', goal_id: 'g1', note_id: 'note_demo_3',
+      outcome: 'Kept. Revenue per visitor rose after the change, so the new price stays.', expect: { text: '+10% revenue per visitor', metric: 'revenue_per_visitor', change_pct: 10 },
+      allowed_by: { kind: 'approval', task_id: approvalId, at: iso(priceApprovalAt), title: 'Approve raising the Pro plan from $79 to $99' } },
+    { id: rid('ship:task:paddle-guide'), title: 'Refresh the Stripe vs Paddle guide with 2026 fees', status: 'done', created_at: noteAt(13, 9), done_at: noteAt(11, 10) + 30 * MIN, done_by: 'agent', goal_id: 'g2', note_id: 'note_demo_11',
+      outcome: 'Published the new fee table and an FAQ.', expect: { text: '+20% visitors to the guide', metric: 'visitors', change_pct: 20 }, allowed_by: ruleBy(RULES_SHIP.alone[0]) },
+    { id: rid('ship:task:hero'), title: 'Rewrite the home page headline', status: 'done', created_at: noteAt(7, 10), done_at: noteAt(5, 16) + 30 * MIN, done_by: 'agent', goal_id: 'g1', note_id: 'note_demo_12',
+      outcome: 'Live as "Launch a paid SaaS this weekend".', expect: { text: '+10% conversion rate', metric: 'conversion_rate', change_pct: 10 }, allowed_by: ruleBy(RULES_SHIP.alone[1]) },
+    { id: rid('ship:task:faq'), title: 'Cut the pricing FAQ from 9 questions to 5', status: 'done', created_at: noteAt(4, 10), done_at: noteAt(2, 11) + 30 * MIN, done_by: 'agent', goal_id: 'g1', note_id: 'note_demo_14',
+      outcome: 'Live. The four removed answers moved into the docs.', expect: { text: '+5% conversion rate', metric: 'conversion_rate', change_pct: 5 }, allowed_by: ruleBy(RULES_SHIP.alone[1]) },
+  ];
+
+  const shipSessions = [
+    [6 * HOUR, 'schedule', 'Checked the last day. Revenue per visitor is steady. Started rewriting the landing page checklist, which lost a third of its Google impressions.',
+      'Read the plan and the last 7 days.\n\n- Visitors, trials and revenue are flat against the week before.\n- The home page headline is still inside its 7-day window, so I left it alone.\n- The landing page checklist sits at position 9, down from 5 five weeks ago. It came from your handed list, so I took it first and wrote the 2026 examples.\n\nI did not touch prices. The yearly plan test is in To do, and I will ask you before I start it.',
+      'Finish the checklist rewrite and open the pull request. Then start the LaunchFast comparison table.'],
+    [2 * DAY + 6 * HOUR, 'schedule', 'Read the last 7 days. Nothing needed action, so I ordered To do by the clicks at stake and started the LaunchFast table.',
+      'Search clicks are flat. Three guides still lose impressions and the landing page checklist is the biggest. I left prices alone and kept the demo video on your list.',
+      'Start with the landing page checklist.'],
+    [5 * DAY + 6 * HOUR, 'manual', 'You asked how the price test went. It held, so I kept the new price and moved on to the guides.',
+      'Revenue per visitor rose after the Pro plan went from $79 to $99, on enough visitors to trust it. The Stripe vs Paddle refresh is on a small page, so visits will not settle it. Next I work on the pages that lose Google clicks.',
+      'Rewrite the landing page checklist.'],
+    [9 * DAY + 6 * HOUR, 'schedule', 'Wrote the second check-in. The price change worked and the Stripe vs Paddle result is still open.', null, 'Move to the guides that lose clicks.'],
+    [14 * DAY + 6 * HOUR, 'schedule', 'Read the week. The price change is still measuring. Drafted the Stripe vs Paddle fee table.', null, 'Publish the fee table and log it.'],
+    [21 * DAY + 6 * HOUR, 'schedule', 'Wrote the price test and put the approval on your list.', null, 'Wait for your yes on the price.'],
+    [29 * DAY + 6 * HOUR, 'schedule', 'Read the Search Console data and added the Google clicks goal to the plan.', null, 'Rank the guides by the clicks they lost.'],
+    [37 * DAY + 6 * HOUR, 'manual', 'Read the site and wrote the plan with the first goal.', null, 'Pick the first tasks and ask for what I need.'],
+  ].map(([ago, trigger, summary, body, next], i) => ({
+    site_id: 'demo0001', started_at: now - ago, id: rid(`ship:session:${i}`), summary, body: nl(body), next, trigger, actor: AGENT, idempotency_key: null, status: 'ok', cause: null, link: null,
+  }));
+
+  const r2At = planNow;
+  const mrr9 = Math.round(shipMrr * 0.9);
+  const shipReviewGoals = reviewGoals(shipGoals, { g1: mrr9, g2: Math.round(clicksNow * 0.93) }, r2At);
+  const g1Line = goalMath(shipGoals[0], mrr9, r2At);
+  const shipReview = {
+    site_id: 'demo0001', created_at: r2At, id: rid('ship:review:2'), from_day: day(shipCreated), to_day: day(r2At),
+    title: 'The new price held, so the guides come next',
+    body: nl(
+      `The price change worked. Revenue per visitor rose by more than half after the Pro plan went from $79 to $99, so the new price stays. The Stripe vs Paddle refresh is still measuring, and the page is too small for visits to settle it.\n\n` +
+      `Monthly income is at ${usd(mrr9)}. The line to ${usd(100_000)} asks for ${usd(g1Line.expected)} by now, so we are ${g1Line.pace === 'behind' ? 'behind' : 'on track'}. ` +
+      `The next two weeks go to the three guides that lose Google clicks, starting with the landing page checklist. Prices stay where they are.`),
+    numbers: JSON.stringify({
+      goals: shipReviewGoals,
+      tasks: { done: 3, dropped: 0, open: 4, measured: 1, measuring: 1 },
+      verdicts: { better: 1, worse: 0, inconclusive: 0, measuring: 1, not_judged: 0 },
+      sessions: 5,
+    }),
+    actor: AGENT, idempotency_key: null,
+  };
+
+  // ----- Habitly's plan: one session, a question waiting on the owner, a couple of tasks
+  const habitCreated = now - 30 * DAY - 6 * HOUR;
+  const habitSession = now - 9 * HOUR;
+  const bodyHabit = `## Where we stand
+
+About half of Habitly's trials turn paid. Installs come from App Store search, TikTok and two Apple Search Ads campaigns, one for the brand and one for the generic keywords "habit tracker" and "daily habit app".
+
+## What we do first
+
+1. Test three more generic keywords in Apple Search Ads, once you approve the budget.
+2. Reply to new one-star reviews with a fix or a link.
+
+## What we leave alone
+
+- The price and the length of the free trial.
+- App builds. You ship those.`;
+  const RULES_HABIT = {
+    alone: ['Change App Store keywords, the subtitle and screenshots', 'Reply to App Store reviews'],
+    ask: ['Ad spend', 'The price and the length of the free trial'],
+    never: ['Ship an app build', 'Buy reviews or ratings'],
+  };
+  const REACH_HABIT = { can: ['FounderData', 'The ASO keyword list'], cannot: ['App Store Connect', 'Apple Search Ads'] };
+  const habitPlan = {
+    site_id: 'demo0002', created_at: habitCreated, updated_at: habitCreated, version: 1, version_at: habitCreated, reason: null,
+    title: 'Grow Habitly to $1,500 a month',
+    summary: 'Turn more App Store visitors into trials and more trials into paying users. The agent works on keywords, screenshots and reviews alone, and asks before it spends on ads.',
+    body: nl(bodyHabit), rules: JSON.stringify(RULES_HABIT), reach: JSON.stringify(REACH_HABIT), share: JSON.stringify({ hours_per_week: 2, money_per_month: 10_000 }),
+    goals: JSON.stringify(habitGoals), cadence_hours: 24, last_session_at: habitSession, away_alerted_at: null, last_failure: null, actor: AGENT,
+    questions_pushed_at: habitSession + 2 * MIN,
+  };
+  const habitTasks = [
+    { id: rid('habit:task:ads-approval'), owner: 'human', kind: 'approval', title: 'Approve $100 for a 2-week Apple Search Ads test on 3 generic keywords?', created_at: habitSession + MIN, goal_id: 'g1', position: 0,
+      why: 'Your "Habit tracker, generic" campaign costs about $1.35 a tap. These three keywords are not in it, so the test shows whether the same math holds on routine and streak searches.',
+      detail: 'The test plan:\n\n- Keywords: routine planner, streak tracker, daily routine app\n- A cap of $7 a day for 14 days, which is $98 at most\n- Stopped early if a trial costs more than $9\n\nYou set the campaign up in Apple Search Ads. I send you the settings after your yes.',
+      question: { type: 'single', options: [{ id: 'yes', label: 'Yes, spend up to $100' }, { id: 'no', label: 'No' }], recommended: ['yes'], allow_text: true } },
+    { id: rid('habit:task:ads-plan'), title: 'Write the Search Ads test plan for three generic keywords', status: 'doing', created_at: habitSession - 2 * HOUR, updated_at: habitSession, goal_id: 'g1', position: 0,
+      detail: 'Done except the budget. Keywords: routine planner, streak tracker, daily routine app. Cap of $7 a day, stop after 14 days or $100.',
+      claimed_by: AGENT, claimed_at: habitSession - 2 * HOUR, expect: { text: 'A cost per trial under $9', metric: null, change_pct: null } },
+    { id: rid('habit:task:reviews'), title: 'Reply to the three newest one-star reviews', created_at: habitSession - 2 * HOUR, goal_id: 'g2', position: 0,
+      why: 'A reply with a fix or a link can change a one-star rating, and replies are allowed without asking.', allowed_by: ruleBy(RULES_HABIT.alone[1]) },
+    { id: rid('habit:task:screenshots'), title: 'Replace the App Store screenshots with streak screenshots', status: 'done', created_at: noteAt(10, 9), done_at: noteAt(8, 10) + 20 * MIN, done_by: 'agent', goal_id: 'g2',
+      note_id: 'note_demo_10', outcome: 'Live. Each screenshot has a one-line caption.', expect: { text: 'A better rank for "habit tracker"', metric: null, change_pct: null }, allowed_by: ruleBy(RULES_HABIT.alone[0]) },
+  ];
+  const habitSessions = [
+    {
+      site_id: 'demo0002', started_at: habitSession, id: rid('habit:session:0'), trigger: 'schedule', actor: AGENT, idempotency_key: null, status: 'ok', cause: null, link: null,
+      summary: 'Read the last 7 days of installs and Search Ads. Wrote a test plan for three more generic keywords and put the approval on your list.',
+      body: nl('- Reviewed both Apple Search Ads campaigns. The generic one costs about $1.35 a tap.\n- Picked three keywords from the ASO list that it does not cover: routine planner, streak tracker and daily routine app.\n- Capped the test at $7 a day for 14 days, so it cannot pass $100.\n\nI cannot start it without your yes, and I cannot reach Apple Search Ads, so you set it up.'),
+      next: 'After your yes, send you the campaign settings to enter in Apple Search Ads.',
+    },
+  ];
+
+  // ----- Indie Notes: no plan. The owner handed over the quiet-site item, and no agent has taken it.
+  const quietTask = taskRow('demo0003', {
+    id: requestId('quiet:demo0003'), title: 'Find out why Indie Notes has had no visits for 5 days', created_at: now - 3 * HOUR, actor: 'owner', position: 0,
+    detail: `Indie Notes has not had a visit in 5 days. Check that the tracker snippet is still on the pages and that the site is up.\n\nScreen: ${HOST}/site/demo0003`,
+    request: { key: 'quiet:demo0003', href: '/site/demo0003', by: 'owner' },
+  });
+
+  // ----- write the plans
+  out.push(`DELETE FROM plan_portfolio WHERE id = 'all';`);
+  insert('plan_portfolio', {
+    id: 'all', rules: JSON.stringify({ alone: [], ask: ['Any spend over $50 a month'], never: ['Buy reviews, followers or links'] }), hours_per_week: 5,
+    money_per_month: 15_000, currency: 'USD', updated_at: now - 20 * DAY, actor: AGENT,
+  });
+  const planRow = (p) => ({ ...p });
+  insert('plans', planRow(shipPlan));
+  insert('plans', planRow(habitPlan));
+  for (const v of shipVersions) {
+    insert('plan_versions', {
+      site_id: 'demo0001', version: v.version, created_at: v.created_at, title: v.title, summary: v.summary, body: nl(v.body),
+      rules: JSON.stringify(RULES_SHIP), reach: JSON.stringify(REACH_SHIP), goals: JSON.stringify(v.goals), reason: v.reason, actor: AGENT,
+    });
+  }
+  for (const t of shipTasks) insert('plan_tasks', taskRow('demo0001', t));
+  for (const t of habitTasks) insert('plan_tasks', taskRow('demo0002', t));
+  insert('plan_tasks', quietTask);
+  for (const s of [...shipSessions, ...habitSessions]) insert('plan_sessions', s);
+  insert('plan_reviews', shipReview);
+
+  // ----- mail: three ShipKit buyer threads with the agent's flag and draft, and five more that wait for a reply
+  // A deployment that already has mail for ShipKit (an import, or a real inbox) keeps it: the flags and drafts attach to its
+  // threads by subject, and only the threads it lacks are added to its domain. A database with no ShipKit mail gets the domain
+  // shipkit.example.com with its support address and all the threads, so a fresh seed shows the inbox as well.
+  const DOMAIN = 'shipkit.example.com';
+  const domainId = fid('mail:domain');
+  const supportId = `adr_${hash('mail:support').slice(0, 20)}`;
+  const catchAllId = `adr_${hash('mail:catchall').slice(0, 20)}`;
+  const raw = (sql) => ({ raw: sql });
+  const val = (v) => (v && typeof v === 'object' && 'raw' in v ? v.raw : q(v));
+  /** One INSERT of a single row that runs only when `where` holds. Values may be raw SQL. */
+  const guarded = (table, row, where) =>
+    `INSERT INTO ${table} (${Object.keys(row).join(', ')}) SELECT ${Object.values(row).map(val).join(', ')}${where ? ` WHERE ${where}` : ''};`;
+  const FOREIGN = `EXISTS (SELECT 1 FROM mail_domains WHERE site_id = 'demo0001' AND id <> ${q(domainId)})`;
+  const DOM = `(SELECT id FROM mail_domains WHERE site_id = 'demo0001' ORDER BY id = ${q(domainId)}, created_at LIMIT 1)`;
+  const SUPPORT_ADDR = `(SELECT a.local || '@' || d.name FROM mail_addresses a JOIN mail_domains d ON d.id = a.domain_id WHERE a.domain_id = ${DOM} AND a.local = 'support')`;
+  const SUPPORT_ID = `(SELECT a.id FROM mail_addresses a WHERE a.domain_id = ${DOM} AND a.local = 'support')`;
+
+  const buyer = (email, fallback) => shipkitBuyers.get(email) ?? { email, name: fallback, paidAt: now - 14 * DAY };
+  const lucas = buyer('lucas.schmidt@example.com', 'Lucas Schmidt');
+  const mateo = buyer('mateo.sharma@example.com', 'Mateo Sharma');
+  const aisha = buyer('aisha.khan@example.com', 'Aisha Khan');
+  // Aisha bought today: her mail comes after her payment, and at least 20 minutes before now.
+  const aishaAt = Math.min(Math.max(aisha.paidAt + 90 * MIN, now - 8 * HOUR), now - 20 * MIN);
+  const others = [...shipkitBuyers.values()]
+    .filter((b) => ![lucas.email, mateo.email, aisha.email].includes(b.email) && b.name)
+    .sort((a, b) => a.email.localeCompare(b.email))
+    .slice(0, 5);
+  const OTHER_MAIL = [
+    [26 * HOUR + 10 * MIN, 'Export my projects to CSV?', 'Is there a way to export my project list to CSV? I could not find it in the settings.'],
+    [31 * HOUR, 'Receipt for November', 'Could you resend the receipt for my November payment? My accountant needs it by Friday.'],
+    [44 * HOUR, 'Does Pro include API access?', 'Quick question before I upgrade the team. Does the Pro plan include API access, or is that a separate plan?'],
+    [55 * HOUR, 'Stripe integration docs', 'The Stripe integration guide stops after the webhook step. Is there a page for handling failed payments?'],
+    [61 * HOUR, 'Thanks, and a feature idea', 'ShipKit has saved me a weekend. One idea: a way to duplicate a project with its settings. Would you consider it?'],
+  ];
+  // The three flagged threads. Mateo's and Lucas's subjects and last messages are the ones an imported inbox holds.
+  const MAILS = [
+    {
+      key: 'mateo', who: mateo, at: now - 2 * DAY - 2 * HOUR, subject: 'My card was declined, will I lose my projects?', flagged: true,
+      text: `Hi,\n\nI just got an email that my Pro payment failed. My company card expired last month. I have 3 live projects on ShipKit. Will they go down? I'll update the card today but I'm travelling and can only do it tonight.\n\nMateo`,
+      flag: {
+        reason: 'Declined card on a $49 monthly plan. He asks whether his 3 live projects go down.',
+        checked: [{ label: 'Plan', value: 'Pro monthly, $49' }, { label: 'Billing', value: 'Last renewal failed, card declined' }, { label: 'Projects', value: '3 live, none paused' }],
+        promises: 'Keeps his 3 projects live for 14 days while he fixes the card',
+      },
+      draft: `Hi Mateo,\n\nNothing goes down. Your 3 projects stay live while you sort out the card. Update it here and the payment retries within a day:\n\nhttps://shipkit.example.com/account/billing\n\nI will keep your projects live for at least 14 days from today, so tonight is fine.\n\nBest,\nAlex`,
+      links: ['https://shipkit.example.com/account/billing'],
+    },
+    {
+      key: 'lucas', who: lucas, at: now - 2 * DAY - 3 * HOUR, subject: 'Team seats on the annual plan?', flagged: true,
+      text: `Yes please, sign us up. One more question: can the extra seats be added to our current annual plan, prorated?\n\nLucas`,
+      flag: {
+        reason: 'Asks to add extra seats to a yearly plan, prorated. Prices and plans are yours to set.',
+        checked: [{ label: 'Plan', value: 'Pro yearly, $490, paid by card' }, { label: 'Seats', value: 'Team seats are not built yet' }],
+        promises: 'Adds the extra seats and bills only the months left on the plan',
+      },
+      draft: `Hi Lucas,\n\nYes, I can add the extra seats to your yearly plan. You pay only for the months left on it, not for a full year. I will send the exact amount before I charge anything.\n\nBest,\nAlex`,
+      links: [],
+    },
+    {
+      key: 'aisha', who: aisha, at: aishaAt, subject: 'VAT invoice for the Team license I bought today', flagged: true,
+      text: `Hello,\n\nI bought a second Team license today. Could you send an invoice with our company name and VAT number? The company is Khan Studio GmbH, VAT ID DE 123 456 789.\n\nThank you,\nAisha`,
+      flag: {
+        reason: 'A paying customer asks for a VAT invoice. Dodo Payments issues invoices, so check the VAT ID before you reply.',
+        checked: [{ label: 'Payment', value: 'Dodo Payments, $299, today' }, { label: 'Receipt', value: 'Sent by Dodo, no VAT ID on it' }],
+        promises: 'Sends the VAT invoice by tomorrow noon',
+      },
+      draft: `Hi Aisha,\n\nThanks for the second license. I will send the invoice for Khan Studio GmbH with VAT ID DE 123 456 789 by tomorrow noon. If the company name or the ID is wrong, reply here and I will fix it before I send it.\n\nBest,\nAlex`,
+      links: [],
+    },
+    ...others.map((b, i) => ({
+      key: `wait${i}`, who: b, at: now - OTHER_MAIL[i][0], subject: OTHER_MAIL[i][1], flagged: false,
+      text: `Hi,\n\n${OTHER_MAIL[i][2]}\n\nThanks,\n${b.name.split(' ')[0]}`,
+    })),
+  ];
+  const threadId = (m) => fid(`mail:thread:${m.key}`);
+  const messageId = (m) => fid(`mail:message:${m.key}`);
+  // Replace what an earlier run wrote: its threads, messages and domain by id, and the agent's flags, drafts and log rows.
+  const myThreads = MAILS.map((m) => q(threadId(m))).join(', ');
+  const myMessages = MAILS.map((m) => q(messageId(m))).join(', ');
+  out.push(
+    `DELETE FROM mail_flags WHERE flagged_by = ${q(AGENT)} OR thread_id IN (${myThreads});`,
+    `DELETE FROM mail_drafts WHERE written_by = ${q(AGENT)} OR thread_id IN (${myThreads});`,
+    `DELETE FROM today_log WHERE actor = ${q(AGENT)} OR thread_id IN (${myThreads});`,
+    `DELETE FROM mail_parties WHERE message_id IN (${myMessages});`,
+    `DELETE FROM mail_message_ids WHERE message_id IN (${myMessages});`,
+    `DELETE FROM mail_messages WHERE id IN (${myMessages});`,
+    `DELETE FROM mail_threads WHERE id IN (${myThreads});`,
+    `DELETE FROM mail_addresses WHERE domain_id = ${q(domainId)};`,
+    `DELETE FROM mail_domains WHERE id = ${q(domainId)};`,
+    `DELETE FROM today_settings WHERE id = 1;`,
+  );
+  // The Agent drafts setting: on, so Needs you shows the agent's drafts (migration 0084).
+  insert('today_settings', { id: 1, reply: 1, decide: 1, fix: 1, agent_drafts: 1, push: 1, updated_at: now - 30 * DAY });
+  const mail = [];
+  mail.push(
+    guarded('mail_domains', {
+      id: domainId, name: DOMAIN, site_id: 'demo0001', zone_id: null, sending: 1, receiving: 1, created_at: now - 60 * DAY, checked_at: now - 2 * HOUR,
+      status_json: JSON.stringify({
+        state: 'verified', records: [], routing: { enabled: true, status: 'ready', catch_all_to_worker: true },
+        sending_settings: { enabled: true, dkim_selector: 'cf2024-1', return_path_domain: `cf-bounce.${DOMAIN}` }, events_subscribed: true, problems: [],
+      }),
+    }, `NOT ${FOREIGN}`),
+    guarded('mail_addresses', { id: catchAllId, domain_id: domainId, local: '*', action: 'inbox', forward_to: null, display_name: null, created_at: now - 60 * DAY, signature_text: null, signature_html: null }, `NOT ${FOREIGN}`),
+    guarded('mail_addresses', { id: supportId, domain_id: domainId, local: 'support', action: 'inbox', forward_to: null, display_name: 'ShipKit support', created_at: now - 60 * DAY, signature_text: null, signature_html: null }, `NOT ${FOREIGN}`),
+  );
+  const bodies = [];
+  for (const m of MAILS) {
+    const tid = threadId(m);
+    const mid = messageId(m);
+    const header = `<${hash(`mail:header:${m.key}`).slice(0, 24)}@mail.example.com>`;
+    // The other four threads, and Mateo's and Lucas's when the deployment has them, are not added twice. Aisha's is always new.
+    const isNew = m.key === 'aisha' ? null : m.flagged ? `NOT EXISTS (SELECT 1 FROM mail_threads t WHERE t.domain_id = ${DOM} AND t.subject = ${q(m.subject)})` : `NOT ${FOREIGN}`;
+    const snippet = m.text.replace(/\s+/g, ' ').trim().slice(0, 200);
+    const search = raw(
+      `${q(`${m.subject.toLowerCase()}\u0002${`${m.who.name ?? ''} ${m.who.email}`.toLowerCase()}\u0003`)} || ${SUPPORT_ADDR} || ${q(`\u0004${m.text.replace(/\s+/g, ' ').trim().toLowerCase()}`)}`,
+    );
+    mail.push(
+      guarded('mail_threads', {
+        id: tid, domain_id: raw(DOM), address_id: raw(SUPPORT_ID), subject: m.subject, last_at: m.at, unread: 1, message_count: 1, participants_json: JSON.stringify([m.who.email]),
+        archived_at: null, created_at: m.at, trashed_at: null, sent_count: 0, attachment_count: 0, last_in_at: m.at, last_out_at: null, updated_at: m.at, last_in_auto: 0,
+      }, isNew),
+      guarded('mail_messages', {
+        id: mid, direction: 'in', domain_id: raw(DOM), thread_id: tid, provider_id: null, from_addr: m.who.email, from_name: m.who.name, to_json: raw(`json_array(${SUPPORT_ADDR})`),
+        cc_json: null, bcc_json: null, reply_to_json: null, subject: m.subject, snippet, status: 'received', status_rank: 0, has_attachments: 0, size: 1200 + m.text.length, tags_json: null,
+        headers_json: JSON.stringify({
+          'message-id': header, 'authentication-results': 'mx.cloudflare.net; dkim=pass header.d=example.com; spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com', 'x-cf-spamh-score': '0.1',
+        }),
+        source: 'inbound', key_id: null, read_at: null, archived_at: null, created_at: m.at, updated_at: m.at, error: null, recipients: 1, settled_at: null,
+        template_id: null, template_version: null, template_language: null, device_id: null, search_text: search, new_recipients: 0,
+      }, `EXISTS (SELECT 1 FROM mail_threads WHERE id = ${q(tid)})`),
+      guarded('mail_parties', { message_id: mid, address: m.who.email }, `EXISTS (SELECT 1 FROM mail_messages WHERE id = ${q(mid)})`),
+      guarded('mail_parties', { message_id: mid, address: raw(SUPPORT_ADDR) }, `EXISTS (SELECT 1 FROM mail_messages WHERE id = ${q(mid)})`),
+      guarded('mail_message_ids', { message_id_header: header, message_id: mid }, `EXISTS (SELECT 1 FROM mail_messages WHERE id = ${q(mid)})`),
+    );
+    bodies.push({
+      key: `msg/${mid}/body.json`,
+      json: JSON.stringify({ text: m.text, html: null, meta: { remote_content: false, unparsed: false, truncated: false, spam_score: 0.1, auth: { spf: 'pass', dkim: 'pass', dmarc: 'pass' }, dropped_attachments: 0 } }),
+    });
+  }
+  // The agent read each flagged mail 12 minutes after it came, flagged it and wrote the draft two minutes later. The thread is
+  // found by its subject, and the message is its newest received one, so it fits an imported thread as well as a new one.
+  const NEWEST_IN = (t) => `(SELECT n.id FROM mail_messages n WHERE n.thread_id = ${t}.id AND n.direction = 'in' ORDER BY n.created_at DESC, n.id DESC LIMIT 1)`;
+  for (const m of MAILS.filter((x) => x.flagged)) {
+    const where = `t.domain_id = ${DOM} AND t.subject = ${q(m.subject)}`;
+    const flaggedAt = `MIN(g.created_at + ${12 * MIN}, ${now - 10 * MIN})`;
+    const draftedAt = `MIN(g.created_at + ${14 * MIN}, ${now - 8 * MIN})`;
+    const FROM = `FROM mail_threads t JOIN mail_messages g ON g.id = ${NEWEST_IN('t')} WHERE ${where}`;
+    mail.push(
+      `INSERT OR REPLACE INTO mail_flags (thread_id, message_id, message_at, important, reason, checked, promises, flagged_by, flagged_at, dismissed_at)
+         SELECT t.id, g.id, g.created_at, 1, ${q(m.flag.reason)}, ${q(JSON.stringify(m.flag.checked))}, ${q(m.flag.promises)}, ${q(AGENT)}, ${flaggedAt}, NULL ${FROM};`,
+      `INSERT OR REPLACE INTO mail_drafts (thread_id, message_id, to_addr, text, new_links, written_by, written_at)
+         SELECT t.id, g.id, g.from_addr, ${q(nl(m.draft))}, ${q(JSON.stringify(m.links))}, ${q(AGENT)}, ${draftedAt} ${FROM};`,
+      `INSERT OR REPLACE INTO today_log (id, at, kind, thread_id, message_id, actor, detail)
+         SELECT ${q(`log_${hash(`mail:flag:${m.key}`).slice(0, 10)}`)}, ${flaggedAt}, 'flag', t.id, g.id, ${q(AGENT)}, ${q(JSON.stringify({ important: true, reason: m.flag.reason, checked: m.flag.checked, promises: m.flag.promises }))} ${FROM};`,
+      `INSERT OR REPLACE INTO today_log (id, at, kind, thread_id, message_id, actor, detail)
+         SELECT ${q(`log_${hash(`mail:draft:${m.key}`).slice(0, 10)}`)}, ${draftedAt}, 'draft', t.id, g.id, ${q(AGENT)}, ${q(JSON.stringify({ text: m.draft, new_links: m.links }))} ${FROM};`,
+    );
+  }
+  // One statement per line.
+  late.push(...mail.map((sql) => sql.replace(/\s*\n\s*/g, ' ')));
+  // The text values above carry their line breaks as \n: put them back (migration columns only the agent block wrote).
+  const breaks = (table, col, where) => `UPDATE ${table} SET ${col} = replace(${col}, '\\n', char(10)) WHERE ${where};`;
+  late.push(
+    breaks('plans', 'body', `site_id IN (${ids})`),
+    breaks('plan_versions', 'body', `site_id IN (${ids})`),
+    breaks('plan_tasks', 'detail', `site_id IN (${ids}) AND detail IS NOT NULL`),
+    breaks('plan_sessions', 'body', `site_id IN (${ids}) AND body IS NOT NULL`),
+    breaks('plan_reviews', 'body', `site_id IN (${ids})`),
+    breaks('mail_drafts', 'text', `written_by = ${q(AGENT)}`),
+  );
+  mailBodies.push(...bodies);
+}
+
+// Nothing a product records lies in the future: the last visits of the 60 days run a few minutes past `now`.
 flushInserts();
+late.push(`UPDATE events SET ts = ${now} WHERE site_id IN (${ids}) AND ts > ${now};`);
 out.push(...late);
 // ShipKit records visits (People and recordings). After the flush: the sites row is one of the rows it writes.
 out.push(`UPDATE sites SET record_visits = 1, record_on_at = ${now - 30 * DAY} WHERE id = ${q(shipkit)};`);
@@ -1933,3 +2453,28 @@ for (const [part, value] of Object.entries(seoParts)) {
 mkdirSync('.wrangler', { recursive: true });
 writeFileSync('.wrangler/seed.sql', out.join('\n'));
 console.log(`Wrote .wrangler/seed.sql (${out.length} statements, ${payN + stripeN} web payments, ${txN} App Store transactions)`);
+
+// The mail bodies live in R2, not in D1 (pro/worker/mail/store.ts bodyKey). With the MAIL_BUCKET binding in the wrangler
+// config, put them in its local bucket, so Needs you and the Inbox show what the buyers wrote. Without it, the threads
+// show their one-line snippet and no text.
+{
+  // Run from another folder (the tests do), there is no config: nothing to put.
+  const file = existsSync('wrangler.local.jsonc') ? 'wrangler.local.jsonc' : 'wrangler.jsonc';
+  const binding = existsSync(file) ? /\{[^{}]*"binding"\s*:\s*"MAIL_BUCKET"[^{}]*\}/.exec(readFileSync(file, 'utf8'))?.[0] : null;
+  const bucket = binding && /"bucket_name"\s*:\s*"([^"]+)"/.exec(binding)?.[1];
+  if (!bucket) {
+    if (existsSync(file)) console.log('No MAIL_BUCKET in the wrangler config: the seeded mail has no message text (npm run setup -- --mail adds the bucket).');
+  } else {
+    const dir = '.wrangler/seed-mail';
+    mkdirSync(dir, { recursive: true });
+    const list = mailBodies.map((b, i) => {
+      writeFileSync(`${dir}/${i}.json`, b.json);
+      return { key: b.key, file: `${dir}/${i}.json` };
+    });
+    writeFileSync(`${dir}/list.json`, JSON.stringify(list));
+    const bin = path.join(path.dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), 'bin/wrangler.js');
+    const r = spawnSync(process.execPath, [bin, 'r2', 'bulk', 'put', bucket, '--filename', `${dir}/list.json`, '--content-type', 'application/json', '--local', '--config', file], { stdio: 'pipe', encoding: 'utf8' });
+    console.log(r.status === 0 ? `Put ${list.length} mail bodies in the local ${bucket} bucket.` : `Could not put the mail bodies in ${bucket}: ${(r.stderr || r.stdout).trim().split('\n').pop()}`);
+  }
+}
+
