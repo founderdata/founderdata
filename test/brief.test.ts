@@ -1,7 +1,7 @@
 // The Brief's words and lists (src/dashboard/components/home/brief.ts): the headline from measured totals, Needs you,
 // What changed ranked by money at stake, and the setup line.
 import { describe, expect, it } from 'vitest';
-import { coreChanges, coreNeedsYou, growRows, healthOf, needsCounts, numbersSentence, rankItems, setupLine, statusSentence, type BriefItem } from '../src/dashboard/components/home/brief';
+import { coreChanges, coreNeedsYou, growRows, healthOf, mainNumber, needsCounts, numbersSentence, productVerdict, rankItems, setupLine, sortNeeds, staleCaveat, statusSentence, type BriefItem } from '../src/dashboard/components/home/brief';
 import type { HomeData, Kpis, SiteRow } from '../src/dashboard/components/home/types';
 import type { SetupState, Step } from '../src/shared/setup-steps';
 import { productRows } from '../src/dashboard/components/shell/health';
@@ -102,20 +102,51 @@ describe('the Brief headline', () => {
 });
 
 describe('Needs you', () => {
-  it('lists broken payments first and groups products quiet for the same span into one row', () => {
-    const sites = ['a', 'b', 'c', 'd'].map((id) => site(id, id.toUpperCase(), 0, 0));
+  const NOW = Date.UTC(2026, 11, 4, 12);
+  const H = 3_600_000;
+  it('lists broken first and groups products whose data stopped in the same hour into one row', () => {
+    const sites = [
+      site('a', 'A', 0, 0, { lastSeen: NOW - 28 * H }),
+      site('b', 'B', 0, 0, { lastSeen: NOW - 28 * H + 60_000 }),
+      site('c', 'C', 0, 0, { lastSeen: NOW - 120 * H }),
+      site('d', 'D', 0, 0, { lastSeen: NOW - H }),
+    ];
     const d = home(sites, {
       attention: [
-        { siteId: 'a', kind: 'quiet', text: 'A has had no visits for 24 hours. Check that the tracking script is still on the site.', link: 'settings' },
-        { siteId: 'b', kind: 'quiet', text: 'B has had no visits for 24 hours. Check the script.', link: 'settings' },
+        { siteId: 'a', kind: 'quiet', text: 'A has had no visits for 28 hours. Check that the tracking script is still on the site.', link: 'settings' },
+        { siteId: 'b', kind: 'quiet', text: 'B has had no visits for 28 hours. Check the script.', link: 'settings' },
         { siteId: 'c', kind: 'quiet', text: 'C has had no visits for 5 days. Check the script.', link: 'settings' },
         { siteId: 'd', kind: 'webhook_refused', text: 'Stripe refused 3 deliveries for D. Check the signing secret.', link: 'settings' },
       ],
     });
-    const items = coreNeedsYou(d, null);
-    expect(items.map((i) => i.title)).toEqual(['Stripe refused 3 deliveries for D', '2 products sent no data for 24 hours', 'C has had no visits for 5 days']);
+    const items = coreNeedsYou(d, null, NOW);
+    expect(items.map((i) => i.title)).toEqual(['Stripe refused 3 deliveries for D', 'No data from 2 products since Dec 3, 08:00', 'No data from C since Nov 29, 12:00']);
     expect(items[1].places.map((p) => p.id)).toEqual(['a', 'b']);
-    expect(needsCounts(items)).toEqual({ broken: 1, waiting: 2 });
+    expect(items[2].evidence).toBe('5 days without data. Check the script.');
+    expect(items.every((i) => i.tone === 'broken')).toBe(true);
+    expect(needsCounts(items)).toEqual({ broken: 3, waiting: 0 });
+    expect(staleCaveat(d, null, NOW)).toBe('Data is 28 hours old for 2 products and 5 days old for C.');
+  });
+
+  it('sorts broken, then money at risk, then what waits', () => {
+    const row = (id: string, tone: BriefItem['tone'], stake = 0): BriefItem => ({ id, kind: 'x', tone, places: [], title: id, evidence: '', href: '/', stake });
+    expect(sortNeeds([row('reply', 'waits'), row('card', 'money', 4900), row('refund', 'money', 9900), row('tracker', 'broken')]).map((i) => i.id)).toEqual(['tracker', 'refund', 'card', 'reply']);
+  });
+
+  it('says nothing about late data while every product is fresh', () => {
+    expect(staleCaveat(home([site('a', 'A', 0, 0, { lastSeen: NOW - H })]), null, NOW)).toBeNull();
+  });
+});
+
+describe('the Products panel', () => {
+  const NOW = Date.UTC(2026, 11, 4, 12);
+  it('gives each product a one-line verdict', () => {
+    const ship = site('a', 'ShipKit', 589_800, 409_900, { lastSeen: NOW });
+    const d = home([ship]);
+    const n = mainNumber(ship, 'USD');
+    expect(productVerdict(ship, n, healthOf(ship, d, null, NOW))).toEqual({ text: '+$1,799, up 44%', tone: 'up' });
+    const blog = site('b', 'Blog', 0, 0, { payments: false, lastSeen: NOW, current: kpis(0, 880), previous: kpis(0, 1000) });
+    expect(productVerdict(blog, mainNumber(blog, 'USD'), healthOf(blog, home([blog]), null, NOW))).toEqual({ text: 'Down 12%', tone: 'down' });
   });
 });
 
@@ -127,7 +158,7 @@ describe('What changed', () => {
     const items = coreChanges(d, PREV);
     expect(items.map((i) => i.kind)).toEqual(['seo_striking', 'revenue_move']);
     expect(items[1].title).toBe('ShipKit made $15,000 more');
-    expect(items[1].worth).toBe('+$15K');
+    expect(items[1].worth).toBe('+$15,000');
     // Habitly moved 2%: not listed.
     expect(items.some((i) => i.title.startsWith('Habitly'))).toBe(false);
   });
@@ -182,16 +213,16 @@ describe('setup line and Grow', () => {
 describe('the Brief and the sidebar share one health rule', () => {
   const NOW = Date.UTC(2026, 11, 4, 12);
   const H = 3_600_000;
-  it('shows a product silent for 5 days red in both, and one quiet for 30 hours amber', () => {
+  it('shows a product whose data stopped red in both, with the same freshness words, and a falling one amber', () => {
     const silent = site('n', 'Indie Notes', 0, 0, { lastSeen: NOW - 120 * H, createdAt: NOW - 400 * H, payments: false });
-    const quiet = site('q', 'Quiet', 0, 0, { lastSeen: NOW - 30 * H, createdAt: NOW - 400 * H, payments: false });
-    const d = home([silent, quiet]);
-    expect(healthOf(silent, d, null, NOW)).toEqual({ health: 'broken', text: 'No data for 5 days' });
-    expect(healthOf(quiet, d, null, NOW).health).toBe('quiet');
-    const list = [silent, quiet].map((s) => ({ id: s.id, name: s.name, domain: s.domain, app_bundle_id: null, created_at: s.createdAt, last_session_at: s.lastSeen }));
+    const falling = site('f', 'Falling', 0, 0, { lastSeen: NOW - H, createdAt: NOW - 400 * H, payments: false, trend: { status: 'declining', revenueChange: 0 } });
+    const d = home([silent, falling]);
+    expect(healthOf(silent, d, null, NOW)).toMatchObject({ performance: 'broken', text: 'No data since Nov 29, 12:00', freshness: 'No data since Nov 29, 12:00' });
+    expect(healthOf(falling, d, null, NOW)).toMatchObject({ performance: 'falling', freshness: null });
+    const list = [silent, falling].map((s) => ({ id: s.id, name: s.name, domain: s.domain, app_bundle_id: null, created_at: s.createdAt, last_session_at: s.lastSeen }));
     const rows = productRows(list, d, NOW);
-    expect(rows.find((r) => r.id === 'n')).toMatchObject({ health: 'broken', healthText: 'No data for 5 days' });
-    expect(rows.find((r) => r.id === 'q')?.health).toBe('quiet');
+    expect(rows[0]).toMatchObject({ id: 'n', performance: 'broken', freshness: 'No data since Nov 29, 12:00' });
+    expect(rows[1]).toMatchObject({ id: 'f', performance: 'falling' });
   });
 
   it('says no comparison for all time', () => {

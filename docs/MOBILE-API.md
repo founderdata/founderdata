@@ -576,6 +576,9 @@ backwards date counts the last 30 days. Besides the totals, sites, sources, paym
   so far, today against yesterday up to now), so `previousSeries` can hold fewer points. It adds up to
   `totals.previous` the way `series` adds up to `totals.current`.
 - `previousRange`: `{ from, to }` of the comparison period, in ms. `compare`: `previous` or `sametime`.
+- `partial`: true when the period ends now, so the last bucket of `series` (today, this hour, this week) is still
+  running. Draw it as "so far" rather than a fall to zero. False for `yesterday`, `lastquarter` and a custom range that
+  ends before today.
 - Buckets are local days and hours in `tz`, also when daylight saving starts or ends inside the period, so the 7 days
   after the clocks change still end with today.
 
@@ -584,7 +587,7 @@ Two query parameters trim the answer for the phone's Pulse grid, and a third add
 - `compare=sametime` with `period=today` compares today so far with yesterday from midnight up to now minus 24 hours.
   Without it, today at 15:00 compares with yesterday from 09:00 to midnight, the same length right before. Any other
   period ignores it and answers `compare: "previous"`.
-- `parts=pulse` answers only `range`, `previousRange`, `compare`, `tz`, `tzSource`, `reportingTz`, `period`,
+- `parts=pulse` answers only `range`, `previousRange`, `compare`, `tz`, `tzSource`, `reportingTz`, `period`, `partial`,
   `parts: "pulse"`, `totals`, `series` and `previousSeries`. The totals are the full answer's, to the cent, from the same
   statements. It skips the sites, sources, payments, `sinceYesterday`, `changes` and `attention`, and their reads, so
   it runs 12 D1 statements on a deployment with subscriptions. The app loads `period=today&compare=sametime&parts=pulse`

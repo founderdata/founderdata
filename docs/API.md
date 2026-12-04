@@ -1412,6 +1412,9 @@ Both periods use the same rate, so the change against the period before is the b
 rate. An amount neither source has a rate for keeps its own currency and shows apart from the total. A site's own
 dashboard keeps counting in the site's currency, each payment at the rate of its day.
 
+`GET /api/home` answers `partial`: true when the period ends now and the last bucket of `series` is still running
+([MOBILE-API.md](MOBILE-API.md) has the full answer).
+
 `GET /api/home` and `GET /api/home/bucket` answer `currency`. Home also answers `currencySource` (`request`,
 `setting`, `sites` or `default`). Its site rows are in the reporting currency too, with the site's own in
 `siteCurrency`. The portfolio keeps each site row in the site's `currency` and names the totals' currency in

@@ -8,8 +8,11 @@ import type { SiteRow } from './types';
 
 const wipe = { transformOrigin: 'left', animation: 'fd-wipe var(--dur-slower) var(--ease-out) both' } as const;
 
-/** An area from 0 to the series max, colored by `currentColor`. Fills its parent's width. */
-export const AreaSpark = memo(function AreaSpark({ values, height, label, className = '', dot = false }: { values: number[]; height: number; label?: string; className?: string; dot?: boolean }) {
+/**
+ * An area from 0 to the series max, colored by `currentColor`. Fills its parent's width. `partial`: the last value is a
+ * bucket still running (today so far), drawn as a lighter dashed segment with a hollow dot, never a plunge to zero.
+ */
+export const AreaSpark = memo(function AreaSpark({ values, height, label, className = '', dot = false, partial = false }: { values: number[]; height: number; label?: string; className?: string; dot?: boolean; partial?: boolean }) {
   const id = useId().replace(/:/g, '');
   const W = 100;
   const H = height;
@@ -17,16 +20,19 @@ export const AreaSpark = memo(function AreaSpark({ values, height, label, classN
     if (values.length < 2) return null;
     const max = Math.max(1, ...values);
     const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 1.5 - (Math.max(0, v) / max) * (H - 4)] as const);
+    const cut = partial && pts.length > 2;
+    const solid = cut ? pts.slice(0, -1) : pts;
     // A soft curve: each segment bends through the midpoint, which keeps peaks where the data is.
-    let d = `M${pts[0][0].toFixed(2)},${pts[0][1].toFixed(2)}`;
-    for (let i = 1; i < pts.length; i++) {
-      const [x0, y0] = pts[i - 1];
-      const [x1, y1] = pts[i];
-      const mx = (x0 + x1) / 2;
-      d += `C${mx.toFixed(2)},${y0.toFixed(2)} ${mx.toFixed(2)},${y1.toFixed(2)} ${x1.toFixed(2)},${y1.toFixed(2)}`;
-    }
-    return { line: d, area: `${d}L${W},${H}L0,${H}Z`, last: pts[pts.length - 1] };
-  }, [values, H]);
+    const seg = (a: readonly [number, number], b: readonly [number, number]) => {
+      const mx = (a[0] + b[0]) / 2;
+      return `C${mx.toFixed(2)},${a[1].toFixed(2)} ${mx.toFixed(2)},${b[1].toFixed(2)} ${b[0].toFixed(2)},${b[1].toFixed(2)}`;
+    };
+    let d = `M${solid[0][0].toFixed(2)},${solid[0][1].toFixed(2)}`;
+    for (let i = 1; i < solid.length; i++) d += seg(solid[i - 1], solid[i]);
+    const end = solid[solid.length - 1];
+    const tail = cut ? `M${end[0].toFixed(2)},${end[1].toFixed(2)}${seg(end, pts[pts.length - 1])}` : '';
+    return { line: d, area: `${d}L${end[0].toFixed(2)},${H}L0,${H}Z`, last: pts[pts.length - 1], tail };
+  }, [values, H, partial]);
   if (!shape) return <div className={className} style={{ height }} aria-hidden="true" />;
   return (
     <div className={`relative ${className}`} style={{ height }}>
@@ -43,11 +49,12 @@ export const AreaSpark = memo(function AreaSpark({ values, height, label, classN
         <g clipPath={`url(#${id}c)`}>
           <path d={shape.area} fill={`url(#${id}f)`} />
           <path d={shape.line} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          {shape.tail && <path d={shape.tail} fill="none" stroke="currentColor" strokeOpacity={0.55} strokeWidth={1.75} strokeDasharray="2 3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
         </g>
       </svg>
       {dot && (
         <span
-          className="absolute h-[6px] w-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-current ring-2 ring-white"
+          className={`absolute h-[6px] w-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-paper ${shape.tail ? 'bg-paper shadow-[inset_0_0_0_1.5px_currentColor]' : 'bg-current'}`}
           style={{ left: `${shape.last[0]}%`, top: `${(shape.last[1] / H) * 100}%`, animation: 'fd-fade var(--dur-base) var(--ease-out) var(--dur-slower) both' }}
           aria-hidden="true"
         />

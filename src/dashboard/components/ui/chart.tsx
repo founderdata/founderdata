@@ -66,6 +66,50 @@ export const chartLine = (color: string) => ({
   activeDot: { r: 4, strokeWidth: 2, stroke: 'var(--chart-dot-ring)', fill: color },
 });
 
+/**
+ * Today is partial (decision 12): a period that ends now has a last bucket still running, and drawn like the others it
+ * reads as a crash to zero. splitPartial adds two keys per series: `<key>Full`, the finished buckets (null on the
+ * running one), and `<key>SoFar`, the last finished bucket and the running one, which the chart draws with
+ * chartSoFar(): dashed and lighter. The original keys stay for the tooltip, and the running row gets `soFar: true`, so
+ * its title says "so far". Without `partial`, `<key>Full` is every bucket and `<key>SoFar` none.
+ *
+ *   const rows = splitPartial(data, ['visitors'], answer.partial);
+ *   <Area dataKey="visitorsFull" ... />  <Area dataKey="visitorsSoFar" {...chartSoFar(SERIES.visitors)} />
+ */
+export function splitPartial<T extends object>(rows: T[], keys: (keyof T & string)[], partial: boolean | undefined): (T & { soFar?: boolean } & Record<string, unknown>)[] {
+  const last = rows.length - 1;
+  const on = !!partial && rows.length >= 2;
+  return rows.map((r, i) => {
+    const out: Record<string, unknown> = { ...(r as Record<string, unknown>) };
+    for (const k of keys) {
+      out[`${k}Full`] = on && i === last ? null : r[k];
+      out[`${k}SoFar`] = on && i >= last - 1 ? r[k] : null;
+    }
+    if (on && i === last) out.soFar = true;
+    return out as T & { soFar?: boolean } & Record<string, unknown>;
+  });
+}
+
+/** The words a tooltip or a label adds to the running bucket. */
+export const SO_FAR = 'so far';
+
+/** The running bucket's series style: the series color, dashed, lighter, no fill, no hover dot of its own. */
+export const chartSoFar = (color: string) => ({
+  stroke: color,
+  strokeWidth: 2,
+  strokeDasharray: '3 4',
+  strokeOpacity: 0.7,
+  strokeLinecap: 'round' as const,
+  fill: 'none',
+  dot: false,
+  activeDot: false as const,
+  isAnimationActive: false,
+  legendType: 'none' as const,
+});
+
+/** A running bar's opacity next to finished ones, for a Cell's fillOpacity. */
+export const SO_FAR_BAR_OPACITY = 0.4;
+
 export interface TooltipRow {
   label: ReactNode;
   value: ReactNode;

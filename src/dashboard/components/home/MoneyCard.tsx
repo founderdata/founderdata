@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { bucketLabel } from '../../lib/format';
-import { chartAnim, chartDefs, chartGrid, chartTooltip, chartXAxis, chartYAxis, ChartTooltip, Segmented, SERIES } from '../ui';
+import { chartAnim, chartDefs, chartGrid, chartTooltip, chartXAxis, chartYAxis, ChartTooltip, Segmented, SERIES, SO_FAR, SO_FAR_BAR_OPACITY } from '../ui';
 import { RevenueBucket } from './RevenueBucket';
 import { currenciesOf, money } from './shared';
 import type { HomeData, Money } from './types';
@@ -12,8 +12,11 @@ const RevenueChart = memo(function RevenueChart({
   granularity,
   currency,
   onPick,
+  partial = false,
 }: {
   series: HomeData['series'];
+  /** The last bucket is still running: its bar is lighter and its tooltip says so far. */
+  partial?: boolean;
   granularity: HomeData['range']['granularity'];
   currency: string | undefined;
   /** Opens a bar's details; only bars with revenue in some currency open. */
@@ -38,14 +41,18 @@ const RevenueChart = memo(function RevenueChart({
           content={({ active, payload }) =>
             active && payload?.length ? (
               <ChartTooltip
-                title={bucketLabel(payload[0].payload.bucket, granularity, true)}
+                title={`${bucketLabel(payload[0].payload.bucket, granularity, true)}${partial && payload[0].payload.bucket === rows[rows.length - 1]?.bucket ? `, ${SO_FAR}` : ''}`}
                 rows={[{ label: 'Revenue', value: money(payload[0].payload.revenue, currency), color: SERIES.revenue }]}
                 footer={payload[0].payload.any ? 'Click for sites, sources and payments' : undefined}
               />
             ) : null
           }
         />
-        <Bar dataKey="revenue" fill="url(#fd-revenue-bar)" radius={[3, 3, 0, 0]} maxBarSize={22} {...chartAnim()} />
+        <Bar dataKey="revenue" fill="url(#fd-revenue-bar)" radius={[3, 3, 0, 0]} maxBarSize={22} {...chartAnim()}>
+          {rows.map((r, i) => (
+            <Cell key={r.bucket} fillOpacity={partial && i === rows.length - 1 ? SO_FAR_BAR_OPACITY : 1} />
+          ))}
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
   );
@@ -75,7 +82,7 @@ export function RevenueChartCard({ data }: { data: HomeData }) {
         {chartCurrencies.length > 1 && <Segmented size="sm" label="Currency" options={chartCurrencies.map((cc) => ({ value: cc, label: cc }))} value={currency!} onChange={setPicked} />}
       </div>
       <div className="h-[240px] px-5 pb-5">
-        <RevenueChart series={data.series} granularity={data.range.granularity} currency={currency} onPick={setOpened} />
+        <RevenueChart series={data.series} granularity={data.range.granularity} currency={currency} onPick={setOpened} partial={!!data.partial} />
       </div>
       <RevenueBucket bucket={opened} granularity={data.range.granularity} period={data.period} tz={data.tz} onClose={() => setOpened(null)} />
     </section>

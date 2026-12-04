@@ -46,7 +46,7 @@ function biggestDrop(rows: SiteRow[]): Drop | null {
     if (!best || share < best.share) best = { site: r, share };
   }
   if (!best) return null;
-  return { site: best.site, what: <span className="whitespace-nowrap text-xs font-medium tabular-nums text-red-600">visitors {signedPct(best.share)}</span> };
+  return { site: best.site, what: <span className="whitespace-nowrap text-xs font-medium tabular-nums text-stone-600">visitors {signedPct(best.share)}</span> };
 }
 
 const COLS = 'sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1fr)_76px_minmax(0,1fr)]';
@@ -55,7 +55,7 @@ const COLS = 'sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minm
 function Fact({ label, children, title }: { label: string; children: ReactNode; title?: string }) {
   return (
     <div className="min-w-0 px-4 py-3" title={title}>
-      <dt className="text-micro uppercase text-stone-400">{label}</dt>
+      <dt className="text-xs font-medium text-stone-500">{label}</dt>
       <dd className="mt-1 flex min-w-0 items-baseline gap-2 text-[13px] font-medium text-ink">{children}</dd>
     </div>
   );
@@ -85,7 +85,7 @@ export const Ranking = memo(function Ranking({ sites, period, minBase, tz }: { s
   const showQuiet = quiet.slice(0, 2);
   const quietTitle = quiet.map((r) => `${r.name}${r.lastSeen !== null ? `, last ${r.kind === 'app' ? 'session' : 'visit'} ${shortDate(r.lastSeen)}` : ''}`).join('\n');
   return (
-    <section className="card overflow-hidden" aria-labelledby="ranking-title">
+    <section className="panel overflow-hidden" aria-labelledby="ranking-title">
       <CardHeader
         title={
           <h2 id="ranking-title" className="truncate text-[13px] font-semibold leading-6 text-ink">
@@ -154,7 +154,7 @@ export const Ranking = memo(function Ranking({ sites, period, minBase, tz }: { s
 function NoRevenue({ sites, period, first }: { sites: SiteRow[]; period: string; first: boolean }) {
   return (
     <div className={`px-5 pb-5 pt-4 ${first ? '' : 'border-t border-stone-200/60'}`}>
-      <div className="pb-2.5 text-micro uppercase text-stone-400">No revenue · {sites.length}</div>
+      <div className="pb-2.5 text-xs font-medium text-stone-500">No revenue · {sites.length}</div>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
         {sites.map((s) => {
           const h = s.product ? headlineOf(s.product) : null;
@@ -341,7 +341,7 @@ function DownWeeks({ site }: { site: SiteRow }) {
   const what = revenue ? 'revenue' : 'visitors';
   const text = `Weekly ${what} fell ${n} weeks in a row, up to last week.`;
   return (
-    <span className="whitespace-nowrap text-xs font-medium text-red-600" title={text}>
+    <span className="whitespace-nowrap text-xs font-medium text-amber-700" title={text}>
       <span className="sr-only">{text}</span>
       <span aria-hidden="true">down {n} weeks</span>
     </span>

@@ -5,14 +5,17 @@ import type { SetupState } from '../../lib/setup';
 import { SourceIcon } from '../Icons';
 import { ProSlot } from '../ProSlot';
 import { MeterBar } from '../ui';
-import { agentState, growRows, healthOf, fullMoney, mainCurrency, mainNumber } from './brief';
-import { HEALTH_DOT } from '../shell/health';
+import { InfoTip } from '../InfoTip';
+import { agentState, growRows, healthOf, fullMoney, mainCurrency, mainNumber, productVerdict } from './brief';
+import { PERFORMANCE_DOT, PERFORMANCE_LEGEND, rankProducts } from '../shell/health';
+import { withPeriod } from '../shell/period';
 import { PhoneGlyph, SiteIcon } from './shared';
 import { WeekSpark } from './Spark';
 import type { HomeData } from './types';
 
-// The Brief's right column: products with their health, where customers came from, the agent and Grow. Each is a
-// hairline panel on the page color: they are for reading, the cards on the left are for acting.
+// The Brief's right column: products with their health, where customers came from, the agent and Grow. Products,
+// sources and the agent are hairline panels on the page color, for reading; Grow is a filled card like the queues on
+// the left, because it is for acting.
 
 function go(e: React.MouseEvent, href: string) {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -20,12 +23,13 @@ function go(e: React.MouseEvent, href: string) {
   navigate(href);
 }
 
-function Panel({ id, title, right, children, className = '' }: { id: string; title: string; right?: ReactNode; children: ReactNode; className?: string }) {
+function Panel({ id, title, right, children, className = '', card = false, tip }: { id: string; title: string; right?: ReactNode; children: ReactNode; className?: string; card?: boolean; tip?: ReactNode }) {
   return (
-    <section className={`panel overflow-hidden ${className}`} aria-labelledby={id}>
+    <section className={`${card ? 'card' : 'panel'} overflow-hidden ${className}`} aria-labelledby={id}>
       <div className="flex min-h-11 items-center justify-between gap-3 px-5 pt-3">
-        <h2 id={id} className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+        <h2 id={id} className="flex items-center gap-1.5 text-[15px] font-semibold tracking-[-0.01em] text-ink">
           {title}
+          {tip}
         </h2>
         {right}
       </div>
@@ -34,43 +38,71 @@ function Panel({ id, title, right, children, className = '' }: { id: string; tit
   );
 }
 
-/** Every product: health dot, name, 8 weeks of revenue or visitors, and its one number. Most revenue first. */
+const VERDICT_TONE = { up: 'text-revenueText', down: 'text-stone-500', flat: 'text-stone-400', broken: 'text-red-700 dark:text-red-400' } as const;
+
+/** What the dot means, under the Products heading's info button. */
+function HealthLegend() {
+  return (
+    <InfoTip label="What the dots mean" size={13}>
+      <span className="block space-y-1.5">
+        {PERFORMANCE_LEGEND.map((l) => (
+          <span key={l.performance} className="flex items-start gap-2">
+            <span className={`mt-[5px] h-2 w-2 shrink-0 rounded-full ${PERFORMANCE_DOT[l.performance]}`} aria-hidden="true" />
+            <span>{l.text}</span>
+          </span>
+        ))}
+        <span className="block pt-1 text-stone-400">The line is the last 8 full weeks. The number and the line under the name are for the period on screen.</span>
+      </span>
+    </InfoTip>
+  );
+}
+
+/**
+ * Every product with its dot, a one-line verdict, 8 weeks of revenue or visitors, and its one number, in the sidebar's
+ * order (rankProducts): broken first, then by the period's revenue, then by the main count. The first screen ranks the
+ * portfolio: "ShipKit +$1,799, up 44%", "Indie Notes, No data since Nov 29, 09:00".
+ */
 export function ProductsPanel({ data, setup }: { data: HomeData; setup: SetupState | null }) {
   const cc = mainCurrency(data);
   const [all, setAll] = useState(false);
   const rows = useMemo(
     () =>
-      data.sites
-        .map((s) => ({ s, n: mainNumber(s, cc), h: healthOf(s, data, setup) }))
-        .sort((a, b) => Number(b.n.money) - Number(a.n.money) || b.n.value - a.n.value || a.s.name.localeCompare(b.s.name)),
+      rankProducts(
+        data.sites.map((s) => {
+          const n = mainNumber(s, cc);
+          const h = healthOf(s, data, setup);
+          return { s, n, h, v: productVerdict(s, n, h), performance: h.performance, money: n.money ? n.value : null, count: n.money ? 0 : n.value, name: s.name };
+        }),
+      ),
     [data, setup, cc],
   );
   const SHOWN = 7;
   const shown = all ? rows : rows.slice(0, SHOWN);
   return (
-    <Panel id="products-title" title="Products" right={<span className="text-xs text-stone-400">8 weeks</span>}>
+    <Panel id="products-title" title="Products" tip={<HealthLegend />}>
       <ul className="px-2 pb-2 pt-1" aria-label="Products">
-        {shown.map(({ s, n, h }) => (
-          <li key={s.id}>
-            <a
-              href={`/site/${s.id}`}
-              onClick={(e) => go(e, `/site/${s.id}`)}
-              className="flex h-11 items-center gap-3 rounded-[12px] px-3 transition-colors duration-fast hover:bg-stone-50"
-              title={`${s.name}: ${h.text}`}
-            >
-              <span className={`h-2 w-2 shrink-0 rounded-full ${HEALTH_DOT[h.health]}`} role="img" aria-label={h.text} />
-              <SiteIcon site={s} size={16} />
-              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{s.name}</span>
-              <span className="hidden sm:block">
-                <WeekSpark site={s} />
-              </span>
-              <span className="w-[5.5rem] shrink-0 text-right leading-tight">
-                <span className={`block text-[13px] font-medium tabular-nums ${n.money ? 'text-ink' : 'text-stone-700'}`}>{n.text}</span>
-                <span className="block text-[11px] text-stone-400">{n.label.toLowerCase()}</span>
-              </span>
-            </a>
-          </li>
-        ))}
+        {shown.map(({ s, n, h, v }) => {
+          const href = withPeriod(`/site/${s.id}`);
+          return (
+            <li key={s.id}>
+              <a href={href} onClick={(e) => go(e, href)} className="flex min-h-[52px] items-center gap-3 rounded-[12px] px-3 py-1.5 transition-colors duration-fast hover:bg-stone-50 dark:hover:bg-ink/[0.03]" title={`${s.name}: ${h.text}`}>
+                <span className={`h-2 w-2 shrink-0 rounded-full ${PERFORMANCE_DOT[h.performance]}`} role="img" aria-label={h.text} />
+                <SiteIcon site={s} size={16} />
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate text-[13px] font-medium text-ink">{s.name}</span>
+                  <span className={`mt-0.5 block truncate text-xs tabular-nums ${VERDICT_TONE[v.tone]}`}>{v.text}</span>
+                </span>
+                <span className="hidden xl:block">
+                  <WeekSpark site={s} />
+                </span>
+                <span className="w-[5.5rem] shrink-0 text-right leading-tight">
+                  <span className={`block text-[13px] font-medium tabular-nums ${n.money ? 'text-ink' : 'text-stone-700'}`}>{n.text}</span>
+                  <span className="block text-[11px] text-stone-400">{n.label.toLowerCase()}</span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
       </ul>
       {rows.length > SHOWN && (
         <div className="px-5 pb-3">
@@ -83,17 +115,22 @@ export function ProductsPanel({ data, setup }: { data: HomeData; setup: SetupSta
   );
 }
 
-/** The top 5 sources by revenue, or by visitors when nothing paid. The full table is in More detail. */
+/**
+ * Where customers came from across every product: the top 5 sources by revenue, or by visitors when nothing paid, and
+ * the rest behind "All N sources". A product page splits this by channel for one product.
+ */
 export function SourcesPanel({ data }: { data: HomeData }) {
   const cc = mainCurrency(data);
+  const [all, setAll] = useState(false);
   const byRevenue = data.sources.some((s) => (s.revenue[cc] ?? 0) > 0);
-  const rows = useMemo(() => {
-    const list = [...data.sources].sort((a, b) => (byRevenue ? (b.revenue[cc] ?? 0) - (a.revenue[cc] ?? 0) : b.visitors - a.visitors));
-    return list.slice(0, 5);
-  }, [data.sources, byRevenue, cc]);
+  const sorted = useMemo(
+    () => [...data.sources].filter((s) => (byRevenue ? (s.revenue[cc] ?? 0) > 0 : s.visitors > 0)).sort((a, b) => (byRevenue ? (b.revenue[cc] ?? 0) - (a.revenue[cc] ?? 0) : b.visitors - a.visitors)),
+    [data.sources, byRevenue, cc],
+  );
+  const rows = all ? sorted : sorted.slice(0, 5);
   const top = byRevenue ? Math.max(1, ...rows.map((r) => r.revenue[cc] ?? 0)) : Math.max(1, ...rows.map((r) => r.visitors));
   return (
-    <Panel id="sources-brief-title" title={byRevenue ? 'Where customers came from' : 'Where visitors came from'} right={<span className="text-xs text-stone-400">{byRevenue ? 'By revenue' : 'By visitors'}</span>}>
+    <Panel id="sources-brief-title" title={byRevenue ? 'Where customers came from' : 'Where visitors came from'} right={<span className="text-xs text-stone-400">All products, {byRevenue ? 'by revenue' : 'by visitors'}</span>}>
       {rows.length ? (
         <ul className="px-5 pb-4 pt-1" aria-label="Top sources">
           {rows.map((r) => {
@@ -116,6 +153,13 @@ export function SourcesPanel({ data }: { data: HomeData }) {
         </ul>
       ) : (
         <p className="px-5 pb-5 pt-1 text-[13px] text-stone-500">No visits in this period yet.</p>
+      )}
+      {sorted.length > 5 && (
+        <div className="-mt-2 px-5 pb-3">
+          <button type="button" className="btn-xs" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+            {all ? 'Show fewer' : `All ${sorted.length} sources`}
+          </button>
+        </div>
       )}
     </Panel>
   );
@@ -175,6 +219,7 @@ export function GrowPanel({ setup, id = 'grow-title' }: { setup: SetupState | nu
     <Panel
       id={id}
       title="Grow"
+      card
       right={
         rows.length > shown.length ? (
           <a href="/get-started" onClick={(e) => go(e, '/get-started')} className="btn-xs -mr-2.5">
@@ -225,6 +270,42 @@ export function GrowPanel({ setup, id = 'grow-title' }: { setup: SetupState | nu
             )}
           </li>
         ))}
+      </ul>
+    </Panel>
+  );
+}
+
+/**
+ * More detail on a phone: one link per product, in the one product order, into its page, where the lenses hold the
+ * charts, the ranking and the sources the desktop Brief shows here.
+ */
+export function PhoneMoreDetail({ data, setup }: { data: HomeData; setup: SetupState | null }) {
+  const cc = mainCurrency(data);
+  const rows = rankProducts(
+    data.sites.map((s) => {
+      const n = mainNumber(s, cc);
+      const h = healthOf(s, data, setup);
+      return { s, h, performance: h.performance, money: n.money ? n.value : null, count: n.money ? 0 : n.value, name: s.name };
+    }),
+  );
+  return (
+    <Panel id="more-phone-title" title="Open a product" right={<span className="text-xs text-stone-400">Charts and sources</span>}>
+      <ul className="px-2 pb-2 pt-1" aria-label="Products">
+        {rows.map(({ s, h }) => {
+          const href = withPeriod(`/site/${s.id}`);
+          return (
+            <li key={s.id}>
+              <a href={href} onClick={(e) => go(e, href)} className="flex min-h-12 items-center gap-3 rounded-[12px] px-3 text-[14px] transition-colors duration-fast active:bg-ink/[0.05]">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${PERFORMANCE_DOT[h.performance]}`} role="img" aria-label={h.text} />
+                <SiteIcon site={s} size={16} />
+                <span className="min-w-0 flex-1 truncate font-medium text-ink">{s.name}</span>
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-stone-400" aria-hidden="true">
+                  <path d="m6 3 5 5-5 5" />
+                </svg>
+              </a>
+            </li>
+          );
+        })}
       </ul>
     </Panel>
   );

@@ -7,20 +7,23 @@
 import type { SetupState, Step } from '../../../shared/setup-steps';
 import { currencyDecimals, fmtMoney, fmtNumber } from '../../lib/format';
 import type { HomeData, NextAction, SiteRow } from './types';
-import { brokenReason, productHealth, type Health } from '../shell/health';
+import { brokenReason, freshnessText, lateFor, productHealth, type ProductHealth } from '../shell/health';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Items: one row of Needs you or What changed
 
 /**
- * - broken: a payment or integration that fails now (red).
- * - waits: something only the owner can fix (amber).
- * - down, up: a measured move against the period before.
- * - money: a first sale, revenue that came in.
+ * The severity of an item (docs/DESIGN.md, "Severity"). Needs you holds the first three, in this order:
+ * - broken: data stopped arriving past the product's normal gap, payments or webhooks failing, an error hitting paying
+ *   customers, the write cap (red).
+ * - money: revenue at risk: a declined card, a refund ask, failed renewals, a decision that spends money (teal).
+ * - waits: replies and other decisions only the owner makes (neutral).
+ * What changed adds:
+ * - down, up: a measured move against the period before (a first sale is `up`).
  * - idea: a next action computed once a day, with an estimate.
  * - agent: what an agent logged (changes and their verdicts).
  */
-export type BriefTone = 'broken' | 'waits' | 'down' | 'up' | 'money' | 'idea' | 'agent';
+export type BriefTone = 'broken' | 'money' | 'waits' | 'down' | 'up' | 'idea' | 'agent';
 
 /** A product an item is about, for the favicon and the group's list of links. */
 export interface BriefPlace {
@@ -56,15 +59,33 @@ export interface BriefItem {
   estimate?: boolean;
 }
 
-const TONE_RANK: Record<BriefTone, number> = { broken: 0, waits: 1, down: 2, idea: 3, money: 4, up: 5, agent: 6 };
+const TONE_RANK: Record<BriefTone, number> = { broken: 0, money: 1, waits: 2, down: 3, idea: 4, up: 5, agent: 6 };
 
-/** Most money at stake first; without money, broken before falling before good news. */
+/** What changed: most money at stake first; without money, broken before falling before good news. */
 export function rankItems(items: BriefItem[]): BriefItem[] {
   return items
     .map((it, i) => ({ it, i }))
     .sort((a, b) => b.it.stake - a.it.stake || TONE_RANK[a.it.tone] - TONE_RANK[b.it.tone] || a.i - b.i)
     .map(({ it }) => it);
 }
+
+/**
+ * Needs you: broken, then money, then waits (decision 1 of the redesign's fix round), and within a tone the most money
+ * at stake first, then the order the list came in. Pro's queue sorts with this too, so the Brief card and the full page
+ * agree.
+ */
+export function sortNeeds<T extends Pick<BriefItem, 'tone' | 'stake'>>(items: T[]): T[] {
+  return items
+    .map((it, i) => ({ it, i }))
+    .sort((a, b) => TONE_RANK[a.it.tone] - TONE_RANK[b.it.tone] || b.it.stake - a.it.stake || a.i - b.i)
+    .map(({ it }) => it);
+}
+
+/**
+ * Whether an item has something an agent can do: a break, money at risk, a drop, an idea, a wait. Good news and the
+ * agent's own log have nothing to hand over, so they get no Hand to agent (decision 5).
+ */
+export const agentCanHelp = (item: Pick<BriefItem, 'tone'>) => item.tone !== 'up' && item.tone !== 'agent';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Small words
@@ -194,15 +215,48 @@ function placeOf(siteId: string, byId: Map<string, SiteRow>, href: string): Brie
   return { id: siteId, name: byId.get(siteId)?.name ?? siteId, href };
 }
 
-/** "for 24 hours" or "for 5 days" in a quiet item, which groups items that went quiet at about the same time. */
-const quietSpan = (text: string) => /for (\d+ (?:hours?|days?))/.exec(text)?.[1] ?? null;
+const HOUR = 3_600_000;
+
+/** Products whose data is late (productHealth's freshness), with their newest data and how long ago it came. */
+export function lateProducts(data: HomeData, setup: SetupState | null, now = Date.now()): { site: SiteRow; health: ProductHealth; age: number }[] {
+  const out: { site: SiteRow; health: ProductHealth; age: number }[] = [];
+  for (const site of data.sites) {
+    const h = healthOf(site, data, setup, now);
+    if (!h.freshness || site.lastSeen === null) continue;
+    out.push({ site, health: h, age: now - site.lastSeen });
+  }
+  return out;
+}
 
 /**
- * What only the owner can fix, from data core has: broken payments and integrations first, then products that went
- * quiet or never sent data, then broken setup steps the other two do not name. Products quiet for the same span become
- * one row: "4 products sent nothing for 24 hours".
+ * The muted line under the headline when data is late: "Data is 28 hours old for 4 products." or, with two ages,
+ * "Data is 28 hours old for 4 products and 5 days old for Indie Notes." Null while every product is fresh.
  */
-export function coreNeedsYou(data: HomeData, setup: SetupState | null): BriefItem[] {
+export function staleCaveat(data: HomeData, setup: SetupState | null = null, now = Date.now()): string | null {
+  const late = lateProducts(data, setup, now);
+  if (!late.length) return null;
+  // Grouped by the hour the data stopped, as Needs you groups them, and said with the group's oldest age.
+  const hours = new Map<number, { site: SiteRow; age: number }[]>();
+  for (const l of late) {
+    const k = Math.floor(l.site.lastSeen! / HOUR);
+    hours.set(k, [...(hours.get(k) ?? []), l]);
+  }
+  const groups = new Map<string, SiteRow[]>();
+  for (const g of [...hours.values()].sort((a, b) => Math.max(...a.map((x) => x.age)) - Math.max(...b.map((x) => x.age)))) {
+    const k = lateFor(Math.max(...g.map((x) => x.age)));
+    groups.set(k, [...(groups.get(k) ?? []), ...g.map((x) => x.site)]);
+  }
+  const parts = [...groups].map(([age, sites]) => `${age} old for ${sites.length === 1 ? sites[0].name : `${sites.length} products`}`);
+  return `Data is ${andList(parts)}.`;
+}
+
+/**
+ * What only the owner can fix, from data core has, sorted broken, then money, then waits (sortNeeds): broken payments
+ * and integrations, products whose data stopped arriving past their normal gap (productHealth), broken setup steps the
+ * rows above do not name, then products that never sent data. Products that went silent in the same hour become one
+ * row: "No data from 4 products since Dec 3, 14:00".
+ */
+export function coreNeedsYou(data: HomeData, setup: SetupState | null, now = Date.now()): BriefItem[] {
   const byId = new Map(data.sites.map((s) => [s.id, s]));
   const out: BriefItem[] = [];
   for (const a of data.attention) {
@@ -215,38 +269,46 @@ export function coreNeedsYou(data: HomeData, setup: SetupState | null): BriefIte
     const { first, rest } = splitSentences(a.title);
     out.push({ id: `${a.kind}:${a.site_id}`, kind: a.kind, tone: 'broken', places: [placeOf(a.site_id, byId, a.link)], title: first, evidence: rest || a.value_basis || first, href: a.link, stake: 0 });
   }
-  const quiet = data.attention.filter((a) => a.kind === 'quiet');
-  const spans = new Map<string, typeof quiet>();
-  for (const a of quiet) {
-    const k = quietSpan(a.text) ?? a.siteId;
-    spans.set(k, [...(spans.get(k) ?? []), a]);
+  // Late data, grouped by the hour the data stopped. A product broken for another reason above keeps that row only.
+  const named = new Set(out.flatMap((o) => o.places.map((p) => p.id)));
+  const hours = new Map<number, { site: SiteRow; age: number }[]>();
+  for (const l of lateProducts(data, setup, now)) {
+    if (named.has(l.site.id)) continue;
+    const k = Math.floor(l.site.lastSeen! / HOUR);
+    hours.set(k, [...(hours.get(k) ?? []), l]);
   }
-  for (const [span, group] of spans) {
+  for (const group of [...hours.values()].sort((a, b) => b.length - a.length || b[0].age - a[0].age)) {
+    const since = freshnessText(group[0].site.lastSeen, data.tz).replace(/^No data /, '');
+    const cause = (id: string) => splitSentences(data.attention.find((a) => a.siteId === id && a.kind === 'quiet')?.text ?? '').rest;
+    const settings = (id: string) => `/site/${id}/settings#install`;
     if (group.length === 1) {
-      const a = group[0];
-      const { first, rest } = splitSentences(a.text);
-      out.push({ id: `quiet:${a.siteId}`, kind: 'quiet', tone: 'waits', places: [placeOf(a.siteId, byId, hrefOf(a))], title: first, evidence: rest, href: hrefOf(a), stake: 0 });
+      const { site, age } = group[0];
+      out.push({
+        id: `quiet:${site.id}`,
+        kind: 'quiet',
+        tone: 'broken',
+        places: [placeOf(site.id, byId, settings(site.id))],
+        title: `No data from ${site.name} ${since}`,
+        evidence: [`${cap(lateFor(age))} without data`, cause(site.id) || 'Check that it still sends events.'].join('. ').replace(/\.\.$/, '.'),
+        href: settings(site.id),
+        stake: 0,
+      });
       continue;
     }
-    const names = group.map((a) => byId.get(a.siteId)?.name ?? a.siteId);
+    const names = group.map((g) => g.site.name);
     out.push({
-      id: `quiet:${group.map((a) => a.siteId).join(',')}`,
+      id: `quiet:${group.map((g) => g.site.id).join(',')}`,
       kind: 'quiet',
-      tone: 'waits',
-      places: group.map((a) => placeOf(a.siteId, byId, hrefOf(a))),
-      title: `${group.length} products sent no data for ${span}`,
-      evidence: `${andList(names)}. Check that each one still sends events.`,
-      detail: group.map((a) => a.text).join(' '),
-      href: hrefOf(group[0]),
+      tone: 'broken',
+      places: group.map((g) => placeOf(g.site.id, byId, settings(g.site.id))),
+      title: `No data from ${group.length} products ${since}`,
+      evidence: `${andList(names)}. ${cap(lateFor(Math.max(...group.map((g) => g.age))))} without data. Check that each one still sends events.`,
+      detail: group.map((g) => data.attention.find((a) => a.siteId === g.site.id && a.kind === 'quiet')?.text).filter(Boolean).join(' ') || undefined,
+      href: settings(group[0].site.id),
       stake: 0,
     });
   }
-  for (const a of data.attention) {
-    if (a.kind !== 'no_data' && a.kind !== 'apps_no_data') continue;
-    const { first, rest } = splitSentences(a.text);
-    out.push({ id: `${a.kind}:${a.siteId}`, kind: a.kind, tone: 'waits', places: [placeOf(a.siteId, byId, hrefOf(a))], title: first, evidence: rest, href: hrefOf(a), stake: 0 });
-  }
-  // Setup steps that are set up and failing, unless a row above already names their product's payments.
+  // Setup steps that are set up and failing, unless a row above already names their product.
   for (const s of setup?.steps ?? []) {
     if (s.status !== 'broken') continue;
     if (s.site && out.some((o) => o.tone === 'broken' && o.places.some((p) => p.id === s.site!.id))) continue;
@@ -262,7 +324,15 @@ export function coreNeedsYou(data: HomeData, setup: SetupState | null): BriefIte
       stake: 0,
     });
   }
-  return out;
+  // Products that never sent anything: broken once that is past 72 hours (productHealth), else they wait on the owner.
+  for (const a of data.attention) {
+    if (a.kind !== 'no_data' && a.kind !== 'apps_no_data') continue;
+    const { first, rest } = splitSentences(a.text);
+    const site = byId.get(a.siteId);
+    const tone = site && healthOf(site, data, setup, now).performance === 'broken' ? 'broken' : 'waits';
+    out.push({ id: `${a.kind}:${a.siteId}`, kind: a.kind, tone, places: [placeOf(a.siteId, byId, hrefOf(a))], title: first, evidence: rest, href: hrefOf(a), stake: 0 });
+  }
+  return sortNeeds(out);
 }
 
 /** Broken rows and the rest, for the headline. */
@@ -340,7 +410,7 @@ export function coreChanges(data: HomeData, phrase: string): BriefItem[] {
       if (f.metric === 'revenue') moved.add(a.siteId);
     } else if (a.kind === 'first_sale' && site) {
       const v = site.current.revenue[site.currency] ?? 0;
-      out.push({ id: `first_sale:${a.siteId}`, kind: a.kind, tone: 'money', ...base, title: first, evidence: rest || `${fullMoney(v, site.currency)} in this period`, stake: Math.round(v * month), worth: v ? signed(v, site.currency) : undefined });
+      out.push({ id: `first_sale:${a.siteId}`, kind: a.kind, tone: 'up', ...base, title: first, evidence: rest || `${fullMoney(v, site.currency)} in this period`, stake: Math.round(v * month), worth: v ? signed(v, site.currency) : undefined });
       moved.add(a.siteId);
     } else if ((a.kind === 'traffic_up' || a.kind === 'traffic_down') && site) {
       const d = site.trend.revenueChange;
@@ -400,16 +470,22 @@ export function coreChanges(data: HomeData, phrase: string): BriefItem[] {
     });
   }
   if (c && (c.count > 0 || c.due > 0)) {
-    const split = [c.better && `${c.better} better`, c.worse && `${c.worse} worse`, c.inconclusive && `${c.inconclusive} inconclusive`].filter(Boolean) as string[];
-    const parts = [split.length ? `Verdicts: ${split.join(', ')}` : null, c.due ? `${fmtNumber(c.due)} due for review` : null].filter(Boolean);
+    // "4 changes logged, 1 helped": plain words for the verdicts, no verdict names.
+    const count = c.count === 1 ? 'One change' : `${fmtNumber(c.count)} changes`;
+    const title = c.count ? `${count} logged in the last 7 days${c.better ? `, ${fmtNumber(c.better)} helped` : ''}` : 'No change logged in the last 7 days';
+    const parts = [
+      c.worse ? `${fmtNumber(c.worse)} made things worse` : null,
+      c.inconclusive ? `${fmtNumber(c.inconclusive)} had no clear effect` : null,
+      c.due ? `${fmtNumber(c.due)} ${c.due === 1 ? 'is' : 'are'} ready for a check` : null,
+    ].filter(Boolean) as string[];
     const first = c.worst?.site_id ?? data.sites[0]?.id;
     out.push({
       id: 'changes:7d',
       kind: 'changes',
       tone: 'agent',
       places: [],
-      title: `${c.count === 1 ? 'One change' : `${fmtNumber(c.count)} changes`} logged in the last 7 days`,
-      evidence: parts.length ? `${parts.join('. ')}.` : 'No verdicts yet. A verdict comes 7 days after a change.',
+      title,
+      evidence: parts.length ? `${cap(andList(parts))}.` : c.better ? 'The rest are too new to judge. A change is judged 7 days after it was made.' : 'A change is judged 7 days after it was made.',
       href: first ? `/site/${first}?period=30d#changes` : '/',
       stake: 0,
     });
@@ -424,7 +500,7 @@ export function coreChanges(data: HomeData, phrase: string): BriefItem[] {
  * A product's health on the Brief: the same rule as the sidebar's dot and the product header's chip
  * (productHealth in components/shell/health.ts), from the Brief's answer and the setup state.
  */
-export function healthOf(site: SiteRow, data: HomeData, setup: SetupState | null, now = Date.now()): { health: Health; text: string } {
+export function healthOf(site: SiteRow, data: HomeData, setup: SetupState | null, now = Date.now()): ProductHealth {
   return productHealth(
     {
       type: site.type ?? (site.kind === 'app' ? 'app' : 'website'),
@@ -434,22 +510,44 @@ export function healthOf(site: SiteRow, data: HomeData, setup: SetupState | null
       quiet: data.attention.some((a) => a.siteId === site.id && a.kind === 'quiet'),
       trend: site.trend.status,
       hasNumbers: true,
+      perDay: site.current.visitors / periodDays(data),
+      tz: data.tz,
     },
     now,
   );
 }
 
-/** The one number a product row shows: revenue, else its type's main count, else visitors. */
-export function mainNumber(site: SiteRow, cc: string): { value: number; text: string; label: string; money: boolean } {
+/** The one number a product row shows: revenue, else its type's main count, else visitors, with the period before. */
+export function mainNumber(site: SiteRow, cc: string): { value: number; previous: number; text: string; label: string; money: boolean } {
   const rev = site.current.revenue[site.currency] ?? 0;
-  if (site.payments !== false && (rev > 0 || (site.previous.revenue[site.currency] ?? 0) > 0)) return { value: rev, text: wholeMoney(rev, site.currency || cc), label: 'Revenue', money: true };
+  const prevRev = site.previous.revenue[site.currency] ?? 0;
+  if (site.payments !== false && (rev > 0 || prevRev > 0)) return { value: rev, previous: prevRev, text: wholeMoney(rev, site.currency || cc), label: 'Revenue', money: true };
   const p = site.product;
   if (p) {
     const m = p.metrics.find((x) => x.key === p.headline)!;
-    return { value: m.value, text: fmtNumber(m.value), label: m.label, money: false };
+    return { value: m.value, previous: m.previous, text: fmtNumber(m.value), label: m.label, money: false };
   }
-  const v = site.kind === 'app' ? site.appVisitors || site.current.visitors : site.current.visitors;
-  return { value: v, text: fmtNumber(v), label: 'Visitors', money: false };
+  const app = site.kind === 'app' && !!site.appVisitors;
+  const v = app ? site.appVisitors : site.current.visitors;
+  return { value: v, previous: app ? v : site.previous.visitors, text: fmtNumber(v), label: 'Visitors', money: false };
+}
+
+/**
+ * A product's one-line verdict for the Products panel, so the first screen ranks the portfolio: "+$1,799, up 44%",
+ * "Down 12%", or for a broken product what broke ("No data since Nov 29, 09:00").
+ */
+export function productVerdict(site: SiteRow, n: ReturnType<typeof mainNumber>, health: ProductHealth): { text: string; tone: 'up' | 'down' | 'flat' | 'broken' } {
+  if (health.performance === 'broken') return { text: health.text, tone: 'broken' };
+  const p = pctChange(n.value, n.previous);
+  if (n.money) {
+    const d = n.value - n.previous;
+    if (!d) return { text: 'Same as before', tone: 'flat' };
+    const sign = d > 0 ? '+' : '−';
+    return { text: `${sign}${fullMoney(Math.abs(d), site.currency)}${p !== null ? `, ${p > 0 ? 'up' : 'down'} ${fmtNumber(Math.abs(p))}%` : ''}`, tone: d > 0 ? 'up' : 'down' };
+  }
+  if (p === null) return { text: n.value ? 'New in this period' : 'Nothing yet', tone: 'flat' };
+  if (p === 0) return { text: 'Same as before', tone: 'flat' };
+  return { text: `${p > 0 ? 'Up' : 'Down'} ${fmtNumber(Math.abs(p))}%`, tone: p > 0 ? 'up' : 'down' };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

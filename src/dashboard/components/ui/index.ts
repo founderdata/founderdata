@@ -24,6 +24,6 @@ export { Spinner } from './Spinner';
 export { StickyBar, CONTENT_ID } from './StickyBar';
 export { confirmDialog } from './Confirm';
 export { ScrollX, scrollEdges, type ScrollEdges } from './ScrollX';
-export { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartLineCursor, chartAnim, chartLine, ChartTooltip, SERIES, MAX_NAMED_SERIES, foldSeries, type TooltipRow } from './chart';
+export { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartLineCursor, chartAnim, chartLine, chartSoFar, splitPartial, SO_FAR, SO_FAR_BAR_OPACITY, ChartTooltip, SERIES, MAX_NAMED_SERIES, foldSeries, type TooltipRow } from './chart';
 export { prefersReducedMotion, useReducedMotion, useIndicator, DUR, EASE_OUT, EASE_SPRING } from './motion';
 export { useMenu } from './menu';

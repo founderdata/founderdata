@@ -1,14 +1,17 @@
 import { memo, useMemo } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { bucketLabel, fmtNumber } from '../../lib/format';
-import { CardHeader, chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartTooltip, chartXAxis, chartYAxis, ChartTooltip, SERIES } from '../ui';
+import { CardHeader, chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartSoFar, chartTooltip, chartXAxis, chartYAxis, ChartTooltip, SERIES, SO_FAR, splitPartial } from '../ui';
 import type { HomeData } from './types';
 
-/** Visitors across all sites, per bucket. Revenue has its own chart in the money card, never a second y-axis here. */
-export const VisitorsChart = memo(function VisitorsChart({ series, granularity }: { series: HomeData['series']; granularity: HomeData['range']['granularity'] }) {
-  const rows = useMemo(() => series.map((b) => ({ bucket: b.bucket, visitors: b.visitors })), [series]);
+/**
+ * Visitors across all sites, per bucket. Revenue has its own chart in the money card, never a second y-axis here. A
+ * running last bucket (`partial`) draws dashed, "so far", and the busiest bucket counts finished ones only.
+ */
+export const VisitorsChart = memo(function VisitorsChart({ series, granularity, partial = false }: { series: HomeData['series']; granularity: HomeData['range']['granularity']; partial?: boolean }) {
+  const rows = useMemo(() => splitPartial(series.map((b) => ({ bucket: b.bucket, visitors: b.visitors })), ['visitors'], partial), [series, partial]);
   const total = useMemo(() => rows.reduce((t, r) => t + r.visitors, 0), [rows]);
-  const peak = useMemo(() => rows.reduce((m, r) => (r.visitors > m.visitors ? r : m), rows[0] ?? { bucket: '', visitors: 0 }), [rows]);
+  const peak = useMemo(() => rows.filter((r) => !r.soFar).reduce((m, r) => (r.visitors > m.visitors ? r : m), rows[0] ?? { bucket: '', visitors: 0 }), [rows]);
   return (
     <section className="panel" aria-labelledby="visitors-title">
       <CardHeader
@@ -38,11 +41,15 @@ export const VisitorsChart = memo(function VisitorsChart({ series, granularity }
               cursor={chartLineCursor}
               content={({ active, payload }) =>
                 active && payload?.length ? (
-                  <ChartTooltip title={bucketLabel(payload[0].payload.bucket, granularity, true)} rows={[{ label: 'Visitors', value: fmtNumber(payload[0].payload.visitors), color: SERIES.visitors }]} />
+                  <ChartTooltip
+                    title={`${bucketLabel(payload[0].payload.bucket, granularity, true)}${payload[0].payload.soFar ? `, ${SO_FAR}` : ''}`}
+                    rows={[{ label: 'Visitors', value: fmtNumber(payload[0].payload.visitors), color: SERIES.visitors }]}
+                  />
                 ) : null
               }
             />
-            <Area type="monotone" dataKey="visitors" fill="url(#fd-visitors)" {...chartLine(SERIES.visitors)} {...chartAnim()} />
+            <Area type="monotone" dataKey="visitorsFull" fill="url(#fd-visitors)" {...chartLine(SERIES.visitors)} {...chartAnim()} />
+            <Area type="monotone" dataKey="visitorsSoFar" {...chartSoFar(SERIES.visitors)} />
           </AreaChart>
         </ResponsiveContainer>
       </div>

@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { navigate } from '../App';
-import { WritePoolLine } from '../components/CapBadge';
 import { AddSite } from '../components/AddSite';
 import { CopySummary } from '../components/CopySummary';
-import { coreChanges, coreNeedsYou, needsCounts, periodDays, rankItems, setupLine, type BriefItem } from '../components/home/brief';
+import { coreChanges, coreNeedsYou, needsCounts, periodDays, rankItems, setupLine, staleCaveat, type BriefItem } from '../components/home/brief';
 import { NeedsYouList, WhatChanged } from '../components/home/BriefList';
-import { AgentPanel, GrowPanel, ProductsPanel, SourcesPanel } from '../components/home/BriefSide';
+import { AgentPanel, GrowPanel, PhoneMoreDetail, ProductsPanel, SourcesPanel } from '../components/home/BriefSide';
 import { DateLine, Headline, SetupLine, useFirstLoadToday, Vitals } from '../components/home/BriefTop';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { BriefSkeleton, FirstRun, HomeError, HowCounted } from '../components/home/HomeStates';
@@ -14,7 +13,7 @@ import { Ranking } from '../components/home/Ranking';
 import { PREVIOUS } from '../components/home/shared';
 import { homeUrl, usePeriod } from '../components/shell/period';
 import { setShownNeeds } from '../components/shell/state';
-import { Payments, Sources } from '../components/home/SourcesPayments';
+import { Payments } from '../components/home/SourcesPayments';
 import type { HomeData } from '../components/home/types';
 import { VisitorsChart } from '../components/home/VisitorsChart';
 import { ProSlot } from '../components/ProSlot';
@@ -84,6 +83,8 @@ export function Home() {
   const proQueue = isPro && !viewer && !!proUi?.slots.briefNeedsYou;
   const [proCounts, setProCounts] = useState<{ broken: number; waiting: number } | null>(null);
   const needs = useMemo(() => (data ? coreNeedsYou(data, setup.state) : []), [data, setup.state]);
+  // Late data makes the totals short: one muted line under the headline says for which products (decision 1).
+  const caveat = useMemo(() => (data ? staleCaveat(data, setup.state) : null), [data, setup.state]);
   const counts = proQueue ? proCounts : needsCounts(needs);
   // The sidebar's Brief badge and the phone's Brief tab show the count the headline shows (components/shell/state.ts).
   useEffect(() => {
@@ -145,7 +146,7 @@ export function Home() {
                 }
               />
               <div className={dim}>
-                <Headline data={data} previous={previous} needs={counts} />
+                <Headline data={data} previous={previous} needs={counts} caveat={caveat} />
               </div>
               {steps && (
                 <SetupLine
@@ -221,7 +222,13 @@ export function Home() {
                 </h2>
                 <span className="h-px flex-1 bg-stone-200/70" aria-hidden="true" />
               </div>
-              <div className={`mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12 ${dim}`}>
+              {/* A phone gets links into the products and the five latest payments; the charts and the ranking live
+                  on the product pages there, so the Brief ends after three screens. */}
+              <div className={`mt-4 flex flex-col gap-4 sm:hidden ${dim}`}>
+                <PhoneMoreDetail data={data} setup={setup.state} />
+                <Payments payments={data.payments.slice(0, 5)} />
+              </div>
+              <div className={`mt-4 hidden grid-cols-1 gap-4 sm:grid lg:grid-cols-12 ${dim}`}>
                 {isPro && !custom && (
                   <div className="lg:col-span-12">
                     <div className={growth.loading ? 'opacity-60' : ''}>
@@ -239,20 +246,17 @@ export function Home() {
                   </div>
                 )}
                 {isPro && <ProSlot name="planRow" sites={data.sites} className="lg:col-span-12" />}
-                <div className="lg:col-span-6">
-                  <RevenueChartCard data={data} />
+                <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
+                  <div>
+                    <RevenueChartCard data={data} />
+                  </div>
+                  <VisitorsChart series={data.series} granularity={data.range.granularity} partial={!!data.partial} />
                 </div>
-                <div className="lg:col-span-6">
-                  <VisitorsChart series={data.series} granularity={data.range.granularity} />
-                </div>
-                <div className="lg:col-span-12">
-                  <Ranking sites={data.sites} period={period} minBase={data.minBase} tz={data.tz} />
-                </div>
-                <div className="flex flex-col lg:col-span-7 [&>section]:flex-1">
-                  <Sources sources={data.sources} />
-                </div>
-                <div className="flex flex-col lg:col-span-5 [&>section]:flex-1">
+                <div className="flex min-w-0 flex-col lg:col-span-5 [&>section]:flex-1">
                   <Payments payments={data.payments} />
+                </div>
+                <div className="min-w-0 lg:col-span-12">
+                  <Ranking sites={data.sites} period={period} minBase={data.minBase} tz={data.tz} />
                 </div>
               </div>
             </section>
@@ -261,7 +265,7 @@ export function Home() {
       </div>
 
       {data && hasSites && (
-        // Fine print: days counted in the reporting timezone, and today's rows against the shared write pool.
+        // Fine print: days counted in the reporting timezone. The write pool lives in Settings, Data.
         <footer className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-stone-200/60 pt-4 text-xs text-stone-400">
           <span>
             Days run on {data.tz} time, the reporting timezone.{' '}
@@ -271,7 +275,6 @@ export function Home() {
               </button>
             )}
           </span>
-          <WritePoolLine className="" />
         </footer>
       )}
       <AddSite open={adding} onClose={() => setAdding(false)} />

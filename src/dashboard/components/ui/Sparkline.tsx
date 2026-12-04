@@ -20,6 +20,7 @@ export function Sparkline({
   dot = true,
   className = '',
   label,
+  partial = false,
 }: {
   values: (number | null)[];
   tone?: SeriesTone;
@@ -30,13 +31,15 @@ export function Sparkline({
   className?: string;
   /** Read out by screen readers, such as "Visitors, last 30 days, rising". Without it the line is decorative. */
   label?: string;
+  /** The last value is a bucket still running (today so far): it draws dashed and lighter, with a hollow dot. */
+  partial?: boolean;
 }) {
   const id = useId().replace(/:/g, '');
   const W = 100;
   const H = height;
-  const { line, area, last } = useMemo(() => {
+  const { line, area, last, soFar } = useMemo(() => {
     const nums = values.filter((v): v is number => v !== null && Number.isFinite(v));
-    if (nums.length < 2) return { line: '', area: '', last: null as null | [number, number] };
+    if (nums.length < 2) return { line: '', area: '', last: null as null | [number, number], soFar: '' };
     const min = Math.min(...nums);
     const max = Math.max(...nums);
     const span = max - min || 1;
@@ -47,16 +50,29 @@ export function Sparkline({
     let pen = false;
     let lastPt: [number, number] | null = null;
     let firstX = 0;
+    // A running last bucket leaves the solid line one point early and gets a dashed segment of its own.
+    const lastIdx = values.length - 1;
+    const cut = partial && values[lastIdx] !== null && Number.isFinite(values[lastIdx]) && values[lastIdx - 1] !== null;
+    let prevPt: [number, number] | null = null;
     values.forEach((v, i) => {
       if (v === null || !Number.isFinite(v)) return void (pen = false);
+      const pt: [number, number] = [x(i), y(v)];
+      if (cut && i === lastIdx) {
+        lastPt = pt;
+        return;
+      }
       if (!d) firstX = x(i);
-      d += `${pen ? 'L' : 'M'}${x(i).toFixed(2)},${y(v).toFixed(2)}`;
+      d += `${pen ? 'L' : 'M'}${pt[0].toFixed(2)},${pt[1].toFixed(2)}`;
       pen = true;
-      lastPt = [x(i), y(v)];
+      prevPt = pt;
+      lastPt = pt;
     });
     const lp = lastPt as [number, number] | null;
-    return { line: d, area: lp ? `${d}L${lp[0].toFixed(2)},${H}L${firstX.toFixed(2)},${H}Z` : '', last: lp };
-  }, [values, H]);
+    const pp = prevPt as [number, number] | null;
+    const end = cut && pp ? pp : lp;
+    const tail = cut && pp && lp ? `M${pp[0].toFixed(2)},${pp[1].toFixed(2)}L${lp[0].toFixed(2)},${lp[1].toFixed(2)}` : '';
+    return { line: d, area: end ? `${d}L${end[0].toFixed(2)},${H}L${firstX.toFixed(2)},${H}Z` : '', last: lp, soFar: tail };
+  }, [values, H, partial]);
 
   if (!line) return <div className={className} style={{ height }} aria-hidden="true" />;
   const color = STROKE[tone];
@@ -82,13 +98,14 @@ export function Sparkline({
         <g clipPath={`url(#${id}c)`}>
           {fill && <path d={area} fill={`url(#${id}f)`} />}
           <path d={line} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          {soFar && <path d={soFar} fill="none" stroke={color} strokeOpacity={0.6} strokeWidth={1.5} strokeDasharray="2 3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
         </g>
       </svg>
       {/* The dot sits outside the stretched SVG so it stays round. */}
       {dot && last && (
         <span
-          className="absolute h-[5px] w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white"
-          style={{ left: `${last[0]}%`, top: `${(last[1] / H) * 100}%`, background: color, animation: 'fd-fade var(--dur-base) var(--ease-out) var(--dur-slower) both' }}
+          className="absolute h-[5px] w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-paper"
+          style={{ left: `${last[0]}%`, top: `${(last[1] / H) * 100}%`, background: soFar ? 'rgb(var(--paper))' : color, boxShadow: soFar ? `inset 0 0 0 1.5px ${color}` : undefined, animation: 'fd-fade var(--dur-base) var(--ease-out) var(--dur-slower) both' }}
           aria-hidden="true"
         />
       )}

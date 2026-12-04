@@ -96,6 +96,8 @@ export interface HomeData {
   currency?: string;
   currencySource?: 'request' | 'setting' | 'sites' | 'default';
   period: string;
+  /** The period ends now, so the last bucket of `series` is still running: charts draw it as "so far". */
+  partial?: boolean;
   minBase: number;
   sites: SiteRow[];
   totals: {

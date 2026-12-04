@@ -175,7 +175,8 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   const labels = bucketLabels(range, offsets);
   // The comparison period's buckets, at the same granularity, so point i of both charts lines up.
   const beforeLabels = bucketLabels({ ...before, granularity: range.granularity }, offsets);
-  const head = { range, previousRange: before, compare, tz, ...tzInfo, currency: cc, currencySource: money.source as CurrencySource, period };
+  // `partial`: the last bucket is still running (the period ends now, not at a midnight), so a chart draws it as "so far".
+  const head = { range, previousRange: before, compare, tz, ...tzInfo, currency: cc, currencySource: money.source as CurrencySource, period, partial: range.to >= now };
 
   if (!sites.length) {
     const totals = { current: emptyKpis(), basis: null, previous: emptyKpis(), online: 0 };

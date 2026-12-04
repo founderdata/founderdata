@@ -170,7 +170,7 @@ export const Payments = memo(function Payments({ payments }: { payments: HomeDat
   const ago = (ts: number) => <span className="shrink-0 self-start pt-0.5 text-xs tabular-nums text-stone-400">{fmtAgo(now - ts)} ago</span>;
   const row = '-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors duration-fast hover:bg-stone-50';
   return (
-    <section className="card flex flex-col" aria-labelledby="payments-title">
+    <section className="panel flex flex-col" aria-labelledby="payments-title">
       <CardHeader
         title={
           <h2 id="payments-title" className="truncate text-[13px] font-semibold leading-6 text-ink">

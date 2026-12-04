@@ -99,7 +99,7 @@ describe('home for the Pulse grid', () => {
     for (const q of [{ period: 'today', compare: 'sametime' }, { period: '7d' }, { period: '30d' }]) {
       const full = await home(w.db, q, NOW);
       const pulse = await homePulse(w.db, q, NOW);
-      expect(Object.keys(pulse).sort()).toEqual(['compare', 'currency', 'currencySource', 'parts', 'period', 'previousRange', 'range', 'reportingTz', 'series', 'previousSeries', 'totals', 'tz', 'tzSource'].sort());
+      expect(Object.keys(pulse).sort()).toEqual(['compare', 'currency', 'currencySource', 'partial', 'parts', 'period', 'previousRange', 'range', 'reportingTz', 'series', 'previousSeries', 'totals', 'tz', 'tzSource'].sort());
       expect(pulse.parts).toBe('pulse');
       expect(pulse.totals).toEqual(full.totals);
       expect(pulse.series).toEqual(full.series);

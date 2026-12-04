@@ -84,13 +84,22 @@ export function DateLine({ data, period, previous, right }: { data: HomeData; pe
  * The answer first: what the products made or how many came, and what needs the owner. Built from measured totals, so it
  * reads the same as the tiles under it. `needs` is null while Pro's queue has not answered, and the status part waits.
  */
-export function Headline({ data, previous, needs }: { data: HomeData; previous: string; needs: { broken: number; waiting: number } | null }) {
+export function Headline({ data, previous, needs, caveat }: { data: HomeData; previous: string; needs: { broken: number; waiting: number } | null; caveat?: string | null }) {
   const numbers = numbersSentence(data, previous);
   return (
-    <h1 className="mt-3 max-w-[46rem] text-balance text-[26px] font-[520] leading-[1.18] tracking-[-0.03em] text-ink sm:text-[30px] sm:leading-[1.15]">
-      {numbers}{' '}
-      <span className={`text-stone-500 transition-opacity duration-base ${needs ? '' : 'opacity-0'}`}>{needs ? statusSentence(needs.broken, needs.waiting) : 'Checking what needs you.'}</span>
-    </h1>
+    <>
+      <h1 className="mt-3 max-w-[46rem] text-balance text-[26px] font-[520] leading-[1.18] tracking-[-0.03em] text-ink sm:text-[30px] sm:leading-[1.15]">
+        {numbers}{' '}
+        <span className={`text-stone-500 transition-opacity duration-base ${needs ? '' : 'opacity-0'}`}>{needs ? statusSentence(needs.broken, needs.waiting) : 'Checking what needs you.'}</span>
+      </h1>
+      {/* Late data makes every total above it short: say so under the sentence, before anyone quotes it. */}
+      {caveat && (
+        <p className="mt-2 flex items-center gap-2 text-[13px] text-stone-500">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
+          {caveat}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -158,8 +167,10 @@ interface Vital {
   tone: 'revenue' | 'visitors' | 'muted';
   /** The muted line under the change: "$9,512 before", or for MRR what moved it: "+$20 new, −$11 churned". */
   before?: string;
-  /** What the revenue total adds up (net of refunds, App Store gross), as a chip beside the label. */
+  /** What the revenue total adds up (net of refunds, App Store gross), as a chip beside the label; never `mixed`. */
   basis?: RevenueBasis | null;
+  /** A total that adds net payments and App Store gross: the two parts, "$21,075 net · $4,216 App Store gross". */
+  split?: string;
   info: string;
 }
 
@@ -199,6 +210,10 @@ export function vitalsOf(data: HomeData, previousPhrase = 'before'): Vital[] {
   if (hasMoney(data)) {
     const cc = mainCurrency(data);
     const m = (n: number) => money(Math.round(n), cc);
+    // One basis per number (Lena 9): a total of net payments and App Store gross shows its two parts, not a chip.
+    const total = c.revenue[cc] ?? 0;
+    const apple = c.appStoreRevenue?.[cc] ?? 0;
+    const mixed = data.totals.basis === 'mixed' && apple > 0 && apple < total;
     const out: Vital[] = [
       {
         key: 'revenue',
@@ -209,7 +224,8 @@ export function vitalsOf(data: HomeData, previousPhrase = 'before'): Vital[] {
         spark: series.map((b) => b.revenue[cc] ?? 0),
         tone: 'revenue',
         before: p.revenue[cc] ? `${fullMoney(p.revenue[cc], cc)} ${previousPhrase}` : undefined,
-        basis: data.totals.basis,
+        basis: data.totals.basis === 'mixed' ? null : data.totals.basis,
+        split: mixed ? `${fullMoney(total - apple, cc)} net · ${fullMoney(apple, cc)} App Store gross` : undefined,
         info: `${REVENUE_NOTE} ${basisNote(data.sites.map((s) => s.basis))}`,
       },
     ];
@@ -320,7 +336,7 @@ const SWATCH = { revenue: 'bg-revenue', visitors: 'bg-visitors', muted: 'bg-ston
 const SPARK = { revenue: 'text-revenue', visitors: 'text-visitors', muted: 'text-stone-400' };
 const COLS: Record<number, string> = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' };
 
-function VitalTile({ v, minBase, countUp }: { v: Vital; minBase: number; countUp: boolean }) {
+function VitalTile({ v, minBase, countUp, partial }: { v: Vital; minBase: number; countUp: boolean; partial: boolean }) {
   const spark = v.spark && v.spark.length > 1 && v.spark.some((x) => x) ? v.spark : null;
   return (
     <div className="flex min-w-0 flex-col bg-paper px-4 pb-3 pt-3.5 sm:px-5 sm:pt-4">
@@ -343,8 +359,13 @@ function VitalTile({ v, minBase, countUp }: { v: Vital; minBase: number; countUp
         )}
         {v.before && <span className="hidden truncate text-xs text-stone-400 sm:inline">{v.before}</span>}
       </div>
+      {v.split && <p className="mt-1 text-xs leading-4 text-stone-500">{v.split}</p>}
       <div className="mt-auto pt-2.5">
-        {spark ? <AreaSpark values={spark} height={30} dot className={SPARK[v.tone]} label={`${v.label} per bucket in this period`} /> : <div className="h-[30px]" aria-hidden="true" />}
+        {spark ? (
+          <AreaSpark values={spark} height={30} dot partial={partial} className={SPARK[v.tone]} label={`${v.label} per bucket in this period${partial ? ', the last one so far' : ''}`} />
+        ) : (
+          <div className="h-[30px]" aria-hidden="true" />
+        )}
       </div>
     </div>
   );
@@ -356,7 +377,7 @@ export function Vitals({ data, countUp }: { data: HomeData; countUp: boolean }) 
   return (
     <section aria-label="Vitals" className={`grid grid-cols-2 gap-px overflow-hidden rounded-card border border-stone-200/80 bg-stone-200/80 ${COLS[list.length] ?? 'lg:grid-cols-4'}`}>
       {list.map((v) => (
-        <VitalTile key={v.key} v={v} minBase={data.minBase} countUp={countUp} />
+        <VitalTile key={v.key} v={v} minBase={data.minBase} countUp={countUp} partial={!!data.partial && v.key !== 'mrr'} />
       ))}
       {/* An odd count on a phone: an empty cell keeps the hairline grid closed. */}
       {list.length % 2 === 1 && <div className="bg-paper lg:hidden" aria-hidden="true" />}
