@@ -7,6 +7,7 @@
 import type { SetupState, Step } from '../../../shared/setup-steps';
 import { currencyDecimals, fmtMoney, fmtNumber } from '../../lib/format';
 import type { HomeData, NextAction, SiteRow } from './types';
+import { brokenReason, productHealth, type Health } from '../shell/health';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Items: one row of Needs you or What changed
@@ -142,9 +143,18 @@ export function numbersSentence(data: HomeData, previousPhrase: string): string 
     const cc = mainCurrency(data);
     const cur = data.totals.current.revenue[cc] ?? 0;
     const prev = data.totals.previous.revenue[cc] ?? 0;
-    if (cur <= 0 && prev <= 0) return `${subject} made no sales in this period or ${previousPhrase}.`;
-    if (cur <= 0) return `${subject} made no sales in this period, against ${fullMoney(prev, cc)} ${previousPhrase}.`;
-    const first = prev > 0 ? `${subject} made ${fullMoney(cur, cc)}${changeWords(cur, prev)}.` : `${subject} made ${fullMoney(cur, cc)}, against nothing ${previousPhrase}.`;
+    // No phrase (all time): nothing before to compare with.
+    if (!previousPhrase) {
+      if (cur <= 0) return `${subject} made no sales yet.`;
+    } else {
+      if (cur <= 0 && prev <= 0) return `${subject} made no sales in this period or ${previousPhrase}.`;
+      if (cur <= 0) return `${subject} made no sales in this period, against ${fullMoney(prev, cc)} ${previousPhrase}.`;
+    }
+    const first = !previousPhrase
+      ? `${subject} made ${fullMoney(cur, cc)}.`
+      : prev > 0
+        ? `${subject} made ${fullMoney(cur, cc)}${changeWords(cur, prev)}.`
+        : `${subject} made ${fullMoney(cur, cc)}, against nothing ${previousPhrase}.`;
     if (one) return first;
     const earners = sites.map((s) => ({ s, v: s.current.revenue[cc] ?? 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
     if (earners.length < 2) return earners.length ? `${first} All of it came from ${earners[0].s.name}.` : first;
@@ -162,7 +172,7 @@ export function numbersSentence(data: HomeData, previousPhrase: string): string 
   const v = data.totals.current.visitors;
   const pv = data.totals.previous.visitors;
   if (!v && !pv) return `${subject} had no visitors yet in this period.`;
-  return `${subject} had ${fmtNumber(v)} ${v === 1 ? 'visitor' : 'visitors'}${changeWords(v, pv)}.`;
+  return `${subject} had ${fmtNumber(v)} ${v === 1 ? 'visitor' : 'visitors'}${previousPhrase ? changeWords(v, pv) : ''}.`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -293,7 +303,9 @@ const signed = (d: number, cc: string) => `${d > 0 ? '+' : '−'}${wholeMoney(Ma
  * (the measured change, scaled to a month), revenue that fell week after week, first sales, traffic that halved or
  * doubled, a Google drop, and the agents' changes with their verdicts. Pro adds its own rows (`briefChanges`).
  */
-export function coreChanges(data: HomeData, previousPhrase: string): BriefItem[] {
+export function coreChanges(data: HomeData, phrase: string): BriefItem[] {
+  // All time passes no phrase: it has nothing before it, so no revenue move is measured against it.
+  const previousPhrase = phrase || 'the period before';
   const byId = new Map(data.sites.map((s) => [s.id, s]));
   const cc = mainCurrency(data);
   const month = 30 / periodDays(data);
@@ -349,7 +361,7 @@ export function coreChanges(data: HomeData, previousPhrase: string): BriefItem[]
   }
 
   // Revenue that moved a lot on a product no row above explains: a fifth or more against the period before.
-  for (const s of data.sites) {
+  for (const s of phrase ? data.sites : []) {
     if (moved.has(s.id) || s.payments === false) continue;
     const cur = s.current.revenue[s.currency] ?? 0;
     const prev = s.previous.revenue[s.currency] ?? 0;
@@ -408,20 +420,24 @@ export function coreChanges(data: HomeData, previousPhrase: string): BriefItem[]
 // ---------------------------------------------------------------------------------------------------------------------
 // Products: health and main number
 
-export type Health = 'fine' | 'quiet' | 'broken' | 'new';
-
-/** Red when payments or a setup step fail, amber when quiet, grey before the first data, green otherwise. */
-export function healthOf(site: SiteRow, data: HomeData, setup: SetupState | null): Health {
-  const mine = data.attention.filter((a) => a.siteId === site.id);
-  if (mine.some((a) => BROKEN_KINDS.has(a.kind))) return 'broken';
-  if ((data.actions ?? []).some((a) => a.site_id === site.id && a.kind === 'integration_failing')) return 'broken';
-  if (setup?.steps.some((s) => s.site?.id === site.id && s.status === 'broken')) return 'broken';
-  if (site.lastSeen === null) return 'new';
-  if (mine.some((a) => a.kind === 'quiet') || site.trend.status === 'quiet') return 'quiet';
-  return 'fine';
+/**
+ * A product's health on the Brief: the same rule as the sidebar's dot and the product header's chip
+ * (productHealth in components/shell/health.ts), from the Brief's answer and the setup state.
+ */
+export function healthOf(site: SiteRow, data: HomeData, setup: SetupState | null, now = Date.now()): { health: Health; text: string } {
+  return productHealth(
+    {
+      type: site.type ?? (site.kind === 'app' ? 'app' : 'website'),
+      createdAt: site.createdAt,
+      lastSeen: site.lastSeen,
+      broken: brokenReason(site.id, data, setup),
+      quiet: data.attention.some((a) => a.siteId === site.id && a.kind === 'quiet'),
+      trend: site.trend.status,
+      hasNumbers: true,
+    },
+    now,
+  );
 }
-
-export const HEALTH_LABEL: Record<Health, string> = { fine: 'Sending data', quiet: 'Quiet', broken: 'Something is broken', new: 'No data yet' };
 
 /** The one number a product row shows: revenue, else its type's main count, else visitors. */
 export function mainNumber(site: SiteRow, cc: string): { value: number; text: string; label: string; money: boolean } {

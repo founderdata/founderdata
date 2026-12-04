@@ -8,7 +8,7 @@ import { useEffect, useRef, type RefObject } from 'react';
  *   into the first or last item; Home and End jump to the ends. Inside a field (a date in the period menu) the arrows
  *   stay the field's.
  * - Escape closes it and puts focus back on the trigger, wherever focus was.
- * - Opening moves focus into it: onto the chosen item (`aria-checked="true"` or `aria-current`), else the first.
+ * - Opening moves focus into it: onto the chosen item (`aria-checked`, `aria-pressed` or `aria-current`), else the first.
  * - Tab walks its items in page order. The menu closes when focus leaves it (Tab past the last item, Shift+Tab before
  *   the trigger), so a form inside a menu (the custom range) stays reachable.
  * - A press outside closes it and leaves focus where the press put it.
@@ -57,7 +57,7 @@ export function useMenu(open: boolean, setOpen: (open: boolean) => void, root: R
       const active = document.activeElement;
       if (!active || !el.contains(active) || active === menuTrigger(el)) {
         const list = menuItems(el);
-        (list.find((x) => x.getAttribute('aria-checked') === 'true' || x.hasAttribute('aria-current')) ?? list[0])?.focus({ preventScroll: true });
+        (list.find((x) => x.getAttribute('aria-checked') === 'true' || x.getAttribute('aria-pressed') === 'true' || x.hasAttribute('aria-current')) ?? list[0])?.focus({ preventScroll: true });
       }
     }
     return () => {

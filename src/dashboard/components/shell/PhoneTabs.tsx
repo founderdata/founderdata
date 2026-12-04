@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { isViewer } from '../../lib/api';
 import { ProSlot } from '../ProSlot';
 import { CountBadge } from '../ui/CountBadge';
-import { briefCount, type ProductRow } from './health';
+import type { ProductRow } from './health';
+import { needsBadge, type NeedsCount } from './state';
 import { BriefIcon, PlusIcon, ProductsIcon, SettingsIcon } from './icons';
 import { go, PhoneTab } from './nav';
 import { carried, ProductLink, ProductSkeleton } from './Sidebar';
@@ -16,6 +17,7 @@ import { carried, ProductLink, ProductSkeleton } from './Sidebar';
 export function PhoneTabs({
   path,
   rows,
+  needs,
   siteId,
   settingsSite,
   sheet,
@@ -24,13 +26,14 @@ export function PhoneTabs({
 }: {
   path: string;
   rows: ProductRow[] | null;
+  needs: NeedsCount | null;
   siteId: string | null;
   settingsSite: string | null;
   sheet: boolean;
   setSheet: (open: boolean) => void;
   onAdd: () => void;
 }) {
-  const brief = rows ? briefCount(rows) : { count: 0, broken: false };
+  const badge = needsBadge(needs);
   const onProduct = /^\/site\//.test(path);
   return (
     <>
@@ -42,7 +45,7 @@ export function PhoneTabs({
             icon={<BriefIcon size={22} />}
             current={path === '/' && !sheet}
             onClick={() => setSheet(false)}
-            badge={brief.count ? <CountBadge count={brief.count} broken={brief.broken} label={`${brief.count} need a look`} /> : undefined}
+            badge={badge ? <CountBadge count={badge.count} broken={badge.broken} label={badge.label} /> : undefined}
           />
           <button
             type="button"

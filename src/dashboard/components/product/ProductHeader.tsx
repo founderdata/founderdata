@@ -9,6 +9,7 @@ import { ProSlot } from '../ProSlot';
 import { StatusChip, type StatusTone } from '../ui/StatusChip';
 import { ScrollX } from '../ui/ScrollX';
 import { productRows, type Health } from '../shell/health';
+import { useProducts } from '../shell/data';
 
 const CHIP_TONE: Record<Health, StatusTone> = { good: 'ok', quiet: 'warn', broken: 'error', unknown: 'neutral' };
 
@@ -33,8 +34,10 @@ function kindLabel(site: Site) {
  * Products switch in the sidebar, so there is no switcher here.
  */
 export function ProductHeader({ site, view }: { site: Site; view: View | null }) {
-  // The sidebar's own rule (components/shell/health.ts), so the dot there and this chip always agree.
-  const health = productRows([site], null)[0];
+  // The sidebar's own row (components/shell/health.ts productHealth), so the dot there and this chip always agree. Before
+  // the list arrives, the same rule from this product's own fields.
+  const { rows } = useProducts(typeof window === 'undefined' ? '/' : window.location.pathname);
+  const health = rows?.find((r) => r.id === site.id) ?? productRows([site], null)[0];
   const plan = `/site/${site.id}/plan`;
   const settings = `/site/${site.id}/settings`;
   const install = `${settings}#install`;

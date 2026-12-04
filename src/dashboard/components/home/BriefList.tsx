@@ -102,6 +102,8 @@ export function BriefRow({ item, sites, agent = true }: { item: BriefItem; sites
   // A long evidence line truncates on a wide screen, so Evidence opens it in full.
   const detail = item.detail ?? (item.evidence.length > 64 ? item.evidence : undefined);
   const hasMore = !!detail || item.places.length > 1;
+  // A phone shows two lines of evidence, about 84 characters at 390 px: when that is all Evidence would open, it goes.
+  const phoneFits = !item.detail && item.places.length <= 1 && item.evidence.length <= 84;
   const reveal = 'sm:[@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-fast';
   return (
     <li className="group relative rounded-[14px] transition-colors duration-fast hover:bg-stone-50">
@@ -130,7 +132,7 @@ export function BriefRow({ item, sites, agent = true }: { item: BriefItem; sites
           <span className={`flex items-center gap-1 ${reveal}`}>
             {agent && <HandToAgent item={item} />}
             {hasMore && (
-              <button type="button" className={`${ACTION} text-stone-500 hover:bg-ink/[0.05] hover:text-ink`} aria-expanded={open} aria-controls={panel} onClick={() => setOpen((o) => !o)}>
+              <button type="button" className={`${ACTION} text-stone-500 hover:bg-ink/[0.05] hover:text-ink ${phoneFits ? 'max-sm:hidden' : ''}`} aria-expanded={open} aria-controls={panel} onClick={() => setOpen((o) => !o)}>
                 Evidence
               </button>
             )}

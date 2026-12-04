@@ -1,9 +1,10 @@
 // The Brief's words and lists (src/dashboard/components/home/brief.ts): the headline from measured totals, Needs you,
 // What changed ranked by money at stake, and the setup line.
 import { describe, expect, it } from 'vitest';
-import { coreChanges, coreNeedsYou, growRows, needsCounts, numbersSentence, rankItems, setupLine, statusSentence, type BriefItem } from '../src/dashboard/components/home/brief';
+import { coreChanges, coreNeedsYou, growRows, healthOf, needsCounts, numbersSentence, rankItems, setupLine, statusSentence, type BriefItem } from '../src/dashboard/components/home/brief';
 import type { HomeData, Kpis, SiteRow } from '../src/dashboard/components/home/types';
 import type { SetupState, Step } from '../src/shared/setup-steps';
+import { productRows } from '../src/dashboard/components/shell/health';
 
 const kpis = (revenue: number, visitors = 1000, customers = 10): Kpis => ({
   visitors,
@@ -175,5 +176,25 @@ describe('setup line and Grow', () => {
       ['Send alerts by email', 0, false],
       ['Connect Google Search Console', 2, true],
     ]);
+  });
+});
+
+describe('the Brief and the sidebar share one health rule', () => {
+  const NOW = Date.UTC(2026, 11, 4, 12);
+  const H = 3_600_000;
+  it('shows a product silent for 5 days red in both, and one quiet for 30 hours amber', () => {
+    const silent = site('n', 'Indie Notes', 0, 0, { lastSeen: NOW - 120 * H, createdAt: NOW - 400 * H, payments: false });
+    const quiet = site('q', 'Quiet', 0, 0, { lastSeen: NOW - 30 * H, createdAt: NOW - 400 * H, payments: false });
+    const d = home([silent, quiet]);
+    expect(healthOf(silent, d, null, NOW)).toEqual({ health: 'broken', text: 'No data for 5 days' });
+    expect(healthOf(quiet, d, null, NOW).health).toBe('quiet');
+    const list = [silent, quiet].map((s) => ({ id: s.id, name: s.name, domain: s.domain, app_bundle_id: null, created_at: s.createdAt, last_session_at: s.lastSeen }));
+    const rows = productRows(list, d, NOW);
+    expect(rows.find((r) => r.id === 'n')).toMatchObject({ health: 'broken', healthText: 'No data for 5 days' });
+    expect(rows.find((r) => r.id === 'q')?.health).toBe('quiet');
+  });
+
+  it('says no comparison for all time', () => {
+    expect(numbersSentence(home([site('a', 'ShipKit', 80_000, 0)]), '')).toBe('ShipKit made $800.');
   });
 });

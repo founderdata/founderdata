@@ -94,7 +94,8 @@ export const Ranking = memo(function Ranking({ sites, period, minBase, tz }: { s
         }
         sub={
           <>
-            {PERIOD_PHRASE[period]} against {PREVIOUS[period]}
+            {PERIOD_PHRASE[period] ?? 'This period'}
+            {PREVIOUS[period] ? ` against ${PREVIOUS[period]}` : ''}
           </>
         }
         info={`Each site's revenue change in its own currency. ${STATUS_NOTE}`}

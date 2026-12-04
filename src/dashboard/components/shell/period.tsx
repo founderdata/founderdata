@@ -66,7 +66,27 @@ export function usePeriod(): [string, (p: string) => void] {
   return [period, setPeriod];
 }
 
-/** "Last 30 days", or "Mar 3 – Mar 9" for a custom range. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The query a period sends to the server: `period=7d`, or `period=custom&from=…&to=…` for a custom range. The Brief
+ * (GET /api/home) and the shell's cache read share it, so both hit one cache entry.
+ */
+export function periodQuery(period: string, search: string = typeof window === 'undefined' ? '' : window.location.search): string {
+  if (period === 'custom') {
+    const p = new URLSearchParams(search);
+    const from = p.get('from');
+    const to = p.get('to');
+    if (from && to && DAY.test(from) && DAY.test(to) && from <= to) return `period=custom&from=${from}&to=${to}`;
+    return `period=${DEFAULT_PERIOD}`;
+  }
+  return `period=${encodeURIComponent(period)}`;
+}
+
+/** The Brief's request for a period. */
+export const homeUrl = (period: string, search?: string) => `/api/home?${periodQuery(period, search)}`;
+
+/** "Last 30 days", or "Mar 3 to 9" for a custom range. */
 export function periodLabel(period: string, search: string = typeof window === 'undefined' ? '' : window.location.search): string {
   if (period === 'custom') {
     const p = new URLSearchParams(search);
@@ -81,9 +101,10 @@ const TRIGGER =
   'flex h-full items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:text-ink aria-pressed:text-ink';
 
 /**
- * The period control. From sm up a sliding track of the quick periods with a More menu; on a phone one compact button
- * that opens the whole list. `value` and `onChange` default to the URL's period; `extra` adds rows under the list in
- * the More menu (a product page's custom range or Group by), given the menu's close function.
+ * The period control. From sm up a sliding track of the quick periods with a More panel; on a phone one compact button
+ * that opens the whole list. `value` and `onChange` default to the URL's period; `extra` adds rows under the list (a
+ * product page's custom range and Group by), given the panel's close function. With `extra` the panel holds a form, so
+ * it opens as a dialog named "Period" with plain buttons (`aria-pressed`), not as a menu.
  */
 export function PeriodControl({
   value,
@@ -106,14 +127,15 @@ export function PeriodControl({
   const onQuick = quick.includes(period);
   const label = periodLabel(period);
   const warm = (p: string) => () => warmQuery({ period: p, granularity: undefined });
+  const popup = extra ? 'dialog' : 'menu';
   const list = (close: () => void, rows: PeriodOption[]) => (
     <>
       <MenuLabel>Period</MenuLabel>
       {rows.map((p) => (
         <button
           key={p.value}
-          role="menuitemradio"
-          aria-checked={period === p.value}
+          type="button"
+          {...(extra ? { 'aria-pressed': period === p.value } : { role: 'menuitemradio', 'aria-checked': period === p.value })}
           className={itemCls(period === p.value)}
           onMouseEnter={warm(p.value)}
           onClick={() => {
@@ -134,8 +156,9 @@ export function PeriodControl({
       <div className={`flex sm:hidden ${className}`}>
         <Dropdown
           align="right"
-          width="w-[220px]"
+          width={extra ? 'w-[260px]' : 'w-[220px]'}
           label="Period"
+          popup={popup}
           button={
             <button className="btn h-10 gap-1.5 px-3" aria-label={`Period: ${label}`}>
               <span className="max-w-[96px] truncate">{periods.find((p) => p.value === period)?.short ?? label}</span>
@@ -156,8 +179,9 @@ export function PeriodControl({
           ))}
         <Dropdown
           align="right"
-          width="w-[240px]"
+          width={extra ? 'w-[260px]' : 'w-[240px]'}
           label="Period"
+          popup={popup}
           button={
             <button aria-pressed={!onQuick} aria-label={onQuick ? 'More periods' : `Period: ${label}. More periods`} className={TRIGGER}>
               {onQuick ? 'More' : label.replace(/^Last /, '')}

@@ -18,6 +18,7 @@ export const PERIODS = [
 ];
 export const PREVIOUS: Record<string, string> = {
   today: 'yesterday at this time',
+  yesterday: 'the day before',
   '24h': 'the 24 hours before',
   '7d': 'the 7 days before',
   '30d': 'the 30 days before',
@@ -25,9 +26,15 @@ export const PREVIOUS: Record<string, string> = {
   thisquarter: 'the same days last quarter',
   lastquarter: 'the quarter before',
   '12m': 'the 12 months before',
+  custom: 'the same number of days before',
+  // All time has nothing before it to compare with: the Brief and the ranking say no comparison.
+  all: '',
 };
 export const PERIOD_PHRASE: Record<string, string> = {
   today: 'Today',
+  yesterday: 'Yesterday',
+  all: 'All time',
+  custom: 'This range',
   '24h': 'The last 24 hours',
   '7d': 'The last 7 days',
   '30d': 'The last 30 days',

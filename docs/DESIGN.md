@@ -31,7 +31,7 @@ a `dark:` color variant for anything these cover.
 | Decoration | `text-stone-300`, `bg-stone-300` | Dashes for "not measured", off dots. Never text a person must read. |
 | On a fill | `text-onFill` | Text on a solid teal, blue or mint fill (live pills). Dark in both themes: white on these fills is 3:1 or less. Heatmap cells keep `text-ink` on a fill capped at 70 %. |
 | Visitors | `visitors`, `visitorsSoft` | Blue. Every visitor, session or traffic series. |
-| Money | `revenue`, `revenueSoft`, `revenueText` | Deep teal: #0f766e in light, #3fd0bd in dark. Every money number and series: revenue, MRR, worth, its tile dot, bars and legend. `text-revenue` and `revenueText` are the text shades (#0d6861 and #5fdccb), 5.6:1 or more on the page, a panel and the `revenueSoft` tint. |
+| Money | `revenue`, `revenueSoft`, `revenueText` | Deep teal: #0f766e in light, #2dbebe in dark. Every money number and series: revenue, MRR, worth, its tile dot, bars and legend. `text-revenue` and `revenueText` are the text shades (#0d6861 and #60d6d4), 5.6:1 or more on the page, a panel and the `revenueSoft` tint. Dark teal sits about 20 degrees of hue bluer and darker than brand mint (#2ee6a6), so money never reads as the logo. |
 | Agent | `agent`, `agentSoft`, `agentText` (`text-agent`), the `violet-*` ramp | Violet: #6d4bd8 in light, #a98bff in dark. Only what the coding agent wrote or did: its last session, a handed task, an "Ask agent" action. `agentText` is 6.4:1 or more on the page, a panel and `agentSoft`. Never a data series. `Badge` and `StatusChip` take `tone="agent"`. |
 | Brand | `brand`, `brand-text`, `brand-soft`, `brand-navy` | Mint and navy from the logo. `brand-text` for mint text (AA), `brand` for dots and glows. |
 | Status | `emerald-*`, `amber-*`, `red-*`, `sky-*` | Good, warning, bad, info. `-50` chip background, `-700` chip text. Red means broken, at risk or worse, and nothing milder. |
@@ -39,13 +39,12 @@ a `dark:` color variant for anything these cover.
 | Focus | `focus` | The ring color. Global `:focus-visible` already draws it. |
 
 Blue and teal are data colors and mean the same thing on every screen. A third series takes `stone-400` or a chart
-note color (`--note-*`), never brand mint. Brand mint never draws data, with one exception.
+note color (`--note-*`), never brand mint. No chart note color is teal or blue: a release note is orange (#ea580c,
+#fb923c in dark), so a note line never reads as money or traffic. Brand mint never draws data, with one exception.
 
-**Where the globe lives.** Home opens with it: `LiveCard` is the live globe panel beside the money card (right after
-it on a phone), with the whole sphere in view, the online count across every site, the busiest sites and the latest
-arrivals; a click opens `/live`. Its code loads only when the panel nears the screen, and the globe stops drawing
-while it is off screen or the tab is hidden. `/live` keeps the globe large in the page column, between the count and
-the visitor feed.
+**Where the globe lives.** On `/live` only, large in the page column between the count and the visitor feed. The
+Brief has no globe: the top bar's Live pulse shows how many people are on any product now and opens `/live`. The globe
+stops drawing while it is off screen or the tab is hidden.
 
 **The live globe may draw live visitors in brand mint.** `components/live/GlobeView.tsx` and its flat map fallback
 draw each person online now as a mint glow, and the places of the window picked on the live page (30 min, 1 h, 24 h)
@@ -470,14 +469,28 @@ check's skeleton (`Shell skeleton`) draws the same frame.
   between them at any width, and `localStorage` `fd-sidebar` keeps the choice (`index.html` reads it before first
   paint, `data-side` on `<html>`). `.fd-shell` sets `--fd-side` to the width; the content's left padding and the top
   bar's full-bleed backing (`.fd-bleed`) read it.
-- **Order, top to bottom.** The logo (to the Brief) and the toggle. Brief with its one `CountBadge`: products that
-  need a look, red when one is broken. Pro's Plan and Inbox. Products: one row per product, A to Z, with a health dot,
-  the name and one short number, then "Add product" (the Add site flow); in the rail a letter tile with the dot on its
-  corner. Pro's Views. At the foot Settings (the open product's, else the last one opened, else the first), the account
-  menu and the theme, both opening upward.
-- **Health dot.** Green: growing or steady. Amber: no data for a day, or down against the period before. Red: no data
-  for two days, never any data, an integration that stopped (payments, a refused webhook) or the write cap reached.
-  Gray: too new to judge. The row's tooltip and accessible name say it in words (`components/shell/health.ts`).
+- **Order, top to bottom.** The logo (to the Brief) and the toggle. Brief with its one `CountBadge`: the Needs you
+  count the Brief's headline says, red when something is broken. Pro's Plan and Inbox. Products: one row per product,
+  A to Z, with a health dot, the name and one short number, then "Add product" (the Add site flow); in the rail a
+  letter tile with the dot on its corner. Pro's Views. At the foot Settings (the open product's, else the last one
+  opened, else the first), the account menu and the theme, both opening upward.
+- **Needs you count.** One number in three places: the Brief's headline ("One thing is broken and two things wait on
+  you"), the sidebar's Brief badge and the phone's Brief tab. The Brief writes the count it shows to
+  `setShownNeeds` in `components/shell/state.ts`; the badge reads it. Before the Brief has drawn in this tab, the
+  shell counts core's list itself from the cached Brief answer, with the same function
+  (`needsCounts(coreNeedsYou(...))` in `components/home/brief.ts`). Pro's queue reports its count through the
+  `briefNeedsYou` slot's `onCount`, and the Brief passes it on.
+- **Product health.** One rule, `productHealth` in `components/shell/health.ts`, for the sidebar's dot, the Brief's
+  Products panel and the product header's chip:
+  - Green: growing or steady.
+  - Amber, quiet: no data for 24 to 72 hours, nothing yet from a product added one to three days ago, or down against
+    the period before.
+  - Red, silent or broken: no data for over 72 hours, or an integration that fails now (payments stopped, a refused
+    webhook, a failing integration, a setup step set up and failing, the write cap reached).
+  - Gray: added in the last day with nothing sent yet, or an extension or newsletter with no numbers yet.
+
+  An extension or a newsletter sends events, not sessions, so its time without data comes from the server's quiet
+  verdict. The row's tooltip, the chip and the accessible name say the state in words: "No data for 5 days".
 - **The number.** The period's revenue when the product takes payments, else the product type's main count
   (subscribers, weekly active), else visitors. It comes from the Brief's answer (`/api/home`) in the tab's cache; a tab
   that opened on a product page asks for it once, after the page's own requests. Until then the rows show visitors in
@@ -503,9 +516,13 @@ with the real controls; the loading skeleton (`RouteFallback`) renders the same 
   (`data-header="right"`): Live and, on a phone, the account menu. No nav: the sidebar holds it. Sticky at every width;
   scrolling turns on a translucent backing and a hairline and changes nothing else.
 - **Period.** One control for the whole app, `PeriodControl` in `components/shell/period.tsx`, held in the URL as
-  `?period=` (none means 30 days). Pages read it with `usePeriod()`. A track of Today, 7D, 30D, 90D and 12M with a More
-  menu from sm up, one compact button on a phone. It shows on the Brief, product pages and All apps by default;
-  `<Header period={false}>` hides it, and a page that passes its own `controls` replaces it.
+  `?period=` (none means 30 days), or `from` and `to` for a custom range. Pages read it with `usePeriod()`, and the
+  Brief answers every option: the ten presets and a custom range (`homeUrl`). A track of Today, 7D, 30D, 90D and 12M
+  with a More panel from sm up, one compact button on a phone. It shows on the Brief, product pages and All apps by
+  default; `<Header period={false}>` hides it, and a page that passes its own `controls` replaces it.
+  `<Header periodExtra>` adds rows under the list at every width: a product page adds its custom range and Group by,
+  so a phone and a tablet get them too. With extra rows the panel holds a form, so it opens as a dialog named
+  "Period" with `aria-pressed` buttons; without them it is a menu of `menuitemradio` rows.
 - **Live.** A pulse dot and the number of people on any product in the last 5 minutes (from `/api/sites`). Mint and
   pulsing above 0, gray at 0. It opens `/live`.
 - **Page row.** Under the bar, 48 px: `context`, `tabs` (a product's lens row) and `aside`. From lg it is one row and,

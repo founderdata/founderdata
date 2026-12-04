@@ -6,17 +6,10 @@ import { LogoMark } from '../Logo';
 import { ProSlot } from '../ProSlot';
 import { ThemeToggle } from '../ThemeToggle';
 import { CountBadge } from '../ui/CountBadge';
-import { briefCount, type Health, type ProductRow } from './health';
+import { HEALTH_DOT, type ProductRow } from './health';
+import { needsBadge, type NeedsCount } from './state';
 import { BriefIcon, PlusIcon, SettingsIcon, SidebarIcon } from './icons';
 import { go, SidebarLink, SidebarSection } from './nav';
-
-/** The health dot's color. Its meaning is always in words too (the row's tooltip and accessible name). */
-export const HEALTH_DOT: Record<Health, string> = {
-  good: 'bg-emerald-500',
-  quiet: 'bg-amber-500',
-  broken: 'bg-red-500',
-  unknown: 'bg-stone-300',
-};
 
 /** The search a link to another page carries: the period and filters, nothing page-specific. */
 export const carried = () => carriedSearch(typeof window === 'undefined' ? '' : window.location.search);
@@ -76,6 +69,7 @@ export function ProductSkeleton({ collapsed }: { collapsed: boolean }) {
 export function Sidebar({
   path,
   rows,
+  needs,
   siteId,
   settingsSite,
   collapsed,
@@ -85,6 +79,8 @@ export function Sidebar({
 }: {
   path: string;
   rows: ProductRow[] | null;
+  /** The Brief's Needs you count (state.ts), for the badge. */
+  needs: NeedsCount | null;
   siteId: string | null;
   settingsSite: string | null;
   collapsed: boolean;
@@ -94,8 +90,7 @@ export function Sidebar({
   skeleton?: boolean;
 }) {
   const viewer = isViewer();
-  const brief = rows ? briefCount(rows) : { count: 0, broken: false };
-  const briefLabel = brief.count ? `${brief.count} ${brief.count === 1 ? 'product needs' : 'products need'} a look` : undefined;
+  const badge = skeleton ? null : needsBadge(needs);
   const onSettings = /^\/site\/[\w-]+\/settings\/?$/.test(path);
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
   const toggle = (
@@ -122,7 +117,7 @@ export function Sidebar({
             icon={<BriefIcon />}
             current={path === '/'}
             collapsed={collapsed}
-            badge={brief.count ? <CountBadge count={brief.count} broken={brief.broken} label={briefLabel} /> : undefined}
+            badge={badge ? <CountBadge count={badge.count} broken={badge.broken} label={badge.label} /> : undefined}
           />
           {slot('nav')}
         </div>

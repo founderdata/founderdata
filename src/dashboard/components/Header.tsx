@@ -54,6 +54,7 @@ export function Header({
   aside,
   current,
   period,
+  periodExtra,
   onLogout = logout,
 }: {
   controls?: ReactNode;
@@ -62,6 +63,11 @@ export function Header({
   aside?: ReactNode;
   current?: NavKey | null;
   period?: boolean;
+  /**
+   * What a page adds under the shared period list (a product page's custom range and Group by). It reaches every width,
+   * so a phone and a tablet get it too; the panel then opens as a dialog.
+   */
+  periodExtra?: (close: () => void) => ReactNode;
   onLogout?: () => void;
 }) {
   const path = typeof window === 'undefined' ? '/' : window.location.pathname;
@@ -71,7 +77,7 @@ export function Header({
     <AppBar
       current={current}
       controls={controls}
-      period={showPeriod ? <PeriodControl /> : undefined}
+      period={showPeriod ? <PeriodControl extra={periodExtra} /> : undefined}
       context={context}
       tabs={tabs}
       aside={aside}

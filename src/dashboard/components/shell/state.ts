@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 /**
  * The sidebar's width. Under 1280 px it is a 64 px rail of icons and dots, from 1280 px the full 232 px sidebar, and
@@ -63,4 +63,57 @@ export function useSidebar() {
     setPref(stored);
   }, [rail, wide]);
   return { rail, phone, toggle };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Needs you count
+
+/** What waits on the owner: rows that are broken, and the rest. The Brief's headline says the same two numbers. */
+export interface NeedsCount {
+  broken: number;
+  waiting: number;
+}
+
+let shownNeeds: NeedsCount | null = null;
+const needsListeners = new Set<() => void>();
+
+/**
+ * The Brief writes here the count its headline shows, whoever made the list: core's (needsCounts(coreNeedsYou(...)) in
+ * components/home/brief.ts) or Pro's queue, which reports through the `briefNeedsYou` slot's `onCount`. The sidebar's
+ * Brief badge and the phone's Brief tab read it with useShownNeeds(), so badge and headline never disagree.
+ *
+ * Hook for Pro: a Pro component may call setShownNeeds({ broken, waiting }) itself whenever its queue changes, also off
+ * the Brief (its sidebar slot, after an item is handed off). The last value written wins until the tab reloads. Until
+ * anything writes, the shell falls back to core's count from the cached Brief answer (components/shell/data.ts).
+ */
+export function setShownNeeds(c: NeedsCount | null): void {
+  if (c === shownNeeds || (c && shownNeeds && c.broken === shownNeeds.broken && c.waiting === shownNeeds.waiting)) return;
+  shownNeeds = c;
+  for (const f of needsListeners) f();
+}
+
+/** The last count the Brief showed in this tab, or null before it showed one. */
+export function useShownNeeds(): NeedsCount | null {
+  return useSyncExternalStore(
+    (cb) => {
+      needsListeners.add(cb);
+      return () => needsListeners.delete(cb);
+    },
+    () => shownNeeds,
+    () => shownNeeds,
+  );
+}
+
+/** The badge for a count: the total, red only when something is broken, and its words for a screen reader. */
+export function needsBadge(c: NeedsCount | null): { count: number; broken: boolean; label: string } | null {
+  if (!c) return null;
+  const count = c.broken + c.waiting;
+  if (!count) return null;
+  const label =
+    c.broken && c.waiting
+      ? `${c.broken} broken and ${c.waiting} waiting on you`
+      : c.broken
+        ? `${c.broken} ${c.broken === 1 ? 'thing is' : 'things are'} broken`
+        : `${c.waiting} ${c.waiting === 1 ? 'thing waits' : 'things wait'} on you`;
+  return { count, broken: c.broken > 0, label };
 }

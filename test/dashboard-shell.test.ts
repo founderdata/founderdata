@@ -148,7 +148,11 @@ describe('design round 2 fixes', () => {
     const toolbar = read('src/dashboard/components/Toolbar.tsx');
     expect(toolbar).toContain('role={popup}');
     expect(toolbar).toContain("'aria-haspopup': popup");
-    expect(read('src/dashboard/components/shell/period.tsx')).toContain('role="menuitemradio"');
+    // The period panel is a menu of radio rows, or a dialog of pressed buttons when it holds the custom range form.
+    const period = read('src/dashboard/components/shell/period.tsx');
+    expect(period).toContain("role: 'menuitemradio'");
+    expect(period).toContain("const popup = extra ? 'dialog' : 'menu'");
+    expect(period).toContain("'aria-pressed': period === p.value");
     expect(read('src/dashboard/components/ui/menu.ts')).toContain("addEventListener('focusout'");
   });
 

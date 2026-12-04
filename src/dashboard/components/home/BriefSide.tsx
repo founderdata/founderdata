@@ -5,7 +5,8 @@ import type { SetupState } from '../../lib/setup';
 import { SourceIcon } from '../Icons';
 import { ProSlot } from '../ProSlot';
 import { MeterBar } from '../ui';
-import { agentState, growRows, HEALTH_LABEL, healthOf, fullMoney, mainCurrency, mainNumber, type Health } from './brief';
+import { agentState, growRows, healthOf, fullMoney, mainCurrency, mainNumber } from './brief';
+import { HEALTH_DOT } from '../shell/health';
 import { PhoneGlyph, SiteIcon } from './shared';
 import { WeekSpark } from './Spark';
 import type { HomeData } from './types';
@@ -33,13 +34,6 @@ function Panel({ id, title, right, children, className = '' }: { id: string; tit
   );
 }
 
-const DOT: Record<Health, string> = {
-  fine: 'bg-emerald-500',
-  quiet: 'bg-amber-500',
-  broken: 'bg-red-500',
-  new: 'bg-transparent ring-[1.5px] ring-inset ring-stone-300',
-};
-
 /** Every product: health dot, name, 8 weeks of revenue or visitors, and its one number. Most revenue first. */
 export function ProductsPanel({ data, setup }: { data: HomeData; setup: SetupState | null }) {
   const cc = mainCurrency(data);
@@ -62,9 +56,9 @@ export function ProductsPanel({ data, setup }: { data: HomeData; setup: SetupSta
               href={`/site/${s.id}`}
               onClick={(e) => go(e, `/site/${s.id}`)}
               className="flex h-11 items-center gap-3 rounded-[12px] px-3 transition-colors duration-fast hover:bg-stone-50"
-              title={`${s.name}: ${HEALTH_LABEL[h]}`}
+              title={`${s.name}: ${h.text}`}
             >
-              <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[h]}`} role="img" aria-label={HEALTH_LABEL[h]} />
+              <span className={`h-2 w-2 shrink-0 rounded-full ${HEALTH_DOT[h.health]}`} role="img" aria-label={h.text} />
               <SiteIcon site={s} size={16} />
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{s.name}</span>
               <span className="hidden sm:block">
@@ -172,14 +166,14 @@ export function AgentPanel({ data, setup, viewer }: { data: HomeData; setup: Set
 }
 
 /** Features not set up yet, one line each, with Ask agent (copies its prompt) or Set up. In core, Pro features say Pro. */
-export function GrowPanel({ setup }: { setup: SetupState | null }) {
+export function GrowPanel({ setup, id = 'grow-title' }: { setup: SetupState | null; id?: string }) {
   const rows = growRows(setup);
   const [copied, setCopied] = useState<string | null>(null);
   if (!rows.length) return null;
   const shown = rows.slice(0, 4);
   return (
     <Panel
-      id="grow-title"
+      id={id}
       title="Grow"
       right={
         rows.length > shown.length ? (

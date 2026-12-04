@@ -3,7 +3,7 @@ import { navigate } from '../App';
 import { WritePoolLine } from '../components/CapBadge';
 import { AddSite } from '../components/AddSite';
 import { CopySummary } from '../components/CopySummary';
-import { coreChanges, coreNeedsYou, needsCounts, rankItems, setupLine, type BriefItem } from '../components/home/brief';
+import { coreChanges, coreNeedsYou, needsCounts, periodDays, rankItems, setupLine, type BriefItem } from '../components/home/brief';
 import { NeedsYouList, WhatChanged } from '../components/home/BriefList';
 import { AgentPanel, GrowPanel, ProductsPanel, SourcesPanel } from '../components/home/BriefSide';
 import { DateLine, Headline, SetupLine, useFirstLoadToday, Vitals } from '../components/home/BriefTop';
@@ -11,7 +11,9 @@ import { HomeHeader } from '../components/home/HomeHeader';
 import { BriefSkeleton, FirstRun, HomeError, HowCounted } from '../components/home/HomeStates';
 import { RevenueChartCard } from '../components/home/MoneyCard';
 import { Ranking } from '../components/home/Ranking';
-import { PERIODS, PREVIOUS } from '../components/home/shared';
+import { PREVIOUS } from '../components/home/shared';
+import { homeUrl, usePeriod } from '../components/shell/period';
+import { setShownNeeds } from '../components/shell/state';
 import { Payments, Sources } from '../components/home/SourcesPayments';
 import type { HomeData } from '../components/home/types';
 import { VisitorsChart } from '../components/home/VisitorsChart';
@@ -24,21 +26,6 @@ import { cardDismissed, dismissCard, getStartedSkipped, homeSetupView } from '..
 import { useApi } from '../lib/useApi';
 import { useSetupState } from '../lib/useSetupState';
 import type { GrowthData } from '../../shared/growth';
-
-/** The period lives in the URL (`?period=`), so the shell's period control and Back both move it. */
-function usePeriod(): string {
-  const read = () => {
-    const p = new URLSearchParams(window.location.search).get('period');
-    return PERIODS.some((x) => x.value === p) ? p! : '30d';
-  };
-  const [period, setPeriod] = useState(read);
-  useEffect(() => {
-    const on = () => setPeriod(read());
-    window.addEventListener('popstate', on);
-    return () => window.removeEventListener('popstate', on);
-  }, []);
-  return period;
-}
 
 function PlusIcon() {
   return (
@@ -58,19 +45,23 @@ function PlusIcon() {
  * last session) and `handToAgent` (the button on every row). components/home/brief.ts has their props.
  */
 export function Home() {
-  const period = usePeriod();
+  // The app's one period (components/shell/period.tsx): every preset the top bar offers, and a custom range.
+  const [period] = usePeriod();
+  const custom = period === 'custom';
   const [adding, setAdding] = useState(false);
   const [reload, setReload] = useState(0);
   // No tz: the server counts days in the reporting timezone, so Home, the iPhone and the read API show the same numbers.
-  const res = useApi<HomeData>(`/api/home?period=${period}`, reload) as ReturnType<typeof useApi<HomeData>> & { isRefreshing?: boolean };
+  const res = useApi<HomeData>(homeUrl(period), reload) as ReturnType<typeof useApi<HomeData>> & { isRefreshing?: boolean };
   const { data, error, loading } = res;
-  // Ad spend, Search Console and AI checks for Pro's growth row in More detail: a request of its own.
-  const growth = useApi<GrowthData>(isPro ? `/api/home/growth?period=${period}` : null, reload);
+  // Ad spend, Search Console and AI checks for Pro's growth row in More detail: a request of its own. Its route answers
+  // the presets only, so a custom range shows no growth row.
+  const growth = useApi<GrowthData>(isPro && !custom ? `/api/home/growth?period=${period}` : null, reload);
   const refreshing = res.isRefreshing ?? (loading && !!data);
   const viewer = isViewer();
   const hasSites = !!data?.sites.length;
   const countUp = useFirstLoadToday();
-  const previous = PREVIOUS[period] ?? 'the period before';
+  // What the period is compared with, in words. All time has nothing before it: an empty phrase says no comparison.
+  const previous = custom ? (data ? `the ${periodDays(data)} days before` : 'the period before') : (PREVIOUS[period] ?? 'the period before');
 
   // Setup (GET /api/v1/setup): the first run opens Get started full screen; later one line under the headline.
   const setup = useSetupState({ enabled: !viewer });
@@ -94,6 +85,10 @@ export function Home() {
   const [proCounts, setProCounts] = useState<{ broken: number; waiting: number } | null>(null);
   const needs = useMemo(() => (data ? coreNeedsYou(data, setup.state) : []), [data, setup.state]);
   const counts = proQueue ? proCounts : needsCounts(needs);
+  // The sidebar's Brief badge and the phone's Brief tab show the count the headline shows (components/shell/state.ts).
+  useEffect(() => {
+    if (counts && data) setShownNeeds(counts);
+  }, [counts, data]);
 
   // What changed: core's rows and Pro's (briefChanges hands them over), ranked together.
   const [proItems, setProItems] = useState<BriefItem[]>([]);
@@ -130,6 +125,7 @@ export function Home() {
               <DateLine
                 data={data}
                 period={period}
+                previous={previous}
                 right={
                   <>
                     {viewer && (
@@ -149,7 +145,7 @@ export function Home() {
                 }
               />
               <div className={dim}>
-                <Headline data={data} period={period} needs={counts} />
+                <Headline data={data} previous={previous} needs={counts} />
               </div>
               {steps && (
                 <SetupLine
@@ -186,6 +182,13 @@ export function Home() {
                     <WhatChanged items={changes} sites={data.sites} viewer={viewer} />
                   </div>
                 </Reveal>
+                {/* Grow sits under What changed from lg up, so the two columns end near each other; on a phone it comes
+                    last, after the products. */}
+                {!viewer && (
+                  <Reveal delay={150} className="hidden lg:block">
+                    <GrowPanel setup={setup.state} id="grow-title-wide" />
+                  </Reveal>
+                )}
                 {/* Pro's rows for What changed (errors, recordings): the slot draws nothing and hands them over. */}
                 {isPro && <ProSlot name="briefChanges" sites={data.sites} period={period} onItems={setProItems} />}
               </div>
@@ -204,7 +207,7 @@ export function Home() {
                   <AgentPanel data={data} setup={setup.state} viewer={viewer} />
                 </Reveal>
                 {!viewer && (
-                  <Reveal delay={200}>
+                  <Reveal delay={200} className="lg:hidden">
                     <GrowPanel setup={setup.state} />
                   </Reveal>
                 )}
@@ -219,7 +222,7 @@ export function Home() {
                 <span className="h-px flex-1 bg-stone-200/70" aria-hidden="true" />
               </div>
               <div className={`mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12 ${dim}`}>
-                {isPro && (
+                {isPro && !custom && (
                   <div className="lg:col-span-12">
                     <div className={growth.loading ? 'opacity-60' : ''}>
                       {/* Spend and revenue of the same period only: while they differ, the row shows its skeleton. */}

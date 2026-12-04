@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { navigate } from '../../App';
 import { fmtNumber, fmtPct } from '../../lib/format';
 import { InfoTip } from '../InfoTip';
-import { LiveDot, NumberTicker } from '../ui';
+import { NumberTicker } from '../ui';
 import { fullMoney, hasMoney, mainCurrency, numbersSentence, statusSentence } from './brief';
 import { AreaSpark } from './Spark';
-import { Delta, money, MRR_NOTE, NEW_CUSTOMERS_NOTE, PERIODS, PREVIOUS, REVENUE_NOTE, VISITOR_SUM_NOTE } from './shared';
+import { periodLabel } from '../shell/period';
+import { BasisChip, basisNote, type RevenueBasis } from '../BasisChip';
+import { Delta, money, MRR_MOVEMENT_NOTE, MRR_NOTE, NEW_CUSTOMERS_NOTE, REVENUE_NOTE, VISITOR_SUM_NOTE } from './shared';
 import type { HomeData } from './types';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -42,13 +44,18 @@ export function useFirstLoadToday(): boolean {
 // ---------------------------------------------------------------------------------------------------------------------
 // Date line, headline and setup line
 
-function periodWords(period: string) {
-  const label = PERIODS.find((p) => p.value === period)?.label ?? 'Last 30 days';
-  return `${label.charAt(0).toLowerCase()}${label.slice(1)} against ${PREVIOUS[period] ?? 'the period before'}`;
+/** "last 30 days against the 30 days before", "Mar 3 to 9 against the 7 days before", or "all time". */
+function periodWords(period: string, previous: string) {
+  const label = periodLabel(period);
+  const words = period === 'custom' ? label : `${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+  return previous ? `${words} against ${previous}` : words;
 }
 
-/** "Friday, December 4 · last 30 days against the 30 days before · 3 online". The online count opens Live. */
-export function DateLine({ data, period, right }: { data: HomeData; period: string; right?: ReactNode }) {
+/**
+ * "Friday, December 4 · last 30 days against the 30 days before". Who is online sits in the top bar's Live pulse, so
+ * the line does not repeat it.
+ */
+export function DateLine({ data, period, previous, right }: { data: HomeData; period: string; previous: string; right?: ReactNode }) {
   const day = useMemo(() => {
     try {
       return new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', timeZone: data.tz });
@@ -56,34 +63,17 @@ export function DateLine({ data, period, right }: { data: HomeData; period: stri
       return new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' });
     }
   }, [data.tz]);
-  const online = data.totals.online;
-  const dot = (
-    <span className="text-stone-300" aria-hidden="true">
-      ·
-    </span>
-  );
   return (
     <div className="flex items-center justify-between gap-x-4 gap-y-2">
       <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-stone-500">
         <span className="font-medium text-stone-600">{day}</span>
-        {/* The top bar shows the period on a phone; the line keeps the day and who is online. */}
+        {/* The top bar shows the period on a phone; the line keeps the day. */}
         <span className="hidden sm:contents">
-          {dot}
-          <span>{periodWords(period)}</span>
+          <span className="text-stone-300" aria-hidden="true">
+            ·
+          </span>
+          <span>{periodWords(period, previous)}</span>
         </span>
-        {dot}
-        <a
-          href="/live"
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-            e.preventDefault();
-            navigate('/live');
-          }}
-          className="inline-flex items-center gap-1.5 rounded-md transition-colors duration-fast hover:text-ink"
-        >
-          {online > 0 ? <LiveDot size={7} tone="ok" /> : <span className="h-[7px] w-[7px] rounded-full ring-[1.5px] ring-inset ring-stone-300" aria-hidden="true" />}
-          {online > 0 ? `${fmtNumber(online)} online` : 'nobody online'}
-        </a>
       </p>
       {right && <div className="-mr-2 flex shrink-0 items-center gap-0.5 sm:mr-0 sm:gap-1">{right}</div>}
     </div>
@@ -94,8 +84,8 @@ export function DateLine({ data, period, right }: { data: HomeData; period: stri
  * The answer first: what the products made or how many came, and what needs the owner. Built from measured totals, so it
  * reads the same as the tiles under it. `needs` is null while Pro's queue has not answered, and the status part waits.
  */
-export function Headline({ data, period, needs }: { data: HomeData; period: string; needs: { broken: number; waiting: number } | null }) {
-  const numbers = numbersSentence(data, PREVIOUS[period] ?? 'the period before');
+export function Headline({ data, previous, needs }: { data: HomeData; previous: string; needs: { broken: number; waiting: number } | null }) {
+  const numbers = numbersSentence(data, previous);
   return (
     <h1 className="mt-3 max-w-[46rem] text-balance text-[26px] font-[520] leading-[1.18] tracking-[-0.03em] text-ink sm:text-[30px] sm:leading-[1.15]">
       {numbers}{' '}
@@ -166,9 +156,21 @@ interface Vital {
   points?: boolean;
   spark?: number[];
   tone: 'revenue' | 'visitors' | 'muted';
-  /** The muted line under the change: "$9,512 before". */
+  /** The muted line under the change: "$9,512 before", or for MRR what moved it: "+$20 new, −$11 churned". */
   before?: string;
+  /** What the revenue total adds up (net of refunds, App Store gross), as a chip beside the label. */
+  basis?: RevenueBasis | null;
   info: string;
+}
+
+/** "+$20 new, +$10 expansion, −$11 churned": the three parts of the MRR change, or null when nothing moved. */
+export function mrrMovementWords(m: NonNullable<HomeData['totals']['mrrMovement']>, cc: string): string | null {
+  const n = m.new[cc] ?? 0;
+  const x = m.expansion[cc] ?? 0;
+  const c = m.churned[cc] ?? 0;
+  if (!n && !x && !c) return null;
+  const part = (v: number, sign: string, label: string) => `${sign}${money(Math.abs(v), cc, true)} ${label}`;
+  return [part(n, '+', 'new'), x ? part(x, x < 0 ? '−' : '+', 'expansion') : null, part(c, c < 0 ? '+' : '−', 'churned')].filter(Boolean).join(', ');
 }
 
 const count = (n: number) => fmtNumber(Math.round(n));
@@ -207,13 +209,15 @@ export function vitalsOf(data: HomeData, previousPhrase = 'before'): Vital[] {
         spark: series.map((b) => b.revenue[cc] ?? 0),
         tone: 'revenue',
         before: p.revenue[cc] ? `${fullMoney(p.revenue[cc], cc)} ${previousPhrase}` : undefined,
-        info: REVENUE_NOTE,
+        basis: data.totals.basis,
+        info: `${REVENUE_NOTE} ${basisNote(data.sites.map((s) => s.basis))}`,
       },
     ];
     const mrr = data.totals.mrr;
     if (mrr && Object.keys(mrr).length) {
       const mc = data.currency ?? Object.entries(mrr).sort((a, b) => b[1] - a[1])[0]?.[0] ?? cc;
       const start = data.totals.mrrStart?.[mc] ?? 0;
+      const moved = data.totals.mrrMovement ? mrrMovementWords(data.totals.mrrMovement, mc) : null;
       out.push({
         key: 'mrr',
         label: 'MRR',
@@ -222,8 +226,8 @@ export function vitalsOf(data: HomeData, previousPhrase = 'before'): Vital[] {
         format: (n) => money(Math.round(n), mc),
         spark: (data.totals.mrrSeries ?? []).map((x) => x[mc] ?? 0),
         tone: 'revenue',
-        before: start ? `${fullMoney(start, mc)} at the start` : undefined,
-        info: MRR_NOTE,
+        before: moved ?? (start ? `${fullMoney(start, mc)} at the start` : undefined),
+        info: moved ? `${MRR_NOTE} ${MRR_MOVEMENT_NOTE}` : MRR_NOTE,
       });
     }
     const hasCustomers = series.some((b) => typeof b.customers === 'number');
@@ -323,6 +327,7 @@ function VitalTile({ v, minBase, countUp }: { v: Vital; minBase: number; countUp
       <div className="flex h-5 items-center gap-1.5 text-[13px] font-medium text-stone-500">
         <span className={`h-2 w-2 shrink-0 rounded-[3px] ${SWATCH[v.tone]}`} aria-hidden="true" />
         <span className="truncate">{v.label}</span>
+        {v.basis && <BasisChip basis={v.basis} />}
         <InfoTip label={`How ${v.label.toLowerCase()} is counted`} size={13}>
           {v.info}
         </InfoTip>
