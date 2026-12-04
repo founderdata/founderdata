@@ -4,8 +4,9 @@ How the React dashboard (`src/dashboard`) looks and moves. Read this before you 
 live in `src/dashboard/styles.css` and `tailwind.config.js`; the components in `src/dashboard/components/ui/`
 (import them from `components/ui`).
 
-The look is the one of founderdata.app, kept dense: a plain page, soft panels without borders or resting shadows, pill
-controls, large light titles and numbers, and one accent. Light and dark are equally finished. A screen earns attention
+The look is the one of founderdata.app, kept dense: a white page, gray panels without resting shadows, pill controls
+and pill tracks, large light titles and numbers in their data color, and one accent. The dark theme is the site's dark
+product panel. Light and dark are equally finished. A screen earns attention
 with its numbers. Brand mint appears only where FounderData itself speaks (the logo, sign-in, live moments, the primary
 button in dark).
 
@@ -17,17 +18,19 @@ a `dark:` color variant for anything these cover.
 | Role | Class | Notes |
 |---|---|---|
 | Page | `bg-paper` | The bottom layer: white in light (#ffffff), #07080b in dark. No wash. |
-| Panel | `bg-white` | A card. Soft warm gray in light (#f5f5f2), #101116 in dark. `.card` sets it. A filled card is for something you act on (a queue item, a setup step). |
+| Panel | `bg-white` | A card. The site's card gray in light (#f5f5f2), #101116 in dark. `.card` sets it. A filled card is for something you act on (a queue item, a setup step). |
 | Data panel | `.panel` | Numbers and charts you read: a hairline on the page color, no fill. Wells inside it keep `bg-stone-50`. Prefer it to `.card` for read-only data. |
-| Well, hover | `bg-stone-50` | A well inside a panel (#edede9 / #17181e), a row hover. |
+| Surface | `bg-surface` | Between the page and a panel (#fafaf8 / #0c0d11): a quiet band, the Pro paywall stage. |
+| Well, hover | `bg-stone-50` | A well inside a panel (#ecece8 / #17181e), a row hover. `.card-well` is the site's name for `.card-inset`. |
 | Fill on the page | `bg-stone-100` | A fill that sits on the page, a skeleton. |
-| Raised | `bg-raised` | White in light, #18191f in dark: menus (`.pop`), inputs, the segmented thumb. |
+| Raised | `bg-raised` | White in light, #16171d in dark: menus (`.pop`), inputs, the raised tab of a track, the evidence drawer. |
 | Tint | `bg-ink/[0.055]` | The translucent ink of `.btn`, `.seg`, `.chip`; `bg-ink/[0.06]` marks the current tab or nav entry. It reads on the page and on a panel alike. |
 | Accent | `--btn-bg`, `--btn-fg` | The primary button: ink on light, mint on dark, as on the site. `.btn-dark` uses it. |
-| Hairline | `border-stone-200` or plain `border` | Where two same-colored surfaces meet: table rows, tiles in a strip, the scrolled header, the sidebar's edge, and the edge of a data panel (`.panel`). |
-| Text | `text-ink` | Headings, numbers, labels that matter. |
-| Secondary text | `text-stone-500` | Descriptions, column headers. |
-| Muted text | `text-stone-400` | The lightest shade that may carry text (AA 4.5:1 on card and page in both themes). |
+| Hairline | `border-stone-200` or plain `border` (#e5e5e7 / #202127) | Where two same-colored surfaces meet: table rows, tiles in a strip, the scrolled header, the sidebar's edge, and the edge of a data panel (`.panel`). |
+| Text | `text-ink` | Headings, numbers, labels that matter. #1a1a1c / #f2f2f0. |
+| Secondary text | `text-stone-500` | Descriptions, column headers, stat labels. #606065 / #a0a1a6. The text ramp is the site's cool gray, not warm. |
+| Muted text | `text-stone-400` | The lightest shade that may carry text (#6a6a6f / #84858b: AA 4.5:1 on the page, a panel and a well in both themes). |
+| Set-back title | `.title-mute`, `text-titleMute` | The second half of a two-part title, same size (#88888e / #6b6d74). Large text only: 3:1 or more on the page and a panel. |
 | Decoration | `text-stone-300`, `bg-stone-300` | Dashes for "not measured", off dots. Never text a person must read. |
 | On a fill | `text-onFill` | Text on a solid teal, blue or mint fill (live pills). Dark in both themes: white on these fills is 3:1 or less. Heatmap cells keep `text-ink` on a fill capped at 70 %. |
 | Visitors | `visitors`, `visitorsSoft` | Blue. Every visitor, session or traffic series. |
@@ -36,7 +39,7 @@ a `dark:` color variant for anything these cover.
 | Brand | `brand`, `brand-text`, `brand-soft`, `brand-navy` | Mint and navy from the logo. `brand-text` for mint text (AA), `brand` for dots and glows. |
 | Status | `emerald-*`, `amber-*`, `red-*`, `sky-*` | Good, warning, bad, info. `-50` chip background, `-700` chip text. Red means broken, at risk or worse, and nothing milder. |
 | Count | `CountBadge` | A count beside a nav entry or tab is ink on a quiet tint. It turns red (`broken`) only when what it counts is broken. |
-| Focus | `focus` | The ring color. Global `:focus-visible` already draws it. |
+| Focus | `focus` | The ring color: ink in light, mint in dark, as on the site. Global `:focus-visible` already draws it. |
 
 Blue and teal are data colors and mean the same thing on every screen. A third series takes `stone-400` or a chart
 note color (`--note-*`), never brand mint. No chart note color is teal or blue: a release note is orange (#ea580c,
@@ -55,28 +58,34 @@ online now. No other chart, map or table takes mint for data.
 ## Type
 
 Inter Variable, self-hosted (latin subset, `font-display: swap`, a metric-matched Arial fallback so the swap moves
-nothing). Figures are tabular everywhere; add `normal-nums` to prose where tabular hyphens or digits look spaced out.
+nothing), with `cv11` and `ss03` on and body tracking at -0.011em, as on the site. Weights run from 450 to 540:
+`font-semibold` is 540 and `font-bold` 600, never heavier. Figures are tabular everywhere; add `normal-nums` to prose where tabular hyphens or digits look spaced out.
 
 | Use | Class |
 |---|---|
-| Page title | `text-display` (32/38, 540, -0.035em) |
-| Heading inside a page | `text-h2` (22/28, 540, -0.03em): a Settings group, a notice before sign-in |
-| Section title | `text-title` (17/24, 560, -0.02em) |
-| Card title | `CardHeader` (14/24, 560, -0.01em) |
-| The one large number of a card | `text-hero` (48/52, 520, -0.045em): Home's revenue (40 px below sm), Live's online count |
-| Headline number | `text-stat` (30/36, 520, -0.04em) |
+| Page title | `text-display` (34/40, 480, -0.04em) |
+| The Brief's headline | `text-brief` (28 to 36 px, 450, -0.04em), its status half in `.title-mute` |
+| A lens view's story line | `StoryLine` (22, 28 from sm, 450, -0.03em): the first sentence ink, the rest `.title-mute` |
+| Get started headline | `text-headline` (40 to 60 px, 460), one serif accent word |
+| Heading inside a page | `text-h2` (22/28, 500, -0.03em): a Settings group, a notice before sign-in |
+| Section title | `text-title` (17/24, 520, -0.02em); the Brief's panel titles are 17 px at 500 |
+| Card title | `CardHeader`, site `Card` (15/24, 520, -0.015em) |
+| The one large number of a card | `text-hero` (48/52, 480, -0.045em): Home's revenue (40 px below sm), Live's online count |
+| Headline number | `text-stat` (30/36, 500, -0.04em); the Brief's vitals 34 px. In its data color: `.stat-num-revenue`, `.stat-num-visitors`, else ink |
+| Stat label | `.stat-label` (13, 500, `stone-500`), a 7 px round swatch before it |
+| Eyebrow | `.eyebrow` with `.eyebrow-dot`: 13 px, 500, muted, sentence case, a 7 px mint dot. The Brief's date line, the evidence drawer, Get started. |
 | A strong line | `text-[15px]`: a site name, a card's own heading, a field on a phone |
 | Body | `text-sm` (14) |
 | Controls, table cells | `text-[13px]` |
 | Fine print, axis labels | `text-xs` (12), `text-[11px]` |
 | Group labels | `text-[12px] font-medium text-stone-400`, sentence case (`.menu-label`, the sidebar's Products and Views). No uppercase eyebrows. |
 
-These are the only sizes: 11, 12, 13, 14, 15, 17, 22, 30, 32, 48. Nothing is smaller than 11 except the 9 px Pro mark in
+These are the only sizes: 11, 12, 13, 14, 15, 17, 22, 26 (a product's name), 28, 30, 34, 48, and the fluid headline sizes above. Nothing is smaller than 11 except the 9 px Pro mark in
 the section row. The word marks keep their own sizes (16 in the bar, 17 on the logo link).
 
 Sentence case everywhere. Titles and headline numbers are lighter and tighter than body text; labels stay small and
-quiet; body (14) and table (13) sizes keep the density. A muted second line in a title takes `text-stone-400`.
-No serif: the site's Instrument Serif accent is not used in the dashboard.
+quiet; body (14) and table (13) sizes keep the density. A two-part title sets its second half in `.title-mute` at the same size, never smaller and bolder.
+Instrument Serif sets one accent word in the Get started headline, as the site's hero does, and nothing else.
 
 ## Icons and avatars
 
@@ -92,13 +101,18 @@ emoji in `src/dashboard`.
 ## Space, radius, elevation
 
 - Spacing follows Tailwind's 4 px scale. Cards pad `p-5` (20) or `p-3` for a breakdown list; gaps between cards are `gap-4`.
-- Radii, the only ones: panel `rounded-card` (22; dialogs and the palette too), menu `rounded-menu` (16), well
+- Radii, the only ones: panel `rounded-card` (28, the site's `--radius-card`; dialogs, the palette and the evidence drawer too), menu `rounded-menu` (16), well
   `rounded-inset` (14), field and 36 px icon tile `rounded-field` (12), a row inside a menu `rounded-[10px]` (concentric
   with the menu's padding), a list row's hover or a bar `rounded-lg` (8), inline code and kbd `rounded-md` (6), a legend
   swatch or a favicon `rounded-[3px]`, and `rounded-full` for every button, tab, segmented control, chip, badge and nav
   entry. No `rounded-xl` or `rounded-2xl`.
-- Elevation: panels and buttons rest flat (`shadow-card` is `none`). Shadows are for what floats: `shadow-raised`
-  (a dragged or lifted item), `shadow-pop` (menus, tooltips, `.pop`), `shadow-overlay` (dialogs).
+- Elevation, the site's values: panels rest flat (`shadow-card` is `none`). `shadow-raised` (a lifted item, a raised
+  tab: `0 1px 2px / 5%, 0 12px 32px -14px / 16%`), `shadow-pop` (menus, tooltips, `.pop`), `shadow-float` (dialogs, the
+  palette, the evidence drawer; `shadow-overlay` is its older name and the same value), `shadow-btn` (the primary
+  button's lift). In dark each adds a lit top edge, `inset 0 1px 0 rgb(255 255 255 / 0.06)`.
+- Atmosphere: at most one per page. `.fd-atmos` puts a soft mint and blue glow over a faint dotted grid behind the
+  Brief's headline, masked out at every edge, never behind numbers. `.divider-glow` is a 1 px rule that fades at both
+  ends, for a break between two bands (the Brief's More detail).
 - Surfaces nest one step at a time: page, panel (`bg-white`), well (`bg-stone-50`). A `.card` inside a `.card` drops to
   the well by itself, and `.card-inset` is the well for a table frame, a setup row or a note block. A panel's border is
   transparent, so it keeps its size; it separates from the page by fill alone.
@@ -285,6 +299,13 @@ visible label moves the full definition into the InfoTip; it never drops it.
 
 All in `src/dashboard/components/ui/`, exported from `components/ui/index.ts`.
 
+**Controls, the site's pills.** `.btn` (secondary, a 5 % ink tint), `.btn-dark` (primary: ink in light, mint with ink
+text in dark, with `shadow-btn`), `.btn-ghost`, `.btn-danger`: 38 px pills, `.btn-sm` 32, `.btn-lg` 44, `:active` scales
+to 0.97. `.select`, `.input-pill`, `.seg` and the ask bar are 38 px too, so a row of controls lines up. `.chip` is a
+24 px pill on a 6 % tint; `.chip-sm` 22. A tab row (`Tabs`, `TabRow`, `.tabs`) is a pill track on a 4.5 % tint with the
+active tab raised on `raised` (lit in dark); a product's lens tabs are the same track (`.fd-raised-tab` marks the open
+lens without the sliding thumb), the sub-view pills a quiet row under it. Sidebar rows are pills too.
+
 **Skeleton** `Skeleton`, `SkeletonText`, `SkeletonTile`, `SkeletonChart`, `SkeletonRows`. Each group announces
 "Loading" once.
 
@@ -315,7 +336,7 @@ All in `src/dashboard/components/ui/`, exported from `components/ui/index.ts`.
 line (change badge, `sub`, `footer`) and an optional sparkline pinned to the bottom of the tile. `value={null}` shows a
 muted dash. `change` is a fraction: `undefined` means no comparison here and shows nothing, `null` means the period
 before had no data and shows a muted dash with a title. `StatStrip` lays tiles out in one card: one row from lg up with
-hairlines between tiles, two columns on phones (an odd last tile spans both), every tile as tall as the tallest, so
+hairlines between tiles, in a hairline `.panel` (read-only numbers), two columns on phones (an odd last tile spans both), every tile as tall as the tallest, so
 sparklines and meta lines align. Use it for every row of headline numbers; do not draw your own tile.
 
 ```tsx
@@ -478,7 +499,8 @@ The frame around every signed-in page, Get started included (`components/shell/`
 nothing in it reloads or moves on a page change. `index.html` paints its frame before any script runs, and the session
 check's skeleton (`Shell skeleton`) draws the same frame.
 
-- **Sidebar, from 768 px.** 232 px from 1024 px, a 64 px rail of icons and dots below. The toggle at the top switches
+- **Sidebar, from 768 px.** The site's header calm: a 28 px logo and the word mark at 15 px, 540; rows are 32 to 36 px
+  pills, group titles 12 px muted in sentence case. 232 px from 1024 px, a 64 px rail of icons and dots below. The toggle at the top switches
   between them at any width, and `localStorage` `fd-sidebar` keeps the choice (`index.html` reads it before first
   paint, `data-side` on `<html>`). `.fd-shell` sets `--fd-side` to the width; the content's left padding and the top
   bar's full-bleed backing (`.fd-bleed`) read it.
@@ -532,7 +554,7 @@ with the real controls; the loading skeleton (`RouteFallback`) renders the same 
 `HomeHeader`, `PageBar` and `Toolbar` keep their names and props and render `Header`.
 
 - **Bar row.** 56 px below lg, 60 px from lg. Left to right: the logo on a phone only (`data-header="logo"`), the
-  ask-or-jump bar (`data-header="ask"`, opens the command palette, ⌘K), the period, and the right cluster
+  ask-or-jump bar (`data-header="ask"`, a 38 px pill on the same tint as the period track; opens the command palette, ⌘K), the period, and the right cluster
   (`data-header="right"`): Live and, on a phone, the account menu. No nav: the sidebar holds it. Sticky at every width;
   scrolling turns on a translucent backing and a hairline and changes nothing else.
 - **Period.** One control for the whole app, `PeriodControl` in `components/shell/period.tsx`, held in the URL as
@@ -632,7 +654,8 @@ no site switcher.
 and the one before, what was counted (numerator and denominator for a rate), the counting rule in one or two sentences
 (`components/evidence/sources.ts`, in the words of `get_definitions`), the sources and a "Through" chip, then links to
 the rows, a CSV of them and Pro's `askAgentWhy` button (props `siteId`, `metric`, `period`). A side drawer of 420 px
-from sm, a bottom sheet with a grabber below. It keeps Tab inside, closes on Escape or a press outside, and gives focus
+from sm that floats 8 px in from the window's edge, on `raised` with `shadow-float` and the 28 px radius, under an
+eyebrow and a 24 px title; a bottom sheet with a grabber below. It keeps Tab inside, closes on Escape or a press outside, and gives focus
 back to the (i). Fine print that used to sit over a card (why the Channel rows add up to more than the total) moves
 behind an (i) or into the drawer.
 
