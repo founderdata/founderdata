@@ -25,9 +25,8 @@ export const SECTION_LABELS = {
 export type View = keyof typeof SECTION_LABELS;
 
 /**
- * What the section row shows: the full names. "Meta" and "Apple" alone read like the companies (Apple reads like the
- * App Store), so the Paid group says "Meta ads" and "Apple Search Ads", as the More menu does. When the row is short
- * of room, whole tabs move into More (fitSections); no label is shortened.
+ * The full names, for the command palette and the tab title. "Meta" and "Apple" alone read like the companies (Apple
+ * reads like the App Store), so they read "Meta ads" and "Apple Search Ads". The lens pills use SUBVIEW_LABELS.
  */
 export const SECTION_SHORT_LABELS: Record<View, string> = { ...SECTION_LABELS };
 

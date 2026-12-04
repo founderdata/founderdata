@@ -514,15 +514,36 @@ with the real controls; the loading skeleton (`RouteFallback`) renders the same 
   mark at every width, no ask bar, and the theme button as its right cluster.
 - Layout checks read the `data-header` boxes; keep the attributes.
 
-**Section row** (`Toolbar.tsx`, `SectionNav`) the site's sections in five groups, in the header's page row after the
-site switcher. The first group, Agent, holds the Plan alone; a site still opens on the Overview. The row shows every
-section that fits (`fitSections`), set-up ones first, and keeps room for one more tab; the rest go into a More menu
-pinned to the row's right end, under their group names, so every section stays one click away at any width. The row
-is the same on every section of a site: an open section that lives in More takes the kept room at its place in the
-row, so no tab leaves and More never moves. Below lg the row is a
-sideways strip of every section instead (`SectionStrip`): faded edges, an arrow on the hidden side, no More menu. The
-open section scrolls in full view on load and on change, clear of the arrows and their fade (`stripScrollFor`: 72 px
-from the edge that has an arrow). A tab already clear of both stays where it is. Inside a group the Paid tabs
-read "Overview", "Meta" and "Apple" (`SECTION_SHORT_LABELS`); the full name stays in the screen reader text, the
-tooltip and the command palette.
+## Product page
 
+One page per product (`pages/Dashboard.tsx`). `Toolbar.tsx` draws its top: the `Header` with the period, then the
+product header and the lens row (`components/product/ProductHeader.tsx`). Products switch in the sidebar, so there is
+no site switcher.
+
+- **Product header.** The favicon, the name, the kind (Website, iOS app, Website and app) and the health chip, which
+  reads the sidebar's rule (`components/shell/health.ts`) so the two never disagree. A quiet or broken chip opens the
+  install check. On the right, Plan and Settings: icon buttons on a phone, labelled from sm.
+- **Lenses.** Six tabs in one order (`LENSES` in `lib/sections.ts`): Overview, Traffic, Search and AI, Product, Money,
+  Spend. Every section is a sub-view of exactly one lens; the Plan is not a lens. A lens shows as a tab when one of its
+  sections has data or setup behind it (`viewFit`, the same answer in core and Pro). The others are dashed ghost tabs
+  ("+ Spend") at the row's end; an open ghost lens shows one line that says what it needs, with Set up and Ask your
+  agent. Below sm the row scrolls sideways and keeps the open lens in view.
+- **Sub-views.** A lens with more than one section shows them as pills under the tabs. A section that needs the other
+  kind of product (App on a website) leaves the pills unless it is open. Old addresses keep working: `lensOfPath` in
+  `lib/routes.ts` says which lens and pill each one opens, and `test/product-lenses.test.ts` checks every route.
+- **Story line.** The Overview opens with one or two sentences built in code from the totals on screen
+  (`components/product/StoryLine.tsx`): revenue and its change, then the channel that brought the most. Without revenue
+  it leads with visitors; a period without visits says when the last one came.
+- **Period.** From lg the bar holds the shared control with what only a product page adds: the arrows that step a
+  period, a custom range and Group by in its More menu. Below lg the shared control alone. SEO, AI visibility, ASO,
+  People and the Plan hide it.
+
+## Evidence drawer
+
+`components/evidence/EvidenceDrawer.tsx`. Every Overview KPI tile has an (i) that opens it: the number for the period
+and the one before, what was counted (numerator and denominator for a rate), the counting rule in one or two sentences
+(`components/evidence/sources.ts`, in the words of `get_definitions`), the sources and a "Through" chip, then links to
+the rows, a CSV of them and Pro's `askAgentWhy` button (props `siteId`, `metric`, `period`). A side drawer of 420 px
+from sm, a bottom sheet with a grabber below. It keeps Tab inside, closes on Escape or a press outside, and gives focus
+back to the (i). Fine print that used to sit over a card (why the Channel rows add up to more than the total) moves
+behind an (i) or into the drawer.
