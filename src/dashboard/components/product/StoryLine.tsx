@@ -303,7 +303,7 @@ function OutageActions({ siteId, name, line, app, broken }: { siteId: string; na
         href={`/site/${siteId}`}
         itemId={`no_data:${siteId}`}
         variant="button"
-        fallback={<CopyButton value={prompt} label="Copy prompt for your agent" className="btn btn-sm" onCopied={() => toast('Prompt copied. Paste it into your coding agent.', 'ok')} />}
+        fallback={<CopyButton value={prompt} label="Copy prompt for your agent" className="btn btn-sm max-sm:h-11" onCopied={() => toast('Prompt copied. Paste it into your coding agent.', 'ok')} />}
       />
       <a
         href={install}
@@ -312,7 +312,7 @@ function OutageActions({ siteId, name, line, app, broken }: { siteId: string; na
           e.preventDefault();
           navigate(install);
         }}
-        className="btn-ghost btn-sm"
+        className="btn-ghost btn-sm max-sm:h-11"
       >
         {app ? 'Check the app setup' : 'Check the tracking script'}
       </a>

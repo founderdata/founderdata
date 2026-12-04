@@ -187,7 +187,7 @@ export const Payments = memo(function Payments({ payments, href }: { payments: H
                   e.preventDefault();
                   navigate(href);
                 }}
-                className="group/head -mx-2 -my-1 inline-flex min-h-9 items-center gap-1.5 rounded-full px-2 outline-none transition-colors duration-fast hover:bg-ink/[0.04] focus-visible:ring-2 focus-visible:ring-focus"
+                className="group/head -mx-2 -my-1 inline-flex min-h-11 items-center sm:min-h-9 gap-1.5 rounded-full px-2 outline-none transition-colors duration-fast hover:bg-ink/[0.04] focus-visible:ring-2 focus-visible:ring-focus"
               >
                 Latest payments
                 <Chevron className="text-stone-400 transition-[color,transform] duration-fast group-hover/head:translate-x-0.5 group-hover/head:text-ink motion-reduce:transition-none" />
