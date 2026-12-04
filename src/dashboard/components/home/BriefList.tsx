@@ -3,6 +3,7 @@ import type React from 'react';
 import { navigate } from '../../App';
 import { Favicon } from '../Icons';
 import { ProSlot } from '../ProSlot';
+import { CardHeaderLink } from './CardHeaderLink';
 import { withPeriod } from '../shell/period';
 import { agentCanHelp, agentPrompt, type BriefItem, type BriefTone } from './brief';
 import { PhoneGlyph, useEntrance } from './shared';
@@ -176,9 +177,14 @@ export function BriefRow({ item, sites, agent = true }: { item: BriefItem; sites
   );
 }
 
-/** A list of rows with "See all N" after `shown`. */
-export function BriefRows({ items, sites, shown, label, agent = true }: { items: BriefItem[]; sites: SiteRow[]; shown: number; label: string; agent?: boolean }) {
-  const [all, setAll] = useState(false);
+/**
+ * A list of rows with "See all N" after `shown`. `all` and `onAll` let the card's header open the full list too; without
+ * them the list keeps its own state.
+ */
+export function BriefRows({ items, sites, shown, label, agent = true, all: allProp, onAll }: { items: BriefItem[]; sites: SiteRow[]; shown: number; label: string; agent?: boolean; all?: boolean; onAll?: (all: boolean) => void }) {
+  const [own, setOwn] = useState(false);
+  const all = allProp ?? own;
+  const setAll = (v: boolean) => (onAll ? onAll(v) : setOwn(v));
   const entrance = useEntrance();
   const byId = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
   const list = all ? items : items.slice(0, shown);
@@ -191,7 +197,7 @@ export function BriefRows({ items, sites, shown, label, agent = true }: { items:
       </ul>
       {items.length > shown && (
         <div className="px-5 pb-3 pt-1">
-          <button type="button" className="btn-xs" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+          <button type="button" className="btn-xs" aria-expanded={all} onClick={() => setAll(!all)}>
             {all ? 'Show fewer' : `See all ${items.length}`}
           </button>
         </div>
@@ -201,8 +207,12 @@ export function BriefRows({ items, sites, shown, label, agent = true }: { items:
   );
 }
 
-/** A section title in sentence case, with an optional count and a line on the right. */
-export function SectionTitle({ id, title, count, tone = 'ink', right }: { id: string; title: string; count?: number; tone?: 'ink' | 'red'; right?: ReactNode }) {
+/**
+ * A section title in sentence case, with an optional count and a line on the right. With `href` (or `onOpen`) the whole
+ * header is one link to the card's page (CardHeaderLink, round 2 decision 2), and `right` is its muted note.
+ */
+export function SectionTitle({ id, title, count, tone = 'ink', right, href, onOpen, label }: { id: string; title: string; count?: number; tone?: 'ink' | 'red'; right?: ReactNode; href?: string | null; onOpen?: () => void; label?: string }) {
+  if (href || onOpen) return <CardHeaderLink id={id} title={title} count={count} tone={tone} meta={right} href={href} onOpen={onOpen} label={label} />;
   return (
     <div className="flex min-h-12 items-center justify-between gap-3 px-5 pt-3">
       <h2 id={id} className="flex items-center gap-2 text-[17px] font-medium tracking-[-0.02em] text-ink">
@@ -216,14 +226,20 @@ export function SectionTitle({ id, title, count, tone = 'ink', right }: { id: st
   );
 }
 
-/** Core's Needs you: broken first, then money at risk, then what waits (sortNeeds). Five rows, then See all. */
-export function NeedsYouList({ items, sites, viewer }: { items: BriefItem[]; sites: SiteRow[]; viewer: boolean }) {
+/**
+ * Core's Needs you: broken first, then money at risk, then what waits (sortNeeds). Five rows, then See all. Core has
+ * no Needs you page, so the header opens the full list here; `href` (a Pro build's /needs-you) makes it a link.
+ */
+export function NeedsYouList({ items, sites, viewer, href }: { items: BriefItem[]; sites: SiteRow[]; viewer: boolean; href?: string | null }) {
   const broken = items.some((i) => i.tone === 'broken');
+  const [all, setAll] = useState(false);
+  const SHOWN = 5;
+  const expand = !href && items.length > SHOWN ? () => setAll((a) => !a) : undefined;
   return (
     <section className="card overflow-hidden" aria-labelledby="needs-title">
-      <SectionTitle id="needs-title" title="Needs you" count={items.length} tone={broken ? 'red' : 'ink'} />
+      <SectionTitle id="needs-title" title="Needs you" count={items.length} tone={broken ? 'red' : 'ink'} href={href} onOpen={expand} label={expand ? (all ? 'Needs you, show fewer' : `Needs you, see all ${items.length}`) : undefined} />
       {items.length ? (
-        <BriefRows items={items} sites={sites} shown={5} label="Needs you" agent={!viewer} />
+        <BriefRows items={items} sites={sites} shown={SHOWN} label="Needs you" agent={!viewer} all={all} onAll={setAll} />
       ) : (
         <div className="px-5 pb-6 pt-2">
           <p className="text-[22px] font-[520] leading-7 tracking-[-0.02em] text-ink">Nothing needs you.</p>
@@ -234,13 +250,26 @@ export function NeedsYouList({ items, sites, viewer }: { items: BriefItem[]; sit
   );
 }
 
-/** What changed, ranked by the money at stake. Six rows, then See all. */
-export function WhatChanged({ items, sites, viewer }: { items: BriefItem[]; sites: SiteRow[]; viewer: boolean }) {
+/**
+ * What changed, ranked by the money at stake. Six rows, then See all. In a Pro build the header opens the Plan, where
+ * the agent's changes and their verdicts live (`href`); in core it opens the full list here.
+ */
+export function WhatChanged({ items, sites, viewer, href }: { items: BriefItem[]; sites: SiteRow[]; viewer: boolean; href?: string | null }) {
+  const [all, setAll] = useState(false);
+  const SHOWN = 6;
+  const expand = !href && items.length > SHOWN ? () => setAll((a) => !a) : undefined;
   return (
     <section className="card overflow-hidden" aria-labelledby="changed-title">
-      <SectionTitle id="changed-title" title="What changed" right={items.length > 1 ? <span className="text-xs text-stone-400">Most money at stake first</span> : undefined} />
+      <SectionTitle
+        id="changed-title"
+        title="What changed"
+        right={items.length > 1 ? <span className="text-xs text-stone-400">Most money at stake first</span> : undefined}
+        href={href}
+        onOpen={expand}
+        label={href ? 'What changed, open the plan' : undefined}
+      />
       {items.length ? (
-        <BriefRows items={items} sites={sites} shown={6} label="What changed" agent={!viewer} />
+        <BriefRows items={items} sites={sites} shown={SHOWN} label="What changed" agent={!viewer} all={all} onAll={setAll} />
       ) : (
         <p className="px-5 pb-5 pt-1 text-[13px] text-stone-500">No product's revenue moved by a fifth or more, and no product's traffic halved or doubled.</p>
       )}

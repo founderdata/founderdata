@@ -394,7 +394,9 @@
     position: absolute;
     z-index: -1;
     pointer-events: none;
-    inset: -28px -48px -40px -48px;
+    /* Sideways the glow reaches the page gutter and no further (16 px on a phone, 24 px from sm up): wider, it made the
+       Brief 24 to 32 px wider than the window. */
+    inset: -28px -16px -40px -16px;
     background:
       radial-gradient(45% 80% at 12% 40%, rgb(var(--brand) / 0.09), transparent 70%),
       radial-gradient(40% 70% at 70% 10%, rgb(var(--visitors) / 0.05), transparent 70%),
@@ -402,6 +404,7 @@
     -webkit-mask-image: radial-gradient(80% 90% at 30% 35%, #000 25%, transparent 85%);
     mask-image: radial-gradient(80% 90% at 30% 35%, #000 25%, transparent 85%);
   }
+  @media (min-width: 640px) { .fd-atmos::before { left: -24px; right: -24px; } }
   .dark .fd-atmos::before {
     background:
       radial-gradient(45% 80% at 12% 40%, rgb(var(--brand) / 0.06), transparent 70%),

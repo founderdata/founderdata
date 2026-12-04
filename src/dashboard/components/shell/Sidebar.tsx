@@ -67,7 +67,7 @@ export function ProductLink({ row, current, collapsed, onPick }: { row: ProductR
       <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${PERFORMANCE_DOT[row.performance]}`} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{row.name}</span>
       {row.value && (
-        <span className={`shrink-0 text-[12px] font-normal tabular-nums ${row.freshness ? 'text-stone-300 dark:text-stone-500' : 'text-stone-400'}`} title={row.freshness ?? row.valueText}>
+        <span className={`shrink-0 text-[12px] font-normal tabular-nums text-stone-400`} title={row.freshness ?? row.valueText}>
           {row.value}
         </span>
       )}

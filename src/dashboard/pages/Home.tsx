@@ -4,14 +4,14 @@ import { AddSite } from '../components/AddSite';
 import { CopySummary } from '../components/CopySummary';
 import { coreChanges, coreNeedsYou, needsCounts, periodDays, rankItems, setupLine, staleCaveat, type BriefItem } from '../components/home/brief';
 import { NeedsYouList, WhatChanged } from '../components/home/BriefList';
-import { AgentPanel, GrowPanel, PhoneMoreDetail, ProductsPanel, SourcesPanel } from '../components/home/BriefSide';
+import { AgentPanel, GrowPanel, LastNight, moneyLensPath, PhoneMoreDetail, ProductsPanel, SourcesPanel, topProduct } from '../components/home/BriefSide';
 import { DateLine, Headline, SetupLine, useFirstLoadToday, Vitals } from '../components/home/BriefTop';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { BriefSkeleton, FirstRun, HomeError, HowCounted } from '../components/home/HomeStates';
 import { RevenueChartCard } from '../components/home/MoneyCard';
 import { Ranking } from '../components/home/Ranking';
 import { PREVIOUS } from '../components/home/shared';
-import { homeUrl, usePeriod } from '../components/shell/period';
+import { homeUrl, usePeriod, withPeriod } from '../components/shell/period';
 import { setShownNeeds } from '../components/shell/state';
 import { Payments } from '../components/home/SourcesPayments';
 import type { HomeData } from '../components/home/types';
@@ -40,8 +40,10 @@ function PlusIcon() {
  * Charts, the ranking and the latest payments sit lower, under More detail. A period change keeps the old numbers on
  * screen, dimmed, until the new ones arrive.
  *
- * Pro fills four slots: `briefNeedsYou` (the queue), `briefChanges` (rows merged into What changed), `briefAgent` (the
- * last session) and `handToAgent` (the button on every row). components/home/brief.ts has their props.
+ * Pro fills these slots: `briefLastNight` (the agent's night, under the headline), `briefReach` (search, AI answers,
+ * links and App Store reach under the vitals), `briefNeedsYou` (the queue), `briefChanges` (rows merged into What
+ * changed), `briefAgent` (the last session, only in a Pro build without `briefLastNight`) and `handToAgent` (the button
+ * on every row). components/home/brief.ts has their props. Every card's header is one link to its page (CardHeaderLink).
  */
 export function Home() {
   // The app's one period (components/shell/period.tsx): every preset the top bar offers, and a custom range.
@@ -102,6 +104,10 @@ export function Home() {
 
   const dim = `transition-opacity duration-base ${refreshing ? 'opacity-60' : ''}`;
   const needsFallback = data ? <NeedsYouList items={needs} sites={data.sites} viewer={viewer} /> : null;
+  // Where the agent card goes: Pro's Last night (`briefLastNight`), core's compact card, or, in a Pro build from before
+  // the Last night card, nothing up top and Pro's Your agent panel in the right column as before.
+  const lastNightSlot: 'pro' | 'core' | 'none' = !isPro ? 'core' : proUi?.slots.briefLastNight ? 'pro' : 'none';
+  const top = data ? topProduct(data) : null;
 
   return (
     <div className={ACCOUNT_PAGE}>
@@ -161,15 +167,26 @@ export function Home() {
               )}
             </Reveal>
 
-            <Reveal delay={60} className="mt-6">
-              <div className={dim}>
-                <Vitals data={data} countUp={countUp} />
-              </div>
-            </Reveal>
+            {/* Round 2, decision 1. Wide: the agent's Last night card, the vitals with the reach row, then Needs you and What
+                changed beside the products, sources and Grow. A phone reads the headline, Last night, Needs you, then the
+                numbers: the left column dissolves (contents) below lg, so its cards take their place by order. */}
+            <div className="mt-6 flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start">
+              {lastNightSlot !== 'none' && (
+                <Reveal delay={40} className="order-1 min-w-0 empty:hidden lg:order-none lg:col-span-12">
+                  <LastNight data={data} period={period} setup={setup.state} viewer={viewer} needs={counts} />
+                </Reveal>
+              )}
+              <Reveal delay={60} className="order-3 flex min-w-0 flex-col gap-4 lg:order-none lg:col-span-12">
+                <div className={dim}>
+                  <Vitals data={data} countUp={countUp} />
+                </div>
+                {/* Reach next to money (decision 1): Google clicks, average position, AI answers, linking sites, App Store
+                    keywords. Pro draws it (`briefReach`); core has none of these numbers, so nothing shows. */}
+                {isPro && <ProSlot name="briefReach" sites={data.sites} period={period} data={data} />}
+              </Reveal>
 
-            <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-              <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
-                <Reveal delay={90}>
+              <div className="contents lg:col-span-7 lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+                <Reveal delay={90} className="order-2 min-w-0 lg:order-none">
                   {proQueue ? (
                     <ProSlot name="briefNeedsYou" coreItems={needs} sites={data.sites} period={period} onCount={setProCounts} fallback={needsFallback} loading={<Skeleton className="h-[232px] w-full rounded-card" />} />
                   ) : isPro && !viewer ? (
@@ -179,9 +196,9 @@ export function Home() {
                     needsFallback
                   )}
                 </Reveal>
-                <Reveal delay={120}>
+                <Reveal delay={120} className="order-4 min-w-0 lg:order-none">
                   <div className={dim}>
-                    <WhatChanged items={changes} sites={data.sites} viewer={viewer} />
+                    <WhatChanged items={changes} sites={data.sites} viewer={viewer} href={isPro ? withPeriod('/plan') : null} />
                   </div>
                 </Reveal>
                 {/* Grow sits under What changed from lg up, so the two columns end near each other; on a phone it comes
@@ -194,7 +211,7 @@ export function Home() {
                 {/* Pro's rows for What changed (errors, recordings): the slot draws nothing and hands them over. */}
                 {isPro && <ProSlot name="briefChanges" sites={data.sites} period={period} onItems={setProItems} />}
               </div>
-              <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+              <div className="order-5 flex min-w-0 flex-col gap-4 lg:order-none lg:col-span-5">
                 <Reveal delay={110}>
                   <div className={dim}>
                     <ProductsPanel data={data} setup={setup.state} />
@@ -205,9 +222,11 @@ export function Home() {
                     <SourcesPanel data={data} />
                   </div>
                 </Reveal>
-                <Reveal delay={170}>
-                  <AgentPanel data={data} setup={setup.state} viewer={viewer} />
-                </Reveal>
+                {lastNightSlot === 'none' && (
+                  <Reveal delay={170}>
+                    <AgentPanel data={data} setup={setup.state} viewer={viewer} />
+                  </Reveal>
+                )}
                 {!viewer && (
                   <Reveal delay={200} className="lg:hidden">
                     <GrowPanel setup={setup.state} />
@@ -226,8 +245,10 @@ export function Home() {
               {/* A phone gets links into the products and the five latest payments; the charts and the ranking live
                   on the product pages there, so the Brief ends after three screens. */}
               <div className={`mt-4 flex flex-col gap-4 sm:hidden ${dim}`}>
-                <PhoneMoreDetail data={data} setup={setup.state} />
-                <Payments payments={data.payments.slice(0, 5)} />
+                <div id="more-phone" tabIndex={-1} className="scroll-mt-20 outline-none">
+                  <PhoneMoreDetail data={data} setup={setup.state} />
+                </div>
+                <Payments payments={data.payments.slice(0, 5)} href={top ? withPeriod(moneyLensPath(top)) : null} />
               </div>
               <div className={`mt-4 hidden grid-cols-1 gap-4 sm:grid lg:grid-cols-12 ${dim}`}>
                 {isPro && !custom && (
@@ -254,9 +275,9 @@ export function Home() {
                   <VisitorsChart series={data.series} granularity={data.range.granularity} partial={!!data.partial} />
                 </div>
                 <div className="flex min-w-0 flex-col lg:col-span-5 [&>section]:flex-1">
-                  <Payments payments={data.payments} />
+                  <Payments payments={data.payments} href={top ? withPeriod(moneyLensPath(top)) : null} />
                 </div>
-                <div className="min-w-0 lg:col-span-12">
+                <div id="ranking" tabIndex={-1} className="min-w-0 scroll-mt-20 outline-none lg:col-span-12">
                   <Ranking sites={data.sites} period={period} minBase={data.minBase} tz={data.tz} data={data} />
                 </div>
               </div>

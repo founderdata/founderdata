@@ -3,7 +3,7 @@ import { navigate } from '../../App';
 import { fmtNumber, fmtPct } from '../../lib/format';
 import { InfoTip } from '../InfoTip';
 import { NumberTicker } from '../ui';
-import { fullMoney, hasMoney, mainCurrency, numbersSentence, statusSentence } from './brief';
+import { fullMoney, hasMoney, mainCurrency, numbersSentence, revenueSplit, statusSentence } from './brief';
 import { AreaSpark } from './Spark';
 import { periodLabel } from '../shell/period';
 import { BasisChip, basisNote, type RevenueBasis } from '../BasisChip';
@@ -212,9 +212,7 @@ export function vitalsOf(data: HomeData, previousPhrase = 'before'): Vital[] {
     const cc = mainCurrency(data);
     const m = (n: number) => money(Math.round(n), cc);
     // One basis per number (Lena 9): a total of net payments and App Store gross shows its two parts, not a chip.
-    const total = c.revenue[cc] ?? 0;
-    const apple = c.appStoreRevenue?.[cc] ?? 0;
-    const mixed = data.totals.basis === 'mixed' && apple > 0 && apple < total;
+    const split = revenueSplit(data, cc);
     const out: Vital[] = [
       {
         key: 'revenue',
@@ -226,7 +224,7 @@ export function vitalsOf(data: HomeData, previousPhrase = 'before'): Vital[] {
         tone: 'revenue',
         before: p.revenue[cc] ? `${fullMoney(p.revenue[cc], cc)} ${previousPhrase}` : undefined,
         basis: data.totals.basis === 'mixed' ? null : data.totals.basis,
-        split: mixed ? `${fullMoney(total - apple, cc)} net · ${fullMoney(apple, cc)} App Store gross` : undefined,
+        split: split ? `${fullMoney(split.net, cc)} net · ${fullMoney(split.appStore, cc)} App Store gross` : undefined,
         info: `${REVENUE_NOTE} ${basisNote(data.sites.map((s) => s.basis))}`,
       },
     ];
@@ -362,7 +360,11 @@ function VitalTile({ v, minBase, countUp, partial }: { v: Vital; minBase: number
         )}
         {v.before && <span className="hidden min-w-0 text-xs leading-4 text-stone-400 sm:inline">{v.before}</span>}
       </div>
-      {v.split && <p className="mt-1 text-xs leading-4 text-stone-500">{v.split}</p>}
+      {v.split && (
+        <p className="mt-1 text-xs leading-4 text-stone-500" title="Net: payments after refunds, from products that sell on the web. App Store gross: what customers paid in the App Store, before Apple's cut. Each product counts in one part, so the parts match the Products list.">
+          {v.split}
+        </p>
+      )}
       <div className="mt-auto pt-2.5">
         {spark ? (
           <AreaSpark values={spark} height={30} dot partial={partial} className={SPARK[v.tone]} label={`${v.label} per bucket in this period${partial ? ', the last one so far' : ''}`} />

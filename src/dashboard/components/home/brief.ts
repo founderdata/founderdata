@@ -1,8 +1,10 @@
 // The Brief's words and lists, as plain functions over GET /api/home and GET /api/v1/setup, so test/brief.test.ts
 // covers them without a browser. The components live next to this file (Brief*.tsx).
 //
-// FounderData Pro plugs into the Brief through ProSlots (pages/Home.tsx): `briefNeedsYou`, `briefChanges`, `briefAgent`
-// and `handToAgent`. Their props are the types below, so a change here fails Pro's typecheck instead of its screen.
+// FounderData Pro plugs into the Brief through ProSlots (pages/Home.tsx): `briefLastNight`, `briefReach`,
+// `briefNeedsYou`, `briefChanges`, `briefAgent` and `handToAgent`. Their props are the types below, so a change here
+// fails Pro's typecheck instead of its screen. Every card header is one link to its page: Pro's cards use
+// CardHeaderLink (components/home/CardHeaderLink.tsx) for it.
 
 import type { SetupState, Step } from '../../../shared/setup-steps';
 import { isPro } from '../../lib/pro';
@@ -58,6 +60,37 @@ export interface BriefItem {
   worth?: string;
   /** The worth is an estimate (a next action), so the chip says "about". */
   estimate?: boolean;
+}
+
+/**
+ * Slot `briefLastNight`: the agent card right under the headline (round 2, decision 1), above the vitals and, on a
+ * phone, before Needs you. Pro draws "Last night": Did (one line per product), Result (one measured number, or "measuring
+ * until Dec 9"), the Needs you count, and Tonight (the next planned work); its header links to /plan. Core's fallback
+ * (BriefSide LastNight) is a compact card that says whether a coding agent is connected over MCP. When a Pro build has
+ * this slot, the right column's `briefAgent` panel is not drawn, so the agent shows once.
+ */
+export interface BriefLastNightProps {
+  sites: SiteRow[];
+  /** The app's period (`?period=`), for the links it carries and the window a result is read over. */
+  period: string;
+  setup: SetupState | null;
+  /** The read-only viewer login: no actions. */
+  viewer: boolean;
+  /** The headline's counts (broken, waiting), or null while the queue has not answered. Optional: Pro may count itself. */
+  needs?: { broken: number; waiting: number } | null;
+}
+
+/**
+ * Slot `briefReach`: one row under the four vitals with reach next to money (round 2, decision 1): Google clicks,
+ * average position, AI answers that name you, linking sites, and App Store top-10 keywords for apps. Each with its
+ * change against the period before, and only the ones with data. Core has none of these numbers in GET /api/home, so
+ * its fallback is nothing; the slot renders nothing too when no product has any of them.
+ */
+export interface BriefReachProps {
+  sites: SiteRow[];
+  period: string;
+  /** GET /api/home as the Brief has it, for the period's bounds and the reporting currency and timezone. */
+  data: HomeData;
 }
 
 const TONE_RANK: Record<BriefTone, number> = { broken: 0, money: 1, waits: 2, down: 3, idea: 4, up: 5, agent: 6 };
@@ -132,6 +165,28 @@ function changeWords(cur: number, prev: number): string {
   if (p === null) return '';
   if (p === 0) return ', the same as before';
   return p > 0 ? `, up ${fmtNumber(p)}%` : `, down ${fmtNumber(-p)}%`;
+}
+
+/**
+ * The Revenue vital's two parts, split by product so they add up to the Products panel's numbers: a product whose
+ * revenue is mostly App Store sales (Apple's report, gross) counts in `appStore`, every other product in `net`. Split by
+ * kind of money instead, a few App Store payments on a web product (ShipKit's $4.99) moved $5 from one product's total
+ * to the other's, and the line disagreed with the products under it. Null when the total is not a mix of both.
+ */
+export function revenueSplit(data: HomeData, cc: string): { net: number; appStore: number } | null {
+  if (data.totals.basis !== 'mixed') return null;
+  let appStore = 0;
+  let net = 0;
+  for (const s of data.sites) {
+    // Rows in another currency (no rate) are not in the reporting total either.
+    if (s.currency !== cc) continue;
+    const rev = s.current.revenue[cc] ?? 0;
+    const apple = s.current.appStoreRevenue?.[cc] ?? 0;
+    if (apple * 2 > rev) appStore += rev;
+    else net += rev;
+  }
+  if (appStore <= 0 || net <= 0) return null;
+  return { net, appStore };
 }
 
 /** Whether any money is connected or ever arrived: without it the Brief leads with visitors. */

@@ -43,7 +43,8 @@ export function LivePulse({ count }: { count: number | null }) {
       aria-label={`${n} online now. Open Live`}
       title="People on your products in the last 5 minutes"
     >
-      <LiveDot on size={8} />
+      {/* People are counted in the visitors' blue: mint is FounderData's own color, not a count. */}
+      <LiveDot on tone="visitors" size={8} />
       <span className="tabular-nums">
         <span className="font-medium text-ink">{n}</span> online
       </span>

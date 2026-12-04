@@ -4,6 +4,7 @@ import { fmtAgo, fmtExact, fmtMoney, fmtNumber, fmtPct } from '../../lib/format'
 import { Favicon, Flag, SourceIcon } from '../Icons';
 import { Num, Row, Table } from '../site/primitives';
 import { CardHeader, EmptyIcons, EmptyState, MeterBar } from '../ui';
+import { Chevron } from './CardHeaderLink';
 import { currenciesOf, money, NEW_CUSTOMERS_NOTE, PhoneGlyph, PROVIDERS } from './shared';
 import type { HomeData, Money, Payment } from './types';
 
@@ -164,7 +165,11 @@ export function PaymentMeta({ p }: { p: Payment }) {
   );
 }
 
-export const Payments = memo(function Payments({ payments }: { payments: HomeData['payments'] }) {
+/**
+ * The latest payments. With `href` (the money lens of the product with the most revenue) the title is a link with a
+ * chevron to it, as every Brief card's header is.
+ */
+export const Payments = memo(function Payments({ payments, href }: { payments: HomeData['payments']; href?: string | null }) {
   const groups = useMemo(() => paymentGroups(payments), [payments]);
   const now = Date.now();
   const ago = (ts: number) => <span className="shrink-0 self-start pt-0.5 text-xs tabular-nums text-stone-400">{fmtAgo(now - ts)} ago</span>;
@@ -173,8 +178,23 @@ export const Payments = memo(function Payments({ payments }: { payments: HomeDat
     <section className="panel flex flex-col" aria-labelledby="payments-title">
       <CardHeader
         title={
-          <h2 id="payments-title" className="truncate text-[13px] font-semibold leading-6 text-ink">
-            Latest payments
+          <h2 id="payments-title" className="min-w-0 text-[13px] font-semibold leading-6 text-ink">
+            {href ? (
+              <a
+                href={href}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  navigate(href);
+                }}
+                className="group/head -mx-2 -my-1 inline-flex min-h-9 items-center gap-1.5 rounded-full px-2 outline-none transition-colors duration-fast hover:bg-ink/[0.04] focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                Latest payments
+                <Chevron className="text-stone-400 transition-[color,transform] duration-fast group-hover/head:translate-x-0.5 group-hover/head:text-ink motion-reduce:transition-none" />
+              </a>
+            ) : (
+              'Latest payments'
+            )}
           </h2>
         }
         info="Renewals in a row on the same site and currency share one line."

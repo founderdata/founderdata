@@ -4,7 +4,7 @@ import { isViewer, type Site } from '../../lib/api';
 import { isPro } from '../../lib/pro';
 import { LENSES, SECTION_LABELS, SUBVIEW_LABELS, carriedSearch, lensHome, lensOf, lensReady, lensViews, searchPillOf, searchPills, sectionUrl, viewFit, type Lens, type SearchPill, type View } from '../../lib/sections';
 import { usePathname } from '../../lib/paths';
-import { withPeriod } from '../shell/period';
+import { periodLabel, readPeriod, withPeriod } from '../shell/period';
 import { SiteIcon } from '../Icons';
 import { TYPE_LABEL, TypeGlyph, typeOf } from '../ProductType';
 import { ProSlot } from '../ProSlot';
@@ -14,6 +14,8 @@ import { productRows, type Performance } from '../shell/health';
 import { useProducts } from '../shell/data';
 
 /** A falling product is neutral, not amber or red: red is for broken only (docs/DESIGN.md, "Color roles"). */
+/** The chip's one word; the period it compares sits in its tooltip, so the chip fits the site's 24 px chips. */
+const PERF_SHORT: Record<Exclude<Performance, 'broken' | 'unknown'>, string> = { growing: 'Growing', steady: 'Steady', falling: 'Falling' };
 const PERF_TONE: Record<Exclude<Performance, 'broken' | 'unknown'>, StatusTone> = { growing: 'ok', steady: 'neutral', falling: 'neutral' };
 
 /** A link that opens in the app, and keeps the browser's own behavior for a new tab or window. */
@@ -64,7 +66,7 @@ export function ProductHeader({ site, view }: { site: Site; view: View | null })
           <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[13px] text-stone-500">{kindLabel(site)}</span>
             {/* Two signals (docs/DESIGN.md, "Product health"): how the product performs, and, only once data is late, since when. */}
-            {health.performance !== 'broken' && health.performance !== 'unknown' && <StatusChip tone={PERF_TONE[health.performance]}>{health.performanceText}</StatusChip>}
+            {health.performance !== 'broken' && health.performance !== 'unknown' && <StatusChip tone={PERF_TONE[health.performance]} title={`${health.performanceText}, ${periodLabel(readPeriod()).toLowerCase()}`}>{PERF_SHORT[health.performance]}</StatusChip>}
             {(health.freshness || health.performance === 'broken') &&
               (isViewer() ? (
                 <StatusChip tone={health.performance === 'broken' ? 'error' : 'warn'}>{health.freshness ?? health.performanceText}</StatusChip>
