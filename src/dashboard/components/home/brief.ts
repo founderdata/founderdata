@@ -5,6 +5,7 @@
 // and `handToAgent`. Their props are the types below, so a change here fails Pro's typecheck instead of its screen.
 
 import type { SetupState, Step } from '../../../shared/setup-steps';
+import { isPro } from '../../lib/pro';
 import { currencyDecimals, fmtMoney, fmtNumber } from '../../lib/format';
 import type { HomeData, NextAction, SiteRow } from './types';
 import { brokenReason, freshnessText, lateFor, productHealth, type ProductHealth } from '../shell/health';
@@ -486,7 +487,8 @@ export function coreChanges(data: HomeData, phrase: string): BriefItem[] {
       places: [],
       title,
       evidence: parts.length ? `${cap(andList(parts))}.` : c.better ? 'The rest are too new to judge. A change is judged 7 days after it was made.' : 'A change is judged 7 days after it was made.',
-      href: first ? `/site/${first}?period=30d#changes` : '/',
+      // Pro lists every change with its verdict on the Plan page; core opens the product's chart notes.
+      href: isPro ? '/plan' : first ? `/site/${first}?period=30d#changes` : '/',
       stake: 0,
     });
   }

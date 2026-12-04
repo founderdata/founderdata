@@ -1570,6 +1570,7 @@ Errors:
 Not needed. Body `{ "message_id": "6f1c0e2a-..." }`, the card's `message.id`. Answers `{ "ok": true }`. The card goes
 away until a newer message arrives in the thread. The agent's flag stays for the log. 409 with `message_id` when a
 newer message arrived, 409 when nothing waits, 404 for an unknown thread, 403 for a phone with `PHONE_PII=0`.
+Body `{ "undo": true }` clears the dismiss, so the card is back at once. Each call writes 1 row.
 
 ### `POST .../fix/mute`
 
@@ -1585,6 +1586,19 @@ Unmute. Body `{ "key": "webhook_refused:SITE_ID:stripe" }`. Answers `{ "ok": tru
 was muted. The card is back in the list at once. The list's `muted` array holds the cards that are muted now (the same
 fields as a Fix card plus `muted_until`, ms), so a client can show them with an Unmute button. `muted` is not in
 `counts` or `cards`.
+
+### `POST .../hide` and `POST .../unhide`
+
+Done and Snooze on a row of the dashboard's Needs you queue, which mixes these cards with rows the dashboard builds
+itself. Body `{ "id": "fix:webhook_refused:SITE_ID:stripe", "until": 1763795400000, "version": 1763694720000 }`.
+`id` is the row's id, at most 200 characters. `until` is a time in ms in the future, at most 31 days ahead: Done sends
+31 days, Snooze sends tomorrow or Monday at 08:00. `version` is the row's newest change in ms, such as its newest message
+or when its break started, and defaults to 0. Answers `{ "ok": true, "id": "...", "until": ..., "version": ... }`.
+The row stays hidden until `until` passes or the row gets a newer version, so a new message or a new break brings it
+back. `POST .../unhide` with `{ "id": "..." }` is the Undo. Each call writes 1 row.
+
+The list answers `hidden: [{ "id", "until", "version" }]` with the rows hidden now. The list itself still holds those
+cards and counts them; a client leaves out the rows `hidden` names. The iPhone app does not read `hidden` yet.
 
 ### `GET .../settings` and `PUT .../settings`
 
