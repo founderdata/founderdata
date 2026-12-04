@@ -72,8 +72,9 @@ Cloudflare's free plan covers about 3,100 web visits a day. [What it costs](#wha
 - A setup checklist in Settings, one row per integration with a live status and the next step: when the cron last ran,
   whether the old hourly cron is still listed, which optional secrets are set (by name), and when each site's payment
   webhook last delivered. Pro adds rows for Google, DataForSEO and X. See [the guide](docs/GUIDE.md#setup-checklist).
-- A home page across all your sites, with totals, a card per site and a "worth a look" list of sites that went quiet
-  or doubled.
+- The Brief, the page the dashboard opens on: one sentence on the period, four numbers, what needs you, what changed
+  (a site that went quiet, traffic that doubled) and a line per product. Each product has its own page, with a lens for
+  traffic, search and AI, the product itself, money and spend.
 - Page speed from your own visitors: LCP, INP, CLS, FCP and TTFB measured in their browsers, as the 75th percentile per
   page and device with Google's ratings. Small sites get numbers too, where Google's Chrome UX Report has none. Core
   collects and stores them and serves them through `GET /api/v1/vitals` and the `get_web_vitals` MCP tool. The Page
@@ -213,7 +214,7 @@ their category (through RevenueCat or Apple's notifications). See [Surveys](docs
   send in the dashboard, per domain, with versions, so a change to a welcome email needs no deploy. Delivery status, a
   suppression list and signed webhooks come with it. Sending needs Workers Paid, which includes 3,000 messages a month
   ([docs/MAIL.md](docs/MAIL.md)).
-- Home across all your sites gets a Growth row (ad spend with MER and CAC, Google Search clicks, the AI mention rate),
+- The Brief across all your sites gets a Growth row (ad spend with MER and CAC, Google Search clicks, the AI mention rate),
   search drops in "worth a look" ([docs/SEO.md](docs/SEO.md#search-drop)), and the top 6 next actions across your
   sites, each with what it is worth in a month ([guide](docs/GUIDE.md#next-actions-pro)).
 - MRR in the alerts and the Monday report, a daily numbers message, and a verdict for each logged change on the number
@@ -349,7 +350,7 @@ Screens, goals, onboarding steps and sign-out are covered in [ios/README.md](ios
 
 ### App Store setup
 
-1. In FounderData, add the app (Home, **Add site or app**, iOS app) with its bundle id, or enter the bundle id in an
+1. In FounderData, add the app (sidebar, **Add product**, iOS app) with its bundle id, or enter the bundle id in an
    existing site's Settings. Until it is set, the server rejects the app's events and Apple's notifications for it.
 2. Buy with `try await FounderData.purchase(product, source: .onboarding)`. It adds the app account token, sends the
    purchase goals and records the verified purchase. FounderData checks Apple's signature itself, so the app needs no
@@ -497,7 +498,7 @@ spend, and DataForSEO's price changes show up only after a call. DataForSEO's ow
 | Tracking start: the nightly scan for each site's first web and app visit | 1 for a site the night its first web or app visit is found, else 1 a week while one is unknown (an app without a web tracker stays there), 0 once both are known. Reading `tracking_since` or `sources` writes 0 |
 | Scoped API key: usage (last used, last write, calls) | 1 a minute per key at most, whatever the number of calls |
 | Agent reads, the MCP `query` tool included | 0, besides the key's usage row |
-| Home's Growth row (ad spend, Search Console clicks, AI mention rate) and a site's Paid overview | 0. The Growth row reads one stored Search Console row and one AI count row per site, never the AI checks themselves |
+| The Brief's Growth row (ad spend, Search Console clicks, AI mention rate) and a site's Paid overview | 0. The Growth row reads one stored Search Console row and one AI count row per site, never the AI checks themselves |
 | AI answer counts for the Growth row and `get_portfolio`, at minute 55 of every hour | 1 for each site with new checks, plus 1. A run reads the checks since the previous run's UTC day, about one day of checks. The first run reads 180 days once |
 | Stripe check: a finished check / a second one the same day / a step before the last | 1 (the day's history row) / 1 (it replaces the row) / 0 |
 | Daily numbers message at 07:00 UTC, per channel | 2 (the day's marker, then sent), plus 1 for each retry of a refused send. A second trigger or a tick after it writes 0 |

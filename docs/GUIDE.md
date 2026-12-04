@@ -10,9 +10,9 @@ with the scope it needs, with links to [API.md](API.md) for the details.
 
 ## What it tracks
 
-- **A home page across every site**: totals for the period against the period before (web and app visitors as separate tiles, revenue in one reporting currency with every site converted (Settings, General), new customers, conversion for the web with the app's rate under it, bounce rate and session time for websites only, online now), visitors and revenue charts for all sites, a list of every site and app ranked by revenue change against the period before, each with an 8-week sparkline, its MRR change in money (Pro) and a status (growing, flat, declining, quiet, no payments connected), a card per site with a visitors sparkline and revenue bars, its numbers and top source (a site with an app bundle id and no web visits in 90 days shows as an app, with its bundle id instead of the placeholder domain), the sources that brought customers across all sites, the 12 latest payments, in Pro a Growth row (ad spend with MER and blended CAC, Google Search clicks, and the share of AI answers that mention the site, each added up across sites with every site's number linked to its Paid overview, SEO or AI visibility section), and a "Worth a look" list (a website with no visits yet, one line for all apps that have not sent an app session yet, a site or app quiet for 24 hours, traffic doubled or halved on a base of at least 20 visitors, weekly revenue or visitors down 3 weeks in a row, first customers). Changes on fewer than 20 visitors show as counts, not percentages. The home counts days in the reporting timezone (see "One number everywhere" below); `GET /api/home?period=&tz=` returns the JSON
+- **The Brief, one page across every site**: the dashboard opens on it. A headline sentence built from the measured totals ("One thing is broken and two things wait on you"), with a muted line when a product's data is late. Four numbers for the period against the period before: revenue in one reporting currency with every site converted (Settings, General), MRR when a site sells subscriptions, new customers and visitors, or conversion when there is no MRR. Then **Needs you** (the first 5 rows of the queue, in Pro; [Needs you and Today](#needs-you-and-today-pro)), **What changed** (the 6 changes with the most money at stake: next actions, revenue that moved, traffic that doubled or halved, a first sale, weekly revenue or visitors down 3 weeks in a row), a **Products** panel with one line and a health dot per product, **Where customers came from** (the 5 biggest sources across all sites, **All N sources** for the rest), **Your agent** and **Grow**, the features not set up yet. Under **More detail** on a wide screen: in Pro a Growth row (ad spend with MER and blended CAC, Google Search clicks, and the share of AI answers that mention the site, each added up across sites with every site's number linked to its Paid overview, SEO or AI visibility page), the revenue and visitors charts, the 12 latest payments, and a list of every site and app ranked by revenue change against the period before, each with an 8-week sparkline, its MRR change in money (Pro) and a status (growing, flat, declining, quiet, no payments connected). A phone gets one link per product and the 5 latest payments instead. A site with an app bundle id and no web visits in 90 days shows as an app. Changes on fewer than 20 visitors show as counts, not percentages. The Brief counts days in the reporting timezone (see "One number everywhere" below). The route keeps its name: `GET /api/home?period=&tz=` returns the JSON
 - **Live visitors**: who is on your sites right now, for a globe. `GET /api/live` returns the visitors seen in the last 5 minutes with their city and coarse coordinates, the last hour's payments, trials and sign-ups, and, on request, the visitors of the last 30 minutes, hour or 24 hours, by city and one by one ([MOBILE-API.md](MOBILE-API.md#9-live-visitors)). The globe glows only where people are online now; the live page's 30 min, 1 h and 24 h buttons switch the whole page to that window: the visitor count, the count per site, the payments, a list of the visitors (newest first, up to 150) and a dimmer glow where they were.
-- **Visitors, revenue, conversion rate, revenue per visitor, bounce rate, session time, online now**, each with a % change against the previous period. The **This quarter** and **Last quarter** periods are calendar quarters in the site's timezone (the reporting timezone on the home page). Last quarter compares with the whole quarter before it. This quarter compares with the same days of the quarter before, so October 1 to 10 compares with July 1 to 10. A range of days, such as 30 days, compares with the same days before it, up to the same time of day, so a morning is never measured against a whole day
+- **Visitors, revenue, conversion rate, revenue per visitor, bounce rate, session time, online now**, each with a % change against the previous period. The **This quarter** and **Last quarter** periods are calendar quarters in the site's timezone (the reporting timezone on the Brief). Last quarter compares with the whole quarter before it. This quarter compares with the same days of the quarter before, so October 1 to 10 compares with July 1 to 10. A range of days, such as 30 days, compares with the same days before it, up to the same time of day, so a morning is never measured against a whole day
 - A chart of visitors (line) and revenue (bars), hourly, daily, weekly or monthly
 - Date ranges: today, yesterday, last 24h, last 2 days, 7/30/90 days, 12 months, all time and custom, with ‹ › to step back and forward
 - **Where visitors come from**: channel, referrer (X, Google, ChatGPT, Reddit…), campaign (`utm_campaign`), keyword (`utm_term`), `?ref=` tags, and ad clicks from Google, Microsoft, TikTok, X, LinkedIn, Reddit, Snapchat and Pinterest (see [Ad clicks other than Meta](#ad-clicks-other-than-meta)). Source panels credit the visit a payment came from, or with `model=first` on the API the visitor's first visit
@@ -27,28 +27,50 @@ with the scope it needs, with links to [API.md](API.md) for the details.
 - The overview shows web and app together, or the website or the app alone
 - Click any row to filter the whole dashboard (for example "only visitors from the launch tweet"), or open the page, SEO, AI visibility or ads screen behind it
 - Multiple websites, one login
-- **Mail (Pro)**: send and receive email on your own domains through Cloudflare. Apps keep the `resend` package and change the base URL and the key, and replies land in an inbox on the Mail page. See [Mail](#mail-pro)
+- **Mail (Pro)**: send and receive email on your own domains through Cloudflare. Apps keep the `resend` package and change the base URL and the key, and replies land in the Inbox page. See [Mail](#mail-pro)
 - **Email from Resend (Pro)**: sent, delivered, bounced, complained, opened and clicked emails per day, sender and tag, with bounce and complaint rates. One Resend webhook covers every site. See [Email (Resend)](#email-resend-pro)
 - **A Content tab (Pro)** for every site with a website: one table of entry pages with visitors, customers, revenue, revenue per visitor and the change against the period before, plus Google clicks and position when the SEO snapshot has the page. Chips filter by folder, such as `/blog/`, and a click on a page opens its 12 weeks, notes, keywords and customers. Below it, AI assistants (ChatGPT, Claude, Perplexity, Gemini, Copilot) with their visitors, customers, revenue and top 5 landing pages. See [Content](#content-pro)
-- **An SEO tab (Pro)** for every site with a website: Search Console clicks, impressions, click-through rate and position for 7 days to 12 months, beside FounderData's own search visitors and revenue; target keywords with volume, Google position, the latest SERP check and whether the AI Overview cites the site; pages that lost over 30% of their clicks; queries close to page one and page-one pages with a low click-through rate; top queries and pages, each page with its search visitors and revenue; an SEO plan and ship log; AI assistant answers; who ranks instead and backlinks. You push the data; see [SEO](#seo-pro)
+- **SEO (Pro)** for every site with a website: Search Console clicks, impressions, click-through rate and position over the period at the top, 7 days to 12 months, beside FounderData's own search visitors and revenue; target keywords with volume, Google position, the latest SERP check and whether the AI Overview cites the site; pages that lost over 30% of their clicks; queries close to page one and page-one pages with a low click-through rate; top queries and pages, each page with its search visitors and revenue; an SEO plan and ship log; AI assistant answers; who ranks instead and backlinks. You push the data; see [SEO](#seo-pro)
 
 ### Reading a site
 
-The header holds everything that changes the page. Pick the site in the menu on the left and the period on the right.
-The period control has Today, 7D, 30D, 90D and 12M. **More** has the rest, a custom range and the grouping by hour,
-day, week or month. The arrows step one period back or forward.
+The dashboard has a sidebar, a top bar and a page. The sidebar, top to bottom, holds the **Brief** (with a badge for
+what needs you), in Pro **Plan** and **Inbox**, one row per product, in Pro your **Views**, and at the foot **Settings**,
+the account menu and the theme. Each product row has a health dot, its name and one number: the period's revenue, else
+its main count, else visitors. The dot is green when the product grows, gray when it holds, amber when it falls and red
+when something is broken, such as payments that stopped or data that stopped arriving. A hollow ring means nothing is
+measured yet. From 1,024 px the sidebar is 232 px wide. Below that it is a 64 px rail of icons, and its toggle switches
+between the two. On a phone the sidebar becomes a bottom bar with Brief, Products, Plan and Inbox.
 
-Under them, one row holds every section of the site in four groups:
+The top bar holds the ask-or-jump bar (⌘K), the period and **Live**. The period control has Today, 7D, 30D, 90D and
+12M. **More** has the rest, a custom range and the grouping by hour, day, week or month. The arrows step one period
+back or forward. The period is in the address as `?period=`, and every page that shows it reads the same one.
 
-| Group | Sections |
+A product's page has a header with its name, its kind and a health chip, and **Plan** and **Settings** buttons. Under
+it, one row of lenses answers the questions a founder asks of one product. Each lens holds the sections that belong to
+it as pills:
+
+| Lens | Sections |
 | --- | --- |
-| Analytics | Overview, Content, Drop-off, App |
-| Organic | SEO, AI visibility, ASO |
-| Paid | Paid overview, Meta ads, Apple Search Ads |
-| Revenue | Subscriptions, App Store |
+| Overview | Overview |
+| Traffic | Pages (Content), Drop-off |
+| Search and AI | SEO, AI answers (AI visibility), ASO |
+| Product | App, People, Recordings, Errors, Experiments |
+| Money | Subscriptions, App Store |
+| Spend | All channels (Paid overview), Meta ads, Apple Search Ads |
 
-In core, every section after Overview opens the Pro card, which explains what the section shows and how to get Pro.
-The rest of this part describes Pro.
+The Search and AI lens has one pill row: Search, Keywords, Ranks, Pages, AI answers and App Store. The Plan is not a
+lens. Every old address, such as `/site/SITE_ID/seo` or `/site/SITE_ID/ads/asa`, still opens, inside its lens.
+
+A lens is a tab when one of its sections has data or a setup step behind it. The others are dashed tabs at the end of
+the row, such as **+ Spend**. A dashed tab opens one line that says what it needs, with **Set up** and **Ask your
+agent**. Each view opens with one or two sentences built from the numbers, such as "Revenue is $12,000, up 8%. /pricing
+added the most, $1,400 more". The (i) on an Overview tile opens the evidence for it: the number for the period and the
+one before, what was counted, the counting rule and the rows behind it.
+
+In core, every lens after Overview opens the Pro card, which explains what the lens shows and how to get Pro.
+The rest of this part describes Pro. Where this guide says the SEO tab or the Content tab, it means that section's pill
+in its lens.
 
 **What Pro does not do.** Surveys are the two fixed ones, how people heard of you and why they cancel, with no survey
 builder. The Worker picks each visitor's flag and experiment version when the page view arrives, and the browser gets it
@@ -56,11 +78,11 @@ in the answer. There is no flag call for a backend or an app. API keys read expe
 frames point at the minified file. App Store and Google Play cancel reasons are the store's categories, never the
 customer's words. [FounderData vs PostHog](vs/posthog.md) says what to keep PostHog for.
 
-Every section is one click away on every site. A section the site cannot use yet stays in the row in gray with a
-hollow dot. It opens a screen that names the missing step and links to it in Settings: a website for Content, SEO and
-AI visibility, an app for App, ASO and App Store, a payment provider for Subscriptions. Meta ads and Apple Search Ads
-open their own setup steps until the integration is connected. The Paid overview stays gray until Meta, Apple Search
-Ads or [spend from another channel](#ad-spend-from-other-channels-pro) is connected. On a phone the row scrolls sideways.
+A section the site cannot use yet stays out of its lens or shows its setup. A website-only section such as Content, SEO
+and AI visibility does not show on an app-only product, and an app section such as App, ASO and App Store does not show
+on a website. A payment provider is what Subscriptions needs. Meta ads and Apple Search Ads open their own setup steps
+until the integration is connected. The Paid overview waits for Meta, Apple Search Ads or
+[spend from another channel](#ad-spend-from-other-channels-pro). On a phone the lens row scrolls sideways.
 
 On the Overview, the row of numbers drives the chart. Visitors and Revenue are both on by default. Click one to see it
 alone, and click it again for both. Revenue/visitor swaps the chart for that ratio per day. The revenue bars carry an
@@ -205,7 +227,7 @@ of a 404.
 Every D1 query is a round trip from the Worker to the database. Cloudflare runs the Worker in the data center that
 took the request, so when you sit far from the database (Southeast Asia against a database in Western Europe, for
 example) each round trip costs 270 to 450 ms. The reads count their round trips (next section) and keep them low:
-Home, the site overview and Pulse make 2, a phone's read 3 (its token is checked first), the site list and the live
+The Brief (`/api/home`), the site overview and Pulse make 2, a phone's read 3 (its token is checked first), the site list and the live
 globe 1.
 
 Placement runs the Worker near the database instead. The round trips then cost a few milliseconds, and only the trip
@@ -257,7 +279,7 @@ Every `GET /api/...` answer has a `Server-Timing` header, which the browser's ne
   `sql` is mostly the network between the Worker and the database.
 - `placement`: where Smart Placement ran the request, when it is on.
 
-`test/round-trips.test.ts` holds Home, the overview, Pulse, the phone's summary, the site list and the live globe to
+`test/round-trips.test.ts` holds the Brief, the overview, Pulse, the phone's summary, the site list and the live globe to
 their counts on the demo data, so a change that adds a round trip fails the tests.
 
 Payments in another currency are converted when their webhook records them. The reads also convert what that missed
@@ -266,19 +288,19 @@ checked, so a read looks only at the payments recorded after it; a fresh instanc
 
 ### Setup checklist
 
-**Get started.** The first time the owner opens Home and no site has had its first visit or app event, the dashboard
+**Get started.** The first time the owner opens the Brief and no site has had its first visit or app event, the dashboard
 opens Get started (`/get-started`) full screen. It has one prompt to paste into a coding agent (Claude Code, Codex,
 Cursor), filled with this deployment's address and each site's id, and an estimate of the time left and of the steps
 that need you. It also lists every step by who does it: your agent, you, or your agent in the browser. Each step opens
 to show what it gets you, the signal that proves it done, and its prompt, command and link. A tracker step has
 **Check now**, which fetches the site's homepage and looks for the tag. While the tab is visible the page asks the
 server every 5 seconds, so "Waiting for your first visit" turns green on its own. A hidden tab stops asking. Pro steps
-sit last, folded, and describe what they get you. No free step waits for them. **I'll finish later** goes to Home and
+sit last, folded, and describe what they get you. No free step waits for them. **I'll finish later** goes to the Brief and
 does not open Get started again in that browser.
 
-**The Home card.** While a required step is open (the tracker or SDK, a payment provider, payments linked to visits),
-Home pins a setup card: steps done, the one next step with its prompt, and with two or more sites a grid of products by
-tracking, revenue, agent and growth. A cell opens its step on Get started. The close button hides the card for 7 days.
+**The setup line.** While a required step is open (the tracker or SDK, a payment provider, payments linked to visits),
+the Brief shows one line under its headline: "7 setup steps left · your agent can do 5 · Continue". **Continue** opens
+Get started. The close button hides the line for 7 days.
 Settings, Overview reads the same state, so a step counts as done only after its first real signal. A saved payment
 secret shows Waiting until the first payment arrives, and an App Store bundle id shows Waiting until the first
 purchase. Both read `GET /api/v1/setup`. The viewer login sees neither.
@@ -347,9 +369,9 @@ up in a shell history either. [AGENT-SETUP.md](AGENT-SETUP.md) has the whole age
 | X posts (Pro) | Visitors and revenue per post | A bearer token from the X developer console | `X_BEARER_TOKEN`, then press Test and type the handle in the site's settings | [Which post paid](#which-post-paid-pro) | [x.md](../skills/founderdata-connect/x.md). `npm run connect -- x` |
 | Resend email stats (Pro) | Sent, delivered, bounced and opened per site | A Resend webhook | `RESEND_WEBHOOK_SECRET` | [Email (Resend)](#email-resend-pro) | [resend.md](../skills/founderdata-connect/resend.md), "Resend stats". The secret is `RESEND_WEBHOOK_SECRET` |
 | Push (Pro) | Notifications on the iPhone app | An APNs auth key | `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID` | [Phone app and push](#phone-app-and-push-pro) | No agent guide yet. Follow the guide in the previous column |
-| Mail (Pro) | Sending and receiving on the owner's domains | Workers Paid, and a domain whose DNS is on the same Cloudflare account | `npm run setup -- --mail`, then `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, then a domain on the Mail page | [MAIL.md](MAIL.md#set-it-up) | [cloudflare.md](../skills/founderdata-connect/cloudflare.md). `npm run connect -- cloudflare` |
+| Mail (Pro) | Sending and receiving on the owner's domains | Workers Paid, and a domain whose DNS is on the same Cloudflare account | `npm run setup -- --mail`, then `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, then a domain in the Inbox page's Sending area | [MAIL.md](MAIL.md#set-it-up) | [cloudflare.md](../skills/founderdata-connect/cloudflare.md). `npm run connect -- cloudflare` |
 | Recordings (Pro) | Recordings of visits in People | R2 on the Cloudflare account | `npm run setup -- --replay`, then Record visits in the site's settings, Data and privacy | [People and recordings](#people-and-recordings-pro) | [cloudflare.md](../skills/founderdata-connect/cloudflare.md) for the bucket step. No secret |
-| Plan agent (Pro) | An AI agent that works each site's plan on a schedule | An agent tool that runs a prompt on a schedule, and a FounderData key with `read`, `read:revenue`, `notes:write` and `research:write` | The steps on the Plan tab's **Runs by itself** card | [Run an agent on a schedule](#run-an-agent-on-a-schedule-pro) | [founderdata-schedule](../skills/founderdata-schedule/SKILL.md) for the scheduled run, [agent-connect.md](../skills/founderdata-setup/references/agent-connect.md) for the key |
+| Plan agent (Pro) | An AI agent that works each site's plan on a schedule | An agent tool that runs a prompt on a schedule, and a FounderData key with `read`, `read:revenue`, `notes:write` and `research:write` | The steps on the Plan page's **Runs by itself** card | [Run an agent on a schedule](#run-an-agent-on-a-schedule-pro) | [founderdata-schedule](../skills/founderdata-schedule/SKILL.md) for the scheduled run, [agent-connect.md](../skills/founderdata-setup/references/agent-connect.md) for the key |
 
 One DataForSEO login serves every site, and each site has one monthly DataForSEO cap. Google ranks, keyword research,
 App Store ranks without a Mac, AI Overviews and Perplexity through DataForSEO all spend from that cap. Set it to what
@@ -583,8 +605,8 @@ Each site has a daily write cap, on by default. Once the site has used up its ca
   sends them after the reset, so nothing from the app is lost unless the queue fills up.
 - payment webhooks, App Store notifications and `/api/v1` calls still go through. They are signed or need the API key.
 
-The site's dashboard shows a banner with the time the cap was reached, and its card on the home page says
-**Capped**. Settings, **Daily write cap**, has the switch, the number and today's count.
+The site's dashboard shows a banner with the time the cap was reached, its Settings status says
+**Capped**, and the Brief lists it under Needs you. Settings, **Daily write cap**, has the switch, the number and today's count.
 
 The automatic cap is a shared pool: all sites write up to 80,000 rows a day together (80% of the free plan). A site on
 automatic is over its cap when the pool is used up, so a busy site can use what quiet sites leave. With more than one
@@ -612,7 +634,7 @@ protects more sites from one flood: at 0.25, two flooded sites still leave half 
 includes 50 million D1 rows written a month and bills $1 per million after that, so a pool of 1,000,000 a day (30
 million a month) stays inside the included rows. Check Cloudflare's D1 pricing page for current numbers.
 
-The home page shows today's total under the site cards: "Rows written today: 23,400 of 80,000". It counts the rows of
+Settings, **Daily write cap**, shows today's total: "Rows written today: 23,400 of 80,000". It counts the rows of
 tracker and app events of all sites, the number the pool is checked against.
 
 Every Worker instance counts in memory and adds its count to `site_usage` every 200 rows: one row for the site and
@@ -635,7 +657,7 @@ signature in the last 24 hours ("Alerts and weekly report").
 
 The retention cron (`17 3 * * *`) deletes visit data older than `RETENTION_MONTHS` (24 by default) and, when
 `PII_RETENTION_MONTHS` is set, clears older names and emails ([PRIVACY.md](PRIVACY.md#retention-settings)). A
-payment keeps a copy of its visit's channel, source and campaign. After the visit is gone, Home, the Monday report, the
+payment keeps a copy of its visit's channel, source and campaign. After the visit is gone, the Brief, the Monday report, the
 source breakdowns and a filter on channel, source or campaign still credit that source. A filter on anything else
 about the visit, such as country or device, leaves the payment out. The cron also deletes wrong-password rows older
 than the 15-minute lockout. Every cron run deletes the key of a Stripe import that made no step for an hour. The App
@@ -810,7 +832,7 @@ scope records spend and bills nothing. The paid report, `GET /api/v1/paid` and t
 channel's spend next to the customers and revenue it brought ([API.md](API.md#paid-pro)). The Meta ads tab's MER and
 blended CAC count it too.
 
-**The Paid overview** (Paid, Paid overview, in a site's section row) shows the same report. The top row has ad spend,
+**The Paid overview** (a product's Spend lens, All channels) shows the same report. The top row has ad spend,
 new customers, blended CAC, MER, aMER, payback and the share of new customers credited to an ad, each against the
 period before where one exists. MER, aMER and ROAS count App Store sales after Apple's cut, with the gross MER beside
 it. Two charts show spend and new customers per day, with the ad changes from the Changes tab as markers. The channel
@@ -916,7 +938,7 @@ A browser that runs on a cloud server is almost always a bot: an uptime check, a
 reports the network of every request. A visit from AWS, Google Cloud, Azure, DigitalOcean, Hetzner, OVHcloud, Linode,
 Oracle Cloud, Vultr, Contabo, Scaleway, Alibaba Cloud, Tencent Cloud or Leaseweb gets a flag
 (`src/worker/datacenter.ts`). Visitor and pageview counts leave it out: the overview, every breakdown and page panel,
-funnels, Meta ads, note verdicts, Home, the weekly report, the live view and alerts. Payments still count. The sessions
+funnels, Meta ads, note verdicts, the Brief, the weekly report, the live view and alerts. Payments still count. The sessions
 CSV export keeps every visit and marks these with `datacenter` 1.
 
 Settings, Privacy, **Datacenter visits** shows how many visits the flag caught in the last 30 days. Turn on **Count
@@ -1407,9 +1429,9 @@ the site's Settings, Product type. A site with a bundle id is an iOS app until y
 is a website.
 
 The type picks the numbers a site leads with. Bounce rate and session time say nothing about an extension or a
-newsletter, so its Overview, its Home card and its Home row show these instead:
+newsletter, so its Overview and its rows on the Brief show these instead:
 
-| Type | Overview tiles | Headline on Home and in the weekly report |
+| Type | Overview tiles | Headline on the Brief and in the weekly report |
 | --- | --- | --- |
 | Browser extension | Installs, weekly active, uninstalls | Weekly active |
 | Newsletter | Subscribers, new subscribers, unsubscribes, opens | Subscribers |
@@ -1436,9 +1458,9 @@ Both types count goal events sent to `POST /api/event`, the route the website sc
   one `vid` per browser or subscriber and start a new `sid` each day, so the chart shows how many were active per day.
 - An event writes 5 rows, or about 11 for a person's first event of the day, the same as the website script's pageviews
   and goals. Opens add up: 2,000 opens of one issue write about 22,000 rows, a fifth of the free plan's day.
-- Their sessions stay out of Web visitors and web conversion on Home, and out of the weekly report's web visitors.
+- Their sessions stay out of Web visitors and web conversion on the Brief, and out of the weekly report's web visitors.
   Their rows keep their own visitor count.
-- Without payments, Home's status follows the headline number. 10% or more up is growing and 10% or more down is
+- Without payments, the Brief's status follows the headline number. 10% or more up is growing and 10% or more down is
   declining, from at least 20 in the period before.
 - `/api/home`, `/api/v1/portfolio` and `/api/v1/weekly` carry `type` and `product` per site
   ([API.md](API.md#product-types)).
@@ -1517,7 +1539,7 @@ Keep the `user-agent` header. FounderData drops a request with no user agent, or
 
 ## iOS apps
 
-A site can track its iOS app too. On the home page, **Add site or app** asks whether you add a website, an iOS app or
+A site can track its iOS app too. In the sidebar, **Add product** asks whether you add a website, an iOS app or
 both. An app needs a name and its bundle id, no domain (`POST /api/sites` with `app_bundle_id` and no `domain`; the
 site gets a placeholder domain under `.invalid` that the dashboard never shows). For a website that gets an app later, set the bundle id in the
 site's Settings, General. The server refuses app data and Apple notifications for any other bundle. The Swift package in `ios/` (`FounderDataKit`, see [ios/README.md](../ios/README.md))
@@ -1583,7 +1605,7 @@ The default password file is `~/.config/founderdata/admin-password`. The script 
 with `next`, the day to continue from. The script loops until `next` is null.
 
 **Where it shows.** Each site with an app has an App Store tab: a daily chart, totals, a products table and a coverage
-line. Apple's sales also count in revenue everywhere (see "How revenue is counted" below). On the home page, an app with
+line. Apple's sales also count in revenue everywhere (see "How revenue is counted" below). On the Brief, an app with
 no FounderDataKit sessions in the period shows its App Store downloads next to its revenue. The API is described in
 [MOBILE-API.md](MOBILE-API.md), section 5.
 
@@ -1701,9 +1723,12 @@ the backfill button continues where the run stopped.
   subscriptions renew. Pick a 7 or 30-day window to compare periods. Without consent FounderData knows a device for one day only, so a purchase on a later day is credited to
   that day's visit, not to the ad. With consent it stays with the ad (docs/APP-API.md, section 3).
 - Apple's days are UTC; the period follows the site's timezone. On a short period they can be a day apart.
-- Apple reports a day after it ends, so a period that reaches into today counts Apple's days one day back: **30 days**
-  is the 30 days up to yesterday, with the installs of those days. The site's Overview, the App tab, the iPhone and
-  `GET /api/v1/asa` read the same days, so spend, cost per paid and ROAS agree. The Paid overview counts the period's days up to today, so its Apple Search Ads row can differ by that one day, and it shows ROAS after Apple's cut where this page starts on gross.
+- A period covers its own days: **30 days** is the 30 days up to today, with the installs of those days. Apple reports a
+  day after it ends, so the last day or two have no spend yet. The page says "Apple reports through Dec 2" when Apple's
+  numbers stop before the period does, and `lastDay` in `GET /api/v1/asa` holds that day. The Overview, the Paid
+  overview and the API read the same days, so spend, cost per paid and ROAS agree. The Paid overview shows ROAS after
+  Apple's cut where this page starts on gross. The iPhone's "Since yesterday" reads the 30 days up to yesterday, so it
+  can differ from the 30-day period by the last day.
 - Installs from Search Match have a campaign but no keyword. They show as "No keyword (Search Match)", and their
   spend is in the campaign's row only.
 
@@ -1948,8 +1973,7 @@ nothing pending writes 0. Ad clicks ride on the session row and cost nothing ext
 
 Each site with Stripe, the App Store, RevenueCat or Dodo gets a **Subscriptions** tab: MRR, paying subscriptions,
 trials, trial to paid, churn and LTV, an MRR chart with new and churned MRR under it, and tables by channel, referrer,
-campaign, provider and product. The home page shows MRR on each site card and in the totals once any site has a
-subscription.
+campaign, provider and product. The Brief shows MRR as one of its four numbers once any site has a subscription.
 
 FounderData keeps one row per subscription in the `subscriptions` table (migration `0017`). Each lifecycle event updates
 it, 1 row written per event (see the cost table above):
@@ -2148,12 +2172,12 @@ The share you keep is set per product:
 - Otherwise, 1 minus the **App Store commission** in Settings, Payments, App Store: 15% (Small Business Program, the
   default) or 30%. That takes out the commission only. `PATCH /api/sites/:id` with `{"app_commission": 30}` sets it.
 
-The footnote next to the switch names the products that use Apple's ratio. Home and the overview stay gross.
+The footnote next to the switch names the products that use Apple's ratio. The Brief and the overview stay gross.
 
 ## How revenue is counted
 
 Revenue is every payment that is not an App Store sale (Stripe, Dodo, the payments API, RevenueCat outside the App
-Store), plus App Store revenue. One function computes the App Store part for every view: the home page tiles, chart,
+Store), plus App Store revenue. One function computes the App Store part for every view: the Brief's numbers, chart,
 site cards and sources, a site's overview, chart, source panels and revenue by provider, the Apps page and the mobile
 summary and widgets, current and previous period alike (`src/worker/revenue.ts`).
 
@@ -2183,16 +2207,16 @@ campaign, UTM fields) get two more rows, and with them they add up to the Revenu
   sit above the tile by that amount.
 
 A payment credited to a visit from before the period counts for that visit's source, so a source can show revenue
-with 0 visitors. The home page lists the ten biggest sources plus every other source that made money. Revenue by
+with 0 visitors. The Brief lists the five biggest sources, and **All N sources** shows every other source that made money. Revenue by
 provider shows one App Store line by the same rule. RevenueCat purchases made in the App Store are part of that line.
 
 New customers and conversion rate stay payment based: Apple's report has no customers. Every customer count on the
-home page and a site's dashboard, the per-source columns included, counts new customers: visitors with a payment in the
+Brief and a site's dashboard, the per-source columns included, counts new customers: visitors with a payment in the
 period that is not a renewal. Renewals add revenue, not customers. A payment without a visitor counts by the
 provider's customer id, so one Stripe or App Store customer who buys two products counts once. Revenue is after
-refunds everywhere, the Apps page included. The home page's Web visitors tile adds up each website's visitors, so a
-person who visits two sites counts twice. App visitors have their own tile, and bounce rate and session time count web
-sessions only. Each conversion rate on the home page counts the new customers whose payment is linked to a visit on
+refunds everywhere, the Apps page included. The Brief's Visitors number adds up each website's visitors, so a
+person who visits two sites counts twice. A product's page splits web and app, and bounce rate and session time count web
+sessions only. Each conversion rate on the Brief counts the new customers whose payment is linked to a visit on
 that platform, over that platform's visitors. Payments with no linked visit count in the New customers tile but in
 neither rate.
 On an app, a visitor without consent is one device on one day, however often the app opens (docs/APP-API.md, section 3).
@@ -2204,23 +2228,23 @@ matching visits, so the report stays out.
 
 ### One number everywhere
 
-The same metric for the same period reads the same on web Home, the iPhone's Home, a site's page and the read API,
+The same metric for the same period reads the same on the web Brief, the iPhone's Home, a site's page and the read API,
 to the cent. Three rules make that hold, and the dashboard labels the places where a number is deliberately another
 one.
 
-- **One timezone for the cross-site views.** Home, the iPhone, `/api/v1/portfolio`, `/api/v1/weekly`, the widget
+- **One timezone for the cross-site views.** The Brief, the iPhone, `/api/v1/portfolio`, `/api/v1/weekly`, the widget
   summary and the Monday report count days in the reporting timezone (Settings, General). Unless you pick one, it is
   the timezone all your sites use, or UTC when they differ. A site's page counts in the site's own timezone. When the
   two differ, the page shows "Days in Europe/Berlin" under the toolbar, and Settings has a button that moves every site
   onto the reporting timezone. `docs/API.md`, "Reporting timezone", has the routes.
-- **One currency for the cross-site views.** Home and the iPhone add every site's money up in the reporting currency
+- **One currency for the cross-site views.** The Brief and the iPhone add every site's money up in the reporting currency
   (Settings, General). Unless you pick one, it is the currency most of your sites use. A site in another currency
-  converts at the newest exchange rate, so Home shows one revenue number. A site's page counts in the site's own
+  converts at the newest exchange rate, so the Brief shows one revenue number. A site's page counts in the site's own
   currency. `docs/API.md`, "Reporting currency", has the routes.
 - **Revenue says what it adds up.** Payments count at what the customer paid, minus refunds, before the provider's
-  fees. App Store sales count at the customer price with tax, before Apple's cut. Home's Revenue tooltip splits the
+  fees. App Store sales count at the customer price with tax, before Apple's cut. The Brief's Revenue (i) splits the
   total into the two, and `/api/home`, the site overview and `/api/v1/portfolio` carry `basis` per site:
-  `net_of_refunds`, `app_store_gross` or `mixed`. A small chip next to Home's Revenue and a site's Revenue tile says
+  `net_of_refunds`, `app_store_gross` or `mixed`. A small chip next to the Brief's Revenue and a site's Revenue tile says
   `net`, `gross` or `mixed`, and the weekly report names the basis under its first line.
 - **Breakdown rows say when they add up to more.** A visitor who arrives through two channels in a period counts in
   both rows, so the Channel, Referrer and Campaign tabs can add up to more than the Overview's visitors, and a person
@@ -2228,7 +2252,7 @@ one.
   Customers table under the breakdowns lists payments, one row each, and its button reads "Show all 162 payments" where
   the Overview counts 154 customers. A person without a name reads "Visitor from Toronto" there, on the visitor card
   and on People.
-- **MRR says what moved it.** Under Home's MRR, one line splits the change into new, expansion and churned. New plus
+- **MRR says what moved it.** Under the Brief's MRR, one line splits the change into new, expansion and churned. New plus
   expansion minus churned is the change. Churned includes price cuts.
 - **Linked revenue is labeled.** The Content list, and panels like Browser or Country, only see revenue linked to a
   visit. They say "linked to a visit", and the Content list shows what no entry page explains. Revenue by provider
@@ -2244,7 +2268,7 @@ A site with no payment provider set up (no webhook secret, no Gumroad ping URL, 
 recorded is a content site: a blog, docs, a marketing page. Its dashboard leaves out the Revenue, Conversion rate and
 Revenue per visitor tiles, the revenue bars and columns, and the revenue panel. It shows Visitors, Pageviews, bounce
 rate and session time, and one line, "Connect payments to see revenue per source", that opens Settings, Payments. Goals
-keep their conversion rates. On the home page its card shows bounce rate and session time instead of revenue and
+keep their conversion rates. On the Brief its numbers are visitors and the goal's completions instead of revenue and
 conversion. The first payment, from any provider or the payments API, or a provider's secret, turns revenue back on.
 `GET /api/sites` returns `payments_connected` per site, and `GET /api/home` returns `payments` per site.
 
@@ -2254,8 +2278,8 @@ A blog or a free tool earns nothing, so revenue can't say how it is doing. Pick 
 Settings, Primary goal: one of the goal names it sent in the last 90 days, such as `newsletter_signup`, and a label
 such as "Signups". Then:
 
-- Home's ranked list shows "Signups 41 -13%" in the Revenue column of a site without revenue, and its card shows
-  Signups in place of session time. A site with revenue shows it as a line under MRR.
+- The Brief's ranked list shows "Signups 41 -13%" in the Revenue column of a site without revenue, and the Brief's
+  four numbers add the goal's completions. A site with revenue shows it as a line under MRR.
 - The Content tab gets a Signups column next to Customers, which you can sort by.
 - The weekly report gets a line such as "Signups: 41, -13% (-6)", and `/api/v1/portfolio` and `/api/v1/weekly` get a
   `goal` field ([API.md](API.md#primary-goal)).
@@ -2337,32 +2361,44 @@ old `0 7 * * *`) with `*/5 * * * *` there to get the numbers in the README. The 
 ## Needs you and Today (Pro)
 
 FounderData Pro keeps one list of what waits on you, across every site. The web dashboard calls it **Needs you**. The
-iPhone app calls it **Today**. The names differ because Home's period control already has a Today button. Both read the
+iPhone app calls it **Today**. The names differ because the period control already has a Today button. Both read the
 same list ([MOBILE-API.md](MOBILE-API.md), section 12), so a card you finish on one is gone on the other. The viewer
 login and teammates with the viewer role don't see it.
 
-The list has three kinds of card. A critical Fix comes first, then Reply cards (longest wait first), then Decide cards
-(oldest first), then the other Fix cards. Each card shows its site.
+The list is a decision queue. The Brief shows its first 5 rows and **See all** opens the whole list at `/needs-you`.
+It has four kinds of row, sorted in three tones: broken first (red), then money at stake, then what waits.
 
 - **Reply** is a mail that waits on your answer. An agent flagged it with the MCP tool `mail`, or a buyer's mail went 24
   hours without an answer. Open it to read the whole mail, why it is here, what the agent checked and the agent's draft.
   An amber line names what the draft promises, such as a refund. A link in the draft that appears in none of the
   thread's messages is underlined and tagged **New link**. Check where it goes before you send. **Edit** turns the draft
-  into a text field in place. **Not needed** removes the card until the sender writes again.
+  into a text field in place. **Dismiss** removes the row until the sender writes again. A reply that carries money,
+  such as a declined card, a refund ask or an invoice, gets its own row with a chip. The other replies fold into one
+  row that opens the Inbox.
 - **Decide** is a question from a plan's agent. Click an answer and it is sent. **Undo** takes it back for 6 seconds.
   **Answer in your own words** opens a text field.
 - **Fix** is something broken now, such as a refused payment webhook. **Open** goes to the screen where you fix it.
-  **Mute 24 h** hides the card for 24 hours and shows an **Undo** for 6 seconds. Muted cards stay listed under **Muted** at
-  the bottom of the page, each with **Unmute**. A state that recovers and breaks again shows at once.
+  Products whose data stopped in the same hour share one row.
+- The dashboard's own rows are payments that stopped arriving, a product that went quiet, and a setup step that
+  failed. **Open** goes to the product.
+
+Every row also has **Done** and **Snooze**, and a **Hand to agent** button when an agent could act on it. **Done**
+takes a Fix or Decide row off the list for 31 days, and a row the dashboard builds for 7. A Fix row that recovers and breaks again
+comes back at once. **Snooze** hides the row until tomorrow at 08:00 or the next Monday at 08:00, in your browser's
+time. Each of them shows an **Undo** for a few seconds. On the page, `J` and `K` move between rows, `Enter` opens one,
+`E` marks it done and `S` snoozes it to tomorrow. Cards you muted for 24 hours before stay listed under **Muted** at
+the bottom of the page, each with **Unmute**.
+
+The count of rows is one number in four places: the Brief's headline ("One thing is broken and two things wait on
+you"), the badge on the sidebar's Brief row, the phone's Brief tab and the Needs you page.
 
 **Send** waits 30 seconds before the reply leaves. The bar at the bottom of the screen counts down and has **Undo**.
 If you leave the page in those 30 seconds, nothing is sent. The reply goes to the sender only, inside the thread, as
-plain text, and shows in Mail's Delivery log.
+plain text, and shows in the Delivery log of the Inbox's Sending area.
 
-On a wide screen the open reply sits beside the list. On a phone it opens as its own page, with Send, Edit and Not
-needed in a row above the browser's bar. The header has a **Needs you** button with the number of Reply and critical
-Fix cards. Home shows the first three cards above the money cards, with **See all**. With nothing open, Home shows one
-line: "Nothing needs you". A problem that Needs you lists, or that you muted there, is left out of Home's "Worth a look".
+On a wide screen the open reply sits beside the list. On a phone it opens as its own page, with Send, Edit and Dismiss
+in a row above the browser's bar. With nothing open, the Brief's card says "Nothing needs you." A problem that Needs
+you lists, or that you hid there, is left out of the Brief's "Worth a look" rows.
 
 On the iPhone, Today is a tab. Its badge counts the Reply and critical Fix cards. A Reply card opens as a sheet with
 **Send**, **Edit** and **Not needed** at the bottom, and **Edit** opens the reply composer with the draft in it. After
@@ -2377,7 +2413,7 @@ plus the 08:00 push, which counts Reply and critical Fix cards and is skipped wh
 
 ## Alerts and weekly report
 
-FounderData can post to Slack, Discord, Telegram, any JSON webhook, or email. Open **Notifications** on the home page and
+FounderData can post to Slack, Discord, Telegram, any JSON webhook, or email. Open **Notifications** in the account menu at the foot of the sidebar and
 add a channel. Each channel has a **Send** button with a list next to it: a plain test message, a preview of any
 alert below with made-up numbers on one of the channel's sites, last week's real report, or yesterday's real numbers. So you can see each alert
 before anything real happens. Channels cover the whole deployment: every site, or the sites you tick.
@@ -2431,10 +2467,10 @@ least 2 payments in the 90 days up to its last one, FounderData waits twice the 
 14 days at least: `max(14, 2 × longest gap)`. A product that sells every 5 to 9 days waits 18 days; one with a 30-day
 gap waits 60. It stops after `max(60, wait + 42)` days, so about 6 weekly alerts. One sale alone has no rhythm, and
 other revenue typed in through the payments API (`income`) stays out. The same line
-heads the home page's "Worth a look" and links to the site's Settings. It is computed from the `payments` table in the
-cron and when the home page loads, never when a payment arrives.
+heads the site's row in the Brief's Needs you and links to the site's Settings. It is computed from the `payments` table in the
+cron and when the Brief loads, never when a payment arrives.
 
-"Worth a look" is the home page's list, sent by the daily cron. It compares yesterday's visitors (UTC) with the same
+"Worth a look" is the daily alert. The Brief's Needs you and What changed lists show the same findings. It compares yesterday's visitors (UTC) with the same
 weekday a week before, so a normal weekend dip stays out. A site that stopped sending data is reported on its first
 quiet day, then once a week while it stays quiet.
 
@@ -2456,7 +2492,7 @@ line appears for a site with a Stripe webhook secret or a stored check. It is th
 ([Check MRR against Stripe](#check-mrr-against-stripe-pro)), with its age: "matches", or the number of gaps and what they
 are worth a month, or "never run". The cron never calls Stripe, because a check needs a restricted key and many
 requests. Run the check in the dashboard, or with an agent, and the next message shows it. The numbers come from the
-same code as the home page. Revenue in a currency without an exchange rate is not in `revenue`; the message adds a
+same code as the Brief. Revenue in a currency without an exchange rate is not in `revenue`; the message adds a
 line naming it ("12.00 ZZZ without an exchange rate, not in revenue"), and `revenue_other` holds it per currency. The message
 makes no Stripe call. It writes one marker row per channel and UTC day, so two triggers at 07:00 (the old daily cron next to
 the 5-minute tick) send it once. A channel that refuses it is tried again at the next hourly tick that day. A channel limited
@@ -2469,8 +2505,7 @@ null). Money is in minor units of `currency`. **Send** with "Yesterday's numbers
 "Webhooks refused" catches the moment a secret stops matching. Every 401 from `/api/webhooks/*` (a bad signature, a
 wrong Gumroad token or seller id, a wrong RevenueCat header) counts for its site and provider. Whatever the sales
 volume, the first refusal of the day alerts at once: "Lemon Squeezy: 4 deliveries to ShipKit refused today for a bad
-signature. Check that the signing secret ...". The provider's card in Settings, Payments and the home page's "Worth a
-look" show the count for 24 hours. Counting costs at most one D1 row per site and provider every 10 minutes per Worker
+signature. Check that the signing secret ...". The provider's card in Settings, Payments and the Brief's Needs you show the count for 24 hours. Counting costs at most one D1 row per site and provider every 10 minutes per Worker
 instance, so a flood of bad deliveries can't use up the free plan, and the count is a floor. A delivery to a site with
 no secret set (400) or an unknown site (404) does not count. Most providers retry a failed delivery for a day or more,
 so fixing the secret soon recovers the payments.
@@ -2503,7 +2538,7 @@ run's 50 subrequests. Each channel gets a marker row for the week (the claim, th
 it twice. A channel that refuses it, such as Discord answering 503, is tried again at minute 5 of each later hour that
 Monday. So is every channel when the 07:05 run stops before it sends, for example on a D1 error. Slack, Discord and Telegram get plain text; email
 gets a table with a column for app visitors and one for MRR when a site has them. **Copy weekly summary**, next to
-"How these numbers are counted" on Home, copies last week's report as plain text, ready to paste into Slack.
+"How these numbers are counted" on the Brief, copies last week's report as plain text, ready to paste into Slack.
 
 To set up each channel:
 
@@ -2636,7 +2671,7 @@ site's rows. The 03:17 cleanup deletes rows past 90 days.
 
 ### Next actions (Pro)
 
-Home's Worth a look lists the top 6 next actions across your sites. Each names the thing, what it is worth in about a
+The Brief's What changed lists the top next actions across your sites, each beside the ones that moved money. Each names the thing, what it is worth in about a
 month, and opens the tab that shows it. The cron computes them once a day, a few sites on each minute-50 tick:
 
 - an integration that fails, such as Meta ads without `META_ACCESS_TOKEN`
@@ -2665,7 +2700,7 @@ reads the plan, closes what is due, does the next task and logs what it did.
 Work on the growth plan for site SITE_ID in FounderData. Call get_plan and do what its guide says. End with log_session.
 ```
 
-The Plan tab's **Runs by itself** card has the setup steps with your site id filled in. Your agent can also walk you
+The Plan page's **Runs by itself** card has the setup steps with your site id filled in. Your agent can also walk you
 through them: `get_plan` returns the same steps in `autopilot.setup`. Connect the FounderData MCP server in the tool
 first ([MCP.md](MCP.md#connect)), with a key that has `read`, `read:revenue`, `notes:write` and `research:write`.
 
@@ -2701,7 +2736,7 @@ What each needs, from the tool's own documentation (checked 2026-11-19, links be
   it. It sees the MCP server you added with `claude mcp add`. Click **Run now** on the task's page, watch the first
   run and allow the FounderData tools there. A cloud task in the same list runs while the Mac is off, but it uses the
   connectors from your claude.ai account, as in the Claude app path.
-- **GitHub Actions.** The Plan tab's **Copy run-plan.yml** button copies the workflow with your URL and site id filled
+- **GitHub Actions.** The Plan page's **Copy run-plan.yml** button copies the workflow with your URL and site id filled
   in; the Pro repository has it at `pro/examples/agents/run-plan.yml`. Save it as `.github/workflows/run-plan.yml` in
   the repository of your site, add the secrets `ANTHROPIC_API_KEY` and `FOUNDERDATA_KEY`, set `TEST_COMMAND` and
   `SETUP_COMMAND`, and tick **Allow GitHub Actions to create and approve pull requests** under Settings, Actions,
@@ -2732,13 +2767,13 @@ Sources: [Claude app scheduled tasks](https://support.claude.com/en/articles/138
 [Claude Code in GitHub Actions](https://code.claude.com/docs/en/github-actions).
 
 The agent can only do the tasks it can reach, and it only does what the rules allow. The plan's `reach` lists what it
-can and cannot touch, and the Plan tab shows both. A task outside its reach becomes a task for you.
+can and cannot touch, and the Plan page shows both. A task outside its reach becomes a task for you.
 
 #### Several sites and one repository per product
 
 Make one key for all sites. Then run one session per site, so a failure in one does not stop the others: one scheduled
 task per site with that site's prompt is safer, and one task whose prompt names the sites is quicker. With no `site`,
-`get_plan` lists every site the key covers, and Home copies one prompt that sets your rules for all products and then
+`get_plan` lists every site the key covers, and the Brief's plan row (under More detail) copies one prompt that sets your rules for all products and then
 makes a plan for each product without one ([Start plans for every product](#start-plans-for-every-product)).
 
 In `run-plan.yml`, list one site id per line under `matrix.site` when one repository holds every site. Each site gets
@@ -2778,7 +2813,7 @@ summary on GitHub, so you see your own numbers after the first run.
 
 `run-plan.yml` logs a failed session when any step fails: `status: "failed"`, a `cause` in plain words such as
 "stopped after 40 steps" or "the tests failed on the change, so it waits as a draft", and a `link` to the run. The Plan
-tab and Home show "Run failed" with the cause and an **Open the run** link. A failed session does not count as the agent being back, so after twice the cadence
+page of the product and the plan row on the Brief show "Run failed" with the cause and an **Open the run** link. A failed session does not count as the agent being back, so after twice the cadence
 you still get the "No plan session for SITE" [alert](#alerts-and-weekly-report). Another scheduler can do the same with
 one call to `POST /api/v1/plans/SITE_ID/sessions` ([API.md](API.md#post-apiv1plansessions)).
 
@@ -2814,7 +2849,7 @@ through the MCP tools. You steer it by talking to your agent.
 
 ### Start a plan
 
-The Plan tab of a site with no plan shows three steps.
+The Plan page of a site with no plan shows three steps.
 
 1. Connect your agent. Settings, Agents has the key, and [MCP.md](MCP.md#connect) has the setup.
 2. Copy the starting prompt.
@@ -2836,7 +2871,7 @@ proposal until you say yes. Then it saves the plan, adds three to seven first ta
 walks you through scheduling it, one step at a time in the chat. The tab fills in.
 
 **Your share** of hours can be half an hour. When the plans' shares add up to more hours or money than you set for
-all products, your agent gets a warning and Home shows it, for example "Shares: 7 of 6 hours".
+all products, your agent gets a warning and the Brief's plan row shows it, for example "Shares: 7 of 6 hours".
 
 **Your rules** come in three lists: what the agent **does alone**, what it **asks you first**, and what it **never**
 does. Each list holds up to 12 lines of 200 characters. "Change App Store keywords and text" can sit in one list,
@@ -2844,7 +2879,7 @@ does. Each list holds up to 12 lines of 200 characters. "Change App Store keywor
 
 ### Start plans for every product
 
-Home lists every product, with a line for the ones without a plan and **Copy one prompt for all**. That prompt needs
+The plan row on the Brief, under More detail, lists every product, with a line for the ones without a plan and **Copy one prompt for all**. The Plan page at `/plan` (the sidebar's Plan row) lists the same products with what each agent does and what waits on you. That prompt needs
 a key for all sites. The agent sets your rules for all products once: your hours a week, your money a month, and the
 three lists. Every plan obeys them, and a "never" in either the product's rules or the rules for all wins. Then it
 walks each product without a plan in a short interview of three questions (what you want from it, its share of your
@@ -2947,8 +2982,7 @@ the verdict: Better, Worse or Inconclusive, or "Day 3 of 7" while the window is 
 or delete notes** once the period has some) adds a note at any date and time and lists the period's notes with a
 Delete button.
 
-Home sums up every site under Worth a look: "6 changes this week, verdicts in: 1 better, 1 worse, 9 due for review",
-and the worse change with the biggest drop, which opens its site's Changes list. "This week" is the last 7 days. A
+The Brief's What changed sums up every site in one row: "6 changes logged in the last 7 days, 1 helped", with how many made things worse, had no clear effect or are ready for a check, and a row for the worse change with the biggest drop. In Pro the row opens the Plan page, which lists every change with its verdict. In core it opens the product's chart notes. "This week" is the last 7 days. A
 verdict comes when a change's window closes, so most verdicts are for changes made 7 to 14 days ago, and SEO and AI
 verdicts for changes made about a month ago. "Due for review" counts changes from the last 90 days whose window closed
 and that nobody reviewed. A change logged on several pages with one `group` counts once, and a review of any of its
@@ -3020,11 +3054,17 @@ The SEO tab gets its data three ways, and each is optional:
 - **Your own scripts.** `PUT /api/sites/:id/seo/:part` stores a part of the snapshot, such as keyword targets, SERP
   checks, an SEO plan, a ship log, AI assistant answers, competitors and backlinks. A push replaces the last one.
 
-The tab ends every window on the last day Search Console has data for, because Google reports
-about two days late, so it hides the period picker. The tab has five views, each with its own URL: Search (the
-totals, decaying pages and top queries and pages), Keywords (targets, queries close to page one, who ranks instead), AI
-answers (each panel prompt per assistant, and visits from assistants), Plan and work (the SEO plan and the ship
-log) and Page audit (your crawler's last run, one row per URL, with a flag for each problem it found). Each decaying page says in one line why it lost clicks: it ranks lower, fewer people searched, or fewer searchers
+The SEO views follow the period at the top, with at least 7 days and at most 12
+months. The Brief counts the same days, up to 240. Under the pills, a row of chips (7D, 28D, 3M, 6M, 12M, and the period's own length) looks further back or
+closer in. Pages has no chips, since decay always compares 28 days. Google reports about two days late, so every window ends on the last day Search Console
+has data for. A line above the chips says which days it shows: "Search Console shows Nov 5 to Dec 1". The Search and
+AI lens has pills for four views of the SEO data, each with its own URL: Search (the totals and the top
+queries and pages), Keywords (targets, queries close to page one, who ranks instead, pages that compete for a query),
+Ranks (your keywords on Google) and Pages (decaying pages, and your crawler's last run, one row per URL, with a flag for
+each problem it found). The
+snapshot's AI answers (each panel prompt per assistant, and visits from assistants) sit on the AI answers page next to
+FounderData's own checks ([AI visibility](AI-VISIBILITY.md)). The SEO plan and the ship log moved to the product's
+Plan page. Each decaying page says in one line why it lost clicks: it ranks lower, fewer people searched, or fewer searchers
 clicked at the same position. The format and a `curl` example are in [SEO.md](SEO.md).
 
 ## Content (Pro)
@@ -3835,16 +3875,18 @@ maps clicks, `ok` when every site with the switch on got a map in the last 7 day
 
 ## Mail (Pro)
 
-The Mail page sends and receives email on your own domains through Cloudflare Email Service and Email Routing. It
-belongs to the deployment, not to one site, so it has its own page in the header. Only the owner sees it.
+The dashboard's Inbox page (`/mail`) sends and receives email on your own domains through Cloudflare Email Service and Email Routing. It
+belongs to the deployment, not to one site, so it has its own **Inbox** row in the sidebar. Only the owner sees it.
 
 - Your apps send through `https://founderdata.example.com/api/mail`, which answers like Resend's API. An app keeps
   the `resend` package and changes its base URL and key.
 - Mail to an address you added lands in the inbox, threaded with your replies. You write, reply and forward on the
   page, with drafts, undo send, search and a panel of what your sites know about the sender.
+  A menu above the list switches between Inbox, Needs reply, Waiting on them, Drafts, Sent, Archive and Trash. The
+  setup for sending sits in the **Sending** area, which **Sending settings** under the list opens.
 - Each sent message shows its status: sent, delivered, delayed, bounced, complained or failed. A hard bounce or a
   complaint puts the address on the suppression list.
-- Templates hold the HTML your apps send, per domain, with versions and a test send. The Templates tab also groups
+- Templates hold the HTML your apps send, per domain, with versions and a test send. The Templates page in Sending also groups
   what your apps send without a template, so you can see every kind of email in one place.
 - Agents read and answer mail with a key that has `mail:read` or `mail:write`.
 
@@ -3853,7 +3895,7 @@ It needs Workers Paid, an R2 bucket and a queue. `npm run setup -- --mail` creat
 stored for how long.
 
 The [Email panel](#email-resend-pro) of a site also counts mail sent this way, once you link the sending domain to
-the site on the Domains tab.
+the site on the Domains page in Sending.
 
 ## Share and download your data
 
@@ -4003,10 +4045,10 @@ adds `totals.platforms.web` and `totals.platforms.app`, each with `current` and 
 the app without consent), `sessions`, `bounceRate`, `avgDuration`, `customers` (new customers whose payment is linked to a visit on that
 platform), `conversionRate` and `newInstalls` (app only). A site without a bundle id counts every visitor as web, so the
 Web tile equals the sum of those sites' rows; a site with an app splits its visitors by platform. A row's `appVisitors` is 0 for a site without a bundle id.
-Clicking a bar of Home's revenue chart opens it. The dialog reads `GET /api/home/bucket?period=&bucket=&tz=`, with the
+Clicking a bar of the Brief's revenue chart opens it. The dialog reads `GET /api/home/bucket?period=&bucket=&tz=`, with the
 same `period` and `tz` as `/api/home` and `bucket` one of its `series` labels (another label returns 400). `revenue` is
 the bar's height per currency, and `payments` its count with Apple's report units. `sites` and `sources` split that
-revenue the way Home's sources panel does, so each list adds up to `revenue`. `list` holds the bucket's payments, newest
+revenue the way the Brief's sources panel does, so each list adds up to `revenue`. `list` holds the bucket's payments, newest
 first, up to 200 (`more` is true when there are others). A payment with `reported: true` is an App Store sale on a day
 Apple's report covers, so the report's amount counts instead of it. A payment's `platform` is `web` or `ios`, from its
 visit. It is null when the payment has no visit row, even when it kept a source.

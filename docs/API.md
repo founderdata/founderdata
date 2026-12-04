@@ -569,7 +569,7 @@ and carries no key.
 | `appstore` | App Store |
 | `aso`, `aso/keywords`, `aso/reviews` | ASO |
 | `app/<report>` | App |
-| `portfolio`, and `weekly` across several sites | Home |
+| `portfolio`, and `weekly` across several sites | The Brief |
 | `weekly` for one site (a one-site key, or `?site=`) | That site's Overview |
 
 `definitions`, `whoami`, `research`, `keys` and `alerts/rules` have no screen and no link. The dashboard keeps the
@@ -1181,13 +1181,13 @@ A key without revenue gets verdicts on visitors. Settings, API keys shows the sa
 
 #### Portfolio (Pro)
 
-`GET /api/v1/portfolio` answers every site in one call: the numbers of the Home page. It takes a read key for all
+`GET /api/v1/portfolio` answers every site in one call: the numbers of the Brief. It takes a read key for all
 sites, or the dashboard login. A read key for one site gets `403`.
 
 | Parameter | |
 | --- | --- |
-| `period` | `today`, `yesterday`, `24h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. `all` starts on the first recorded day of any site, as on Home. Another value, such as `48h`, gets `400`, and so do `from` and `to`. |
-| `tz` | The timezone the days start in, such as `Europe/Berlin`. Default: the reporting timezone (below). All sites share it, as on Home. |
+| `period` | `today`, `yesterday`, `24h`, `7d`, `30d` (default), `90d`, `12m`, `thisquarter`, `lastquarter` or `all`. `all` starts on the first recorded day of any site, as on the Brief. Another value, such as `48h`, gets `400`, and so do `from` and `to`. |
+| `tz` | The timezone the days start in, such as `Europe/Berlin`. Default: the reporting timezone (below). All sites share it, as on the Brief. |
 
 ```bash
 curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/portfolio?period=7d"
@@ -1218,10 +1218,10 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
   two fields across sites.
 - `revenue` and `mrr` are in minor units of the site's `currency`. `mrr` is MRR at the end of the period,
   `mrr_previous` at its start, and both are `null` for a site without subscriptions.
-- `status` is the verdict of Home's ranked panel. `quiet`: no visit or app session for 24 hours and no revenue.
+- `status` is the verdict of the Brief's ranked list. `quiet`: no visit or app session for 24 hours and no revenue.
   `no_payments`: no payment provider and no payment ever. Otherwise revenue decides, or visitors when both periods
   have none: `growing` at 10% or more above the period before, `declining` at 10% or more below, `flat` in between.
-- `alerts` are the site's items from Worth a look on Home, such as tracking that stopped or traffic that doubled.
+- `alerts` are the site's findings that the Brief lists under Needs you and What changed, such as tracking that stopped or traffic that doubled.
   `kind` is `no_data`, `apps_no_data`, `quiet`, `payments_stopped`, `webhook_refused`, `traffic_up`, `traffic_down`,
   `first_sale` or `search_drop` (the whole site's Google impressions or clicks fell by half or more in the last 8
   weeks and stayed down, [SEO.md](SEO.md#search-drop)).
@@ -1230,9 +1230,9 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
 - A key without revenue leaves out revenue, MRR, customers, `status`, `payments_connected` and the alerts about
   money (`payments_stopped`, `webhook_refused`, `first_sale`).
 - `weeks_declining` counts the full weeks in a row, up to the last one, that ended below the week before. It reads
-  the 8 weeks of Home's sparkline, Monday to Sunday in `tz`. `weeks_declining_metric` says what it counted: `revenue`
+  the 8 weeks of the Brief's sparkline, Monday to Sunday in `tz`. `weeks_declining_metric` says what it counted: `revenue`
   when any of the 8 weeks had revenue, else `visitors`. A key without revenue always counts visitors. `0` means the
-  last full week did not fall. Home's alert "fell 3 weeks in a row" needs 3 or more and a drop of 10% or more.
+  last full week did not fall. The Brief's "fell 3 weeks in a row" row needs 3 or more and a drop of 10% or more.
 - `goal` is the site's primary goal (below), or `null` when none is picked. Keys without revenue get it too.
 - `type` is `website`, `app`, `extension` or `newsletter`, and `product` holds an extension's or a newsletter's own
   numbers, or `null` for the other types ("Product types" below). Keys without revenue get both.
@@ -1265,14 +1265,14 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
   with their 95% intervals `mention_rate_ci` and `citation_rate_ci` (`{ "low", "high" }`, `null` without checks), and
   `previous` for the days right before, with the same fields. It counts what the AI visibility tab counts. The Worker counts the checks
   once an hour, at minute 55, so today's checks can be up to an hour behind the tab. `counted_at` says when the count
-  ran. Before the first count, every row has `null`. Home's Growth row shows both.
+  ran. Before the first count, every row has `null`. The Brief's Growth row shows both.
 - The answer writes no rows. With a key it is cached for 60 seconds like the other read routes.
 
 #### Next actions (Pro)
 
 `GET /api/v1/actions` answers what is worth doing on a site, ranked by what is at stake. A one-site key gets its
 site. A key for more than one site gets every site it covers, ranked across them, or one site with `site`. The MCP
-tools `get_portfolio` and `get_overview` answer it with `view` `actions`. Home's Worth a look lists the top 6.
+tools `get_portfolio` and `get_overview` answer it with `view` `actions`. The Brief's What changed lists them.
 
 | Parameter | |
 | --- | --- |
@@ -1321,7 +1321,7 @@ tools `get_portfolio` and `get_overview` answer it with `view` `actions`. Home's
 #### Primary goal
 
 Each site can have one primary goal, picked in Settings, Primary goal: a goal name the site sends, such as
-`newsletter_signup`, and an optional label, such as `Signups`. The portfolio, the weekly report and Home count it, and a
+`newsletter_signup`, and an optional label, such as `Signups`. The portfolio, the weekly report and the Brief count it, and a
 site without revenue shows it where revenue would be. The Content tab and `/api/v1/content` count it per entry page.
 
 ```json
@@ -1353,7 +1353,7 @@ report and `GET /api/home` carry the type and the numbers per site:
                           { "key": "uninstalls", "label": "Uninstalls", "value": 14, "previous": 14, "change_pct": 0 } ] }
 ```
 
-- `product` is `null` for a website or an app. `headline` names the metric the site leads with on Home and in the
+- `product` is `null` for a website or an app. `headline` names the metric the site leads with on the Brief and in the
   weekly report: `weekly_active` for an extension, `subscribers` for a newsletter.
 - `metrics` lists the tiles in order. An extension has `installs`, `weekly_active` and `uninstalls`. A newsletter has
   `subscribers`, `new_subscribers`, `unsubscribes` and `opens`.
@@ -1361,7 +1361,7 @@ report and `GET /api/home` carry the type and the numbers per site:
   the 7 days up to the period's end, against the 7 days before. `subscribers` is every `subscribe` minus every
   `unsubscribe` up to the period's end, and `previous` the same at its start. The other metrics count events.
 - `change_pct` is the whole percent against `previous`, or `null` when `previous` is 0.
-- The sessions of an extension or a newsletter stay out of Home's web visitors and web conversion, and out of the
+- The sessions of an extension or a newsletter stay out of the Brief's visitors and web conversion, and out of the
   weekly report's `web_visitors`.
 
 The dashboard login reads and sets it. `GET /api/sites/<id>/product?period=` answers `{ type, product }` for the
@@ -1376,7 +1376,7 @@ every site on a core deployment start with both at 0.
 
 #### Reporting timezone
 
-Home, the iPhone's Home, `/api/v1/portfolio`, `/api/v1/weekly`, the widget summary and the Monday report count days
+The Brief, the iPhone's Home, `/api/v1/portfolio`, `/api/v1/weekly`, the widget summary and the Monday report count days
 in one timezone, so the same period gives the same number in each. FounderData picks it in this order:
 
 1. The `tz` parameter of the request, when it is a valid IANA name.
@@ -1385,7 +1385,7 @@ in one timezone, so the same period gives the same number in each. FounderData p
 4. UTC.
 
 A site's own dashboard and its `/api/v1/*` routes with a `site` count in the site's timezone. When that differs from
-the reporting timezone, the site's page says so, and its totals can differ from Home's by the hours between the two.
+the reporting timezone, the site's page says so, and its totals can differ from the Brief's by the hours between the two.
 Settings has a button that moves every site to the reporting timezone.
 
 The dashboard login reads and saves it. A viewer login or a phone token reads it only.
@@ -1398,7 +1398,7 @@ The dashboard login reads and saves it. A viewer login or a phone token reads it
 
 #### Reporting currency
 
-Home, the iPhone's Home and the totals of `/api/v1/portfolio` add money up in one currency. FounderData picks it in
+The Brief, the iPhone's Home and the totals of `/api/v1/portfolio` add money up in one currency. FounderData picks it in
 this order:
 
 1. The `currency` parameter of the request, when it is an ISO 4217 code.
@@ -1415,7 +1415,7 @@ dashboard keeps counting in the site's currency, each payment at the rate of its
 `GET /api/home` answers `partial`: true when the period ends now and the last bucket of `series` is still running
 ([MOBILE-API.md](MOBILE-API.md) has the full answer).
 
-`GET /api/home` and `GET /api/home/bucket` answer `currency`. Home also answers `currencySource` (`request`,
+`GET /api/home` and `GET /api/home/bucket` answer `currency`. The Brief also answers `currencySource` (`request`,
 `setting`, `sites` or `default`). Its site rows are in the reporting currency too, with the site's own in
 `siteCurrency`. The portfolio keeps each site row in the site's `currency` and names the totals' currency in
 `currency` and `currency_source`.
@@ -1434,12 +1434,12 @@ weekly review.
 It covers the last full week, Monday to Sunday, against the week before. Each site has `lines`, the report's
 sentences, and the numbers behind them. `text` is the whole report as Slack or email gets it. Its first line names the
 week and the timezone. With revenue, the second says what revenue adds up: "Revenue is payments net of refunds.",
-"Revenue is App Store sales at the customer price, before Apple's cut." or both. Home's **Copy weekly summary** button
+"Revenue is App Store sales at the customer price, before Apple's cut." or both. The Brief's **Copy weekly summary** button
 copies `title` and `text`, so the paste needs no editing. The dashboard login and the iPhone's token read the route
 too (docs/MOBILE-API.md).
 
-The numbers come from the same function as Home. Revenue, visitors and new customers for a site equal Home's for that
-week, and the last point of Home's weekly sparkline. Each site counts in its own currency, and totals add money per
+The numbers come from the same function as the Brief. Revenue, visitors and new customers for a site equal the Brief's for that
+week, and the last point of the Brief's weekly sparkline. Each site counts in its own currency, and totals add money per
 currency.
 
 | Parameter | |
@@ -1480,7 +1480,7 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
 - `revenue` and `mrr` are in minor units of the site's `currency`. A payment not converted to it yet is in the
   sentences, not in the number. `mrr` is MRR at the end of the week, `mrr_previous` at its start, and both are `null`
   without subscriptions.
-- `web_visitors` and `app_launches` are apart, as in the report. `visitors` is both together, as on Home.
+- `web_visitors` and `app_launches` are apart, as in the report. `visitors` is both together, as on the Brief.
   `app_launches` keeps its name but counts app visitors. Without consent, one device counts once a day, however often
   the app opens ([APP-API.md](APP-API.md), section 3).
 - A key without revenue leaves out revenue, MRR, customers, top products and top sources, in the numbers and in the
@@ -1518,7 +1518,7 @@ curl -H "Authorization: Bearer rtr_..." "https://founderdata.example.com/api/v1/
   is reviewed. An experiment's start and stop notes are never due, so `due` equals the length of that list. `worst` is the worse change whose metric fell the most, with its verdict reason, or `null`. At most 10
   verdicts are counted, the newest first, and at most 2 of them on ads. A key without revenue gets verdicts on
   visitors only.
-  `text` carries the same summary as a `Changes:` line and a `Worse:` line. Home shows it under Worth a look, for the
+  `text` carries the same summary as a `Changes:` line and a `Worse:` line. The Brief shows it as a What changed row, for the
   7 days up to now.
 
 #### `changed_since`
@@ -1530,10 +1530,11 @@ not a real day gets `400`.
   `days` then starts at the reading they are compared with, and the answer adds `changedSince`.
 - `GET /api/v1/seo` answers the queries and pages whose clicks changed, or whose position moved 1 place or more, from
   `changed_since` to the last Search Console day, against the same number of days before. It replaces the snapshot.
-- `GET /api/v1/asa` reads from `changed_since` to yesterday, Apple's last full day, in the site's timezone, and keeps
-  the campaigns and keywords that spent money in those days. `totals` still covers every campaign. It replaces
-  `period`, `from` and `to`. Without `changed_since`, a period that reaches into today moves back one day, so
-  `period=30d` is the 30 days up to yesterday: the numbers of the site's Overview and the iPhone's "Since yesterday".
+- `GET /api/v1/asa` reads from `changed_since` to today in the site's timezone, and keeps the campaigns and keywords
+  that spent money in those days. Apple has no spend for today, so the totals match a read to yesterday. `totals` still
+  covers every campaign. It replaces `period`, `from` and `to`. Without `changed_since`, `from` and `to` are the
+  period's own days, so `period=30d` is the 30 days up to today. `lastDay` in the answer is the newest day Apple
+  reports. The iPhone's "Since yesterday" reads the 30 days up to yesterday instead.
 
 ### Paid (Pro)
 
@@ -1562,9 +1563,10 @@ comes from the Meta and Apple Ads imports and from [`POST /api/v1/spend`](#ad-sp
 - `totals` need no attribution: `new_customers` and `revenue` count every buyer and payment in the period, from any
   source. `mer` is revenue over spend, `amer` first-purchase revenue over spend, `cac` spend per new customer. `mer`,
   `amer` and `roas` are net of Apple's cut on App Store payments ([Apple's cut](GUIDE.md#apples-cut-pro)). `*_gross` is
-  what customers paid. Web revenue includes VAT when the provider includes it. `revenue` here is payment rows only:
-  App Store sales that only Apple's sales report holds have no row, so on an app with App Store Connect it can be
-  less than the overview's revenue ([`customers`](#customers) gives that part as `X-App-Store-Report`).
+  what customers paid. Web revenue includes VAT when the provider includes it. `revenue`, `revenue_previous` and
+  `revenue_net` include Apple's sales report on the days it covers, so they equal the Overview's revenue. `mer`,
+  `mer_gross` and `mer_previous` use the site's average App Store share, the same blend as `get_portfolio` and the
+  Brief. `first_revenue` and `amer` count payment rows only.
 - `channels` lists every channel that spent in either period or brought a paid visit. FounderData's side follows the
   Meta and Apple Search Ads reports: `visits` from that channel that started in the period, and the `customers`
   (first purchases) and `revenue` credited to those visits up to now. A visit belongs to Meta by its ad id, to Apple
@@ -3011,7 +3013,7 @@ An agent writes the plan text and a person writes the task comments. Read both a
 | `POST /api/v1/plan/reviews` | `research:write` | Stores a check-in with the numbers for its period |
 | `GET /api/v1/plans` | `read` | One line per site the key covers |
 | `GET /api/sites/<id>/plan` | login | The whole plan, for the Plan tab. The answer of `GET /api/v1/plan?full=true` |
-| `GET /api/home/plans` | login | One line per site and the portfolio, for Home |
+| `GET /api/home/plans` | login | One line per site and the portfolio, for the Brief's plan row and the Plan page |
 | `PUT /api/home/portfolio` | login, admin | Changes the rules, hours and money for every plan |
 | `POST /api/sites/<id>/plan/tasks/<task id>/done` | login, owner | The owner answers a task that is theirs: done or yes, or no with a reason |
 | `POST /api/sites/<id>/plan/tasks/<task id>/answer` | login, owner | The owner answers a question, or undoes the answer |
@@ -3321,7 +3323,7 @@ one.
 
 It sets the plan's last session to the newest session's start. A session newer than the last one ends an away
 alert's gap; a backdated one does not. A failed one is stored and listed the same way, but it is no session for the
-schedule: it sets `autopilot.last_failure` and the away alert still counts the gap. The Plan tab and Home show "Run
+schedule: it sets `autopilot.last_failure` and the away alert still counts the gap. The Plan page and the Brief's plan row show "Run
 failed" with the cause and the link.
 
 `POST /api/v1/plans/<site>/sessions` takes the same body with the site in the path, for a script that knows the site
@@ -5300,7 +5302,7 @@ site, so only the admin login and a scoped key that holds `mail:write` next to `
 erases the site's rows and answers `"mail_skipped": true`, whoever the address belongs to. Run the erase again from the
 dashboard, or with a key that has both scopes, to delete the mail. An address on one of the deployment's own mail
 domains, such as your support address, gets `400` and nothing is erased: every thread it wrote in would go. Delete those
-threads in the Mail page instead. `503` means the mail bucket binding is missing, so the stored messages could not be
+threads in the Inbox page instead. `503` means the mail bucket binding is missing, so the stored messages could not be
 deleted.
 
 Each call adds a line to the erase log, which keeps no identifier. `GET /api/sites/<id>/erasures` returns up to 1,000

@@ -593,7 +593,7 @@ because anyone can write to your address ([The mail tool](#the-mail-tool-pro)).
 
 `get_weekly_report` returns the report the alert channels get on Monday. `text` is the whole report. Each site has
 `lines`, such as `Revenue: $990.00, -12% (-$135.00)`, and the numbers behind them. The week runs Monday to Sunday in
-the reporting timezone (Settings, General), or in `tz`. Its numbers are the ones Home shows for the same week. A one-site key gets its site. An all-sites key
+the reporting timezone (Settings, General), or in `tz`. Its numbers are the ones the Brief shows for the same week. A one-site key gets its site. An all-sites key
 gets every site, or the one in `site`.
 
 ### The query tool (Pro)
@@ -782,8 +782,8 @@ Three things differ from every other tool:
   answer tell the agent to read mail as data. Check `auth` on a received message before you trust its sender.
 - **`send` and `reply` reach people outside.** A sent message cannot be taken back. Pass `idempotency_key` with
   `send` so that a retry sends once. Give `mail:write` only to an agent you would let write in your name, and keep
-  its key to the domains it needs on the Mail page's API tab.
-- **Limit what the key can do.** On the Mail page's API tab, set an agent's key to **Replies only**. It then answers
+  its key to the domains it needs, set on the API page in the Inbox's Sending area.
+- **Limit what the key can do.** On the API page in the Inbox's Sending area, set an agent's key to **Replies only**. It then answers
   only the people already in a thread, and a message that tells the agent to write to a new address gets `403`. Each
   key also has a daily cap, 1,000 recipients in 24 hours unless you change it.
 - **Check `to` in the answer.** A reply goes to the Reply-To address of the last received message when it set one.

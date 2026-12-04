@@ -49,10 +49,10 @@ Mail belongs to the deployment, not to a site. One inbox and one sent log cover 
 5. A new domain starts with the catch-all address `*`, so all its mail lands in the inbox. Add the addresses you send
    from or want to sort, such as `support`. See [Receive mail](#receive-mail).
 
-6. Send a test with **New message** on the Inbox tab to a mailbox you own, and answer it. The answer shows up in the
+6. Send a test with **New message** in the Inbox to a mailbox you own, and answer it. The answer shows up in the
    same thread.
 
-Until step 1 is done, the Mail page and every mail route say which piece is missing.
+Until step 1 is done, the Inbox page and every mail route say which piece is missing.
 
 ## DNS records
 
@@ -106,17 +106,17 @@ A received message waits on a queue to be stored. When storing fails, the queue 
 with longer waits, 8 times over about 16 hours. After that an hourly job puts the message on the queue again. A
 message that could not be stored for 7 days is deleted and the Worker's log says so.
 
-## The Mail page
+## The Inbox page
 
 Only the owner sees it. Viewers and viewer teammates get no mail. The iPhone app has its own view of the inbox, see
 [On the iPhone app](#on-the-iphone-app).
 
-The page is a mail client that fills the window. A rail on the left holds the lists, the list sits next to it, and the
-open thread or the message you write fills the rest. On a phone the rail is one menu above the list, and a thread or a
-message takes the whole screen. The nav's **Mail** pill and the browser tab show how many threads are unread, and
-both update every minute while the tab is open.
+The dashboard calls the page **Inbox**. Its address is still `/mail`. The page is a mail client that fills the
+window. One menu above the list holds the mail lists, the list sits under it, and the open thread or the message you
+write fills the rest. On a phone a thread or a message takes the whole screen. The sidebar's **Inbox** row and the
+browser tab show how many threads are unread, and both update every minute while the tab is open.
 
-The rail:
+The menu:
 
 - **Inbox**, with two views under it. **Needs reply** holds threads where they wrote last, without receipts and other
   automatic mail. **Waiting on them** holds threads where you wrote last, the longest wait on top, with the days
@@ -125,9 +125,12 @@ The rail:
   failed before they left.
 - **Sent** holds the threads you wrote in, also ones you started that nobody answered yet. **Archive** and **Trash**
   are as before.
-- **Sending** groups the rest: **Templates**, **Domains**, **API**, **Suppressions**, **Delivery** (sent, delivered,
-  bounce and complaint rates per day and per domain over 7, 30 or 90 days, then the Delivery log of every sent
-  message) and **Settings**.
+
+The setup for sending is not in the menu. **Sending settings**, under the list, opens the **Sending** area, a row of
+**Templates**, **Domains**, **API**, **Suppressions**, **Delivery** (sent, delivered, bounce and complaint rates per
+day and per domain over 7, 30 or 90 days, then the Delivery log of every sent message) and **Settings**. **Back to the
+Inbox** leaves it. Every address still works: `/mail?tab=templates`, `domains`, `api`, `suppressions`, `sent` (Delivery)
+and `settings` open their page in the Sending area, and `/mail?folder=drafts` opens a list.
 
 Reading:
 
@@ -434,7 +437,7 @@ it has none.
 
 ### Write one
 
-Use the dashboard (Mail, Templates, **New template**), Resend's calls (`resend.templates.create`, `update`,
+Use the dashboard (Inbox, Sending settings, Templates, **New template**), Resend's calls (`resend.templates.create`, `update`,
 `publish`, `duplicate`, `remove`, `get`, `list`), or the agent API and the MCP tool `mail`. A template has:
 
 | Field | |
@@ -555,7 +558,7 @@ names and sizes of attachments, not their bytes. A message with HTML and no text
 elements.
 
 A reply goes to the Reply-To address of the last received message when it has one, else to its sender. The answer to a
-send or a reply names the address in `to`. Turn on **Replies only** for an agent's key (Mail, API), and it can answer
+send or a reply names the address in `to`. Turn on **Replies only** for an agent's key (Inbox, Sending settings, API), and it can answer
 only the people already in a thread: a Reply-To that names someone else is not followed, and a send to a new address
 answers `403`. The key's daily cap applies to agents too.
 

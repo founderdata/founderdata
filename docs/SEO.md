@@ -297,8 +297,8 @@ The TypeScript types in `dashboard/lib/seo.ts` in the Pro repository are the for
 | `site_inventory` | `SiteInventory` | your crawler's last run, one row per URL; optional. See [Page audit](#page-audit) |
 | `meta` | `SeoMeta` | everything else, below |
 
-`position` may be `null`. Rows are per day so the tab can sum any window from 7 days to 12 months. Sort every
-per-day part by date, oldest first. Home, the portfolio and the `site_google_*` alert rules read only the end of
+`position` may be `null`. Rows are per day so the tab can sum any window from 7 days to 12 months. The SEO views take the window from the period at the top bar, and a row of chips picks another length. Sort every
+per-day part by date, oldest first. The Brief, the portfolio and the `site_google_*` alert rules read only the end of
 `gsc_daily`, and they skip a part whose end is not in date order.
 
 `gsc_page_queries` answers which queries bring a page its clicks. Per-day rows of every page and query would pass the
@@ -331,7 +331,7 @@ Content list counts them per page. `GET /api/v1/content/page` answers them as `s
 - `work`: a ship log of changes (`kind` is `edit`, `new`, `offsite` or `release`).
 - `lane`, `portfolioFocus`, `focusWeekday`: what an SEO automation may do on the site. The Approach card shows only
   when one of these or `work` is set.
-- `aiPanel`: prompts you asked AI assistants and whether they mentioned the site. The tab shows the latest run.
+- `aiPanel`: prompts you asked AI assistants and whether they mentioned the site. The AI answers page shows the latest run beside FounderData's own checks ([AI-VISIBILITY.md](AI-VISIBILITY.md)).
   To keep the history, push each check to `POST /api/v1/ai-answers` as well ([API.md](API.md#ai-answer-checks-pro)).
 - `serpCompetitors`: who ranks for your terms instead.
 - `backlinks`: domain rating and backlink counts. Pro's link building keeps the pages you pitch for a link apart from
@@ -434,8 +434,8 @@ the drop is not news. Each answer names `since`, the levels per
 day before and after, and the average position on both sides. A sudden site-wide drop with a position move usually
 comes from a redirect, a canonical tag, a robots rule or a domain change, so check those before you rewrite pages.
 
-It shows on Home under "Worth a look" (kind `search_drop`), in `get_portfolio` alerts, at the top of the SEO tab, as
-`search_drop` in `get_seo` summary and the decay answer. Home reads only the last 6 KB of each site's `gsc_daily`. For
+It shows on the Brief under Needs you and What changed (kind `search_drop`), in `get_portfolio` alerts, at the top of the SEO tab, as
+`search_drop` in `get_seo` summary and the decay answer. The Brief reads only the last 6 KB of each site's `gsc_daily`. For
 a webhook, add an alert rule on `site_google_impressions` or `site_google_clicks`, such as "falls 50% in 7 days"
 ([API.md](API.md#alert-rules-pro)).
 

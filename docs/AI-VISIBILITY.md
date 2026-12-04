@@ -104,7 +104,7 @@ a change in the engine. The rules are in [API.md](API.md#the-verdict).
 
 ## Set it up
 
-1. **Add prompts.** Open the AI visibility tab and add the questions a buyer would type, one per line: "best
+1. **Add prompts.** Open the AI answers page (Search and AI, AI answers) and add the questions a buyer would type, one per line: "best
    privacy-friendly analytics for indie hackers", "plausible alternative". A site keeps 100 prompts. Agents can add
    them too with the `add_ai_prompts` MCP tool or [`POST /api/v1/ai-prompts`](API.md#ai-visibility-pro).
 2. **Add names.** Your brands and your competitors, up to 20 rows each, each with optional aliases and exclusions.
@@ -352,13 +352,13 @@ descriptions.
 
 | Where | What |
 | --- | --- |
-| Dashboard, AI visibility tab | Everything on this page, with the setup form |
+| Dashboard, AI answers page | Everything on this page, with the setup form. It reads the period at the top, held to 7 to 90 days, the days a check report covers. It also shows the AI answers pushed with the SEO snapshot ([SEO.md](SEO.md)) |
 | `GET /api/v1/ai-visibility` | The metrics as JSON ([API.md](API.md#ai-visibility-pro)) |
 | `GET /api/v1/ai-answers?engine=openai` | The stored rows, with `engine`, `mentions` and `cost_usd` |
 | `GET /api/v1/ai-sentiment` | Sentiment counts per engine ([API.md](API.md#ai-visibility-pro)) |
 | `GET /api/v1/ai-access` | Which AI bots robots.txt lets reach your pages ([below](#can-ai-engines-reach-your-pages)) |
 | MCP `get_ai_answers` (with `view: "visibility"`, `"sentiment"` or `"access"`), `add_ai_prompts` | The same, for agents ([MCP.md](MCP.md)) |
-| Home's Growth row, `ai` on `GET /api/v1/portfolio` and MCP `get_portfolio` | Mention and citation rate per site against the window before. The Worker counts the checks per site and day once an hour, at minute 55, so today's checks can be up to an hour behind the tab |
+| The Brief's Growth row, `ai` on `GET /api/v1/portfolio` and MCP `get_portfolio` | Mention and citation rate per site against the window before. The Worker counts the checks per site and day once an hour, at minute 55, so today's checks can be up to an hour behind the tab |
 
 ## Can AI engines reach your pages
 

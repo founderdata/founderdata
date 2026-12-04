@@ -657,9 +657,9 @@ Two query parameters trim the answer for the phone's Pulse grid, and a third add
   with spend, yesterday at the latest, since Apple reports a few hours late. `spend` is that day's spend in the site
   currency at the day's ECB rate.
 - `periodSpend`, `paid`, `costPerPaid`, `revenue` and `roas` cover the 30 days from `from` to `to`: the 30 days up
-  to yesterday in the site's timezone. They are the totals of `GET /api/sites/:id/asa?period=30d`, which the site's
-  overview, its Apple Search Ads section and `GET /api/v1/asa?period=30d` show too. A period that reaches into today reads Apple's days
-  one day back, since Apple has no spend for today, so "30 days" means the same days everywhere.
+  to yesterday in the site's timezone, Apple's last full day. `GET /api/sites/:id/asa?period=30d` and
+  `GET /api/v1/asa?period=30d` cover the 30 days up to today instead, so their totals can differ from these by the
+  last day, which Apple has not reported yet.
   `paid` counts first purchases of installs from Apple Search Ads that started in those days, to date. `costPerPaid`
   is `periodSpend` over `paid` per currency, and leaves out a currency with no paid install. `revenue` is the gross
   revenue to date from those installs, renewals and refunds included, sandbox left out. `roas` is `revenue` over
