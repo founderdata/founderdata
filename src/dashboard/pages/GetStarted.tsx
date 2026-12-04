@@ -6,7 +6,7 @@ import { Progress, StatusMark, StepList, useAnnouncer, WhoIcon, type RowContext 
 import { CopyButton } from '../components/setup/kit';
 import { Skeleton, StatusChip, toast } from '../components/ui';
 import { isViewer, type Site } from '../lib/api';
-import { byWho, counts, estimateLine, firstSignalWords, isFirstRun, setupPrompt, skipGetStarted, WHO_HINT, WHO_LABEL, type SetupState } from '../lib/setup';
+import { byWho, counts, estimateLine, requiredOpen, firstSignalWords, isFirstRun, setupPrompt, skipGetStarted, WHO_HINT, WHO_LABEL, type SetupState } from '../lib/setup';
 import { useApi } from '../lib/useApi';
 import { useSetupState } from '../lib/useSetupState';
 
@@ -67,7 +67,7 @@ function Pulse({ state, onAdd }: { state: SetupState; onAdd: () => void }) {
           <div className="text-[13px] text-stone-500">{done.evidence ?? done.site?.name}</div>
         </div>
         <button type="button" className="btn btn-pill h-10" onClick={() => navigate(done.site ? `/site/${done.site.id}` : '/')}>
-          Open the dashboard
+          Open {done.site?.name ?? 'the Brief'}
         </button>
       </div>
     );
@@ -202,7 +202,8 @@ export function GetStarted() {
                 <circle cx="12" cy="12" r="9" />
                 <path d="M12 7v5l3 2" />
               </svg>
-              {estimateLine(state.steps)}
+              {/* The time for the required steps the count above names, so the two lines speak of the same steps. */}
+              {estimateLine(requiredOpen(state).length ? requiredOpen(state) : state.steps)}
             </p>
           </div>
 

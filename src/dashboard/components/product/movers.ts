@@ -16,6 +16,9 @@ export interface Mover {
   delta: number;
 }
 
+/** A row's name as a sentence reads it: the bare "/" entry page is the home page. */
+export const moverName = (m: Pick<Mover, 'dim' | 'label'>) => (m.dim === 'entry_page' && m.label === '/' ? 'The home page' : m.label);
+
 /** Rows that are not a source or a page ("No source", "App Store, no source") explain nothing about the change. */
 const real = (r: BreakdownRow) => !!r.label && !r.noVisit && !r.appStore;
 

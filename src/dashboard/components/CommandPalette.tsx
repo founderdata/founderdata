@@ -464,7 +464,7 @@ export function CommandPalette() {
             <>
               <div className="px-3 pb-3 pt-6 text-center">
                 <div className="text-sm text-ink">No page or number matches "{text}"</div>
-                <div className="mt-1 text-xs text-stone-400">{emptyHint(items)}</div>
+                {needle.length < 3 && <div className="mt-1 text-xs text-stone-400">{emptyHint(items)}</div>}
               </div>
               {needle.length >= 3 && (
                 // The last row hands the question to the agent: Pro's askAgentWhy, or a prompt to copy in core.

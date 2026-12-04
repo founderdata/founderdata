@@ -23,7 +23,7 @@ import { Delta, Key } from './site/primitives';
 import { Badge } from './ui/Badge';
 import { ProductChart } from './product/ProductChart';
 import { useEvidence } from './evidence/EvidenceDrawer';
-import { driverOf, moversOf, useMoverRows } from './product/movers';
+import { driverOf, moverName, moversOf, useMoverRows } from './product/movers';
 import { writeSearch } from '../lib/urlState';
 import { withPeriod } from './shell/period';
 import { searchWithFilter } from '../lib/useQueryState';
@@ -296,7 +296,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
       if (list.length) {
         const fmtM = by === 'revenue' ? (n: number) => money(n) : fmtNumber;
         ev.movers = list.slice(0, 3).map((m) => ({
-          label: m.label,
+          label: moverName(m),
           change: `${m.delta > 0 ? '+' : '−'}${fmtM(Math.abs(m.delta))}`,
           detail: `${fmtM(m.previous)} before, ${fmtM(m.current)} now`,
           href: withPeriod(`/site/${site.id}${searchWithFilter(window.location.search, m.dim === 'channel' ? 'channel' : 'entry_page', m.label)}`),

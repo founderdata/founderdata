@@ -474,7 +474,7 @@ Shared components outside `ui/` follow the same rules: `Modal` (springs in, trap
 
 ## Shell
 
-The frame around every signed-in page except Get started (`components/shell/`). It stays mounted across pages, so
+The frame around every signed-in page, Get started included (`components/shell/`). It stays mounted across pages, so
 nothing in it reloads or moves on a page change. `index.html` paints its frame before any script runs, and the session
 check's skeleton (`Shell skeleton`) draws the same frame.
 
@@ -587,9 +587,11 @@ One page per product (`pages/Dashboard.tsx`). `Toolbar.tsx` draws its top: the `
 product header and the lens row (`components/product/ProductHeader.tsx`). Products switch in the sidebar, so there is
 no site switcher.
 
-- **Product header.** The favicon, the name, the kind (Website, iOS app, Website and app) and the health chip, which
-  reads the sidebar's rule (`components/shell/health.ts`) so the two never disagree. A quiet or broken chip opens the
-  install check. On the right, Plan and Settings: icon buttons on a phone, labelled from sm.
+- **Product header.** The favicon, or the type glyph for an extension or a newsletter, the name, the kind (Website,
+  iOS app, Browser extension, Newsletter) and two chips from the sidebar's rule (`components/shell/health.ts`): how the
+  product performs, and, only once data is late, `freshnessText()` ("No data since Dec 3, 14:00"). The late or broken
+  chip opens the install check. On the right, Plan and Settings: icon buttons on a phone, labelled from sm. Both keep
+  the period (`withPeriod`).
 - **Lenses.** Six tabs in one order (`LENSES` in `lib/sections.ts`): Overview, Traffic, Search and AI, Product, Money,
   Spend. Every section is a sub-view of exactly one lens; the Plan is not a lens. A lens shows as a tab when one of its
   sections has data or setup behind it (`viewFit`, the same answer in core and Pro). The others are dashed ghost tabs
@@ -598,12 +600,31 @@ no site switcher.
 - **Sub-views.** A lens with more than one section shows them as pills under the tabs. A section that needs the other
   kind of product (App on a website) leaves the pills unless it is open. Old addresses keep working: `lensOfPath` in
   `lib/routes.ts` says which lens and pill each one opens, and `test/product-lenses.test.ts` checks every route.
-- **Story line.** The Overview opens with one or two sentences built in code from the totals on screen
-  (`components/product/StoryLine.tsx`): revenue and its change, then the channel that brought the most. Without revenue
-  it leads with visitors; a period without visits says when the last one came.
-- **Period.** From lg the bar holds the shared control with what only a product page adds: the arrows that step a
-  period, a custom range and Group by in its More menu. Below lg the shared control alone. SEO, AI visibility, ASO,
-  People and the Plan hide it.
+- **Search and AI pills.** Two rows at most: the lens tabs, then one pill row across its three sections
+  (`SEARCH_PILLS` in `lib/sections.ts`): Search `/seo`, Keywords `/seo/keywords`, Ranks `/seo/ranks`, Pages
+  `/seo/pages`, AI answers `/ai`, App Store `/aso`. A pill shows when its section fits the product. `/seo/cannibalization`
+  lights Keywords, `/seo/audit` Pages, `/seo/search` Search, and `/seo/plan` moves to the product's Plan. The SEO view
+  draws no view row of its own.
+- **Story line.** Every lens view opens with one or two sentences built in code (`components/product/StoryLine.tsx`),
+  never a model call. The Overview's line gives revenue and its change, then what moved it: the entry page or channel
+  with the largest change in that direction ("/pricing added the most, $10,704 more", `components/product/movers.ts`). An
+  extension leads with weekly active and installs, a newsletter with subscribers and the net change. When one source
+  holds over 90% of the number, the source clause goes. Other lenses pass `metrics` (and a `driver`) or `text`; all
+  props are optional.
+- **Headline tiles.** At most four per view, the primary goal fourth when there is one. Every other number sits in one
+  quiet row under them (label, value, change), each opening its evidence, so a grid never ends in a lone tile. The
+  tile's number opens the evidence drawer as well as its (i).
+- **Extension and newsletter.** The chart draws what the product counts: active browsers over installs and uninstalls,
+  or subscribers over who joined and who left, each from the Overview series with a goal filter. Channel, Page and
+  Browser cards step aside when they hold one row or one row holds over 90%.
+- **Period.** The one period control stays on every lens. From lg the bar holds the shared control with what only a
+  product page adds: the arrows that step a period, a custom range and Group by in its More menu. Below lg the shared
+  control alone. A source that cannot follow it says its own window beside its numbers ("Search Console shows Nov 5 to
+  Dec 1"). Only the Plan hides it.
+- **Change badges.** Up and good is green. Down, or up where lower is better, is neutral ink with its arrow; amber only
+  when the change crosses a rule (`warn`); never red, which means broken. A rate changes in points ("1.2 pts").
+- **Surfaces.** The KPI card, breakdowns, tables and charts are hairline `.panel`s on the page color. Filled `.card`s
+  are for what you act on: a setup step, an error with a retry.
 
 ## Evidence drawer
 
@@ -614,3 +635,18 @@ the rows, a CSV of them and Pro's `askAgentWhy` button (props `siteId`, `metric`
 from sm, a bottom sheet with a grabber below. It keeps Tab inside, closes on Escape or a press outside, and gives focus
 back to the (i). Fine print that used to sit over a card (why the Channel rows add up to more than the total) moves
 behind an (i) or into the drawer.
+
+For revenue and visitors the drawer opens with **What moved it**: the top three entry pages or channels by change in
+the direction of the change, each with its before and now and a link that filters the page to it, then "Open
+Traffic". A tooltip inside a product page holds two lines; longer fine print ends in "How it's counted", which opens
+the same drawer with all of it. A link with `?evidence=revenue` opens the Overview with that drawer open; the ask bar
+uses it for "Revenue, ShipKit".
+
+## Ask bar
+
+`components/CommandPalette.tsx`, opened from the top bar or ⌘K. It finds products, the lenses and Search and AI pills
+of the product in view, each product's numbers ("Revenue, ShipKit" opens that drawer), lenses of other products,
+every Settings section, the period and the theme. When nothing matches, its last row is "Ask your agent: <text>":
+Pro's `askAgentWhy` slot with props `siteId` (the product in view or ''), `period` and `question`; core copies a
+prompt for any coding agent. Enter on that row runs its button. Arrow keys, Home, End, Enter and Escape work as in
+every list.

@@ -520,6 +520,14 @@ export function sumsNote(dim: string, rows: BreakdownRow[], totals: { visitors: 
   return parts.length ? parts.join(' ') : null;
 }
 
+/** One row or none, or one row with over 90% of the visitors: a card that tells nothing a sentence would not. */
+export function isSparse(rows: BreakdownRow[]): boolean {
+  const real = rows.filter((r) => !r.noVisit && !r.appStore);
+  if (real.length <= 1) return true;
+  const total = real.reduce((n, r) => n + r.visitors, 0);
+  return total > 0 && Math.max(...real.map((r) => r.visitors)) / total > 0.9;
+}
+
 export function Panel({ tabs, totals, hideSparse = false }: { tabs: TabDef[]; totals?: { visitors: number; customers: number }; hideSparse?: boolean }) {
   const { site, q, reloadKey, addFilter, money } = useDash();
   // No payments connected: no revenue sort and no money columns.
@@ -559,9 +567,9 @@ export function Panel({ tabs, totals, hideSparse = false }: { tabs: TabDef[]; to
   const fine = [data && data.length > 0 && tab.dim === 'page' && earns ? PAGE_REVENUE_NOTE : null, sums].filter((t): t is string => !!t);
   const filtered = (data ?? []).filter((r) => !search || `${r.label ?? ''} ${r.name ?? ''}`.toLowerCase().includes(search.toLowerCase()));
 
-  // An extension's or a newsletter's card with one row or none says nothing ("Chrome 717", "Mail relay 980"): it steps
-  // aside while its first tab is open, so the page shows what the product counts instead.
-  if (hideSparse && tab === tabs[0] && !search && data && data.filter((r) => !r.noVisit && !r.appStore).length <= 1) return null;
+  // An extension's or a newsletter's card with one row or none, or one row holding over 90%, says nothing ("Chrome 717",
+  // "Mail relay 980"): it steps aside while its first tab is open, so the page shows what the product counts instead.
+  if (hideSparse && tab === tabs[0] && !search && data && isSparse(data)) return null;
 
   return (
     // Loading and a failed load hold a full card's height (ten rows and the footer), so the answer, or a retry that

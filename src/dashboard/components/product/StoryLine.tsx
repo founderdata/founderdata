@@ -4,7 +4,7 @@ import { changeView, fmtNumber } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import type { LensId } from '../../lib/sections';
 import { typeOf, type ProductNumbers } from '../ProductType';
-import { driverOf, moversOf, topShare, useMoverRows, type Mover } from './movers';
+import { driverOf, moverName, moversOf, topShare, useMoverRows, type Mover } from './movers';
 
 /** What the Overview's story line needs, all of it already on the Overview: the KPI totals and the Channel card's rows. */
 export interface StoryInput {
@@ -135,7 +135,7 @@ export function storyLine(s: StoryInput): string {
     const head = `Revenue ${s.money(c.revenue)}${scope}${changeWords(c.revenue, p?.revenue ?? null, s.money)}.`;
     if (s.driver && s.driver.delta !== 0 && p && p.revenue !== c.revenue) {
       // A page is always worth naming; a channel only when it is not nearly all of the money.
-      if (s.driver.dim === 'entry_page' || topShare(s.channels, 'revenue', c.revenue) <= 0.9) return `${head} ${driverWords({ label: s.driver.label, delta: s.driver.delta, format: s.money }, true)}`;
+      if (s.driver.dim === 'entry_page' || topShare(s.channels, 'revenue', c.revenue) <= 0.9) return `${head} ${driverWords({ label: moverName(s.driver), delta: s.driver.delta, format: s.money }, true)}`;
       return head;
     }
     const top = topChannel(s.channels, 'revenue');
@@ -155,7 +155,7 @@ export function storyLine(s: StoryInput): string {
   const visitors = `${fmtNumber(c.visitors)} ${c.visitors === 1 ? 'visitor' : 'visitors'}${scope}${changeWords(c.visitors, p?.visitors ?? null, fmtNumber)}.`;
   const lead = s.noPayments ? visitors : `No revenue in this period. ${visitors}`;
   if (topShare(s.channels, 'visitors', c.visitors) > 0.9) return lead;
-  if (s.driver && s.driver.delta !== 0 && p && p.visitors !== c.visitors) return `${lead} ${driverWords({ label: s.driver.label, delta: s.driver.delta })}`;
+  if (s.driver && s.driver.delta !== 0 && p && p.visitors !== c.visitors) return `${lead} ${driverWords({ label: moverName(s.driver), delta: s.driver.delta })}`;
   const top = topChannel(s.channels, 'visitors');
   return top ? `${lead} ${top.label} brought the most, ${fmtNumber(top.visitors)}.` : lead;
 }
