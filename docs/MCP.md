@@ -264,6 +264,15 @@ follows it in the Plan tab. The server's instructions tell the agent to start ea
 with `log_session`, and `get_plan` answers the session loop in `loop`, so an agent that cannot read MCP prompts still
 has the steps.
 
+**Tasks the owner handed over.** The dashboard's **Hand to agent** button turns an insight, a setup step or an empty
+state into a task for the agent ([API.md](API.md#hand-to-agent)). It is an ordinary agent task with `request` set to
+`{ "key", "href", "by" }`: the item, the screen it came from, and who asked. It sits at the top of `tasks.todo`, and
+`detail` holds the numbers and a full link to the screen. `guide` names these tasks first. The agent takes one on with
+`update_tasks` (`status: "doing"` and its `run_id`) and closes it with `done` and an `outcome`, or `dropped` with the
+reason. The owner's button shows each step. A site without a plan gets them too: `get_plan` answers `exists: false`
+with the tasks in `tasks.todo`, and `update_tasks` may change those tasks before a plan exists. Adding a task still
+needs a plan. Without `site`, each line of a key for several sites counts them in `requests`.
+
 **Rules** are three lists, each up to 12 lines of 200 characters: `alone` (what the agent may do without asking),
 `ask` (what needs the owner's yes first) and `never`. A plan has its own, and `portfolio.rules` holds the owner's rules
 for every plan. The agent obeys both, and `never` in either wins. `reach` is two lists, `can` and `cannot`: what the
@@ -511,7 +520,7 @@ tool, because it can write notes with the site API key ([Older setup](#older-set
 | `alert_rules` | Pro | `GET`, `POST /api/v1/alerts/rules`, `DELETE /api/v1/alerts/rules/<id>`, `POST /api/v1/alerts/rules/<id>/test`, `GET /api/v1/alerts` | `action` `list` (the default): the site's alert rules and the rules for all sites, how often each is checked, what is over the line now, the last 20 deliveries and a sample payload; without `site`, every site's. `create`, `delete` and `test` need `alerts:write`; `create` takes `auth_header` and `format`. `events`: the alert inbox after `since`, oldest first, with `limit` and `next_since`. |
 | `list_research` | Pro | `GET /api/v1/research` | The research log, newest first, by `kind`, `tag`, text (`q`) and `since`. `current: true` leaves out stale entries. Without `site`, every site's entries. |
 | `add_research` | Pro | `POST /api/v1/research` | Records a finding, a decision or a purchase with its cost. Needs `research:write`. |
-| `get_plan` | Pro | `GET /api/v1/plan` | The site's growth plan, lean by default: the document and its rules, goals with current value, progress, pace and source, tasks (waiting on the owner, doing, to do, the 5 newest done with each note's verdict and its numbers), the 5 newest sessions, the latest check-in, the autopilot status with the schedule steps, what is due, `guide`, which says what to do next, `loop`, the steps of a session, and `plan_url`. `full` answers every list; `version` answers an older document. Without `site`, a key for several sites gets one line per plan. A long plan is cut to fit, never the to do, doing or waiting lists. See [The plan](#the-plan-pro). |
+| `get_plan` | Pro | `GET /api/v1/plan` | The site's growth plan, and the tasks the owner handed over from the dashboard, with a plan or without one. Lean by default: the document and its rules, goals with current value, progress, pace and source, tasks (waiting on the owner, doing, to do, the 5 newest done with each note's verdict and its numbers), the 5 newest sessions, the latest check-in, the autopilot status with the schedule steps, what is due, `guide`, which says what to do next, `loop`, the steps of a session, and `plan_url`. `full` answers every list; `version` answers an older document. Without `site`, a key for several sites gets one line per plan. A long plan is cut to fit, never the to do, doing or waiting lists. See [The plan](#the-plan-pro). |
 | `update_plan` | Pro | `PUT /api/v1/plan` | Creates the plan or changes the fields sent: title, summary, body, rules, goals, `cadence_hours`, with a `reason`. Answers the version, the goals with their numbers, `warnings` to fix, `ignored` fields, the autopilot status and `plan_url`, not the whole plan. Needs `research:write`. |
 | `update_tasks` | Pro | `POST /api/v1/plan/tasks` | Adds and changes up to 20 tasks. `owner: "human"` for what only the owner can do, `question` for a choice or a short answer the owner gives (below), `note_id` for a task that shipped a change, `actor` for who made the change. Answers `ignored` fields. Needs `research:write`. |
 | `log_session` | Pro | `POST /api/v1/plan/sessions` | Ends a session with one line the owner reads. Answers `ignored` fields. Needs `research:write`. |

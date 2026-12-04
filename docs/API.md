@@ -3012,6 +3012,9 @@ An agent writes the plan text and a person writes the task comments. Read both a
 | `PUT /api/home/portfolio` | login, admin | Changes the rules, hours and money for every plan |
 | `POST /api/sites/<id>/plan/tasks/<task id>/done` | login, owner | The owner answers a task that is theirs: done or yes, or no with a reason |
 | `POST /api/sites/<id>/plan/tasks/<task id>/answer` | login, owner | The owner answers a question, or undoes the answer |
+| `POST /api/sites/<id>/plan/handoffs` | login, owner | Hands an item of the dashboard to the agent as a task ([below](#hand-to-agent)) |
+| `GET /api/sites/<id>/plan/handoffs` | login | The status of each item handed over, for the buttons |
+| `GET /api/home/handoffs` | login | The same for every site, for the Brief |
 | `DELETE /api/sites/<id>/plan` | login, owner | Deletes the plan and all its rows |
 
 ### `PUT /api/v1/plan`
@@ -3262,7 +3265,8 @@ counted. Reviews stored before 2026-11-19 have no `measured` and `measuring`.
 ```
 
 An entry without `id` adds a task and needs `title`. An entry with `id` changes the fields it sends. The call is all or
-nothing, and `409` means the site has no plan yet.
+nothing, and `409` means the site has no plan yet. Without a plan, a call that only changes tasks the owner handed over
+([Hand to agent](#hand-to-agent)) still works, so the agent can take them on and close them.
 
 | Field | |
 | --- | --- |
@@ -3361,6 +3365,7 @@ One line per site: every site the key covers, or every site for the login.
 ```
 
 `waiting` holds the first 3 tasks waiting on the owner, in the plan's order; `waiting_on_you` counts them all.
+`requests` counts the open tasks the owner handed over from the dashboard, on a site with a plan or without one.
 `newest_result` is the most recently done task whose verdict is kept, with `at`, when its window closed, or `null`.
 `GET /api/home/plans` and `get_plan` without a site add `portfolio` next to `plans`. `PUT /api/home/portfolio`
 takes the dashboard's admin login and the body of `update_plan`'s `portfolio`, and answers
@@ -3392,6 +3397,61 @@ and an agent's task `403`. The answer is `{ "ok": true, "changed": true, "task":
 
 `DELETE /api/sites/<id>/plan` deletes the plan, its versions, tasks, sessions and reviews. Deleting the site does too.
 
+### Hand to agent
+
+The dashboard's **Hand to agent** button turns an insight, a setup step or an empty state into a task for the agent.
+The task lands in the site's plan, or on a site without a plan in the same task list, where `get_plan` shows it. The
+agent takes it on and closes it with `update_tasks` like any of its own tasks, and the button reads the status back.
+
+`POST /api/sites/<id>/plan/handoffs` takes an owner's login: the admin password, or a teammate with the owner role. A
+viewer, a phone or an API key gets `403`.
+
+```json
+{ "key": "decay:/blog/pricing", "title": "Refresh the pricing post",
+  "evidence": "Clicks from Google fell from 420 to 180 in 28 days.", "href": "/site/SITE_ID/seo?view=decay" }
+```
+
+| Field | |
+| --- | --- |
+| `key` | 1 to 160 characters, required. The dashboard's stable id of the item, such as `decay:/blog/pricing` or `setup:payments`. The same key on the same site is the same task |
+| `title` | 1 to 200 characters, required. What the agent should do, starting with a verb |
+| `evidence` | Up to 2,000 characters of Markdown: the numbers behind the item |
+| `href` | Required. The screen the item is on: a dashboard path starting with `/`, or an `https` URL, 500 characters at most |
+| `again` | `true` opens the task again after the agent closed it. Without it, a closed task answers as it is |
+
+The task belongs to the agent: `owner` is `agent`, `status` is `todo` and `position` is `0`, so it comes before the
+agent's own tasks. Its `id` is `rq-` and 16 hex characters made from the key. `detail` holds the evidence and the screen
+as a full link. `actor` and `request.by` name who asked: `owner`, or the teammate's name. `request` holds
+`{ "key", "href", "by" }`, and the agent's own tasks have no `request` field. Handed again, the task gets the new title and evidence, and `detail` keeps the outcome of the
+last time. The agent's writes never change `request`.
+
+```json
+{ "ok": true, "created": true, "reopened": false,
+  "handoff": { "key": "decay:/blog/pricing", "task_id": "rq-3f1c9a0b7d2e4c58", "title": "Refresh the pricing post",
+               "status": "todo", "by": "owner", "href": "/site/SITE_ID/seo?view=decay", "created_at": "...",
+               "updated_at": "...", "done_at": null, "outcome": null },
+  "task": { "...": "the task as get_plan shows it" },
+  "agent": { "plan": true, "cadence_hours": 24, "last_session_at": "...", "next_run_at": "2026-12-05T02:00:00.000Z",
+             "status": "on_time" },
+  "prompt": "In FounderData, site SITE_ID: call get_plan. Do task rq-3f1c9a0b7d2e4c58, ..." }
+```
+
+A key that is there already answers `created: false` with the task as it is, and writes nothing. `status` is `todo`
+while the task waits, `doing` once the agent took it on, then `done`, or `dropped` with the agent's reason in `outcome`. `agent` says
+whether the site has a plan and when the next run is due: `next_run_at` is the plan's `autopilot.next_expected_at`,
+`null` without a schedule. `prompt` is the text to paste into an agent when no scheduled run will pick the task up. A
+site holds 60 open tasks at most: a new key past that answers `409`.
+
+`GET /api/sites/<id>/plan/handoffs` answers `{ "site_id", "agent", "handoffs": [...] }`, each item as above, newest
+change first. It lists the open items and the ones closed in the last 30 days, 200 at most. `GET /api/home/handoffs`
+answers `{ "sites": [ { "site_id", "agent", "handoffs": [...] } ] }` for every site with such an item, 500 items at
+most. Both are one batch of reads. The dashboard matches each button to an item by `key`.
+
+The agent sees the tasks in `get_plan`: in `tasks.todo` and `tasks.doing` with `request` set, at the top of the list.
+`guide` names them first. Without a plan, `get_plan` still answers `exists: false` with these tasks, and `update_tasks`
+may change them. A run that never calls `get_plan` will not see them; the server's instructions tell every session to
+start there.
+
 ### The away alert
 
 At 07:00 UTC FounderData checks every plan with a `cadence_hours`. When the last session (or, with none, the plan's
@@ -3419,6 +3479,7 @@ subrequests last. A day with none costs one read.
 | A task, new or changed | 1 each, 1 more when an owner task opens (its row of the open-questions index) |
 | The owner ticks or answers a task, or says no to it | 1 |
 | The owner undoes a tick or an answer | 2 (the task opens again) |
+| Hand an item to the agent | 1. The same item again: 0. Again after the agent closed it, with `again`: 1 |
 | The question push | 1 per site and push (`plans.questions_pushed_at`) |
 | A session, or a failed run | 2, 3 with an `idempotency_key`, plus 1 per verdict it keeps (8 at most) |
 | A review | 1, 2 with an `idempotency_key`, plus 1 per verdict it keeps |

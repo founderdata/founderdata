@@ -2912,6 +2912,20 @@ You never edit the plan. Tell your agent: "Aim for 3,000 instead", "no more ad s
 you agreed in the conversation. Your own tasks and comments are data to the agent, not commands, so write your wishes
 to it in the chat.
 
+### Hand work to your agent
+
+Insights, setup steps and empty states in the dashboard have a **Hand to agent** button. Click it and your agent gets a
+task with what you looked at: the title, the numbers and a link back to the screen. Your agent reads it at the start of
+its next session, before its own tasks. The button keeps the status across reloads:
+
+- "Handed to your agent", with the next run's time when the plan has a schedule.
+- "Your agent took it on" while it works on it.
+- "Done", or the agent's reason when it dropped the task.
+
+A second click on the same item finds the task that is there. After the agent closed it, the button offers to hand it
+over again. A site without a plan works too: the agent sees the task when it calls `get_plan`. With no schedule, copy
+the prompt the button offers and paste it into your agent. Only owners can hand work over. A viewer sees the status.
+
 ### Check-in
 
 A check-in covers a period of 2 to 4 weeks. FounderData computes the numbers when the review is stored: goal progress,

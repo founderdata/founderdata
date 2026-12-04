@@ -1,0 +1,20 @@
+-- Hand to agent (FounderData Pro: pro/worker/handoff.ts, docs/API.md "Hand to agent", docs/MCP.md "The plan"). The owner
+-- clicks "Hand to agent" on an insight, a setup step or an empty state in the dashboard, and the click becomes a task of
+-- the agent in that site's plan_tasks, with plan or without one. The agent reads it in get_plan and takes it on and closes
+-- it with update_tasks, as any task.
+--
+-- The task's id is "rq-" and 16 hex characters of the SHA-256 of the request's key, so the primary key dedupes a second
+-- click on the same item and a range of it (id >= 'rq-' AND id < 'rq.') lists a site's requests. A random task id has
+-- only letters and digits, so it never falls in that range.
+--
+-- Rows written per write path (pinned in pro/test/cost.test.ts, listed in the README cost table):
+--   hand an item to the agent                    1 (the task; owner agent, so no row of plan_tasks_open_owner)
+--   hand the same item again while it is open    0
+--   hand it again after the agent closed it      1 (the task opens again)
+--   reading the requests                         0
+--
+-- plan_tasks.request  JSON { key, href, by }, or NULL for a task the agent added. key 160 characters: the dashboard's
+--                     stable id of the item, such as "decay:/blog/pricing" or "setup:payments". href 500 characters: the
+--                     screen the request came from, a dashboard path or an https URL. by 64 characters: who asked,
+--                     "owner" or the teammate's name. The agent's own writes never change it.
+ALTER TABLE plan_tasks ADD COLUMN request TEXT;
