@@ -6,6 +6,7 @@ import { Panel, renderLabel } from '../components/Panel';
 import { RevenuePanel } from '../components/RevenuePanel';
 import { Header } from '../components/Header';
 import { Toolbar } from '../components/Toolbar';
+import { withPeriod } from '../components/shell/period';
 import { RouteFallback } from '../components/ui/RouteFallback';
 import { ProSlot } from '../components/ProSlot';
 import { useChartNotes, useNoteImpacts } from '../components/ChartNotes';
@@ -24,13 +25,14 @@ import { SECTION_LABELS, sectionState, viewsFor, type SectionSetup, type View } 
 import { SITE_PAGE } from '../lib/layout';
 import { useTitle } from '../lib/title';
 import { overviewViews } from '../lib/routes';
-import { closeVisitor as closeVisitorUrl, openVisitor as openVisitorUrl, useSearchParam } from '../lib/urlState';
+import { closeVisitor as closeVisitorUrl, openVisitor as openVisitorUrl, URL_EVENT, useSearchParam } from '../lib/urlState';
 import { EmptyIcons, EmptyState } from '../components/ui/EmptyState';
 import { Segmented } from '../components/ui/Segmented';
 import { BREAKDOWN_CARDS, PLATFORM_CARD, type BreakdownTab } from '../../shared/dashboard-tabs';
 import { ErrorState } from '../components/ui/ErrorState';
 import { EvidenceProvider } from '../components/evidence/EvidenceDrawer';
 import { StoryLine } from '../components/product/StoryLine';
+import { typeOf } from '../components/ProductType';
 
 const FILTER_LABELS: Record<string, { label: string; dim: string }> = {
   channel: { label: 'Channel', dim: 'channel' },
@@ -92,6 +94,12 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
   useEffect(() => {
     if (site) rememberSite(site.id);
   }, [site?.id]);
+  // /seo/plan was the SEO tab's Plan and work view: it is the product's Plan now, at its own address.
+  useEffect(() => {
+    if (view !== 'plan' || !/\/seo\/plan\/?$/.test(window.location.pathname)) return;
+    window.history.replaceState(window.history.state, '', `/site/${siteId}/plan${window.location.search}${window.location.hash}`);
+    window.dispatchEvent(new Event(URL_EVENT));
+  }, [view, siteId]);
   // Only the sections that draw the overview's numbers ask for it (lib/routes.ts overviewViews); the toolbar works out
   // the period without it. Another section's useApi keeps the last answer, so the null below hides it here too.
   // A link whose filters no route takes (a hand-made one, an old bookmark) asks for nothing: the page says it once.
@@ -206,7 +214,9 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
           update={update}
           overview={overview}
           view={view}
-          hidePeriod={!!setup || view === 'plan' || view === 'seo' || view === 'ai' || view === 'aso' || view === 'people' || (view === 'content' && window.location.pathname.includes('/content/page/'))}
+          // The one period control stays on every lens (docs/DESIGN.md, "One period"). A source that cannot follow it,
+          // such as Search Console two days behind, says its own window next to its numbers. The Plan has no period.
+          hidePeriod={view === 'plan'}
         />
         {/* The page's one h1, for screen readers: the Plan and a page's detail draw a visible one of their own. */}
         {view !== 'plan' && !window.location.pathname.includes('/content/page/') && (
@@ -326,7 +336,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
           {/* The SEO tab mixes two clocks: Search Console counts Pacific days, FounderData the site's timezone. */}
           {view === 'seo' ? `Search Console days: Pacific. FounderData: ${site.timezone}` : `Times in ${site.timezone}`} · {site.currency}
           {site.app_bundle_id ? ', App Store purchases gross' : ''} ·{' '}
-          <button className="fd-hit underline-offset-2 hover:text-ink hover:underline" onClick={() => navigate(`/site/${site.id}/settings`)}>
+          <button className="fd-hit underline-offset-2 hover:text-ink hover:underline" onClick={() => navigate(withPeriod(`/site/${site.id}/settings`))}>
             Settings and install
           </button>
         </p>
@@ -379,10 +389,14 @@ function OverviewView({
   const notes = useChartNotes();
   const impacts = useNoteImpacts(notes.list);
   const payments = site.payments_connected !== false;
+  const ptype = typeOf(site);
+  const counted = ptype === 'extension' || ptype === 'newsletter';
   // The four breakdown cards (src/shared/dashboard-tabs.ts), each keeping its open tab in ?tab=, then the app platform
   // card and the revenue card when the site has them.
   const cards = [
-    ...BREAKDOWN_CARDS.map((tabs) => <Panel key={tabs[0].dim} tabs={tabs} totals={overview ? { visitors: overview.current.visitors, customers: overview.current.customers } : undefined} />),
+    // An extension or a newsletter counts events, not visits: its Channel, Page and Browser cards step aside when they
+    // hold one row or none ("Chrome 717"), so the page leads with what the product counts.
+    ...BREAKDOWN_CARDS.map((tabs) => <Panel key={tabs[0].dim} tabs={tabs} hideSparse={counted} totals={overview ? { visitors: overview.current.visitors, customers: overview.current.customers } : undefined} />),
     ...(platformTabs.length > 0 ? [<Panel key={platformTabs.map((t) => t.dim).join()} tabs={platformTabs} />] : []),
     ...(payments && platformTabs.length > 0 ? [<div key="revenue" className="grid min-w-0"><RevenuePanel /></div>] : []),
   ].map((node) => ({ node, key: String(node.key) }));
@@ -391,7 +405,7 @@ function OverviewView({
       {!error && <StoryLine overview={overview} />}
       {error ? (
         // The loaded card's height, so a retry that works does not push the breakdowns down.
-        <div className="card flex min-h-[420px] items-center justify-center lg:min-h-[627px]">
+        <div className="panel flex min-h-[420px] items-center justify-center lg:min-h-[627px]">
           <ErrorState title="The numbers did not load" message={error} retry={retry} />
         </div>
       ) : (
@@ -406,7 +420,7 @@ function OverviewView({
         {[0, 1].map((col) => (
           <div key={col} className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
             {cards.filter((_, i) => i % 2 === col).map((c) => (
-              <div key={c.key} className="min-w-0">
+              <div key={c.key} className="min-w-0 empty:hidden">
                 {c.node}
               </div>
             ))}

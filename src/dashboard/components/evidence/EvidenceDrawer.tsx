@@ -38,6 +38,13 @@ export interface Evidence {
   rows?: { label: string; href: string } | null;
   /** A CSV route of the rows (docs/API.md, "CSV export"). */
   csv?: string | null;
+  /**
+   * What moved the number against the period before: the sources or pages with the largest change in the direction of
+   * the change, at most three. Each row may link to where it is listed.
+   */
+  movers?: { label: string; change: string; detail?: string; href?: string }[] | null;
+  /** The lens that owns the number, for "Open Traffic". */
+  lens?: { label: string; href: string } | null;
 }
 
 const EvidenceCtx = createContext<(e: Evidence, opener?: HTMLElement | null) => void>(() => undefined);
@@ -166,7 +173,7 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
         </div>
         <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-3 sm:px-6 sm:pt-6">
           <div className="min-w-0">
-            <p className="text-[13px] text-stone-500">How this is counted</p>
+            <p className="text-[13px] text-stone-500">{e.movers?.length ? 'What moved it and how it is counted' : 'How this is counted'}</p>
             <h2 id={titleId} className="mt-0.5 text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">
               {e.title}
             </h2>
@@ -190,6 +197,41 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
               {e.previous?.change && <dd className="mt-0.5 text-[12px] text-stone-500">{e.previous.change}</dd>}
             </div>
           </dl>
+
+          {!!e.movers?.length && (
+            <Section title="What moved it">
+              <ol className="divide-y divide-stone-200/70 overflow-hidden rounded-inset border border-stone-200/70">
+                {e.movers.slice(0, 3).map((m) => {
+                  const body = (
+                    <>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium text-ink">{m.label}</span>
+                        {m.detail && <span className="block truncate text-[12px] text-stone-500">{m.detail}</span>}
+                      </span>
+                      <span className="shrink-0 font-medium tabular-nums text-ink">{m.change}</span>
+                    </>
+                  );
+                  return (
+                    <li key={m.label}>
+                      {m.href ? (
+                        <a className="flex min-h-11 items-center gap-3 px-3 py-2 text-[13px] transition-colors duration-fast hover:bg-ink/[0.03]" href={m.href} onClick={go(m.href)}>
+                          {body}
+                        </a>
+                      ) : (
+                        <div className="flex min-h-11 items-center gap-3 px-3 py-2 text-[13px]">{body}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              {e.lens && (
+                <a className="mt-2 inline-flex min-h-9 items-center gap-1 text-[13px] font-medium text-stone-600 underline-offset-2 hover:text-ink hover:underline" href={e.lens.href} onClick={go(e.lens.href)}>
+                  Open {e.lens.label}
+                  <span aria-hidden="true">→</span>
+                </a>
+              )}
+            </Section>
+          )}
 
           {ratio && (
             <Section title="What was counted">

@@ -3,7 +3,9 @@ import { NO_COMPARISON } from '../../lib/format';
 /**
  * The change against the period before, as a small arrow and percent. `change` is a fraction (0.32 is +32 %); null
  * shows nothing, Infinity shows "new". Green means good: pass `invert` where lower is better (bounce rate, refunds,
- * churn). Changes under `flat` (default 0.5 %) read as no change: a muted "0%" with no chip behind it.
+ * churn). A change for the worse is neutral ink with its arrow, never red: red means broken (docs/DESIGN.md, "Color
+ * roles"). Pass `warn` when the fall crosses a rule the owner set, and it turns amber. Changes under `flat` (default
+ * 0.5 %) read as no change: a muted "0%" with no chip behind it.
  */
 export function ChangeBadge({
   change,
@@ -12,6 +14,7 @@ export function ChangeBadge({
   size = 'sm',
   className = '',
   title,
+  warn = false,
 }: {
   change: number | null | undefined;
   invert?: boolean;
@@ -19,6 +22,8 @@ export function ChangeBadge({
   size?: 'xs' | 'sm';
   className?: string;
   title?: string;
+  /** The change crosses an alert rule: amber instead of neutral. */
+  warn?: boolean;
 }) {
   if (change === null || change === undefined || Number.isNaN(change)) return null;
   const text = size === 'xs' ? 'text-[11px] h-[18px] px-1.5' : 'text-xs h-5 px-2';
@@ -38,7 +43,7 @@ export function ChangeBadge({
       </span>
     );
   }
-  const tone = good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700';
+  const tone = changeTone(good, warn);
   return (
     <span className={`${base} ${tone}`} title={title ?? `${word} against the period before`}>
       <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true" className={up ? '' : 'rotate-180'}>
@@ -62,4 +67,10 @@ export function NoComparison({ className = '' }: { className?: string }) {
       <span aria-hidden="true">–</span>
     </span>
   );
+}
+
+/** The chip colors of a change: green for better, amber past a rule, neutral ink for any other fall. Never red. */
+export function changeTone(good: boolean, warn = false): string {
+  if (good) return 'bg-emerald-50 text-emerald-700';
+  return warn ? 'bg-amber-50 text-amber-800' : 'bg-ink/[0.055] text-stone-600';
 }

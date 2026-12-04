@@ -42,6 +42,8 @@ export function StatTile({
   display,
   sparkHeight = 28,
   countUp = true,
+  onValue,
+  valueLabel,
 }: {
   label: ReactNode;
   value: number | null | undefined;
@@ -69,6 +71,10 @@ export function StatTile({
   /** Shown in place of the ticking number when the value is not a plain number. */
   display?: ReactNode;
   sparkHeight?: number;
+  /** Makes the number itself a button: the evidence drawer opens from it, not only from the (i). */
+  onValue?: () => void;
+  /** The number button's accessible name: "Revenue, how it moved and how it is counted". */
+  valueLabel?: string;
 }) {
   const inStrip = useContext(InStrip);
   const labelId = useId();
@@ -97,9 +103,26 @@ export function StatTile({
       ) : (
         <>
           <div className={`mt-1 flex min-w-0 items-baseline gap-2 transition-opacity duration-base ${loading ? 'opacity-60' : ''}`}>
-            <span className="min-w-0 truncate text-stat text-ink">
-              {display !== undefined ? display : none ? <span className="text-stone-300" title="Not measured">–</span> : <NumberTicker value={value} format={format} countUp={countUp} />}
-            </span>
+            {onValue && !none ? (
+              // Above the tile's own button (the chart pick), so the number opens its evidence and the rest of the tile picks.
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onValue();
+                }}
+                aria-haspopup="dialog"
+                aria-label={valueLabel}
+                title="What moved it and how it is counted"
+                className="relative z-[1] -mx-1 min-w-0 truncate rounded-md px-1 text-left text-stat text-ink decoration-stone-300 decoration-dotted underline-offset-[6px] transition-colors duration-fast hover:underline"
+              >
+                {display !== undefined ? display : <NumberTicker value={value} format={format} countUp={countUp} />}
+              </button>
+            ) : (
+              <span className="min-w-0 truncate text-stat text-ink">
+                {display !== undefined ? display : none ? <span className="text-stone-300" title="Not measured">–</span> : <NumberTicker value={value} format={format} countUp={countUp} />}
+              </span>
+            )}
             {unit && <span className="shrink-0 text-[13px] text-stone-400">{unit}</span>}
           </div>
           <div className="mt-1 flex min-h-5 min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">

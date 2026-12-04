@@ -35,8 +35,9 @@ export const overviewViews: View[] = ['overview', 'app', 'content', 'dropoff'];
 
 // Order matters: the first pattern that fits wins, as in the router this replaced.
 const DASHBOARD: [RegExp, View][] = [
-  // The agent's growth plan (FounderData Pro). /seo/plan below is the SEO tab's own view, a different page.
-  [/^\/site\/([\w-]+)\/plan\/?$/, 'plan'],
+  // The agent's growth plan (FounderData Pro). /seo/plan, the SEO tab's old Plan and work view, is the same Plan now:
+  // the page moves the address to /plan (pages/Dashboard.tsx).
+  [/^\/site\/([\w-]+)\/(?:seo\/)?plan\/?$/, 'plan'],
   // The tab reads "Drop-off", so /drop-off is the natural guess: it opens the same page (App.tsx then shows /dropoff).
   [/^\/site\/([\w-]+)\/drop-?off\/?$/, 'dropoff'],
   // Recordings (FounderData Pro): the list, and /recordings/<session id> opens the player. /people/recordings, where the
@@ -50,9 +51,10 @@ const DASHBOARD: [RegExp, View][] = [
   [/^\/site\/([\w-]+)\/errors(?:\/[\w-]+)?\/?$/, 'errors'],
   // Experiments (FounderData Pro): the list, /experiments/new the form, /experiments/<key> one experiment.
   [/^\/site\/([\w-]+)\/experiments(?:\/[\w-]+)?\/?$/, 'experiments'],
-  // /seo/keywords, /seo/cannibalization, /seo/ranks, /seo/ai, /seo/plan and /seo/pages are the SEO tab's views
-  // (VIEWS in SeoSection, which reads them). A view missing here would open Home instead.
-  [/^\/site\/([\w-]+)\/seo(?:\/(?:search|keywords|cannibalization|ranks|ai|plan|pages))?\/?$/, 'seo'],
+  // /seo/keywords, /seo/cannibalization, /seo/ranks, /seo/ai, /seo/pages and /seo/audit are the SEO tab's views
+  // (VIEWS in SeoSection, which reads them). The lens pills (lib/sections.ts SEARCH_PILLS) fold cannibalization into
+  // Keywords and the page audit into Pages. A view missing here would open Home instead.
+  [/^\/site\/([\w-]+)\/seo(?:\/(?:search|keywords|cannibalization|ranks|ai|pages|audit))?\/?$/, 'seo'],
   [/^\/site\/([\w-]+)\/ai\/?$/, 'ai'],
   [/^\/site\/([\w-]+)\/subscriptions\/?$/, 'subscriptions'],
   // The Paid group: /paid is every channel's spend (the Paid overview), /ads is Meta, /ads/asa is Apple Search Ads.

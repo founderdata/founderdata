@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Site } from '../src/dashboard/lib/api';
 import { lensOfPath, matchRoute } from '../src/dashboard/lib/routes';
-import { ALL_VIEWS, LENSES, lensHome, lensOf, lensReady, lensViews, sectionPath, viewFit, type LensId, type View } from '../src/dashboard/lib/sections';
+import { ALL_VIEWS, LENSES, lensHome, lensOf, lensReady, lensViews, searchPillOf, searchPills, sectionPath, viewFit, type LensId, type View } from '../src/dashboard/lib/sections';
 
 const site = (fields: Partial<Site> = {}): Site => ({ id: 's1', name: 'Shop', domain: 'shop.example.com', app_bundle_id: null, ...fields }) as Site;
 const webOnly = site();
@@ -36,7 +36,7 @@ describe('lens mapping', () => {
     ['/site/s1/seo/cannibalization', 'search', 'seo'],
     ['/site/s1/seo/ranks', 'search', 'seo'],
     ['/site/s1/seo/ai', 'search', 'seo'],
-    ['/site/s1/seo/plan', 'search', 'seo'],
+    ['/site/s1/seo/audit', 'search', 'seo'],
     ['/site/s1/seo/pages', 'search', 'seo'],
     ['/site/s1/ai', 'search', 'ai'],
     ['/site/s1/aso', 'search', 'aso'],
@@ -154,5 +154,114 @@ describe('the Overview story line', async () => {
     expect(storyLine({ ...base, filtered: true, current: { visitors: 50, revenue: 5_000 }, previous: { visitors: 50, revenue: 5_000 } })).toBe(
       'Revenue $50 for these filters, the same as the period before.',
     );
+  });
+});
+
+describe('the Search and AI pills', () => {
+  it('lands every SEO address on its pill, old ones included', () => {
+    const cases: [string, string][] = [
+      ['/site/s1/seo', 'search'],
+      ['/site/s1/seo/search', 'search'],
+      ['/site/s1/seo/keywords', 'keywords'],
+      ['/site/s1/seo/cannibalization', 'keywords'],
+      ['/site/s1/seo/ranks', 'ranks'],
+      ['/site/s1/seo/pages', 'pages'],
+      ['/site/s1/seo/audit', 'pages'],
+      ['/site/s1/seo/ai', 'ai'],
+      ['/site/s1/ai', 'ai'],
+      ['/site/s1/aso', 'aso'],
+    ];
+    for (const [path, pill] of cases) expect(searchPillOf(path), path).toBe(pill);
+    expect(searchPillOf('/site/s1/content')).toBeNull();
+  });
+
+  it('opens the Plan from /seo/plan', () => {
+    expect(matchRoute('/site/s1/seo/plan', false)).toEqual({ page: 'dashboard', siteId: 's1', view: 'plan' });
+    expect(lensOfPath('/site/s1/seo/plan', false)).toBeNull();
+  });
+
+  it('shows one row, only the pills the product has', () => {
+    const ids = (s: Site, open: Parameters<typeof searchPills>[1] = null) => searchPills(s, open).map((p) => p.id);
+    expect(ids(webOnly)).toEqual(['search', 'keywords', 'ranks', 'pages', 'ai']);
+    expect(ids(appOnly)).toEqual(['aso']);
+    expect(ids(full)).toEqual(['search', 'keywords', 'ranks', 'pages', 'ai', 'aso']);
+    // An old link keeps its pill on a product that does not fit it.
+    expect(ids(appOnly, 'keywords')).toEqual(['keywords', 'aso']);
+  });
+
+  it('links each pill to its address', async () => {
+    const { SEARCH_PILLS } = await import('../src/dashboard/lib/sections');
+    expect(SEARCH_PILLS.map((p) => [p.label, p.path])).toEqual([
+      ['Search', '/seo'],
+      ['Keywords', '/seo/keywords'],
+      ['Ranks', '/seo/ranks'],
+      ['Pages', '/seo/pages'],
+      ['AI answers', '/ai'],
+      ['App Store', '/aso'],
+    ]);
+  });
+});
+
+describe('the story line rules', async () => {
+  const { storyLine, productStory, metricsStory } = await import('../src/dashboard/components/product/StoryLine');
+  const { moversOf, driverOf } = await import('../src/dashboard/components/product/movers');
+  const money = (n: number) => `$${(n / 100).toLocaleString('en-US')}`;
+  const base = { noPayments: false, channels: null, lastVisitAt: Date.UTC(2026, 11, 3), filtered: false, money, day: () => 'Dec 3' };
+  const row = (label: string, visitors: number, revenue: number) => ({ label, visitors, revenue, customers: 0 });
+
+  it('names the driver of the change, not the biggest source', () => {
+    const channels = [row('Organic Social', 400, 644_100), row('Direct', 900, 376_700)];
+    const before = [row('Organic Social', 300, 500_000), row('Direct', 800, 100_000)];
+    const pages = [row('/pricing', 1759, 1_100_000), row('/', 2000, 300_000)];
+    const pagesBefore = [row('/pricing', 400, 116_600), row('/', 1900, 280_000)];
+    const change = 2_107_500 - 655_800;
+    const driver = driverOf(moversOf('channel', channels, before, 'revenue', change), moversOf('entry_page', pages, pagesBefore, 'revenue', change), change);
+    expect(driver?.label).toBe('/pricing');
+    expect(storyLine({ ...base, current: { visitors: 5880, revenue: 2_107_500 }, previous: { visitors: 3800, revenue: 655_800 }, channels, driver })).toBe(
+      'Revenue $21,075, up 221%. /pricing added the most, $9,834 more.',
+    );
+  });
+
+  it('names what fell the most on a down period', () => {
+    const cur = [row('Newsletter', 40, 7_000), row('Google', 10, 3_000)];
+    const prev = [row('Newsletter', 40, 6_000), row('Google', 30, 6_000)];
+    const driver = driverOf(moversOf('channel', cur, prev, 'revenue', -2_000), [], -2_000);
+    expect(storyLine({ ...base, current: { visitors: 50, revenue: 10_000 }, previous: { visitors: 70, revenue: 12_000 }, channels: cur, driver })).toBe(
+      'Revenue $100, down 17%. Google lost the most, $30 less.',
+    );
+  });
+
+  it('drops the source clause when one source holds over 90%', () => {
+    const channels = [row('Direct', 949, 0), row('Google', 2, 0)];
+    expect(storyLine({ ...base, noPayments: true, current: { visitors: 951, revenue: 0 }, previous: { visitors: 786, revenue: 0 }, channels })).toBe('951 visitors, up 21%.');
+    const paid = [row('Direct', 900, 95_000), row('Google', 10, 5_000)];
+    expect(storyLine({ ...base, current: { visitors: 910, revenue: 100_000 }, previous: { visitors: 900, revenue: 80_000 }, channels: paid })).toBe('Revenue $1,000, up 25%.');
+  });
+
+  it('leads an extension with weekly active and installs', () => {
+    const product = { type: 'extension' as const, headline: 'weekly_active' as const, metrics: [
+      { key: 'installs' as const, label: 'Installs', value: 244, previous: 202, change_pct: 0.21 },
+      { key: 'weekly_active' as const, label: 'Weekly active', value: 706, previous: 713, change_pct: -0.01 },
+      { key: 'uninstalls' as const, label: 'Uninstalls', value: 12, previous: 10, change_pct: 0.2 },
+    ] };
+    expect(storyLine({ ...base, noPayments: true, current: { visitors: 949, revenue: 0 }, previous: { visitors: 786, revenue: 0 }, product })).toBe(
+      '706 weekly active, down 1%. 244 installs, up 21%.',
+    );
+  });
+
+  it('leads a newsletter with subscribers and the net change', () => {
+    const product = { type: 'newsletter' as const, headline: 'subscribers' as const, metrics: [
+      { key: 'subscribers' as const, label: 'Subscribers', value: 2334, previous: 2276, change_pct: 0.03 },
+      { key: 'new_subscribers' as const, label: 'New subscribers', value: 69, previous: 60, change_pct: 0.15 },
+      { key: 'unsubscribes' as const, label: 'Unsubscribes', value: 11, previous: 9, change_pct: 0.2 },
+    ] };
+    expect(productStory(product)).toBe('2,334 subscribers, 58 more than at the start of the period. 69 joined and 11 left.');
+  });
+
+  it('builds a lens line from its metrics, rates in points', () => {
+    expect(metricsStory([{ label: 'trial to paid', value: 0.31, previous: 0.352, rate: true, order: 'label-first', format: (n) => `${Math.round(n * 100)}%` }])).toBe(
+      'Trial to paid 31%, down 4.2 points.',
+    );
+    expect(metricsStory([{ label: 'trials', value: 56, previous: 50 }], { label: 'Paywall', delta: 12 })).toBe('56 trials, up 12%. Paywall added the most, 12 more.');
   });
 });

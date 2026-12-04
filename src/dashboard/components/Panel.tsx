@@ -520,7 +520,7 @@ export function sumsNote(dim: string, rows: BreakdownRow[], totals: { visitors: 
   return parts.length ? parts.join(' ') : null;
 }
 
-export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: number; customers: number } }) {
+export function Panel({ tabs, totals, hideSparse = false }: { tabs: TabDef[]; totals?: { visitors: number; customers: number }; hideSparse?: boolean }) {
   const { site, q, reloadKey, addFilter, money } = useDash();
   // No payments connected: no revenue sort and no money columns.
   const noPay = site.payments_connected === false;
@@ -559,10 +559,14 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
   const fine = [data && data.length > 0 && tab.dim === 'page' && earns ? PAGE_REVENUE_NOTE : null, sums].filter((t): t is string => !!t);
   const filtered = (data ?? []).filter((r) => !search || `${r.label ?? ''} ${r.name ?? ''}`.toLowerCase().includes(search.toLowerCase()));
 
+  // An extension's or a newsletter's card with one row or none says nothing ("Chrome 717", "Mail relay 980"): it steps
+  // aside while its first tab is open, so the page shows what the product counts instead.
+  if (hideSparse && tab === tabs[0] && !search && data && data.filter((r) => !r.noVisit && !r.appStore).length <= 1) return null;
+
   return (
     // Loading and a failed load hold a full card's height (ten rows and the footer), so the answer, or a retry that
     // works, does not push the cards under it; an empty answer is the one short card.
-    <div className={`card flex min-w-0 flex-col p-3 ${data ? 'min-h-[220px]' : 'min-h-[220px] lg:min-h-[470px]'}`}>
+    <div className={`panel flex min-w-0 flex-col p-3 ${data ? 'min-h-[220px]' : 'min-h-[220px] lg:min-h-[470px]'}`}>
       {/* Narrow screens: the column headers on a line of their own under the tabs. */}
       {/* The Heard about tab's wider column header sits under the tabs at every width. */}
       <div className={`flex flex-col gap-2 pb-2 ${ownLine ? '' : 'sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center'}`}>

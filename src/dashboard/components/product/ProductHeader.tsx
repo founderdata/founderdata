@@ -2,16 +2,19 @@ import { useEffect, useRef, type MouseEvent } from 'react';
 import { navigate } from '../../lib/nav';
 import { isViewer, type Site } from '../../lib/api';
 import { isPro } from '../../lib/pro';
-import { LENSES, SECTION_LABELS, SUBVIEW_LABELS, lensHome, lensOf, lensReady, lensViews, sectionUrl, viewFit, type Lens, type View } from '../../lib/sections';
+import { LENSES, SECTION_LABELS, SUBVIEW_LABELS, carriedSearch, lensHome, lensOf, lensReady, lensViews, searchPillOf, searchPills, sectionUrl, viewFit, type Lens, type SearchPill, type View } from '../../lib/sections';
+import { usePathname } from '../../lib/paths';
+import { withPeriod } from '../shell/period';
 import { SiteIcon } from '../Icons';
-import { TYPE_LABEL, typeOf } from '../ProductType';
+import { TYPE_LABEL, TypeGlyph, typeOf } from '../ProductType';
 import { ProSlot } from '../ProSlot';
 import { StatusChip, type StatusTone } from '../ui/StatusChip';
 import { ScrollX } from '../ui/ScrollX';
-import { productRows, type Health } from '../shell/health';
+import { productRows, type Performance } from '../shell/health';
 import { useProducts } from '../shell/data';
 
-const CHIP_TONE: Record<Health, StatusTone> = { good: 'ok', quiet: 'warn', broken: 'error', unknown: 'neutral' };
+/** A falling product is neutral, not amber or red: red is for broken only (docs/DESIGN.md, "Color roles"). */
+const PERF_TONE: Record<Exclude<Performance, 'broken' | 'unknown'>, StatusTone> = { growing: 'ok', steady: 'neutral', falling: 'neutral' };
 
 /** A link that opens in the app, and keeps the browser's own behavior for a new tab or window. */
 function go(href: string) {
@@ -38,27 +41,39 @@ export function ProductHeader({ site, view }: { site: Site; view: View | null })
   // the list arrives, the same rule from this product's own fields.
   const { rows } = useProducts(typeof window === 'undefined' ? '/' : window.location.pathname);
   const health = rows?.find((r) => r.id === site.id) ?? productRows([site], null)[0];
-  const plan = `/site/${site.id}/plan`;
-  const settings = `/site/${site.id}/settings`;
-  const install = `${settings}#install`;
+  // The period goes with every link, so Plan and Settings open on the window the page shows.
+  const plan = withPeriod(`/site/${site.id}/plan`);
+  const settings = withPeriod(`/site/${site.id}/settings`);
+  const install = withPeriod(`/site/${site.id}/settings#install`);
+  const type = typeOf(site);
   return (
     <div className="flex items-center gap-x-4 pt-5 sm:pt-6">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field bg-ink/[0.045] ring-1 ring-inset ring-stone-200/70" aria-hidden="true">
-          <SiteIcon domain={site.domain} app={!!site.app_bundle_id} size={20} />
-        </span>
+        {type === 'extension' || type === 'newsletter' ? (
+          // An extension and a newsletter wear their type's glyph: a favicon says nothing about what the product is.
+          <span aria-hidden="true" className="flex shrink-0">
+            <TypeGlyph type={type} size={36} />
+          </span>
+        ) : (
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field bg-ink/[0.045] ring-1 ring-inset ring-stone-200/70" aria-hidden="true">
+            <SiteIcon domain={site.domain} app={!!site.app_bundle_id} size={20} />
+          </span>
+        )}
         <div className="min-w-0">
           <p className="truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{site.name}</p>
           <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[13px] text-stone-500">{kindLabel(site)}</span>
-            {health.health === 'good' || health.health === 'unknown' || isViewer() ? (
-              <StatusChip tone={CHIP_TONE[health.health]}>{health.healthText}</StatusChip>
-            ) : (
-              // Quiet or broken: the chip opens the install check, where the tracker's state and the fix are.
-              <a href={install} onClick={go(install)} className="rounded-full transition-opacity duration-fast hover:opacity-80" title="Check the install">
-                <StatusChip tone={CHIP_TONE[health.health]}>{health.healthText}</StatusChip>
-              </a>
-            )}
+            {/* Two signals (docs/DESIGN.md, "Product health"): how the product performs, and, only once data is late, since when. */}
+            {health.performance !== 'broken' && health.performance !== 'unknown' && <StatusChip tone={PERF_TONE[health.performance]}>{health.performanceText}</StatusChip>}
+            {(health.freshness || health.performance === 'broken') &&
+              (isViewer() ? (
+                <StatusChip tone={health.performance === 'broken' ? 'error' : 'warn'}>{health.freshness ?? health.performanceText}</StatusChip>
+              ) : (
+                // Late or broken: the chip opens the install check, where the tracker's state and the fix are.
+                <a href={install} onClick={go(install)} className="rounded-full transition-opacity duration-fast hover:opacity-80" title="Check the install">
+                  <StatusChip tone={health.performance === 'broken' ? 'error' : 'warn'}>{health.freshness ?? health.performanceText}</StatusChip>
+                </a>
+              ))}
           </div>
         </div>
       </div>
@@ -97,6 +112,10 @@ export function LensNav({ site, view }: { site: Site; view: View | null }) {
   const ghosts = LENSES.filter((l) => !lensReady(site, l) && l.id !== open);
   const lens = LENSES.find((l) => l.id === open) ?? null;
   const pills = lens ? lensViews(site, lens, view) : [];
+  const path = usePathname();
+  // Search and AI: one row of pills across its three sections (lib/sections.ts SEARCH_PILLS), not a row per section.
+  const searchOn = lens?.id === 'search' ? searchPillOf(path) : null;
+  const search = lens?.id === 'search' ? searchPills(site, searchOn) : [];
   const row = useRef<HTMLDivElement>(null);
   // Bring the open lens into view on a phone without moving the page.
   useEffect(() => {
@@ -121,7 +140,18 @@ export function LensNav({ site, view }: { site: Site; view: View | null }) {
           </div>
         </ScrollX>
       </nav>
-      {lens && pills.length > 1 && (
+      {lens?.id === 'search' && search.length > 1 && (
+        <nav aria-label="Search and AI views" className="mt-3">
+          <ScrollX focusable={false} className="min-w-0 max-w-full" label="Search and AI views">
+            <div className="flex w-max items-center gap-1">
+              {search.map((p) => (
+                <SearchPillLink key={p.id} pill={p} site={site} on={p.id === searchOn} />
+              ))}
+            </div>
+          </ScrollX>
+        </nav>
+      )}
+      {lens && lens.id !== 'search' && pills.length > 1 && (
         <nav aria-label={`${lens.label} views`} className="mt-3">
           <ScrollX focusable={false} className="min-w-0 max-w-full" label={`${lens.label} views`}>
             <div className="flex w-max items-center gap-1">
@@ -185,9 +215,26 @@ function SubviewPill({ v, site, on }: { v: View; site: Site; on: boolean }) {
   );
 }
 
+function SearchPillLink({ pill, site, on }: { pill: SearchPill; site: Site; on: boolean }) {
+  const href = `/site/${site.id}${pill.path}${carriedSearch(window.location.search)}`;
+  return (
+    <a
+      href={href}
+      onClick={go(href)}
+      aria-current={on ? 'page' : undefined}
+      className={`flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors duration-fast sm:min-h-[32px] ${
+        on ? 'bg-ink/[0.07] text-ink' : 'text-stone-500 hover:bg-ink/[0.04] hover:text-ink'
+      }`}
+    >
+      {pill.label}
+      {!isPro && <ProMark />}
+    </a>
+  );
+}
+
 /** Under a ghost lens: what it shows, and the two ways to set it up. */
 function GhostLensLine({ lens, site }: { lens: Lens; site: Site }) {
-  const settings = `/site/${site.id}/settings#${lens.settings}`;
+  const settings = withPeriod(`/site/${site.id}/settings#${lens.settings}`);
   const viewer = isViewer();
   return (
     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-dashed border-stone-300 px-4 py-3">

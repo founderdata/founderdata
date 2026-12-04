@@ -21,6 +21,12 @@ import { Skeleton, SkeletonChart } from './ui/Skeleton';
 import { StatStrip, StatTile } from './ui/StatTile';
 import { Delta, Key } from './site/primitives';
 import { Badge } from './ui/Badge';
+import { ProductChart } from './product/ProductChart';
+import { useEvidence } from './evidence/EvidenceDrawer';
+import { driverOf, moversOf, useMoverRows } from './product/movers';
+import { writeSearch } from '../lib/urlState';
+import { withPeriod } from './shell/period';
+import { searchWithFilter } from '../lib/useQueryState';
 
 type Metric = 'visitors' | 'revenue';
 
@@ -87,6 +93,15 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
   const { money, q, site, reloadKey, decimals } = useDash();
   // Payments linked to a visit (Coverage.tsx). Whole site, so hidden while a filter is on.
   const coverage = useApi<Coverage>(Object.keys(q.filters).length ? null : `/api/sites/${site.id}/coverage?${qs(q)}`, reloadKey).data;
+  // What moved revenue and visitors, for the evidence drawer: the story line asks for the same rows, so they load once.
+  const moverRows = useMoverRows(site.id, q, reloadKey, !!data);
+  const moverList = (by: 'revenue' | 'visitors', change: number) => {
+    const ch = moversOf('channel', moverRows.channels, moverRows.channelsBefore, by, change);
+    const pg = moversOf('entry_page', moverRows.pages, moverRows.pagesBefore, by, change);
+    const d = driverOf(ch, pg, change);
+    const list = d?.dim === 'entry_page' ? pg : ch;
+    return list.filter((m) => (change >= 0 ? m.delta > 0 : m.delta < 0));
+  };
   const [hidden, setHidden] = useState<Record<Metric, boolean>>({ visitors: false, revenue: false });
   // Revenue per visitor over time instead of visitors and revenue (its tile switches it).
   const [rpv, setRpv] = useState(false);
@@ -139,7 +154,11 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
 
   // Without sessions before, visit-based numbers had nothing to measure.
   const noSessions = !!p && p.sessions === 0;
-  const pts = (n: number) => `${Math.round(n * 100)} pts`;
+  // A rate moves in points: 4.2% to 3.9% is "0.3 pts", one decimal under ten points.
+  const pts = (n: number) => {
+    const v = Math.abs(n) * 100;
+    return `${v >= 10 ? Math.round(v) : Math.round(v * 10) / 10} pts`;
+  };
   // An app-only site, or the App filter: without a kept install id a visitor is one device on one day.
   const app = data?.kind === 'app' || isAppOnly(site) || q.filters.platform === 'iOS';
   // New installs: consented installs only. An app that never asks for consent has none, so the tile says so.
@@ -266,9 +285,25 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
       through: live,
       rule: RULES[key] ?? title ?? '',
       notes: filtered ? ['A filter is on: only visits that match it count, and only payments linked to those visits.'] : undefined,
-      rows: isMoney ? { label: 'See the customers', href: `/site/${site.id}?tab=journey${filtered ? `&filters=${encodeURIComponent(JSON.stringify(q.filters))}` : ''}${q.period !== '30d' ? `&period=${q.period}` : ''}` } : { label: 'See the pages', href: `/site/${site.id}?tab=page${q.period !== '30d' ? `&period=${q.period}` : ''}` },
+      rows: isMoney
+        ? { label: 'See the customers', href: withPeriod(`/site/${site.id}?tab=journey${filtered ? `&filters=${encodeURIComponent(JSON.stringify(q.filters))}` : ''}`) }
+        : { label: 'See the pages', href: withPeriod(`/site/${site.id}?tab=page`) },
       csv: `${base}/${isMoney ? 'payments' : 'sessions'}.csv?${qs(q)}`,
     };
+    if (key === 'revenue' || key === 'visitors') {
+      const by = key;
+      const list = moverList(by, cur - prev);
+      if (list.length) {
+        const fmtM = by === 'revenue' ? (n: number) => money(n) : fmtNumber;
+        ev.movers = list.slice(0, 3).map((m) => ({
+          label: m.label,
+          change: `${m.delta > 0 ? '+' : '−'}${fmtM(Math.abs(m.delta))}`,
+          detail: `${fmtM(m.previous)} before, ${fmtM(m.current)} now`,
+          href: withPeriod(`/site/${site.id}${searchWithFilter(window.location.search, m.dim === 'channel' ? 'channel' : 'entry_page', m.label)}`),
+        }));
+        ev.lens = { label: 'Traffic', href: withPeriod(`/site/${site.id}/content`) };
+      }
+    }
     if (key === 'conversionRate') {
       ev.numerator = { label: 'New customers', value: fmtNumber(c.customers) };
       ev.denominator = { label: 'Visitors', value: fmtNumber(c.visitors) };
@@ -303,7 +338,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
     title: k.title,
     evidence: () => kpiEvidence(k.key, k.label, k.show, k.title, k.invert),
     // Nothing before and nothing now is no news: no badge.
-    meta: k.note || ((c![k.key] ?? 0) === 0 && (p![k.key] ?? 0) === 0) ? null : <Delta cur={c![k.key] ?? 0} prev={p![k.key] ?? 0} invert={k.invert} noData={k.noData} fmt={k.fmt} />,
+    meta: k.note || ((c![k.key] ?? 0) === 0 && (p![k.key] ?? 0) === 0) ? null : <Delta cur={c![k.key] ?? 0} prev={p![k.key] ?? 0} invert={k.invert} noData={k.noData} fmt={k.fmt} points={k.fmt === pts} />,
   });
 
   // The primary goal (site Settings) as a tile, the number Home shows for the site (src/worker/primary-goal.ts).
@@ -352,7 +387,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
             label: 'Trial to paid',
             ...(trial ? (trial.trialToPaid === null ? { num: null, display: <span className="text-stone-300" title="No trial decided yet">–</span> } : { num: trial.trialToPaid, fmt: (n: number) => fmtPct(n) }) : pending(trialRes)),
             title: `Trials that paid by the end of the trial plus 3 days, over the trials that paid or ended, as in the App tab.${trial ? ` ${trial.trialsPaid} of ${decided} decided.` : ''}`,
-            meta: trial && trial.trialToPaid !== null ? <Delta cur={trial.trialToPaid} prev={trialBefore?.trialToPaid ?? 0} noData={trialBefore?.trialToPaid == null} fmt={pts} /> : null,
+            meta: trial && trial.trialToPaid !== null ? <Delta cur={trial.trialToPaid} prev={trialBefore?.trialToPaid ?? 0} noData={trialBefore?.trialToPaid == null} fmt={pts} points /> : null,
           },
           ...(asa && !asa.hasSpend
             ? []
@@ -407,6 +442,29 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
       rule: t.title,
     };
   };
+  const show = useEvidence();
+  const openEvidence = (t: Tile, from?: HTMLElement | null) => {
+    const ev = t.evidence?.() ?? simpleEvidence(t);
+    if (ev) show(ev, from);
+  };
+  // At most four headline tiles (docs/DESIGN.md, "Product page"): the primary goal takes the fourth place when the site
+  // has one, and every other number moves to the quiet row under the strip, so the grid never ends in an orphan.
+  const all = [...mainTiles, ...secondary];
+  const goalAt = mainTiles.findIndex((t) => t.key === 'goal');
+  const headline = goalAt > 3 ? [...mainTiles.slice(0, 3), mainTiles[goalAt]] : mainTiles.slice(0, 4);
+  const more = all.filter((t) => !headline.includes(t));
+  // A link can open one tile's evidence: ?evidence=revenue (the ask bar's "Revenue, ShipKit"). It opens once the
+  // numbers are here, and the parameter goes, so Back and a reload do not open it again.
+  const wanted = useRef<string | null>(typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('evidence'));
+  useEffect(() => {
+    const key = wanted.current;
+    if (!key || !c || !p) return;
+    const t = all.find((x) => x.key === key || METRIC_KEYS[x.key] === key);
+    if (!t) return;
+    wanted.current = null;
+    writeSearch({ evidence: null });
+    openEvidence(t, null);
+  });
   const stat = (t: Tile) => {
     const can = canPick(t);
     const on = can && isOn(t);
@@ -433,6 +491,8 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
         sub={t.sub}
         onClick={can ? () => pickTile(t) : undefined}
         active={on}
+        onValue={t.evidence || t.title ? () => openEvidence(t) : undefined}
+        valueLabel={`${t.label}: what moved it and how it is counted`}
       />
     );
   };
@@ -443,17 +503,13 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
   const showV = !hidden.visitors || !showR;
 
   return (
-    <div className="card fd-reveal overflow-hidden">
+    <div className="panel fd-reveal overflow-hidden">
       {c ? (
         <>
           <StatStrip flat label="Headline numbers">
-            {mainTiles.map(stat)}
+            {headline.map(stat)}
           </StatStrip>
-          {secondary.length > 0 && (
-            <StatStrip flat label="More numbers">
-              {secondary.map(stat)}
-            </StatStrip>
-          )}
+          {more.length > 0 && <MoreNumbers tiles={more} open={openEvidence} />}
         </>
       ) : (
         <TilesSkeleton payments={site.payments_connected !== false} />
@@ -463,7 +519,9 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
       )}
 
       <div className="relative px-2 pb-2 pt-3 sm:px-3">
-        {data ? (
+        {counted && data && (noPay || !hasRevenue) ? (
+          <ProductChart type={counted} product={product ?? null} />
+        ) : data ? (
           <>
             <div className={`mb-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 text-xs text-stone-500 ${controls ? 'min-h-8' : 'min-h-[20px]'}`}>
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -532,6 +590,45 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
 }
 
 /**
+ * The numbers past the four headline tiles, as one quiet row under the strip: label, value and change, each one a
+ * button that opens its evidence. It wraps on a phone, never into a lone tile.
+ */
+function MoreNumbers({ tiles, open }: { tiles: Tile[]; open: (t: Tile, from?: HTMLElement | null) => void }) {
+  return (
+    <ul aria-label="More numbers" className="flex flex-wrap gap-x-1 gap-y-1 border-b border-stone-200/70 px-3 py-2 dark:border-white/[0.07]">
+      {tiles.map((t) => {
+        const value = t.loading && t.num == null ? '…' : t.display !== undefined ? t.display : t.num == null ? '–' : t.fmt ? t.fmt(t.num) : String(t.num);
+        const can = !!(t.evidence || t.title);
+        const body = (
+          <>
+            <span className="text-stone-500">{t.label}</span>
+            <span className="font-semibold tabular-nums text-ink">{value}</span>
+            {t.meta}
+          </>
+        );
+        return (
+          <li key={t.key} className="min-w-0">
+            {can ? (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                title="What moved it and how it is counted"
+                className="inline-flex min-h-9 items-center gap-2 rounded-full px-2.5 text-[13px] transition-colors duration-fast hover:bg-ink/[0.04]"
+                onClick={(e) => open(t, e.currentTarget)}
+              >
+                {body}
+              </button>
+            ) : (
+              <span className="inline-flex min-h-9 items-center gap-2 px-2.5 text-[13px]">{body}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
  * Over a chart with nothing in it: what is missing and, for a site that never had a visit, the one next step. It sits
  * over the empty axes (which keep the card's height) and lets clicks through to them.
  */
@@ -562,8 +659,8 @@ function QuietChart({ siteId, never, filtered }: { siteId: string; never: boolea
 }
 
 /**
- * The KPI strip while the first answer loads, in the loaded strip's shape: four tiles, and under them the row of three
- * a site with payments gets (bounce rate, session time, signups), so the chart does not jump when the numbers land.
+ * The KPI strip while the first answer loads, in the loaded strip's shape: four tiles, and under them the quiet row a
+ * site with payments gets (bounce rate, session time), so the chart does not jump when the numbers land.
  */
 function TilesSkeleton({ payments }: { payments: boolean }) {
   const row = (n: number, label: string) => (
@@ -576,7 +673,13 @@ function TilesSkeleton({ payments }: { payments: boolean }) {
   return (
     <>
       {row(4, 'Loading')}
-      {payments && row(3, 'Loading more numbers')}
+      {payments && (
+        <div className="flex h-[53px] items-center gap-6 border-b border-stone-200/70 px-5 dark:border-white/[0.07]" aria-hidden="true">
+          <Skeleton className="h-3.5 w-28" />
+          <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="h-3.5 w-28" />
+        </div>
+      )}
     </>
   );
 }

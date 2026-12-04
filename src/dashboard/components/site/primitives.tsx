@@ -4,7 +4,7 @@ import { useDash } from '../../lib/context';
 import { changeView } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { InfoTip } from '../InfoTip';
-import { NoComparison } from '../ui/ChangeBadge';
+import { NoComparison, changeTone } from '../ui/ChangeBadge';
 import { EmptyIcons, EmptyState } from '../ui/EmptyState';
 import { ErrorGlyph, ErrorState, RetryGlyph } from '../ui/ErrorState';
 import { MeterBar } from '../ui/MeterBar';
@@ -32,8 +32,9 @@ export function useSiteApi<T>(url: string | null, extraKey = 0) {
  * nothing and keeps "no data before" for screen readers; in a stat tile (`variant="tile"`) it shows a muted dash with
  * a title. No change is a muted "0%". Green is good; `invert` where lower is better.
  */
-export function Delta({ cur, prev, invert = false, noData = false, fmt, before = 'before', size = 'sm', variant = 'cell' }: { cur: number; prev: number; invert?: boolean; noData?: boolean; fmt: (n: number) => string; before?: string; size?: 'xs' | 'sm'; variant?: 'cell' | 'tile' }) {
-  const v = changeView(cur, prev, { noData, fmt });
+export function Delta({ cur, prev, invert = false, noData = false, fmt, before = 'before', size = 'sm', variant = 'cell', points = false, warn = false }: { cur: number; prev: number; invert?: boolean; noData?: boolean; fmt: (n: number) => string; before?: string; size?: 'xs' | 'sm'; variant?: 'cell' | 'tile'; points?: boolean; warn?: boolean }) {
+  // A rate moves in points, never in percent of itself: 4.2% to 3.9% is "0.3 pts", not "7%".
+  const v = points && !noData && Number.isFinite(cur) && Number.isFinite(prev) && cur !== prev ? { kind: 'abs' as const, up: cur > prev, text: fmt(Math.abs(cur - prev)) } : changeView(cur, prev, { noData, fmt });
   if (v.kind === 'noData') return variant === 'tile' ? <NoComparison /> : <span className="sr-only">{v.text}</span>;
   const box = `inline-flex shrink-0 items-center gap-0.5 rounded-full font-medium tabular-nums ${size === 'xs' ? 'h-[18px] px-1.5 text-[11px]' : 'h-5 px-2 text-xs'}`;
   if (v.kind === 'none') {
@@ -47,7 +48,7 @@ export function Delta({ cur, prev, invert = false, noData = false, fmt, before =
   const good = invert ? !v.up : v.up;
   const text = v.text.replace(/\s*[↑↓]$/, '');
   return (
-    <span className={`${box} ${good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`} title={`${fmt(prev)} ${before}`}>
+    <span className={`${box} ${changeTone(good, warn)}`} title={`${fmt(prev)} ${before}`}>
       <Arrow up={!!v.up} />
       <span className="sr-only">{v.up ? 'Up' : 'Down'} </span>
       {text}
@@ -70,7 +71,7 @@ export function Arrow({ up }: { up: boolean }) {
  */
 export function Card({ title, right, children, note, info, infoLabel, sub, className = '' }: { title: ReactNode; right?: ReactNode; children: ReactNode; note?: ReactNode; info?: ReactNode; infoLabel?: string; sub?: ReactNode; className?: string }) {
   return (
-    <section className={`card flex min-w-0 flex-col p-3 ${className}`}>
+    <section className={`panel flex min-w-0 flex-col p-3 ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-2 pb-2">
         <div className="min-w-0">
           <div className="flex min-h-8 min-w-0 items-center gap-1.5">

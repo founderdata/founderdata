@@ -23,7 +23,9 @@ describe('dashboard routes', () => {
     expect(m('/site/s1/recordings/a/b')).toEqual({ page: 'notFound', siteId: 's1' });
     expect(m('/site/s1/people/v-1')).toMatchObject({ view: 'people' });
     expect(m('/site/s1/people/p/visitor-1')).toMatchObject({ view: 'people' });
-    for (const sub of ['search', 'keywords', 'cannibalization', 'ranks', 'ai', 'plan', 'pages']) expect(m(`/site/s1/seo/${sub}`)).toMatchObject({ view: 'seo' });
+    for (const sub of ['search', 'keywords', 'cannibalization', 'ranks', 'ai', 'pages', 'audit']) expect(m(`/site/s1/seo/${sub}`)).toMatchObject({ view: 'seo' });
+    // The SEO tab's Plan and work view is the product's Plan now (decision 9).
+    expect(m('/site/s1/seo/plan')).toEqual({ page: 'dashboard', siteId: 's1', view: 'plan' });
     expect(m('/site/s1/seo/other')).toEqual({ page: 'notFound', siteId: 's1' });
     // Round 7: Errors and one issue, Experiments with the form and one experiment, Paths under Content.
     for (const view of ['errors', 'experiments'] as const) expect(m(`/site/s1/${view}`)).toEqual({ page: 'dashboard', siteId: 's1', view });

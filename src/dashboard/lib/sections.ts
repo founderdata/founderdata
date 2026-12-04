@@ -264,3 +264,55 @@ export function lensViews(site: Site, lens: Lens, open: View | null): View[] {
 export function lensHome(site: Site, lens: Lens): View {
   return lens.views.find((v) => viewFit(site, v) === 'ready') ?? lensViews(site, lens, null)[0] ?? lens.views[0];
 }
+
+/**
+ * The Search and AI lens shows one row of pills, not a lens of three sections each with their own views: Search,
+ * Keywords, Ranks and Pages are the SEO section's views, AI answers is the AI section and App Store the ASO section.
+ * Older SEO addresses land on the pill that now holds them: /seo/cannibalization in Keywords, /seo/audit in Pages,
+ * /seo/search in Search. /seo/plan is the product's Plan (lib/routes.ts).
+ */
+export interface SearchPill {
+  id: 'search' | 'keywords' | 'ranks' | 'pages' | 'ai' | 'aso';
+  label: string;
+  /** The path after /site/<id>. */
+  path: string;
+  /** The section the pill opens: its fit decides whether the pill shows. */
+  view: View;
+}
+
+export const SEARCH_PILLS: SearchPill[] = [
+  { id: 'search', label: 'Search', path: '/seo', view: 'seo' },
+  { id: 'keywords', label: 'Keywords', path: '/seo/keywords', view: 'seo' },
+  { id: 'ranks', label: 'Ranks', path: '/seo/ranks', view: 'seo' },
+  { id: 'pages', label: 'Pages', path: '/seo/pages', view: 'seo' },
+  { id: 'ai', label: 'AI answers', path: '/ai', view: 'ai' },
+  { id: 'aso', label: 'App Store', path: '/aso', view: 'aso' },
+];
+
+/** The pill an address under a product opens, or null outside the Search and AI lens. */
+export function searchPillOf(path: string): SearchPill['id'] | null {
+  const m = /^\/site\/[\w-]+\/(seo|ai|aso)(?:\/([\w-]+))?\/?$/.exec(path);
+  if (!m) return null;
+  if (m[1] === 'ai') return 'ai';
+  if (m[1] === 'aso') return 'aso';
+  switch (m[2]) {
+    case 'keywords':
+    case 'cannibalization':
+      return 'keywords';
+    case 'ranks':
+      return 'ranks';
+    case 'pages':
+    case 'audit':
+      return 'pages';
+    // The SEO view's own AI answers part sits under the AI answers pill with the AI section.
+    case 'ai':
+      return 'ai';
+    default:
+      return 'search';
+  }
+}
+
+/** The pills this product shows: the ones whose section has data or setup behind it (viewFit), plus the open one. */
+export function searchPills(site: Site, open: SearchPill['id'] | null): SearchPill[] {
+  return SEARCH_PILLS.filter((p) => p.id === open || viewFit(site, p.view) !== 'elsewhere');
+}

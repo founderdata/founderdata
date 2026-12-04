@@ -40,7 +40,7 @@ export function GoalsPanel({ totalVisitors, notes, impacts }: { totalVisitors: n
   const [tab, setTab] = useUrlTab<Tab>(CUSTOMER_TABS);
   const [search, setSearch] = useState('');
   return (
-    <div className="card fd-reveal min-w-0 p-3">
+    <div className="panel fd-reveal min-w-0 p-3">
       <div className="flex min-h-[32px] flex-wrap items-center justify-between gap-2 pb-2">
         <TabRow activeKey={tab} label="Customers and goals">
           {TABS.map((t) => (
