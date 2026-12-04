@@ -219,6 +219,13 @@ const COL = { visitors: 'w-[68px]', customers: 'w-[82px]', conversion: 'w-[86px]
  * its width; narrower, only the column the rows are sorted by stays. The hover card and "Show all" list every column.
  */
 const PAYING_DIMS = new Set(['channel', 'source', 'campaign', 'utm_source', 'utm_medium', 'keyword']);
+/**
+ * The tabs whose rows include "No source" and "App Store, no source" (the worker's ATTRIBUTION_DIMS), so their revenue
+ * adds up to the Overview's. Any other tab (Browser, Country, Device) splits only the revenue a visit explains.
+ */
+const ATTRIBUTION_DIMS = new Set(['channel', 'source', 'campaign', 'keyword', 'utm_source', 'utm_medium', 'utm_content', 'ref', 'referrer', 'referrer_domain', 'click_network']);
+/** Under a Browser, Country or Device tab of an app: the Overview's revenue holds App Store sales this tab cannot split. */
+export const APP_STORE_LEFT_OUT = "Leaves out App Store sales with no linked visit, so this revenue adds up to less than the Overview's.";
 const EXTRA_COLS: ReadonlySet<Sort> = new Set(['customers', 'conversion']);
 /** The columns a breakdown tab shows: visitors always, then the money columns when payments are connected. */
 export function panelColumns(dim: string, noPay: boolean): Sort[] {
@@ -594,6 +601,9 @@ export function Panel({ tabs, totals, hideSparse = false }: { tabs: TabDef[]; to
         {data && data.length === 0 && (tab.dim === 'heard_about' ? <NoAnswers siteId={site.id} /> : <EmptyState compact icon={EmptyIcons.chart} title="No visits in this period" />)}
         {data && data.length > 0 && tab.dim === 'heard_about' && <AnswersLine rows={data} />}
         {data && <Bars key={`${tab.dim}-${model}`} rows={data} dim={tab.dim} tab={filters ? tab : { ...tab, filter: undefined }} sort={sort} cols={cols} limit={10} onPick={pick} earns={earns} />}
+        {data && data.length > 0 && earns && !noPay && !!site.app_bundle_id && !ATTRIBUTION_DIMS.has(tab.dim) && tab.dim !== 'heard_about' && (
+          <p className="mx-1 mt-2 text-xs text-stone-500">{APP_STORE_LEFT_OUT}</p>
+        )}
       </div>
       {data && data.length > 0 && (
         // One footer row in every card: the credit model on the left, the list actions on the right.

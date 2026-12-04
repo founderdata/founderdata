@@ -123,9 +123,9 @@ export const PRO_CARDS: [group: string, name: string, line: string][][] = [
   ],
 ];
 
-/** The Mail page (/mail), the Pro card's text for it. */
+/** The Inbox page (/mail), the Pro card's text for it. */
 export const PRO_MAIL_PAGE = {
-  title: 'Mail',
+  title: 'Inbox',
   body: 'Send and receive email on your own domains through Cloudflare. Apps keep the Resend SDK and change one base URL. Replies land in an inbox here, templates keep the HTML your apps send, and agents can read and answer mail over MCP.',
   collected: "Sending needs Cloudflare's Workers Paid plan, which includes 3,000 messages a month and charges $0.35 per 1,000 after that.",
 };
@@ -148,7 +148,7 @@ export const PRO_LIST = [
   'Experiments judged on revenue per visitor, error issues with alerts, click maps, paths, web retention and two surveys',
   'Home across all your sites with next actions, and a verdict on every change you log',
   'A growth plan per site that your AI agent runs, with goals, tasks and the result of each change',
-  'Mail on your own domains through Cloudflare, with an inbox, templates and an API that answers like Resend\'s',
+  'An inbox on your own domains through Cloudflare, with templates and an API that answers like Resend\'s',
   'All 39 MCP tools, the query tool, custom dashboards, alert rules and agent skills',
   'Teammates with their own login',
 ];

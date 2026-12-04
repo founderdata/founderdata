@@ -56,7 +56,19 @@ function dayRange(from: string, to: string): string {
   return `${a.toLocaleDateString('en', opts)} to ${b.toLocaleDateString('en', opts)}`;
 }
 
-interface AsaLead { hasSpend: boolean; from: string; to: string; totals: { spend: number | null; paid: number; cpa: number | null; roas: number | null } }
+/** "Dec 2" from a YYYY-MM-DD day; the year comes along outside this year. */
+function oneDay(day: string): string {
+  const a = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(a.getTime())) return day;
+  const year = a.getUTCFullYear() !== new Date().getUTCFullYear();
+  return a.toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year ? { year: 'numeric' } : {}) });
+}
+
+/**
+ * Apple Search Ads over the period's own days (the same days as every other tile). `lastDay` is the last day Apple has
+ * reported: Apple reports a day late, so in a period that reaches today it can be a day or two before `to`.
+ */
+interface AsaLead { hasSpend: boolean; from: string; to: string; lastDay?: string | null; totals: { spend: number | null; paid: number; cpa: number | null; roas: number | null } }
 
 /**
  * One KPI tile, shown by StatTile. `num` with `fmt` ticks to each new value (null is a muted dash); `display` is shown
@@ -143,6 +155,8 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
   const trialBefore = useApi<TrialLead>(lead ? `/api/sites/${site.id}/app/paywall?${qs(q, { split: 'source', compare: 'previous' })}` : null, reloadKey).data;
   const asaRes = useApi<AsaLead>(lead ? `/api/sites/${site.id}/asa?${qs(q)}` : null, reloadKey);
   const [subs, trial, asa] = [subsRes.data, trialRes.data, asaRes.data];
+  // The last day Apple has reported, when it falls short of the period's end: the tile says so instead of moving its days.
+  const asaLag = asa?.lastDay && asa.lastDay < asa.to ? asa.lastDay : null;
   // An extension or a newsletter leads with its own numbers instead of bounce rate and session time (ProductType.tsx).
   const ptype = typeOf(site);
   const counted = ptype === 'extension' || ptype === 'newsletter' ? ptype : null;
@@ -397,11 +411,12 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                   key: 'asaCpp',
                   label: 'Search Ads cost per paid',
                   ...(asa ? (asa.totals.cpa === null ? { num: null, display: <span className="text-stone-300" title="No paid user from Search Ads yet">–</span> } : { num: asa.totals.cpa, fmt: (n: number) => money(n) }) : pending(asaRes)),
-                  title: `Apple Search Ads spend over the users it brought who paid${asa ? `, ${asa.from} to ${asa.to}` : ''}. Apple reports a day late, so a period up to today counts the same number of days up to yesterday, as the iPhone does. ROAS is the revenue to date from those users, before Apple's cut, over the spend. The Paid overview's MER divides all revenue after the cut by all spend, so the two differ.`,
+                  title: `Apple Search Ads spend over the users it brought who paid, over the same days as the other numbers${asa ? `, ${dayRange(asa.from, asa.to)}` : ''}. Apple reports a day late, so the last day of a period that reaches today has no spend yet${asaLag ? `. Apple reports through ${oneDay(asaLag)}` : ''}. ROAS is the revenue to date from those users, before Apple's cut, over the spend. The Paid overview's MER divides all revenue after the cut by all spend, so the two differ.`,
                   sub: asa ? (
                     <>
                       {money(asa.totals.spend ?? 0, true)} spend, {dayRange(asa.from, asa.to)}
                       {asa.totals.roas !== null && <>, gross ROAS {fmtPct(asa.totals.roas)}</>}
+                      {asaLag && <>. Apple reports through {oneDay(asaLag)}</>}
                     </>
                   ) : undefined,
                 },
@@ -439,7 +454,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
       periodKey: q.period,
       previous: null,
       sources: t.key === 'mrr' || t.key === 'trialToPaid' ? payers : t.key === 'asaCpp' ? ['Apple Search Ads', ...payers] : trackers,
-      through: t.key === 'asaCpp' && asa ? fmtDayRange(asa.to, asa.to, thisYear) : live,
+      through: t.key === 'asaCpp' && asa ? fmtDayRange(asa.lastDay ?? asa.to, asa.lastDay ?? asa.to, thisYear) : live,
       rule: t.title,
     };
   };
