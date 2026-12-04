@@ -292,9 +292,9 @@
   /* The body stays transparent so the fixed backdrop below can sit between the page color and the content. */
   body {
     font-size: 14px;
-    /* Tabular figures everywhere, so numbers line up in every table; prose that reads oddly with them takes
-       normal-nums. cv11 is Inter's single-storey a, ss03 its rounder quotes and commas, as on the site. */
-    font-variant-numeric: tabular-nums;
+    /* Proportional figures in prose, as on the site: Inter's tabular set also widens the hyphen, so "sign-in" read
+       "sign - in". Numbers that must line up say so: tables below, .stat-num, and the tabular-nums utility.
+       cv11 is Inter's single-storey a, ss03 its rounder quotes and commas. */
     font-feature-settings: 'cv11' 1, 'ss03' 1;
     letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
@@ -310,6 +310,8 @@
     background: var(--backdrop);
   }
   h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
+  /* Every table keeps tabular figures, so its columns line up. */
+  table { font-variant-numeric: tabular-nums; }
   ::selection { background: rgb(var(--brand) / 0.28); }
   .dark ::selection { background: rgb(var(--brand) / 0.22); }
 

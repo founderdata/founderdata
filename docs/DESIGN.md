@@ -59,7 +59,7 @@ online now. No other chart, map or table takes mint for data.
 
 Inter Variable, self-hosted (latin subset, `font-display: swap`, a metric-matched Arial fallback so the swap moves
 nothing), with `cv11` and `ss03` on and body tracking at -0.011em, as on the site. Weights run from 450 to 540:
-`font-semibold` is 540 and `font-bold` 600, never heavier. Figures are tabular everywhere; add `normal-nums` to prose where tabular hyphens or digits look spaced out.
+`font-semibold` is 540 and `font-bold` 600, never heavier. Prose uses proportional figures, as the site does, because Inter's tabular set also widens the hyphen. Numbers that must line up are tabular: every table, `.stat-num`, and the `tabular-nums` utility on a column of values.
 
 | Use | Class |
 |---|---|
