@@ -209,7 +209,7 @@ function FunnelSteps({ stats, top, siteId, funnelId }: { stats: (FunnelDef['step
             {i > 0 && (
               <div className="flex h-7 items-center gap-2 pl-[11px] text-xs">
                 <span className="h-full w-px bg-stone-200" aria-hidden="true" />
-                <span className="ml-3 font-medium tabular-nums text-red-600">−{prev ? fmtPct(1 - s.visitors / prev) : '0%'} drop-off</span>
+                <span className="ml-3 font-medium tabular-nums text-stone-500">−{prev ? fmtPct(1 - s.visitors / prev) : '0%'} drop-off</span>
                 <span className="tabular-nums text-stone-400">{fmtNumber(Math.max(0, lost))} dropped</span>
                 {/* FounderData Pro (round 7, lane errors): the recorded visits of those who reached step i and not step i + 1, both counted from 1. */}
                 <ProSlot name="funnelWatch" siteId={siteId} funnelId={funnelId} step={i} />
