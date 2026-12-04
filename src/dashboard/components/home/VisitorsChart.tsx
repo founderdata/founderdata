@@ -1,15 +1,18 @@
 import { memo, useMemo } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { bucketLabel, fmtNumber } from '../../lib/format';
-import { CardHeader, chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartSoFar, chartTooltip, chartXAxis, chartYAxis, ChartTooltip, SERIES, SO_FAR, splitPartial } from '../ui';
+import { CardHeader, chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartSoFar, chartTooltip, chartXAxis, chartYAxis, ChartTooltip, SERIES, SO_FAR, splitPartial, trailingGap, withGap, noDataArea } from '../ui';
 import type { HomeData } from './types';
 
 /**
  * Visitors across all sites, per bucket. Revenue has its own chart in the money card, never a second y-axis here. A
  * running last bucket (`partial`) draws dashed, "so far", and the busiest bucket counts finished ones only.
  */
-export const VisitorsChart = memo(function VisitorsChart({ series, granularity, partial = false }: { series: HomeData['series']; granularity: HomeData['range']['granularity']; partial?: boolean }) {
-  const rows = useMemo(() => splitPartial(series.map((b) => ({ bucket: b.bucket, visitors: b.visitors })), ['visitors'], partial), [series, partial]);
+export const VisitorsChart = memo(function VisitorsChart({ series, granularity, partial = false, lastAt = null }: { series: HomeData['series']; granularity: HomeData['range']['granularity']; partial?: boolean; lastAt?: number | null }) {
+  // `lastAt`: the newest visit on any product. When every product stopped sending, the line ends at the last visit and
+  // the rest is shaded "No data" instead of falling to zero.
+  const gap = useMemo(() => trailingGap(series, 'visitors', lastAt), [series, lastAt]);
+  const rows = useMemo(() => withGap(splitPartial(series.map((b) => ({ bucket: b.bucket, visitors: b.visitors })), ['visitors'], partial && !gap), ['visitorsFull', 'visitorsSoFar'], gap), [series, partial, gap]);
   const total = useMemo(() => rows.reduce((t, r) => t + r.visitors, 0), [rows]);
   const peak = useMemo(() => rows.filter((r) => !r.soFar).reduce((m, r) => (r.visitors > m.visitors ? r : m), rows[0] ?? { bucket: '', visitors: 0 }), [rows]);
   return (
@@ -48,6 +51,7 @@ export const VisitorsChart = memo(function VisitorsChart({ series, granularity, 
                 ) : null
               }
             />
+            {noDataArea(gap)}
             <Area type="monotone" dataKey="visitorsFull" fill="url(#fd-visitors)" {...chartLine(SERIES.visitors)} {...chartAnim()} />
             <Area type="monotone" dataKey="visitorsSoFar" {...chartSoFar(SERIES.visitors)} />
           </AreaChart>

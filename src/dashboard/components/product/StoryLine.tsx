@@ -1,4 +1,11 @@
-import { qs, type BreakdownRow, type Kpis, type Overview } from '../../lib/api';
+import { isViewer, qs, type BreakdownRow, type Kpis, type Overview } from '../../lib/api';
+import { navigate } from '../../lib/nav';
+import { hasWebsite } from '../../lib/siteKind';
+import { ProSlot } from '../ProSlot';
+import { CopyButton } from '../setup/kit';
+import { useProducts } from '../shell/data';
+import { withPeriod } from '../shell/period';
+import { toast } from '../ui';
 import { useDash } from '../../lib/context';
 import { changeView, fmtNumber } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
@@ -161,6 +168,18 @@ export function storyLine(s: StoryInput): string {
 }
 
 /**
+ * A broken product's line leads with the outage (round 2, decision 11), not with numbers the outage made: "No visits
+ * since Nov 29. The numbers below stop there." With an integration that fails instead (payments stopped, a refused
+ * webhook), its reason leads. `app` words it for an app that sends sessions. Exported for the tests.
+ */
+export function outageLine(o: { lastVisitAt: number | null; day: (ts: number) => string; app?: boolean; reason?: string | null }): string {
+  if (o.reason) return `${o.reason.replace(/\.$/, '')}. The numbers below may be short until it works again.`;
+  const what = o.app ? 'app sessions' : 'visits';
+  if (o.lastVisitAt === null) return `No ${what} have arrived yet. Check the ${o.app ? 'SDK setup' : 'tracking script'}.`;
+  return `No ${what} since ${o.day(o.lastVisitAt)}. The numbers below stop there.`;
+}
+
+/**
  * The line's look: large, light and tight, in the site's title voice. The first sentence (the answer) is ink, what
  * follows it (the evidence) is set back in the muted title shade, as the site's two-part titles are.
  */
@@ -221,6 +240,7 @@ function Placeholder() {
 /** The Overview's line: the overview answer, the Channel card's rows (the same URL, so cached) and what moved them. */
 function OverviewStory({ overview }: { overview: Overview | null }) {
   const { site, q, reloadKey, money } = useDash();
+  const health = useProducts(typeof window === 'undefined' ? '/' : window.location.pathname);
   const rows = useMoverRows(site.id, q, reloadKey, !!overview);
   const t = typeOf(site);
   const counted = t === 'extension' || t === 'newsletter';
@@ -242,9 +262,60 @@ function OverviewStory({ overview }: { overview: Overview | null }) {
     driver,
     product,
   });
+  const day = (ts: number) => new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: site.timezone }).format(ts);
+  // Broken (components/shell/health.ts, the sidebar's own row): the outage leads, with the hand-off under it.
+  const row = health.rows?.find((r) => r.id === site.id);
+  if (row?.performance === 'broken' && !Object.keys(q.filters).length) {
+    const app = !hasWebsite(site) && !!site.app_bundle_id;
+    const line = outageLine({ lastVisitAt: overview.lastVisitAt ?? null, day, app, reason: row.freshness ? null : row.performanceText });
+    return (
+      <div className="mb-5 mt-2" data-lens="overview" data-outage="true">
+        <p className={LINE.replace('mb-5 mt-2 ', '')} aria-live="polite">
+          <TwoPart text={line} />
+        </p>
+        <OutageActions siteId={site.id} name={site.name} line={line} app={app} broken={row.performanceText} />
+      </div>
+    );
+  }
   return (
     <p className={LINE} aria-live="polite" data-lens="overview">
       <TwoPart text={text} />
     </p>
+  );
+}
+
+/**
+ * Under an outage line: Hand to agent (Pro's `handToAgent`, keyed like the Brief's Needs you row so both show the same
+ * state; core copies a prompt) and the install check in Settings. The viewer login gets neither.
+ */
+function OutageActions({ siteId, name, line, app, broken }: { siteId: string; name: string; line: string; app: boolean; broken: string }) {
+  if (isViewer()) return null;
+  const install = withPeriod(`/site/${siteId}/settings#install`);
+  const title = `${broken.startsWith('No data') ? `No data from ${name} ${broken.slice('No data '.length)}` : `${name}: ${broken}`}`;
+  const prompt = `FounderData (${name}, site id ${siteId}): ${line}\nScreen: ${window.location.origin}/site/${siteId}\nFind out why data stopped with the FounderData MCP tools (get_setup, get_overview), tell me what you found, and propose the fix before you change anything.`;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <ProSlot
+        name="handToAgent"
+        siteId={siteId}
+        title={title}
+        evidence={line}
+        href={`/site/${siteId}`}
+        itemId={`no_data:${siteId}`}
+        variant="button"
+        fallback={<CopyButton value={prompt} label="Copy prompt for your agent" className="btn btn-sm" onCopied={() => toast('Prompt copied. Paste it into your coding agent.', 'ok')} />}
+      />
+      <a
+        href={install}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          navigate(install);
+        }}
+        className="btn-ghost btn-sm"
+      >
+        {app ? 'Check the app setup' : 'Check the tracking script'}
+      </a>
+    </div>
   );
 }

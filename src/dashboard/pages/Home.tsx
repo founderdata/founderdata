@@ -272,7 +272,7 @@ export function Home() {
                   <div>
                     <RevenueChartCard data={data} />
                   </div>
-                  <VisitorsChart series={data.series} granularity={data.range.granularity} partial={!!data.partial} />
+                  <VisitorsChart series={data.series} granularity={data.range.granularity} partial={!!data.partial} lastAt={data.sites.reduce<number | null>((m, s) => (s.lastSeen != null && (m == null || s.lastSeen > m) ? s.lastSeen : m), null)} />
                 </div>
                 <div className="flex min-w-0 flex-col lg:col-span-5 [&>section]:flex-1">
                   <Payments payments={data.payments} href={top ? withPeriod(moneyLensPath(top)) : null} />

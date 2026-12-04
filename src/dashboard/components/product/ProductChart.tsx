@@ -6,7 +6,7 @@ import { bucketLabel, fmtNumber } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import type { ProductNumbers } from '../ProductType';
 import { Key } from '../site/primitives';
-import { ChartTooltip, chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartTooltip, chartXAxis, chartYAxis, SERIES } from '../ui/chart';
+import { ChartTooltip, chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartTooltip, chartXAxis, chartYAxis, noDataArea, SERIES, trailingGap, withGap } from '../ui/chart';
 import { SkeletonChart } from '../ui/Skeleton';
 
 /**
@@ -58,7 +58,10 @@ export function ProductChart({ type, product }: { type: 'extension' | 'newslette
     });
   }, [up, down, line, e.line, type, product]);
 
-  if (!rows) return <SkeletonChart height={324} className="px-[52px]" />;
+  // Data that stopped is a gap, not zero: the line ends at the last event and the rest is shaded "No data".
+  const gap = rows ? trailingGap(rows, 'up', site.last_session_at ?? null) : null;
+  const lineRows = rows ? withGap(rows, ['line'], gap) : null;
+  if (!rows || !lineRows) return <SkeletonChart height={324} className="px-[52px]" />;
   const fmtBucket = (b: string) => bucketLabel(b, g);
   const lineTicks = niceTicks(Math.max(...rows.map((r) => r.line)));
   const flowTicks = niceTicks(Math.max(...rows.map((r) => Math.max(r.up, -r.down))), 2);
@@ -75,7 +78,7 @@ export function ProductChart({ type, product }: { type: 'extension' | 'newslette
           <ChartTooltip
             title={bucketLabel(d.bucket, g, true)}
             rows={[
-              { label: e.lineLabel, value: fmtNumber(d.line), color: SERIES.visitors },
+              d.line === null ? { label: e.lineLabel, value: 'No data', color: SERIES.visitors } : { label: e.lineLabel, value: fmtNumber(d.line), color: SERIES.visitors },
               { label: e.upLabel, value: fmtNumber(d.up), color: UP },
               { label: e.downLabel, value: fmtNumber(-d.down), color: DOWN },
             ]}
@@ -93,12 +96,13 @@ export function ProductChart({ type, product }: { type: 'extension' | 'newslette
       </div>
       <div style={{ height: 196 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={rows} syncId="product" margin={{ top: 14, right: 8, left: 0, bottom: 6 }}>
+          <ComposedChart data={lineRows} syncId="product" margin={{ top: 14, right: 8, left: 0, bottom: 6 }}>
             {chartDefs()}
             <CartesianGrid {...chartGrid} />
             <XAxis {...xAxis} hide />
             <YAxis {...yAxis} domain={[0, lineTicks[lineTicks.length - 1]]} ticks={lineTicks} interval={0} />
             {tip}
+            {noDataArea(gap)}
             <Area type="monotone" dataKey="line" fill="url(#fd-visitors)" {...chartLine(SERIES.visitors)} {...chartAnim()} />
           </ComposedChart>
         </ResponsiveContainer>

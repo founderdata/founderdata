@@ -16,7 +16,7 @@ import { Avatar, AvatarMark } from './Icons';
 import type { ChartNote } from '../lib/api';
 import { BasisChip, basisNote } from './BasisChip';
 import { DOWN_IS_GOOD, METRIC_NOTE, TYPE_TILES, typeOf, type ProductNumbers } from './ProductType';
-import { chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartTooltip, chartXAxis, chartYAxis, SERIES } from './ui/chart';
+import { chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartTooltip, chartXAxis, chartYAxis, noDataArea, SERIES, trailingGap, withGap } from './ui/chart';
 import { Skeleton, SkeletonChart } from './ui/Skeleton';
 import { StatStrip, StatTile } from './ui/StatTile';
 import { Delta, Key } from './site/primitives';
@@ -735,6 +735,9 @@ const OverviewChart = memo(function OverviewChart({
   const { money } = useDash();
   const g = data.range.granularity;
   const series = data.series;
+  // Data that stopped is a gap, not zero: the visitors line ends at the last visit and the rest is shaded "No data".
+  const gap = useMemo(() => trailingGap(series, 'visitors', data.lastVisitAt), [series, data.lastVisitAt]);
+  const visitorRows = useMemo(() => withGap(series, ['visitors'], gap) as typeof series, [series, gap]);
   const wrap = useRef<HTMLDivElement>(null);
   // The note hover card: set straight from the markers' handlers, so the charts themselves never re-render for it.
   const hover = useRef<NoteHoverFn>(() => {});
@@ -787,7 +790,7 @@ const OverviewChart = memo(function OverviewChart({
             <div className="mb-1.5 font-medium text-stone-500">{bucketLabel(d.bucket, g, true)}</div>
             {d.imported && <div className="mb-1.5 text-stone-400">Imported. Visitors are summed per day.</div>}
             <div className="space-y-1">
-              <TipRow color={SERIES.visitors} label="Visitors" value={fmtNumber(d.visitors)} strong />
+              {d.visitors === null ? <div className="text-stone-500">No data arrived</div> : <TipRow color={SERIES.visitors} label="Visitors" value={fmtNumber(d.visitors)} strong />}
               <TipRow color="rgb(var(--stone-300))" label="Pageviews" value={fmtNumber(d.pageviews)} />
               {!noPay && <TipRow color={SERIES.revenue} label={line && d.imported_revenue ? 'Native revenue' : 'Revenue'} value={money(d.revenue)} strong />}
               {!noPay && line && !!d.imported_revenue && <TipRow color="rgb(var(--stone-300))" label="Imported revenue" value={money(d.imported_revenue)} />}
@@ -873,13 +876,14 @@ const OverviewChart = memo(function OverviewChart({
       {!rpv && showV && (
         <div style={{ height: showR ? 200 : CHART_H - 24 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={series} syncId="overview" margin={{ top: 14, right: 8, left: 0, bottom: showR ? 6 : 0 }}>
+            <ComposedChart data={visitorRows} syncId="overview" margin={{ top: 14, right: 8, left: 0, bottom: showR ? 6 : 0 }}>
               {chartDefs()}
               <CartesianGrid {...chartGrid} />
               <XAxis {...xAxis} scale="band" hide={showR} />
               <YAxis yAxisId="v" {...yAxis} allowDecimals={false} tickFormatter={(v) => fmtNumber(v)} domain={[0, ticks.visitors[4]]} ticks={ticks.visitors} interval={0} />
               {tip(true)}
               {importedBuckets && <ReferenceArea yAxisId="v" x1={importedBuckets.from} x2={importedBuckets.to} fill="var(--chart-cursor)" fillOpacity={0.6} ifOverflow="visible" />}
+              {noDataArea(gap, 'v')}
               <Area yAxisId="v" type="monotone" dataKey="visitors" fill="url(#fd-visitors)" {...chartLine(SERIES.visitors)} {...anim} />
               {noteLines(notes, 'v', true, onNoteHover, fit)}
             </ComposedChart>
