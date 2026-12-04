@@ -186,15 +186,25 @@ export function GetStarted() {
       ) : (
         <div className="mx-auto max-w-[760px] px-4 sm:px-6">
           <div className="pt-8 sm:pt-12">
-            <p className="inline-flex h-8 items-center gap-2 rounded-full bg-ink/[0.05] px-3.5 text-[13px] font-medium text-stone-600">
+            <p className="eyebrow">
+              <span className="eyebrow-dot" aria-hidden="true" />
               {setup.sample && <StatusChip tone="info" dot={false} className="-ml-1.5">Sample</StatusChip>}
               {/* The Brief's setup line counts the same way (components/home/brief.ts setupLine), so the two never disagree. */}
               <span>{left ? `${left.left} required ${left.left === 1 ? 'step' : 'steps'} left${left.agent ? `, your agent can do ${left.agent === left.left ? (left.left === 1 ? 'it' : 'all of them') : left.agent}` : ''}` : 'Every required step is done'}</span>
             </p>
-            <h1 className="mt-5 max-w-[22ch] text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink [text-wrap:balance] sm:text-[32px] sm:leading-10">
-              {first ? 'Hand the setup to your agent.' : 'Your agent picks up where it stopped.'}
+            {/* The site's large, light headline, with its one serif accent word (docs/DESIGN.md, Type). */}
+            <h1 className="mt-5 max-w-[16ch] text-headline text-ink [text-wrap:balance]">
+              {first ? (
+                <>
+                  Hand the setup to your <span className="font-serif font-normal italic tracking-[-0.03em]">agent</span>.
+                </>
+              ) : (
+                <>
+                  Your agent picks up where it <span className="font-serif font-normal italic tracking-[-0.03em]">stopped</span>.
+                </>
+              )}
             </h1>
-            <p className="mt-3 max-w-[36rem] text-[15px] leading-[1.55] text-stone-500 [text-wrap:pretty]">
+            <p className="mt-5 max-w-[36rem] text-[17px] leading-[1.55] tracking-[-0.015em] text-stone-500 [text-wrap:pretty]">
               Paste one prompt into your coding agent. It installs the tracker and connects payments, then checks each step here. You sign in when it asks.
             </p>
             <p className="mt-5 inline-flex items-center gap-2 text-[13px] font-medium text-stone-600">

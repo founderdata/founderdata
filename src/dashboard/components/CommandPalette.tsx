@@ -490,7 +490,7 @@ export function CommandPalette() {
             const active = n === pick;
             return (
               <div key={i.id}>
-                {head && <div className="px-2.5 pb-1.5 pt-3 text-micro uppercase text-stone-400 first:pt-1.5">{head}</div>}
+                {head && <div className="px-2.5 pb-1.5 pt-3 text-[12px] font-medium text-stone-400 first:pt-1.5">{head}</div>}
                 <button
                   id={`fd-cmd-${i.id}`}
                   role="option"

@@ -201,7 +201,7 @@ function Notice({ title, body, retry, demo }: { title: string; body: string; ret
 }
 
 const panel = 'card p-4 lg:p-5 2xl:p-6';
-const heading = 'text-micro uppercase text-stone-400 2xl:text-[13px]';
+const heading = 'text-[12px] font-medium text-stone-400 2xl:text-[13px]';
 
 function Hero({ data, loading, span, visitors, count }: { data: LiveData | null; loading: boolean; span: GlobeWindow; visitors: LiveVisitor[]; count: number }) {
   if (loading || !data) {

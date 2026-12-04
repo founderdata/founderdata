@@ -303,7 +303,7 @@ function RangeForm({ from, to, today, setFrom, setTo, onApply }: { from: string;
         if (ready) onApply();
       }}
     >
-      <div className="text-micro uppercase text-stone-400">Custom range</div>
+      <div className="text-[12px] font-medium text-stone-400">Custom range</div>
       <label className={field}>
         <span className="text-[13px] text-stone-500">From</span>
         <input type="date" className="input min-h-[40px] py-1.5 sm:min-h-0" value={from} max={to && day.test(to) ? to : today} onChange={(e) => setFrom(e.target.value)} />
