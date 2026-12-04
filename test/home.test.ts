@@ -197,6 +197,26 @@ describe('home: every site with totals, sources, payments and alerts', () => {
     expect([nowRow.current.visitors, nowRow.previous.visitors]).toEqual([1, 0]);
   });
 
+  it('counts a custom range against the same number of days before, and 30 days for a backwards one', async () => {
+    const c = await w.createSite({ domain: 'custom-home.com' });
+    const at = (id: string, iso: string) =>
+      w.db
+        .prepare(`INSERT INTO sessions (site_id, id, visitor_id, started_at, last_seen_at, source, channel) VALUES (?, ?, ?, ?, ?, 'Direct/None', 'Direct')`)
+        .bind(c.id, `cs-${id}`, `cv-${id}`, Date.parse(iso), Date.parse(iso))
+        .run();
+    await at('in1', '2026-03-03T12:00:00Z');
+    await at('in2', '2026-03-09T20:00:00Z');
+    await at('before', '2026-02-27T12:00:00Z');
+    await at('after', '2026-03-10T12:00:00Z');
+    const now = Date.parse('2026-04-01T12:00:00Z');
+    const h = await home(w.db, { period: 'custom', from: '2026-03-03', to: '2026-03-09', tz: 'UTC' }, now);
+    expect(h.period).toBe('custom');
+    const row = h.sites.find((s) => s.id === c.id)!;
+    expect([row.current.visitors, row.previous.visitors]).toEqual([2, 1]);
+    const back = await home(w.db, { period: 'custom', from: '2026-03-09', to: '2026-03-03', tz: 'UTC' }, now);
+    expect(back.period).toBe('30d');
+  });
+
   it('returns 8 full weeks per site in one query and flags a site that fell 3 weeks in a row', async () => {
     const f = await w.createSite({ domain: 'falling-home.com' });
     // Wednesday 4 November 2026: the full weeks are 7 September to 1 November.

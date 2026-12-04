@@ -536,7 +536,10 @@ The phone's Home reads `GET /api/home?period=`, the same JSON as the web home pa
 counts days in the deployment's reporting timezone ([API.md](API.md), "Reporting timezone"), the same days as web
 Home, `/api/v1/portfolio` and `/api/v1/weekly`, so the phone shows the same numbers. Send `tz` only when the user
 picks the phone's own timezone on purpose; the answer then counts in that one. Older apps that always send `tz` keep
-working. Besides the totals, sites, sources, payments and `attention`, it uses these fields:
+working. `period` is `today`, `yesterday`, `24h`, `7d`, `30d` (the default), `90d`, `thisquarter`, `lastquarter`,
+`12m` or `all`. `period=custom&from=YYYY-MM-DD&to=YYYY-MM-DD` counts a custom range, both days included, against the
+same number of days right before it; the answer's `period` is then `custom`. A custom range with a missing or
+backwards date counts the last 30 days. Besides the totals, sites, sources, payments and `attention`, it uses these fields:
 
 - `tz`: the timezone the answer counts days in. `tzSource`: `request` (the `tz` you sent), `setting` (picked in
   Settings), `sites` (every site uses it) or `default` (UTC). `reportingTz`: the deployment's reporting timezone,
@@ -677,6 +680,7 @@ Two query parameters trim the answer for the phone's Pulse grid, and a third add
 ### Growth row
 
 Web Home draws its Growth row from `GET /api/home/growth?period=`, with the same `period` and `tz` as `/api/home`. It
+answers the named periods only, so web Home shows no Growth row for a custom range. It
 is a request of its own, so Home's numbers never wait for it. It writes nothing. It reads one stored Search Console
 row per site, the spend rows of both periods, and one AI count row per site. The Worker counts AI checks per site and
 day once an hour, at minute 55, so a Home load never reads the checks themselves. It takes 2 D1 round trips, or 3 when
