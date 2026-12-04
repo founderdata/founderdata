@@ -90,7 +90,7 @@ export function ProductsPanel({ data, setup }: { data: HomeData; setup: SetupSta
                 <SiteIcon site={s} size={16} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block truncate text-[13px] font-medium text-ink">{s.name}</span>
-                  <span className={`mt-0.5 block truncate text-xs tabular-nums ${VERDICT_TONE[v.tone]}`}>{v.text}</span>
+                  <span className={`mt-0.5 line-clamp-2 text-xs tabular-nums ${VERDICT_TONE[v.tone]}`}>{v.text}</span>
                 </span>
                 <span className="hidden xl:block">
                   <WeekSpark site={s} />
