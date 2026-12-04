@@ -29,6 +29,8 @@ import { EmptyIcons, EmptyState } from '../components/ui/EmptyState';
 import { Segmented } from '../components/ui/Segmented';
 import { BREAKDOWN_CARDS, PLATFORM_CARD, type BreakdownTab } from '../../shared/dashboard-tabs';
 import { ErrorState } from '../components/ui/ErrorState';
+import { EvidenceProvider } from '../components/evidence/EvidenceDrawer';
+import { StoryLine } from '../components/product/StoryLine';
 
 const FILTER_LABELS: Record<string, { label: string; dim: string }> = {
   channel: { label: 'Channel', dim: 'channel' },
@@ -195,6 +197,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
   const banner = 'mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-inset bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900';
   return (
     <DashContext.Provider value={dash}>
+      <EvidenceProvider>
       <div className={SITE_PAGE}>
         <Toolbar
           site={site}
@@ -329,6 +332,7 @@ export function Dashboard({ siteId, view }: { siteId: string; view: View | null 
         </p>
       </div>
       <VisitorModal key={visitor ?? 'none'} visitorId={visitor} onClose={closeVisitor} />
+      </EvidenceProvider>
     </DashContext.Provider>
   );
 }
@@ -384,6 +388,7 @@ function OverviewView({
   ].map((node) => ({ node, key: String(node.key) }));
   return (
     <>
+      {!error && <StoryLine overview={overview} />}
       {error ? (
         // The loaded card's height, so a retry that works does not push the breakdowns down.
         <div className="card flex min-h-[420px] items-center justify-center lg:min-h-[627px]">

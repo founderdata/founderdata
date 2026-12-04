@@ -7,12 +7,13 @@ import { useApi } from '../lib/useApi';
 import { bucketsPerMarker, spreadBuckets } from '../lib/chartMarks';
 import { CoverageLine } from './Coverage';
 import { isAppOnly } from '../lib/siteKind';
-import { bucketLabel, dayInTz, fmtDuration, fmtNumber, fmtPct } from '../lib/format';
+import { bucketLabel, changeView, dayInTz, fmtDateTime, fmtDayRange, fmtDuration, fmtNumber, fmtPct } from '../lib/format';
+import { EvidenceButton, type Evidence } from './evidence/EvidenceDrawer';
+import { METRIC_KEYS, RULES, providerName } from './evidence/sources';
 import { NoteHoverCard, NoteLegend, noteLines, type ChartNotes, type NoteHover, type NoteHoverFn } from './ChartNotes';
 import { Avatar, AvatarMark } from './Icons';
 import type { ChartNote } from '../lib/api';
 import { BasisChip } from './BasisChip';
-import { TREND_RULES } from '../../shared/trend-rules';
 import { DOWN_IS_GOOD, METRIC_NOTE, TYPE_TILES, typeOf, type ProductNumbers } from './ProductType';
 import { chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartTooltip, chartXAxis, chartYAxis, SERIES } from './ui/chart';
 import { Skeleton, SkeletonChart } from './ui/Skeleton';
@@ -70,6 +71,8 @@ interface Tile {
   tone?: 'visitors' | 'revenue';
   metric?: Metric;
   title?: string;
+  /** What the tile's (i) opens: the evidence drawer (components/evidence). */
+  evidence?: () => Evidence | null;
 }
 
 /** A payment row from GET /api/sites/:id/customers, the fields the chart reads. */
@@ -227,6 +230,65 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
           )
       : kpis;
 
+  // The evidence drawer's window labels: the period on screen and the one it is compared with, in the site's days.
+  const now = Date.now();
+  const thisYear = dayInTz(now, site.timezone).slice(0, 4);
+  const shownTo = data ? Math.min(data.range.to, now) : now;
+  const periodWords = data ? fmtDayRange(dayInTz(data.range.from, site.timezone), dayInTz(shownTo, site.timezone), thisYear) : '';
+  const rolling = !/quarter/.test(q.period);
+  const beforeWords = data && rolling ? fmtDayRange(dayInTz(data.range.from - (data.range.to - data.range.from) - 1, site.timezone), dayInTz(data.range.from - 1, site.timezone), thisYear) : 'The period before';
+  const live = data ? fmtDateTime(shownTo, site.timezone) : null;
+  const web = !app || q.filters.platform === 'Web';
+  const trackers = [...(web && !isAppOnly(site) ? ['Website tracker'] : []), ...(site.app_bundle_id && q.filters.platform !== 'Web' ? ['iOS app SDK'] : [])];
+  const payers = coverage?.providers.length ? coverage.providers.map((x) => providerName(x.provider)) : ['Payment providers and App Store purchases'];
+  const base = `/api/sites/${site.id}/export`;
+  const filtered = Object.keys(q.filters).length > 0;
+  const kpiEvidence = (key: keyof Kpis, label: string, show: (n: number) => string, title: string | undefined, invert?: boolean): Evidence | null => {
+    if (!c || !p) return null;
+    const cur = c[key] ?? 0;
+    const prev = p[key] ?? 0;
+    // Money in full in the drawer ($21,075), where the tile rounds ($21K).
+    const full = key === 'revenue' ? (n: number) => money(n) : show;
+    const ch = changeView(cur, prev, { fmt: full });
+    const change = ch.kind === 'noData' ? 'No data in the period before' : ch.kind === 'none' ? 'No change' : `${ch.up ? 'Up' : 'Down'} ${ch.text.replace(/\s*[↑↓]$/, '')}${invert ? (ch.up ? ', which is worse' : ', which is better') : ''}`;
+    const isMoney = key === 'revenue' || key === 'conversionRate' || key === 'revenuePerVisitor';
+    const ev: Evidence = {
+      siteId: site.id,
+      metric: METRIC_KEYS[key] ?? key,
+      title: label,
+      value: full(cur),
+      period: periodWords,
+      periodKey: q.period,
+      previous: { value: full(prev), period: beforeWords, change },
+      sources: isMoney && key === 'revenue' ? payers : isMoney ? [...trackers, ...payers] : trackers,
+      through: live,
+      rule: RULES[key] ?? title ?? '',
+      notes: filtered ? ['A filter is on: only visits that match it count, and only payments linked to those visits.'] : undefined,
+      rows: isMoney ? { label: 'See the customers', href: `/site/${site.id}?tab=journey${filtered ? `&filters=${encodeURIComponent(JSON.stringify(q.filters))}` : ''}${q.period !== '30d' ? `&period=${q.period}` : ''}` } : { label: 'See the pages', href: `/site/${site.id}?tab=page${q.period !== '30d' ? `&period=${q.period}` : ''}` },
+      csv: `${base}/${isMoney ? 'payments' : 'sessions'}.csv?${qs(q)}`,
+    };
+    if (key === 'conversionRate') {
+      ev.numerator = { label: 'New customers', value: fmtNumber(c.customers) };
+      ev.denominator = { label: 'Visitors', value: fmtNumber(c.visitors) };
+    } else if (key === 'revenuePerVisitor') {
+      ev.numerator = { label: 'Revenue', value: money(c.revenue) };
+      ev.denominator = { label: 'Visitors', value: fmtNumber(c.visitors) };
+    } else if (key === 'bounceRate') {
+      ev.numerator = { label: 'Sessions with one pageview and no goal', value: fmtNumber(Math.round(c.bounceRate * c.sessions)) };
+      ev.denominator = { label: 'Sessions', value: fmtNumber(c.sessions) };
+    } else if (key === 'revenue') {
+      ev.numerator = { label: `Payments, ${fmtNumber(c.customers)} of them first purchases`, value: fmtNumber(c.payments) };
+      if (coverage && coverage.payments > 0) ev.notes = [...(ev.notes ?? []), `${fmtNumber(coverage.linked)} of ${fmtNumber(coverage.payments)} payments link to a visit, so the source cards explain ${fmtPct(coverage.amount ? coverage.linkedAmount / coverage.amount : 0)} of the money.`];
+      if (data?.imported?.revenue) ev.notes = [...(ev.notes ?? []), `Imported days (${data.imported.from} to ${data.imported.to}) are shown on the chart and left out of this total.`];
+    } else if (key === 'visitors') {
+      if (app) ev.notes = [...(ev.notes ?? []), APP_VISITORS_NOTE];
+      ev.numerator = { label: `Visitors in ${fmtNumber(c.sessions)} sessions and ${fmtNumber(c.pageviews)} pageviews`, value: fmtNumber(c.visitors) };
+    } else if (key === 'avgDuration') {
+      ev.numerator = { label: 'Sessions averaged', value: fmtNumber(c.sessions) };
+    }
+    return ev;
+  };
+
   const asTile = (k: (typeof tiles)[number]): Tile => ({
     key: k.key,
     label: k.label,
@@ -237,6 +299,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
     tone: k.tone,
     metric: k.metric,
     title: k.title,
+    evidence: () => kpiEvidence(k.key, k.label, k.show, k.title, k.invert),
     // Nothing before and nothing now is no news: no badge.
     meta: k.note || ((c![k.key] ?? 0) === 0 && (p![k.key] ?? 0) === 0) ? null : <Delta cur={c![k.key] ?? 0} prev={p![k.key] ?? 0} invert={k.invert} noData={k.noData} fmt={k.fmt} />,
   });
@@ -252,8 +315,6 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
         meta: data.goal.count === 0 && data.goal.previous === 0 ? null : <Delta cur={data.goal.count} prev={data.goal.previous} fmt={fmtNumber} />,
       }
     : null;
-  // No visit or app session for a day or more (TREND_RULES.quietHours, the same rule as Home's "Quiet").
-  const quietSince = data?.lastVisitAt != null && Date.now() - data.lastVisitAt >= TREND_RULES.quietHours * 3_600_000 ? data.lastVisitAt : null;
 
   const decided = trial ? trial.trialsPaid + trial.trialsEnded : 0;
   const productTiles: Tile[] = counted
@@ -327,16 +388,39 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
     const other: Metric = t.metric === 'visitors' ? 'revenue' : 'visitors';
     setHidden((h) => (h[other] || h[t.metric!] ? { visitors: false, revenue: false } : { ...h, [other]: true }));
   };
+  // Tiles without a builder of their own (MRR, trial to paid, the primary goal, an extension's numbers): their value and
+  // the rule their tooltip already holds.
+  const simpleEvidence = (t: Tile): Evidence | null => {
+    if (t.num == null || !t.fmt || !t.title) return null;
+    return {
+      siteId: site.id,
+      metric: METRIC_KEYS[t.key] ?? t.key,
+      title: t.label,
+      value: t.fmt(t.num),
+      period: periodWords,
+      periodKey: q.period,
+      previous: null,
+      sources: t.key === 'mrr' || t.key === 'trialToPaid' ? payers : t.key === 'asaCpp' ? ['Apple Search Ads', ...payers] : trackers,
+      through: t.key === 'asaCpp' && asa ? fmtDayRange(asa.to, asa.to, thisYear) : live,
+      rule: t.title,
+    };
+  };
   const stat = (t: Tile) => {
     const can = canPick(t);
     const on = can && isOn(t);
     const hint = can ? (on && !rpv && t.metric ? 'Click to show it alone on the chart' : 'Click to show on the chart') : '';
-    const title = [t.title, hint].filter(Boolean).join('\n');
+    // The counting rule lives in the evidence drawer behind the (i); the label's tooltip says only what a click does.
+    const title = hint;
     return (
       <StatTile
         key={t.key}
         label={<span title={title || undefined}>{t.label}</span>}
-        info={t.chip}
+        info={
+          <>
+            {t.chip}
+            {(t.evidence || t.title) && <EvidenceButton label={t.label} get={() => t.evidence?.() ?? simpleEvidence(t)} />}
+          </>
+        }
         // The bar under a chosen tile is the series' own color, so the tile reads as the chart's key.
         tone={t.key === 'revenuePerVisitor' ? 'revenue' : t.tone}
         value={t.num}
@@ -358,7 +442,6 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
 
   return (
     <div className="card fd-reveal overflow-hidden">
-      {quietSince !== null && <QuietLine since={quietSince} app={app} settingsHref={`/site/${site.id}/settings`} timezone={site.timezone} />}
       {c ? (
         <>
           <StatStrip flat label="Headline numbers">
@@ -790,22 +873,3 @@ export function chartTicks(series: { visitors: number; revenue: number }[], deci
   return { visitors: [0, 1, 2, 3, 4].map((i) => i * vStep), revenue: [0, 1, 2].map((i) => i * rStep) };
 }
 
-/** "Quiet since Oct 31": no visit or app session for a day or more, and what to check. */
-function QuietLine({ since, app, settingsHref, timezone }: { since: number; app: boolean; settingsHref: string; timezone: string }) {
-  const day = new Date(since).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: timezone });
-  const days = Math.floor((Date.now() - since) / 86_400_000);
-  const gap = days >= 2 ? `${days} days` : `${Math.floor((Date.now() - since) / 3_600_000)} hours`;
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-amber-200/60 bg-amber-50 px-5 py-2 text-[13px] text-amber-900" role="status">
-      <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
-      <span className="font-medium">Quiet since {day}.</span>
-      <span>
-        No {app ? 'app sessions' : 'visits'} for {gap}. {app ? 'Check that the app still sends events.' : 'Check the tracking script.'}
-      </span>
-      {/* 40 px high inside the banner itself: the card's overflow-hidden would clip a hit area that reached above it. */}
-      <a className="-my-2 ml-auto inline-flex min-h-10 items-center font-medium underline underline-offset-2 hover:text-ink" href={settingsHref}>
-        Settings & install
-      </a>
-    </div>
-  );
-}

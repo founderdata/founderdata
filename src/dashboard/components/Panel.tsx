@@ -13,6 +13,7 @@ import { useUrlTab } from '../lib/urlState';
 import { BrowserIcon, ChannelIcon, DeviceIcon, Favicon, Flag, Glyph, OSIcon, PlatformIcon, SourceIcon } from './Icons';
 import { AsaName } from './AsaNameSlot';
 import { ExportButton } from './ExportButton';
+import { InfoTip } from './InfoTip';
 import { Modal } from './Modal';
 import { ErrorLine, Num, Row, Table } from './site/primitives';
 import { ErrorState } from './ui/ErrorState';
@@ -554,6 +555,8 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
 
   // A view where no row earned anything shows no column of dashes.
   const earns = !noPay && (data ?? []).some((r) => r.revenue > 0);
+  const sums = data && model === 'last' ? sumsNote(tab.dim, data, totals, earns) : null;
+  const fine = [data && data.length > 0 && tab.dim === 'page' && earns ? PAGE_REVENUE_NOTE : null, sums].filter((t): t is string => !!t);
   const filtered = (data ?? []).filter((r) => !search || `${r.label ?? ''} ${r.name ?? ''}`.toLowerCase().includes(search.toLowerCase()));
 
   return (
@@ -579,13 +582,21 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
         {data && data.length === 0 && (tab.dim === 'heard_about' ? <NoAnswers siteId={site.id} /> : <EmptyState compact icon={EmptyIcons.chart} title="No visits in this period" />)}
         {data && data.length > 0 && tab.dim === 'heard_about' && <AnswersLine rows={data} />}
         {data && <Bars key={`${tab.dim}-${model}`} rows={data} dim={tab.dim} tab={filters ? tab : { ...tab, filter: undefined }} sort={sort} cols={cols} limit={10} onPick={pick} earns={earns} />}
-        {data && data.length > 0 && tab.dim === 'page' && earns && <p className="px-2.5 pt-2 text-xs text-stone-500">{PAGE_REVENUE_NOTE}</p>}
-        {data && model === 'last' && !search && sumsNote(tab.dim, data, totals, earns) && <p className="px-2.5 pt-2 text-xs text-stone-500">{sumsNote(tab.dim, data, totals, earns)}</p>}
       </div>
       {data && data.length > 0 && (
         // One footer row in every card: the credit model on the left, the list actions on the right.
         <div className="mt-auto flex min-h-8 items-center justify-between gap-3 pt-2">
-          {hasModel ? <ModelToggle model={model} onChange={setModel} /> : <span />}
+          <div className="flex min-w-0 items-center gap-1.5">
+            {hasModel && <ModelToggle model={model} onChange={setModel} />}
+            {/* Why the rows add up to more than the totals: fine print behind an (i), not a paragraph over the rows. */}
+            {fine.length > 0 && (
+              <InfoTip label="Why the rows add up to more than the total">
+                {fine.map((t) => (
+                  <p key={t}>{t}</p>
+                ))}
+              </InfoTip>
+            )}
+          </div>
           <div className="flex items-center gap-1">
             {data.length > 10 && (
               <button className="btn-xs" onClick={() => setDetails(true)}>

@@ -3,7 +3,7 @@ import { isViewer, qs } from './api';
 import { Pages, Views } from './pages';
 import { proUi } from './pro';
 import { prefetch } from './cache';
-import type { View } from './sections';
+import { lensOf, type LensId, type View } from './sections';
 import { readQuery } from './useQueryState';
 import { tabFrom } from './urlState';
 import { BREAKDOWN_CARDS } from '../../shared/dashboard-tabs';
@@ -66,6 +66,18 @@ const DASHBOARD: [RegExp, View][] = [
   // The tab reads "Overview", so /overview opens it too (App.tsx then shows the site's own address).
   [/^\/site\/([\w-]+)(?:\/overview)?\/?$/, 'overview'],
 ];
+
+/**
+ * The lens and sub-view an address opens on the product page (lib/sections.ts LENSES). Every section's address keeps
+ * working: /site/<id>/ads opens Spend on Meta ads, /site/<id>/people/retention opens Product on People. The Plan and a
+ * page outside any site have no lens (null).
+ */
+export function lensOfPath(path: string, viewer: boolean = isViewer()): { lens: LensId; view: View } | null {
+  const r = matchRoute(path, viewer);
+  if (r.page !== 'dashboard') return null;
+  const lens = lensOf(r.view);
+  return lens ? { lens, view: r.view } : null;
+}
 
 export function matchRoute(path: string, viewer: boolean = isViewer()): Route {
   if (/^\/apps\/?$/.test(path)) return { page: 'apps' };

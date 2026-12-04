@@ -5,8 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Site } from '../src/dashboard/lib/api';
-import { ALL_VIEWS, INNER_VIEWS, SECTION_GROUPS, sectionState, type View } from '../src/dashboard/lib/sections';
-import { fitSections } from '../src/dashboard/components/Toolbar';
+import { ALL_VIEWS, INNER_VIEWS, sectionState, type View } from '../src/dashboard/lib/sections';
 import { rankItem } from '../src/dashboard/components/CommandPalette';
 import { isPro } from '../src/dashboard/lib/pro';
 
@@ -14,47 +13,7 @@ const ROOT = path.resolve(__dirname, '..');
 const site = (fields: Partial<Site> = {}): Site => ({ id: 's1', name: 'Shop', domain: 'shop.example.com', ...fields }) as Site;
 const webOnly = site();
 
-/** Every tab 80 px, every group name 60 px, More 60 px: 17 tabs are 1360 px plus 4 group gaps. */
-const tabs = Object.fromEntries(ALL_VIEWS.map((v) => [v, 80]));
-const names = Object.fromEntries(SECTION_GROUPS.map((g) => [g.id, 60]));
-const fit = (view: View, room: number, s = webOnly) => fitSections(s, view, room, tabs, names, 60, true);
-
-describe('section row fit', () => {
-  it('shows every tab, with group names when they fit too', () => {
-    expect(fit('overview', 2000)).toEqual({ shown: null, labels: true });
-    expect(fit('overview', 1430)).toEqual({ shown: null, labels: false });
-  });
-
-  it('keeps the open section and moves the rest into More in row order, set-up sections first', () => {
-    const r = fit('appstore', 600);
-    expect(r.shown).toContain('appstore');
-    // What is shown fits next to the More button.
-    expect(r.shown!.length * 80 + 60).toBeLessThanOrEqual(600);
-    // On a Pro build some sections are muted for a website without an app: none of those is shown while a set-up one is hidden.
-    if (isPro) {
-      const hidden = ALL_VIEWS.filter((v) => !r.shown!.includes(v));
-      const mutedShown = r.shown!.filter((v) => v !== 'appstore' && sectionState(webOnly, v).muted);
-      if (mutedShown.length) expect(hidden.every((v) => sectionState(webOnly, v).muted)).toBe(true);
-    }
-    // The row keeps the order of the full row.
-    expect(r.shown).toEqual(ALL_VIEWS.filter((v) => r.shown!.includes(v)));
-  });
-
-  it('keeps the same row on every section, adding an open section from More at its place (QA r1 #6)', () => {
-    const base = fitSections(webOnly, null, 900, tabs, names, 60, true).shown!;
-    for (const v of ALL_VIEWS) {
-      const shown = fit(v, 900).shown!;
-      // Every tab of the base row stays; the open section is the only one added.
-      expect(base.every((x) => shown.includes(x))).toBe(true);
-      expect(shown.filter((x) => !base.includes(x))).toEqual(base.includes(v) ? [] : [v]);
-      expect(shown.length * 80 + 60 + 4 * 13).toBeLessThanOrEqual(900 + 80);
-    }
-  });
-
-  it('always keeps the open section, even on the narrowest phone', () => {
-    for (const v of ALL_VIEWS) expect(fit(v, 100).shown).toEqual([v]);
-  });
-});
+// The section row with its More menu gave way to the product page's lens tabs (test/product-lenses.test.ts).
 
 describe('command palette matching', () => {
   const row = (label: string, extra: { keywords?: string; hint?: string; group?: string } = {}) => ({ label, group: 'Results', ...extra });
@@ -127,11 +86,6 @@ describe('round 2 shell', () => {
     for (const v of ['app', 'aso', 'appstore', 'asa'] as View[]) expect(sectionState(webOnly, v).setup?.short).toBe('Needs an app');
   });
 
-  it('fits the row without an open section, for an address no section has (P8)', () => {
-    expect(fitSections(webOnly, null, 100, tabs, names, 60, true).shown).toEqual([]);
-    expect(fitSections(webOnly, null, 2000, tabs, names, 60, true)).toEqual({ shown: null, labels: true });
-  });
-
   it('gives every page its own tab title (P6)', async () => {
     const { pageTitle } = await import('../src/dashboard/lib/title');
     expect(pageTitle('Content', 'ShipKit')).toBe('Content, ShipKit · FounderData');
@@ -158,10 +112,9 @@ describe('round 2 shell', () => {
     expect(matchedCard(imports, 'zzz')).toBeNull();
   });
 
-  it('labels the two More buttons apart (P7)', () => {
-    const toolbar = fs.readFileSync(path.join(ROOT, 'src/dashboard/components/Toolbar.tsx'), 'utf8');
-    expect(toolbar).toContain("aria-label={quick ? 'More periods' : undefined}");
-    expect(toolbar).toContain('aria-label="More sections"');
+  it('labels the period More button (P7)', () => {
+    const period = fs.readFileSync(path.join(ROOT, 'src/dashboard/components/shell/period.tsx'), 'utf8');
+    expect(period).toContain("aria-label={onQuick ? 'More periods'");
   });
 
   it('skips the page cross-fade in a hidden tab and handles a dropped one (P9)', () => {
@@ -195,9 +148,7 @@ describe('design round 2 fixes', () => {
     const toolbar = read('src/dashboard/components/Toolbar.tsx');
     expect(toolbar).toContain('role={popup}');
     expect(toolbar).toContain("'aria-haspopup': popup");
-    expect(toolbar).toContain('role="menuitemradio"');
-    // The period popup holds a form, so it is a dialog and does not claim to be a menu.
-    expect(toolbar).toContain('popup="dialog"');
+    expect(read('src/dashboard/components/shell/period.tsx')).toContain('role="menuitemradio"');
     expect(read('src/dashboard/components/ui/menu.ts')).toContain("addEventListener('focusout'");
   });
 

@@ -173,3 +173,95 @@ export function carriedSearch(search: string): string {
 
 /** The URL of a section, keeping the period and filters in the query. */
 export const sectionUrl = (siteId: string, v: View, search: string = window.location.search) => `${sectionPath(siteId, v)}${carriedSearch(search)}`;
+
+/**
+ * The product page's lenses (docs/DESIGN.md, "Product page"): five questions a founder asks of one product, plus Spend.
+ * Every section sits in exactly one lens as a sub-view, so every old address still opens, now inside its lens. The Plan
+ * is not a lens: the product header links to it.
+ */
+export type LensId = 'overview' | 'traffic' | 'search' | 'product' | 'money' | 'spend';
+
+export interface Lens {
+  id: LensId;
+  label: string;
+  /** Its sub-views, left to right. The first one is where the lens tab goes. */
+  views: View[];
+  /** What the lens answers, for its ghost tab and its setup line: one sentence. */
+  about: string;
+  /** Where a missing lens is set up: a Settings hash. */
+  settings: string;
+}
+
+export const LENSES: Lens[] = [
+  { id: 'overview', label: 'Overview', views: ['overview'], about: 'The headline numbers and where visitors and revenue came from.', settings: 'install' },
+  { id: 'traffic', label: 'Traffic', views: ['content', 'dropoff'], about: 'Which pages people read and where they leave.', settings: 'install' },
+  { id: 'search', label: 'Search and AI', views: ['seo', 'ai', 'aso'], about: 'Google rankings, AI answers that name you and App Store search.', settings: 'seo' },
+  { id: 'product', label: 'Product', views: ['app', 'people', 'recordings', 'errors', 'experiments'], about: 'What people do inside the product, and what breaks for them.', settings: 'install' },
+  { id: 'money', label: 'Money', views: ['subscriptions', 'appstore'], about: 'MRR, churn, trials and App Store sales.', settings: 'payments' },
+  { id: 'spend', label: 'Spend', views: ['paid', 'ads', 'asa'], about: 'Ad spend next to the customers and revenue it brought.', settings: 'ads' },
+];
+
+/** Sub-view names inside a lens, where the section's own name would repeat the lens ("Paid overview" under Spend). */
+export const SUBVIEW_LABELS: Partial<Record<View, string>> = {
+  paid: 'All channels',
+  ads: 'Meta ads',
+  asa: 'Apple Search Ads',
+  content: 'Pages',
+};
+
+/** The lens a section belongs to; null for the Plan, which sits beside the lenses. */
+export function lensOf(v: View): LensId | null {
+  return LENSES.find((l) => l.views.includes(v))?.id ?? null;
+}
+
+/**
+ * Whether a section fits this product, whatever the edition: `ready` has data or setup behind it, `muted` fits the
+ * product but waits for an integration (Meta, a subscription provider), `elsewhere` needs a website or an app the
+ * product does not have. Unlike sectionState, a core build answers the same as Pro, so both editions show the same lenses.
+ */
+export function viewFit(site: Site, v: View): 'ready' | 'muted' | 'elsewhere' {
+  const web = hasWebsite(site);
+  const app = !!site.app_bundle_id;
+  switch (v) {
+    case 'overview':
+    case 'dropoff':
+    case 'people':
+    case 'plan':
+    case 'experiments':
+      return 'ready';
+    case 'content':
+    case 'errors':
+    case 'recordings':
+    case 'seo':
+    case 'ai':
+      return web ? 'ready' : 'elsewhere';
+    case 'app':
+    case 'aso':
+    case 'appstore':
+      return app ? 'ready' : 'elsewhere';
+    case 'subscriptions':
+      return sellsSubscriptions(site) ? 'ready' : 'muted';
+    case 'paid':
+      return site.has_meta || site.has_asa || site.has_spend ? 'ready' : 'muted';
+    case 'ads':
+      return !web ? 'elsewhere' : site.has_meta ? 'ready' : 'muted';
+    case 'asa':
+      return !app ? 'elsewhere' : site.has_asa ? 'ready' : 'muted';
+  }
+}
+
+/** A lens shows as a tab when one of its sub-views is ready; otherwise it is a ghost tab ("+ Spend") that explains and offers setup. */
+export const lensReady = (site: Site, lens: Lens) => lens.views.some((v) => viewFit(site, v) === 'ready');
+
+/**
+ * The sub-view pills of a lens for this product: its sections that fit the product, plus the open one even when it does
+ * not (an old link to /app on a website still lands in its lens). A ghost lens shows all of its sections that fit.
+ */
+export function lensViews(site: Site, lens: Lens, open: View | null): View[] {
+  return lens.views.filter((v) => v === open || viewFit(site, v) !== 'elsewhere');
+}
+
+/** The section a lens tab opens: its first ready sub-view, else its first one that fits the product. */
+export function lensHome(site: Site, lens: Lens): View {
+  return lens.views.find((v) => viewFit(site, v) === 'ready') ?? lensViews(site, lens, null)[0] ?? lens.views[0];
+}
