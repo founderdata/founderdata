@@ -19,7 +19,8 @@ import { ProCard, UpdatesCard } from '../components/setup/Updates';
 import { InstallGroup } from '../components/setup/Install';
 import { Integration, OpenCtx } from '../components/setup/Integration';
 import { Mark, SettingsCard } from '../components/setup/kit';
-import { OverviewGroup } from '../components/setup/Overview';
+import { OverviewGroup, tileStatuses } from '../components/setup/Overview';
+import { useSetupState } from '../lib/useSetupState';
 import { PaymentsGroup } from '../components/setup/Payments';
 import { DatacenterCard, DeleteSiteCard, DevicesCard, ErasuresCard, GeneralCard, LinkBuilderCard, TeamCard, WriteCapCard } from '../components/setup/Sections';
 import { CARDS, GROUPS, resolveHash, SetupProvider, statusFor, useSetup, type GroupId } from '../components/setup/status';
@@ -229,10 +230,17 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
 
   const group = GROUPS.find((g) => g.id === route.group)!;
   const web = hasWebsite(site);
-  // A dot on the rail for a group whose card is broken or waiting on you.
+  // A dot on the rail for a group whose card is broken or waiting on you. It reads the Overview's tiles, so the dot and
+  // the tile chip never disagree (a quiet tracker the setup state calls working gets no amber dot).
+  const answer = useSetupState({ enabled: true });
+  const state = answer.state?.sites.some((x) => x.id === site.id) ? answer.state : null;
+  const tiles = setup ? tileStatuses(site, setup.data, state) : [];
   const flag = (g: GroupId) => {
     if (!setup) return null;
-    const tones = CARDS.filter((c) => c.group === g && c.tile && (!c.applies || c.applies(site))).map((c) => statusFor(c.id, site, setup.data)?.tone);
+    const groupOf = (id: string, title: string) => (title === 'Payments' ? 'payments' : CARDS.find((c) => c.id === id)?.group);
+    const fromTiles = tiles.filter((x) => groupOf(x.id, x.title) === g).map((x) => x.status?.tone);
+    const others = CARDS.filter((c) => c.group === g && c.tile && (!c.applies || c.applies(site)) && !tiles.some((x) => x.id === c.id)).map((c) => statusFor(c.id, site, setup.data)?.tone);
+    const tones = [...fromTiles, ...(g === 'payments' ? [] : others)];
     return tones.includes('error') ? 'error' : tones.includes('warn') && (g === 'install' || g === 'payments') ? 'warn' : null;
   };
   const go = (id: string) => {

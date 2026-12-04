@@ -2,14 +2,15 @@ import type { ReactNode } from 'react';
 import { navigate } from '../../App';
 import { isViewer, type Site } from '../../lib/api';
 import { isPro } from '../../lib/pro';
-import { nextStep, progressOf, stepsOfSite, type SetupState, type Step } from '../../lib/setup';
+import { nextStep, stepsOfSite, type SetupState, type Step } from '../../lib/setup';
 import { useSetupState } from '../../lib/useSetupState';
-import { Progress, StatusMark, WhoChip } from '../onboarding/parts';
+import { StatusMark, WhoChip } from '../onboarding/parts';
+import { ProSlot } from '../ProSlot';
 import { hasWebsite } from '../../lib/siteKind';
 import { SetupChecklist } from '../SetupChecklist';
 import { Skeleton, StatusChip, Stagger } from '../ui';
 import { SetupIcons } from './icons';
-import { SettingsCard, type CardStatus } from './kit';
+import { CopyButton, Disclosure, SettingsCard, type CardStatus } from './kit';
 import { statusFor, useSetup, type SetupData } from './status';
 import { CardTitle } from '../ui/Heading';
 
@@ -42,7 +43,7 @@ export function stepStatus(step: Step): CardStatus {
     case 'broken':
       return { tone: 'error', label: 'Broken', detail };
     case 'todo':
-      return { tone: 'warn', label: 'Needs setup', detail };
+      return { tone: 'warn', label: 'Not connected', detail };
     case 'locked':
       return { tone: 'neutral', label: 'Pro', detail: step.outcome };
     default:
@@ -134,50 +135,178 @@ function tilesFor(site: Site, d: SetupData, state: SetupState | null): { label: 
   ].filter((g) => g.tiles.length);
 }
 
-/** The one thing to do next: a broken integration first, then the install, payments, an agent, Search Console. */
-function legacyNext(site: Site, d: SetupData, tiles: Tile[]): { title: string; text: string; href: string; cta: string } | null {
-  const loaded = tiles.every((x) => x.status);
-  if (!loaded) return null;
-  const broken = tiles.find((x) => x.status?.tone === 'error');
-  if (broken) return { title: `Fix ${broken.title}`, text: broken.status!.detail ?? broken.status!.label, href: `#${broken.id}`, cta: 'Open' };
-  const install = tiles.find((x) => (x.id === 'tracker' || x.id === 'ios-sdk') && x.status?.tone !== 'ok');
-  if (install?.status?.label === 'Quiet') return { title: 'Check the tracker', text: `${install.status.detail}. Check that the ${install.id === 'ios-sdk' ? 'SDK' : 'script'} still runs.`, href: '#install', cta: 'Check' };
-  if (install) return { title: 'Install the tracker', text: 'Paste one tag, or let a coding agent add it.', href: '#install', cta: 'Install' };
-  const pay = tiles.find((x) => x.title === 'Payments');
-  if (pay && pay.status?.tone !== 'ok') return { title: 'Connect payments', text: 'Each sale then links to the visitor and source behind it.', href: '#payments', cta: 'Connect' };
-  if (statusFor('agents', site, d)?.tone !== 'ok') return { title: 'Connect an agent', text: 'Make a key and paste one command into your agent.', href: '#agents', cta: 'New key' };
-  if (isPro && hasWebsite(site) && statusFor('google', site, d)?.tone !== 'ok') return { title: 'Connect Search Console', text: 'Queries and positions next to the revenue each page brings.', href: '#google', cta: 'Connect' };
-  return null;
+/**
+ * One setup score per product, in three states a founder can act on:
+ * - working: a real signal arrived (a visit, a linked payment, a key in use).
+ * - waits on you: required and not working yet, or anything broken.
+ * - optional: not required and not set up; nothing is missing without it.
+ * Pro steps in core (locked) count in none of them.
+ */
+export interface SetupScore {
+  working: number;
+  waiting: number;
+  optional: number;
+  /** Of the steps that wait on you, the ones your coding agent can do alone. */
+  agentCan: number;
 }
 
-/** The next step from the setup state, for this site and the deployment's own steps. */
-function NextFromState({ step, site }: { step: Step; site: Site }) {
-  // A step that lives on this page opens its card; anything else opens Get started on that step.
-  const hash = step.url && /^\/settings(#[\w-]+)$/.exec(step.url)?.[1];
-  const here = hash ?? (step.url?.startsWith(`/site/${site.id}/settings#`) ? step.url.slice(step.url.indexOf('#')) : null);
+export function scoreOfSteps(steps: Step[]): SetupScore {
+  const live = steps.filter((x) => x.status !== 'locked');
+  const waits = (x: Step) => x.status === 'broken' || (x.required && x.status !== 'done' && x.status !== 'off');
+  const waiting = live.filter(waits);
+  return {
+    working: live.filter((x) => x.status === 'done').length,
+    waiting: waiting.length,
+    optional: live.filter((x) => x.status !== 'done' && !waits(x)).length,
+    agentCan: waiting.filter((x) => x.who === 'agent').length,
+  };
+}
+
+/** The same score from the tiles' own checks, for a Worker without the setup state (an older one, a viewer). */
+export function scoreOfTiles(tiles: Tile[]): SetupScore {
+  const known = tiles.filter((x) => x.status);
+  return {
+    working: known.filter((x) => x.status!.tone === 'ok').length,
+    waiting: known.filter((x) => x.status!.tone === 'error' || x.status!.tone === 'warn').length,
+    optional: known.filter((x) => x.status!.tone === 'neutral' || x.status!.tone === 'info').length,
+    agentCan: 0,
+  };
+}
+
+/** "Ask your agent": Pro hands the step to the agent's plan; core copies the step's prompt for any coding agent. */
+export function AskAgent({ site, title, evidence, href, prompt }: { site: Site; title: string; evidence: string; href: string; prompt?: string | null }) {
+  if (isViewer()) return null;
   return (
-    <div className="card-inset mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-      <StatusMark status={step.status} />
-      <div className="min-w-0 flex-1 basis-60">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-semibold text-ink">{step.title}</span>
-          <WhoChip who={step.who} />
-        </div>
-        <div className="truncate text-[13px] text-stone-500" title={step.next ?? step.outcome}>
-          {step.next ?? step.outcome}
-        </div>
+    <ProSlot
+      name="handToAgent"
+      siteId={site.id}
+      title={title}
+      evidence={evidence}
+      href={href}
+      fallback={prompt ? <CopyButton value={prompt} label="Copy prompt for your agent" className="btn btn-sm" /> : null}
+    />
+  );
+}
+
+function ScoreCard({ site, score, next, loaded }: { site: Site; score: SetupScore; next: Step | null; loaded: boolean }) {
+  const total = score.working + score.waiting + score.optional;
+  const seg = (n: number) => `${total ? (n / total) * 100 : 0}%`;
+  const hash = next?.url && /^\/settings(#[\w-]+)$/.exec(next.url)?.[1];
+  const here = hash ?? (next?.url?.startsWith(`/site/${site.id}/settings#`) ? next.url.slice(next.url.indexOf('#')) : null);
+  return (
+    <section className="card p-5" aria-label={`Setup of ${site.name}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <CardTitle className="text-[15px] font-semibold text-ink">Setup of {site.name}</CardTitle>
+        {!isViewer() && (
+          <a className="text-[13px] font-medium text-stone-500 underline-offset-2 hover:text-ink hover:underline" href="/get-started" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); navigate('/get-started'); }}>
+            All setup steps
+          </a>
+        )}
       </div>
-      {here ? (
-        <a className="btn-dark" href={here}>
-          Open
-        </a>
+      {loaded ? (
+        <dl className="mt-3 grid grid-cols-3 gap-3">
+          <ScoreCell tone="bg-emerald-500" label="Working" value={score.working} />
+          <ScoreCell tone="bg-amber-500" label="Waits on you" value={score.waiting} />
+          <ScoreCell tone="bg-stone-300" label="Optional" value={score.optional} />
+        </dl>
       ) : (
-        <button type="button" className="btn-dark" onClick={() => navigate(`/get-started?step=${encodeURIComponent(step.id)}`)}>
-          Open setup
-        </button>
+        <Skeleton className="mt-3 h-12 w-full" />
+      )}
+      {loaded && total > 0 && (
+        <div className="mt-4 flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+          <span className="rounded-full bg-emerald-500" style={{ width: seg(score.working) }} />
+          <span className="rounded-full bg-amber-400" style={{ width: seg(score.waiting) }} />
+          <span className="rounded-full bg-stone-200" style={{ width: seg(score.optional) }} />
+        </div>
+      )}
+      {loaded && (
+        <p className="mt-3 text-[13px] text-stone-500">
+          {score.waiting === 0
+            ? 'Nothing waits on you. The optional steps add more numbers when you want them.'
+            : score.agentCan > 0
+              ? `Your coding agent can do ${score.agentCan === score.waiting ? (score.waiting === 1 ? 'it' : `all ${score.waiting}`) : `${score.agentCan} of the ${score.waiting}`} without you.`
+              : 'A step counts as working once its first real signal arrives: a visit, a linked payment, a key in use.'}
+        </p>
+      )}
+      {next && (
+        <div className="card-inset mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+          <StatusMark status={next.status} />
+          <div className="min-w-0 flex-1 basis-60">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-sm font-semibold text-ink">{next.title}</span>
+              <WhoChip who={next.who} />
+            </div>
+            <div className="text-[13px] text-stone-500">{next.next ?? next.outcome}</div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <AskAgent site={site} title={next.title} evidence={next.next ?? next.outcome} href={here ? `/site/${site.id}/settings${here}` : `/get-started?step=${encodeURIComponent(next.id)}`} prompt={next.prompt} />
+            {here ? (
+              <a className="btn-dark btn-sm" href={here}>
+                Set up
+              </a>
+            ) : (
+              <button type="button" className="btn-dark btn-sm" onClick={() => navigate(`/get-started?step=${encodeURIComponent(next.id)}`)}>
+                Set up
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ScoreCell({ tone, label, value }: { tone: string; label: string; value: number }) {
+  return (
+    <div className="min-w-0">
+      <dt className="flex items-center gap-1.5 text-[13px] text-stone-500">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${tone}`} aria-hidden="true" />
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-stat tabular-nums text-ink">{value}</dd>
+    </div>
+  );
+}
+
+/** The step behind a tile for its agent prompt: the tile's own step, or the payment step for Payments. */
+function promptFor(tile: Tile, site: Site, state: SetupState | null): string | null {
+  if (!state) return null;
+  const id = tile.title === 'Payments' ? `payments:${site.id}` : null;
+  const step = (id && state.steps.find((x) => x.id === id)) || stepFor(tile.id, site, state);
+  return step?.prompt ?? null;
+}
+
+/** One tile: its state, and while it is not working, the two ways to get it there. */
+function SetupTile({ tile: x, site, state }: { tile: Tile; site: Site; state: SetupState | null }) {
+  const pending = x.status && x.status.tone !== 'ok' && x.status.label !== 'Pro';
+  return (
+    <div className="card card-hover group relative flex min-w-0 flex-col px-4 py-3 sm:p-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[0.055] text-stone-500 transition-colors duration-fast group-hover:text-ink" aria-hidden="true">
+          {x.icon}
+        </span>
+        {x.status ? <StatusChip tone={x.status.tone}>{x.status.label}</StatusChip> : <Skeleton className="h-[22px] w-20 rounded-full" />}
+      </div>
+      {/* The title is the card's link; the overlay makes the whole card open it, under the action buttons. */}
+      <a href={`#${x.id}`} className="mt-3 truncate text-sm font-semibold text-ink after:absolute after:inset-0 after:rounded-card after:content-['']">
+        {x.title}
+      </a>
+      <span className="mt-0.5 min-h-5 text-[13px] text-stone-500">{x.status ? (x.status.detail ?? ' ') : <Skeleton className="mt-1 h-3.5 w-28" />}</span>
+      {pending && !isViewer() && (
+        <div className="relative z-[1] mt-3 flex flex-wrap items-center gap-2">
+          <a className="btn btn-sm" href={`#${x.id}`}>
+            Set up
+          </a>
+          <AskAgent site={site} title={`Set up ${x.title} for ${site.name}`} evidence={x.status!.detail ?? x.status!.label} href={`/site/${site.id}/settings#${x.id}`} prompt={promptFor(x, site, state)} />
+        </div>
       )}
     </div>
   );
+}
+
+/** The status a group's dot on the Settings rail reads: the same as its tiles here, so the two never disagree. */
+export function tileStatuses(site: Site, d: SetupData, state: SetupState | null): Tile[] {
+  return tilesFor(site, d, state).flatMap((g) => g.tiles);
 }
 
 export function OverviewGroup({ site }: { site: Site }) {
@@ -189,99 +318,29 @@ export function OverviewGroup({ site }: { site: Site }) {
   if (!d) return null;
   const groups = tilesFor(site, d, state);
   const tiles = groups.flatMap((g) => g.tiles);
-  const known = tiles.filter((x) => x.status);
-  // With the setup state, progress counts this site's steps and the deployment's own; done means a real signal.
-  const fromState = state ? progressOf(stepsOfSite(state.steps, site.id, true)) : null;
-  const stateNext = state ? nextStep(state, site.id) : null;
-  const done = fromState ? fromState.done : known.filter((x) => x.status!.tone === 'ok').length;
-  const total = fromState ? fromState.total : tiles.length;
-  const next = state ? null : legacyNext(site, d, tiles);
-  const loaded = !!fromState || known.length === tiles.length;
+  const score = state ? scoreOfSteps(stepsOfSite(state.steps, site.id, true)) : scoreOfTiles(tiles);
+  const next = state ? nextStep(state, site.id) : null;
+  const loaded = !!state || tiles.every((x) => x.status);
   return (
     <div className="space-y-4">
-      <section className="card p-5" aria-label="Setup progress">
-        <div className="text-micro uppercase text-stone-400">{fromState ? 'Setup' : 'Connected'}</div>
-        {loaded ? (
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-stat text-ink">{done}</span>
-            <span className="text-stat text-stone-400">of {total}</span>
-          </div>
-        ) : (
-          <Skeleton className="mt-2 h-7 w-20" />
-        )}
-        <p className="mt-0.5 text-[13px] text-stone-500">
-          {fromState ? 'A step is done when its first real signal arrived: a visit, a linked payment, a key in use.' : 'A tracker is required, revenue needs one payment provider, the rest is optional.'}
-        </p>
-        {fromState ? (
-          <div className="mt-4">
-            <Progress done={fromState.done} total={fromState.total} label="Setup steps done" />
-          </div>
-        ) : (
-          <div className="mt-4 flex gap-1" aria-hidden="true">
-            {tiles.map((x) => (
-              <span
-                key={x.id + x.title}
-                className={`h-1.5 flex-1 rounded-full transition-colors duration-slow ${
-                  !x.status ? 'bg-ink/[0.07]' : x.status.tone === 'ok' ? 'bg-emerald-500' : x.status.tone === 'error' ? 'bg-red-500' : x.status.tone === 'warn' ? 'bg-amber-400' : x.status.tone === 'info' ? 'bg-sky-200' : 'bg-stone-200'
-                }`}
-              />
-            ))}
-          </div>
-        )}
-        {stateNext && <NextFromState step={stateNext} site={site} />}
-        {next && (
-          <div className="card-inset mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-white" aria-hidden="true">
-              {SetupIcons.arrow}
-            </span>
-            <div className="min-w-0 flex-1 basis-60">
-              <div className="text-sm font-semibold text-ink">{next.title}</div>
-              <div className="text-[13px] text-stone-500">
-                {next.text}
-              </div>
-            </div>
-            <a className="btn-dark" href={next.href}>
-              {next.cta}
-            </a>
-          </div>
-        )}
-      </section>
+      <ScoreCard site={site} score={score} next={next} loaded={loaded} />
 
       {groups.map((g) => (
         <section key={g.label} aria-label={g.label}>
-          <CardTitle className="mb-2 mt-2 text-micro uppercase text-stone-400">{g.label}</CardTitle>
-          {/* Phones: one compact row per tile (icon, title and detail, chip), so eleven tiles do not stack into 1,800 px.
-              From sm: tiles in a grid whose column count never exceeds the group's tiles, so no row ends in a hole. */}
+          <CardTitle className="mb-2 mt-2 text-[13px] font-semibold text-stone-500">{g.label}</CardTitle>
           <Stagger className={`grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4 ${g.tiles.length >= 4 ? 'xl:grid-cols-4' : g.tiles.length === 3 ? 'xl:grid-cols-3' : ''}`}>
             {g.tiles.map((x) => (
-              <a
-                key={x.id + x.title}
-                href={`#${x.id}`}
-                className="card card-hover group grid min-w-0 grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 [grid-template-areas:'icon_title_chip'_'icon_detail_chip'] sm:grid-cols-[32px_minmax(0,1fr)] sm:items-start sm:p-4 sm:[grid-template-areas:'icon_chip'_'title_title'_'detail_detail']"
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[0.055] text-stone-500 transition-colors duration-fast [grid-area:icon] group-hover:text-ink" aria-hidden="true">
-                  {x.icon}
-                </span>
-                <span className="justify-self-end [grid-area:chip] sm:self-center">
-                  {x.status ? <StatusChip tone={x.status.tone}>{x.status.label}</StatusChip> : <Skeleton className="h-[22px] w-20 rounded-full" />}
-                </span>
-                <span className="truncate text-sm font-semibold text-ink [grid-area:title] sm:mt-3">{x.title}</span>
-                <span className="min-h-5 truncate text-[13px] text-stone-500 [grid-area:detail] sm:mt-0.5 sm:whitespace-normal">
-                  {x.status ? (x.status.detail ?? ' ') : <Skeleton className="mt-1 h-3.5 w-28" />}
-                </span>
-              </a>
+              <SetupTile key={x.id + x.title} tile={x} site={site} state={state} />
             ))}
           </Stagger>
         </section>
       ))}
 
-      <SettingsCard
-        id="setup-checklist"
-        title="Server setup"
-        className="mt-2"
-        desc="Secrets the server needs for every site, shown by name only."
-      >
-        <SetupChecklist />
+      {/* The deployment's secrets and scheduled jobs: detail for whoever runs the server, folded away from the main flow. */}
+      <SettingsCard id="setup-checklist" title="Server details" className="mt-2" desc="Secrets and scheduled jobs the server needs for every product, shown by name only.">
+        <Disclosure summary="Show the server checks">
+          <SetupChecklist />
+        </Disclosure>
       </SettingsCard>
     </div>
   );

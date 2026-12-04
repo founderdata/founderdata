@@ -154,9 +154,11 @@ export interface SetupData {
   asa: AsaStatus | null;
   x: XStatus | null;
   meta: MetaReport | null;
+  /** The SEO snapshot's Search Console part, when a script pushed one (FounderData Pro, docs/SEO.md). Optional, so fixtures need not set it. */
+  seo?: { gscPushedAt: number | null } | null;
 }
 
-const EMPTY: SetupData = { row: null, google: null, keys: null, devices: null, rules: null, team: null, shares: null, asa: null, x: null, meta: null };
+const EMPTY: SetupData = { row: null, google: null, keys: null, devices: null, rules: null, team: null, shares: null, asa: null, x: null, meta: null, seo: null };
 
 /** "2 hours ago", from milliseconds. */
 export const agoMs = (ts: number) => (Date.now() - ts < 60_000 ? 'just now' : `${fmtAgo(Math.max(0, Date.now() - ts))} ago`);
@@ -242,24 +244,27 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
       const a = d.asa;
       if (!a) return null;
       if (a.error) return { tone: 'error', label: 'Import failed', detail: a.error };
-      if (!a.configured) return a.hasData ? importedNotSyncing(a.lastDay, 'Needs ASA_* secrets') : { tone: 'neutral', label: 'Not connected', detail: 'Needs ASA_* secrets' };
+      if (!a.configured) return a.hasData ? importedNotSyncing(a.lastDay, 'Needs Apple Search Ads API keys on the server') : { tone: 'neutral', label: 'Not connected', detail: 'Needs Apple Search Ads API keys on the server' };
       return { tone: 'ok', label: 'Connected', detail: a.importedAt ? `Imported ${agoMs(a.importedAt)}` : 'Waiting for the first daily import' };
     }
     case 'google': {
       const g = d.google;
       if (!g) return null;
       const mine = g.sites.find((s) => s.site_id === site.id);
-      if (!g.configured) return { tone: 'neutral', label: 'Not connected', detail: 'Needs GOOGLE_* secrets' };
+      // A snapshot pushed by script (scripts/gsc-sync.mjs, docs/SEO.md) fills the SEO tab without the Google sign-in.
+      const pushed = d.seo?.gscPushedAt ?? null;
+      const viaScript: CardStatus | null = pushed ? { tone: 'ok', label: 'Connected', detail: `Pushed by script, ${agoMs(pushed)}` } : null;
+      if (!g.configured) return viaScript ?? { tone: 'neutral', label: 'Not connected', detail: 'Needs a Google sign-in client on the server' };
       if (g.error) return { tone: 'error', label: 'Error', detail: g.error };
-      if (!g.connected) return { tone: 'neutral', label: 'Not connected', detail: 'Sign in with Google' };
-      if (!mine) return { tone: 'warn', label: 'Pick a property', detail: 'Pick this site\'s property' };
+      if (!g.connected) return viaScript ?? { tone: 'neutral', label: 'Not connected', detail: 'Sign in with Google' };
+      if (!mine) return viaScript ?? { tone: 'warn', label: 'Pick a property', detail: 'Pick this site\'s property' };
       if (mine.error) return { tone: 'error', label: 'Error', detail: mine.error };
       return { tone: 'ok', label: 'Connected', detail: mine.last_run_at ? `${mine.property}, synced ${agoMs(mine.last_run_at)}` : `${mine.property}, first sync pending` };
     }
     case 'meta-ads': {
       const m = d.meta;
       if (!m) return null;
-      if (!m.configured) return m.account?.imported_at ? importedNotSyncing(m.account.last_day, 'Needs META_ACCESS_TOKEN') : { tone: 'neutral', label: 'Not connected', detail: 'Needs META_ACCESS_TOKEN' };
+      if (!m.configured) return m.account?.imported_at ? importedNotSyncing(m.account.last_day, 'Needs a Meta access token on the server') : { tone: 'neutral', label: 'Not connected', detail: 'Needs a Meta access token on the server' };
       if (!m.settings.adAccountId) return { tone: 'warn', label: 'Needs setup', detail: 'Pick the ad account' };
       if (m.settings.capiLastError) return { tone: 'warn', label: 'Check', detail: m.settings.capiLastError };
       return { tone: 'ok', label: 'Connected', detail: `Ad account ${m.settings.adAccountId}` };
@@ -352,6 +357,14 @@ export function SetupProvider({ site, children }: { site: Site; children: ReactN
     get<{ kind: string; expires_at: number | null }[]>(`/api/sites/${site.id}/share`).then(put('shares'), () => undefined);
     if (isPro && app(site)) get<AsaStatus>('/api/asa/status').then(put('asa'), () => undefined);
     if (isPro && web(site)) {
+      // Only without a Google sign-in for this site: the snapshot can be large, and the sign-in already says connected.
+      get<GoogleStatus>('/api/seo/google').then((g) => {
+        if (g.connected && g.sites.some((x) => x.site_id === site.id)) return;
+        get<{ pushedAt: number | null; parts: Record<string, unknown> }>(`/api/sites/${site.id}/seo`).then(
+          (r) => put('seo')({ gscPushedAt: r.parts && 'gsc_daily' in r.parts ? r.pushedAt : null }),
+          () => undefined,
+        );
+      }, () => undefined);
       get<XStatus>(`/api/sites/${site.id}/x`).then(put('x'), () => undefined);
       get<MetaReport>(`/api/sites/${site.id}/meta/settings`).then(put('meta'), () => undefined);
     }

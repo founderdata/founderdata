@@ -537,7 +537,7 @@ export function TeamCard() {
     >
       {error && <InlineError message={error} onRetry={load} />}
       {!members && !error && <SkeletonRows rows={2} />}
-      {members && !members.length && <p className="mb-1 text-sm text-stone-500">Nobody yet. You sign in with ADMIN_PASSWORD.</p>}
+      {members && !members.length && <p className="mb-1 text-sm text-stone-500">Nobody yet. You sign in with the admin password.</p>}
       <ul className="divide-y divide-stone-200/60">
         {(members ?? []).map((m) => (
           <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
