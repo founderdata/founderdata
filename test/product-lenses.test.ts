@@ -167,6 +167,7 @@ describe('the Search and AI pills', () => {
       ['/site/s1/seo/ranks', 'ranks'],
       ['/site/s1/seo/pages', 'pages'],
       ['/site/s1/seo/audit', 'pages'],
+      ['/site/s1/seo/links', 'links'],
       ['/site/s1/seo/ai', 'ai'],
       ['/site/s1/ai', 'ai'],
       ['/site/s1/aso', 'aso'],
@@ -181,12 +182,23 @@ describe('the Search and AI pills', () => {
   });
 
   it('shows one row, only the pills the product has', () => {
-    const ids = (s: Site, open: Parameters<typeof searchPills>[1] = null) => searchPills(s, open).map((p) => p.id);
+    const ids = (s: Site, open: Parameters<typeof searchPills>[1] = null) => searchPills(s, open, false).map((p) => p.id);
     expect(ids(webOnly)).toEqual(['search', 'keywords', 'ranks', 'pages', 'ai']);
     expect(ids(appOnly)).toEqual(['aso']);
     expect(ids(full)).toEqual(['search', 'keywords', 'ranks', 'pages', 'ai', 'aso']);
     // An old link keeps its pill on a product that does not fit it.
     expect(ids(appOnly, 'keywords')).toEqual(['keywords', 'aso']);
+  });
+
+  it('shows Links in a Pro build for a product with a website, and its address opens the SEO view', () => {
+    const pills = (s: Site, pro: boolean, open: Parameters<typeof searchPills>[1] = null) => searchPills(s, open, pro).map((p) => p.id);
+    expect(pills(webOnly, true)).toEqual(['search', 'keywords', 'ranks', 'pages', 'links', 'ai']);
+    expect(pills(full, true)).toEqual(['search', 'keywords', 'ranks', 'pages', 'links', 'ai', 'aso']);
+    expect(pills(webOnly, false)).not.toContain('links');
+    // An app has no website to win links for.
+    expect(pills(appOnly, true)).toEqual(['aso']);
+    expect(matchRoute('/site/s1/seo/links', false)).toEqual({ page: 'dashboard', siteId: 's1', view: 'seo' });
+    expect(lensOfPath('/site/s1/seo/links', false)).toEqual({ lens: 'search', view: 'seo' });
   });
 
   it('links each pill to its address', async () => {
@@ -196,6 +208,7 @@ describe('the Search and AI pills', () => {
       ['Keywords', '/seo/keywords'],
       ['Ranks', '/seo/ranks'],
       ['Pages', '/seo/pages'],
+      ['Links', '/seo/links'],
       ['AI answers', '/ai'],
       ['App Store', '/aso'],
     ]);

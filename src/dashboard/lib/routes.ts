@@ -51,10 +51,10 @@ const DASHBOARD: [RegExp, View][] = [
   [/^\/site\/([\w-]+)\/errors(?:\/[\w-]+)?\/?$/, 'errors'],
   // Experiments (FounderData Pro): the list, /experiments/new the form, /experiments/<key> one experiment.
   [/^\/site\/([\w-]+)\/experiments(?:\/[\w-]+)?\/?$/, 'experiments'],
-  // /seo/keywords, /seo/cannibalization, /seo/ranks, /seo/ai, /seo/pages and /seo/audit are the SEO tab's views
+  // /seo/keywords, /seo/cannibalization, /seo/ranks, /seo/ai, /seo/pages, /seo/audit and /seo/links are the SEO tab's views
   // (VIEWS in SeoSection, which reads them). The lens pills (lib/sections.ts SEARCH_PILLS) fold cannibalization into
   // Keywords and the page audit into Pages. A view missing here would open Home instead.
-  [/^\/site\/([\w-]+)\/seo(?:\/(?:search|keywords|cannibalization|ranks|ai|pages|audit))?\/?$/, 'seo'],
+  [/^\/site\/([\w-]+)\/seo(?:\/(?:search|keywords|cannibalization|ranks|ai|pages|audit|links))?\/?$/, 'seo'],
   [/^\/site\/([\w-]+)\/ai\/?$/, 'ai'],
   [/^\/site\/([\w-]+)\/subscriptions\/?$/, 'subscriptions'],
   // The Paid group: /paid is every channel's spend (the Paid overview), /ads is Meta, /ads/asa is Apple Search Ads.

@@ -285,8 +285,8 @@ export function CommandPalette() {
         if (lensReady(current, l))
           out.push({ id: `lens-${l.id}`, group: current.name, label: l.label, keywords: `lens ${l.about}`, icon: SECTION_ICON, run: () => navigate(sectionUrl(current.id, lensHome(current, l))) });
       for (const pill of SEARCH_PILLS)
-        if (pill.id !== 'search' && pill.id !== 'ai' && pill.id !== 'aso' && viewFit(current, pill.view) === 'ready')
-          out.push({ id: `pill-${pill.id}`, group: current.name, label: pill.label, keywords: 'search seo google', icon: SECTION_ICON, run: () => navigate(`/site/${current.id}${pill.path}${carriedSearch(window.location.search)}`) });
+        if (pill.id !== 'search' && pill.id !== 'ai' && pill.id !== 'aso' && (pill.id !== 'links' || isPro) && viewFit(current, pill.view) === 'ready')
+          out.push({ id: `pill-${pill.id}`, group: current.name, label: pill.label, keywords: pill.id === 'links' ? 'search seo backlinks link building outreach pitches' : 'search seo google', icon: SECTION_ICON, run: () => navigate(`/site/${current.id}${pill.path}${carriedSearch(window.location.search)}`) });
     }
     // Pages inside a section with their own address (People retention, Content paths), and the cohorts card.
     if (current && isPro)

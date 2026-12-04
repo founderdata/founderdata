@@ -624,7 +624,8 @@ no site switcher.
   `lib/routes.ts` says which lens and pill each one opens, and `test/product-lenses.test.ts` checks every route.
 - **Search and AI pills.** Two rows at most: the lens tabs, then one pill row across its three sections
   (`SEARCH_PILLS` in `lib/sections.ts`): Search `/seo`, Keywords `/seo/keywords`, Ranks `/seo/ranks`, Pages
-  `/seo/pages`, AI answers `/ai`, App Store `/aso`. A pill shows when its section fits the product. `/seo/cannibalization`
+  `/seo/pages`, Links `/seo/links` (Pro builds, products with a website), AI answers `/ai`, App Store `/aso`. A pill
+  shows when its section fits the product. `/seo/cannibalization`
   lights Keywords, `/seo/audit` Pages, `/seo/search` Search, and `/seo/plan` moves to the product's Plan. The SEO view
   draws no view row of its own.
 - **Story line.** Every lens view opens with one or two sentences built in code (`components/product/StoryLine.tsx`),

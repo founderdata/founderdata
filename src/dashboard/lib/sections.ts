@@ -272,7 +272,7 @@ export function lensHome(site: Site, lens: Lens): View {
  * /seo/search in Search. /seo/plan is the product's Plan (lib/routes.ts).
  */
 export interface SearchPill {
-  id: 'search' | 'keywords' | 'ranks' | 'pages' | 'ai' | 'aso';
+  id: 'search' | 'keywords' | 'ranks' | 'pages' | 'links' | 'ai' | 'aso';
   label: string;
   /** The path after /site/<id>. */
   path: string;
@@ -285,6 +285,9 @@ export const SEARCH_PILLS: SearchPill[] = [
   { id: 'keywords', label: 'Keywords', path: '/seo/keywords', view: 'seo' },
   { id: 'ranks', label: 'Ranks', path: '/seo/ranks', view: 'seo' },
   { id: 'pages', label: 'Pages', path: '/seo/pages', view: 'seo' },
+  // Links (round 2, decision 8): link targets, pitches and won links, from the link building data. FounderData Pro draws
+  // it inside the SEO view; core has no link data, so the pill shows in Pro builds only.
+  { id: 'links', label: 'Links', path: '/seo/links', view: 'seo' },
   { id: 'ai', label: 'AI answers', path: '/ai', view: 'ai' },
   { id: 'aso', label: 'App Store', path: '/aso', view: 'aso' },
 ];
@@ -304,6 +307,8 @@ export function searchPillOf(path: string): SearchPill['id'] | null {
     case 'pages':
     case 'audit':
       return 'pages';
+    case 'links':
+      return 'links';
     // The SEO view's own AI answers part sits under the AI answers pill with the AI section.
     case 'ai':
       return 'ai';
@@ -312,7 +317,10 @@ export function searchPillOf(path: string): SearchPill['id'] | null {
   }
 }
 
-/** The pills this product shows: the ones whose section has data or setup behind it (viewFit), plus the open one. */
-export function searchPills(site: Site, open: SearchPill['id'] | null): SearchPill[] {
-  return SEARCH_PILLS.filter((p) => p.id === open || viewFit(site, p.view) !== 'elsewhere');
+/**
+ * The pills this product shows: the ones whose section has data or setup behind it (viewFit), plus the open one. Links
+ * shows in a Pro build (`pro`) for a product with a website.
+ */
+export function searchPills(site: Site, open: SearchPill['id'] | null, pro: boolean = isPro): SearchPill[] {
+  return SEARCH_PILLS.filter((p) => p.id === open || (viewFit(site, p.view) !== 'elsewhere' && (p.id !== 'links' || pro)));
 }
