@@ -14,6 +14,7 @@ import { SiteIcon } from './Icons';
 import { PERIOD_OPTIONS as PERIODS, readPeriod, setPeriod, withPeriod } from './shell/period';
 import { ProSlot } from './ProSlot';
 import { CopyButton } from './setup/kit';
+import { toast } from './ui';
 import { CARDS, GROUPS } from './setup/status';
 
 interface Item {
@@ -26,6 +27,11 @@ interface Item {
   /** The cards of a Settings group. A row found by a card's name shows that name, so "subs" finding Imports says why. */
   cards?: string[];
   icon?: ReactNode;
+  /**
+   * A button the row hosts: Pro's Hand to agent or Ask your agent (a ProSlot), or core's Copy prompt. Enter or a click
+   * on the row presses it, so the row and its button do one thing, and the button's own toast is the receipt.
+   */
+  agent?: ReactNode;
   run: () => void;
 }
 
@@ -132,6 +138,21 @@ export function askPrompt(question: string, product: string | null, period: stri
   return `Use the FounderData MCP server to answer this about ${product ?? 'all my products'}, for the period ${period}: ${question}\nRead the numbers with get_overview and get_breakdown before you answer, and name the numbers you used.`;
 }
 
+/** The prompts the agent rows copy in core, for any coding agent with the FounderData MCP server. Exported for the tests. */
+export const STEER_PROMPTS = {
+  week: (product: string | null) =>
+    `Use the FounderData MCP server. What did you change for ${product ?? 'my products'} this week? Read get_plan and list_notes, name each change, and say whether it helped, with the numbers before and after.`,
+  ai: (product: string | null) =>
+    `Use the FounderData MCP server. Focus your growth work on ${product ?? 'my products'} this month on AI answers: the prompts where ChatGPT, Claude, Gemini and Perplexity should name the product. Read get_ai_answers first, then tell me which pages you will change before you change them.`,
+  ads: (product: string | null) =>
+    `Use the FounderData MCP server. I want to pause ad spend for ${product ?? 'my products'}. Read get_paid, list the campaigns that spend and what each brought, and tell me what to pause. Change nothing until I confirm.`,
+};
+
+/** A Copy prompt button whose receipt is a toast, so it still shows after the palette closes. */
+function CopyPrompt({ value }: { value: string }) {
+  return <CopyButton value={value} label="Copy prompt" className="btn btn-sm" onCopied={() => toast('Prompt copied. Paste it into your coding agent.', 'ok')} />;
+}
+
 /** What to try when nothing matches: only kinds of row the palette has here (Home lists no sections or settings). */
 export function emptyHint(items: Pick<Item, 'id'>[]): string {
   const has = (prefix: string) => items.some((i) => i.id.startsWith(prefix));
@@ -148,7 +169,6 @@ export function CommandPalette() {
   const [text, setText] = useState('');
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  const askRow = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   // What had focus before the palette opened (the Search button, or whatever the shortcut was pressed on). Focus goes
   // back there however the palette closes, as it does for a dialog (Modal).
@@ -324,6 +344,42 @@ export function CommandPalette() {
             if (l.id !== 'overview' && lensReady(s, l))
               out.push({ id: `lens-${s.id}-${l.id}`, group: 'Lenses', label: `${l.label}, ${s.name}`, keywords: 'lens', icon: SECTION_ICON, run: () => navigate(withPeriod(sectionUrl(s.id, lensHome(s, l), ''))) });
       }
+    // The agent's three verbs, first in the opening list (round 2, decision 12): what it did, a focus, a pause. Focus and
+    // pause go through Pro's Hand to agent with the steering keys the Plan reads (steer:<kind>:<value>); core copies a
+    // prompt instead. The product is the one in view, else the first that has the data the ask is about.
+    if (!isViewer() && sites?.length) {
+      const web = current ?? sites.find((s) => hasWebsite(s)) ?? sites[0];
+      const ads = current ?? sites.find((s) => s.has_meta || s.has_asa || s.has_spend) ?? sites[0];
+      const scope = current?.name ?? null;
+      const steer = (id: string, label: string, site: Site, key: string, evidence: string, prompt: string): Item => ({
+        id,
+        group: 'Your agent',
+        label,
+        keywords: 'agent ask steer plan',
+        icon: ASK_ICON,
+        agent: (
+          <ProSlot
+            name="handToAgent"
+            siteId={site.id}
+            title={label}
+            evidence={evidence}
+            href={withPeriod(current ? `/site/${current.id}` : '/')}
+            itemId={key}
+            variant="button"
+            label="Send to agent"
+            fallback={<CopyPrompt value={prompt} />}
+          />
+        ),
+        run: () => undefined,
+      });
+      out.push(
+        isPro
+          ? { id: 'agent-week', group: 'Your agent', label: 'What did my agent do this week', keywords: 'agent plan changes results', icon: ASK_ICON, run: () => navigate(withPeriod('/plan')) }
+          : { id: 'agent-week', group: 'Your agent', label: 'What did my agent do this week', keywords: 'agent plan changes results', icon: ASK_ICON, agent: <CopyPrompt value={STEER_PROMPTS.week(scope)} />, run: () => undefined },
+        steer('agent-focus-ai', 'Focus on AI answers', web, 'steer:focus:ai', `The owner asked from the ask bar: focus the growth work on AI answers this month${current ? ` for ${current.name}` : ''}.`, STEER_PROMPTS.ai(scope ?? (sites.length === 1 ? web.name : null))),
+        steer('agent-pause-ads', 'Pause ad spend', ads, 'steer:pause:ads', `The owner asked from the ask bar: pause ad spend${current ? ` for ${current.name}` : ''}. Propose what to pause before changing any campaign.`, STEER_PROMPTS.ads(scope ?? (sites.length === 1 ? ads.name : null))),
+      );
+    }
     for (const s of sites ?? [])
       out.push({
         id: `site-${s.id}`,
@@ -362,6 +418,8 @@ export function CommandPalette() {
   }, [sites, open, pageRows, campaignRows, searching]);
 
   const needle = text.trim().toLowerCase();
+  // The product the ask row asks about: the one in view, else every product.
+  const askSite = sites?.find((s) => window.location.pathname.startsWith(`/site/${s.id}`)) ?? null;
   // People are searched on the People tab, which has the index: a row hands the text over (Pro, on a site page).
   const peopleSite = isPro ? sites?.find((s) => window.location.pathname.startsWith(`/site/${s.id}`)) : undefined;
   const shown = useMemo(() => {
@@ -379,11 +437,22 @@ export function CommandPalette() {
         icon: PERSON_ICON,
         run: () => navigate(`/site/${peopleSite.id}/people?find=${encodeURIComponent(text.trim())}`),
       });
+    // Nothing matches a question of 3 letters or more: one row hands it to the agent (Pro's askAgentWhy, which needs a
+    // site id or null, never an empty string) or copies a prompt in core. It is a real option, so Enter presses it.
+    if (!found.length && needle.length >= 3 && !isViewer()) {
+      const q = text.trim();
+      found.push({
+        id: 'ask-agent',
+        group: 'Ask',
+        label: `Ask your agent: ${q}`,
+        icon: ASK_ICON,
+        agent: <ProSlot name="askAgentWhy" siteId={askSite?.id ?? null} period={readPeriod()} question={q} fallback={<CopyPrompt value={askPrompt(q, askSite?.name ?? null, readPeriod())} />} />,
+        run: () => undefined,
+      });
+    }
     return found;
-  }, [items, needle, peopleSite, text]);
+  }, [items, needle, peopleSite, text, askSite]);
   const pick = Math.min(at, Math.max(0, shown.length - 1));
-  // The product the ask row asks about: the one in view, else every product.
-  const askSite = sites?.find((s) => window.location.pathname.startsWith(`/site/${s.id}`)) ?? null;
 
   useEffect(() => {
     // Scroll the list only; scrollIntoView would move the page behind the overlay too.
@@ -395,8 +464,17 @@ export function CommandPalette() {
   }, [pick]);
 
   if (!open) return null;
+  // A row with a button presses it, then closes: the button's toast ("Handed to your agent", "Prompt copied") is the
+  // receipt, and it sits above the palette. A row without one runs and closes.
   const run = (i: Item | undefined) => {
     if (!i) return;
+    if (i.agent) {
+      const b = list.current?.querySelector<HTMLButtonElement>(`[data-slot-for="${i.id}"] button:not([disabled])`);
+      if (!b) return;
+      b.click();
+      setTimeout(() => setOpen(false), 120);
+      return;
+    }
     setOpen(false);
     i.run();
   };
@@ -447,9 +525,8 @@ export function CommandPalette() {
               else if (e.key === 'Home') (e.preventDefault(), setAt(0));
               else if (e.key === 'End') (e.preventDefault(), setAt(shown.length - 1));
               else if (e.key === 'Enter') {
-                if (shown.length) run(shown[pick]);
-                // Nothing matches: Enter asks the agent, the row's own button.
-                else askRow.current?.querySelector<HTMLButtonElement>('button')?.click();
+                e.preventDefault();
+                run(shown[pick]);
               }
             }}
           />
@@ -460,34 +537,56 @@ export function CommandPalette() {
           </button>
         </div>
         <div ref={list} id="fd-palette-list" role="listbox" aria-label="Results" tabIndex={-1} className="relative max-h-[min(52vh,440px)] overflow-y-auto overscroll-contain p-1.5">
-          {shown.length === 0 && (
+          {(shown.length === 0 || shown[0].id === 'ask-agent') && (
             <>
               <div className="px-3 pb-3 pt-6 text-center">
                 <div className="text-sm text-ink">No page or number matches "{text}"</div>
                 {needle.length < 3 && <div className="mt-1 text-xs text-stone-400">{emptyHint(items)}</div>}
               </div>
-              {needle.length >= 3 && (
-                // The last row hands the question to the agent: Pro's askAgentWhy, or a prompt to copy in core.
-                <div ref={askRow} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] bg-violet-50/70 px-2.5 py-2 text-sm dark:bg-violet-500/10" data-active="true">
-                  <span className="flex w-4 shrink-0 justify-center text-violet-700 dark:text-violet-300">{ASK_ICON}</span>
-                  <span className="min-w-0 flex-1 truncate text-ink">
-                    <span className="text-violet-700 dark:text-violet-300">Ask your agent:</span> {text.trim()}
-                  </span>
-                  <ProSlot
-                    name="askAgentWhy"
-                    siteId={askSite?.id ?? ''}
-                    period={readPeriod()}
-                    question={text.trim()}
-                    fallback={<CopyButton value={askPrompt(text.trim(), askSite?.name ?? null, readPeriod())} label="Copy prompt" className="btn btn-sm" />}
-                  />
-                  <span className="kbd shrink-0 max-sm:hidden [@media(pointer:coarse)]:hidden" aria-hidden="true">↵</span>
-                </div>
-              )}
             </>
           )}
           {shown.map((i, n) => {
             const head = i.group !== group ? (group = i.group) : null;
             const active = n === pick;
+            if (i.agent) {
+              const ask = i.id === 'ask-agent';
+              return (
+                <div key={i.id}>
+                  {head && !ask && <div className="px-2.5 pb-1.5 pt-3 text-[12px] font-medium text-stone-400 first:pt-1.5">{head}</div>}
+                  <div
+                    id={`fd-cmd-${i.id}`}
+                    role="option"
+                    aria-selected={active}
+                    data-active={active}
+                    className={`group/item relative flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] px-2.5 py-1.5 text-left text-sm text-stone-600 transition-colors duration-fast data-[active=true]:text-ink ${ask ? 'bg-violet-50/70 dark:bg-violet-500/10' : 'data-[active=true]:bg-ink/[0.06]'}`}
+                    onMouseMove={() => n !== pick && setAt(n)}
+                    onClick={(e) => {
+                      // A press on the button itself already did its work: only close.
+                      if ((e.target as HTMLElement).closest(`[data-slot-for="${i.id}"]`)) {
+                        setTimeout(() => setOpen(false), 120);
+                        return;
+                      }
+                      run(i);
+                    }}
+                  >
+                    <span className="flex w-4 shrink-0 justify-center text-violet-700 dark:text-violet-300">{i.icon}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {ask ? (
+                        <>
+                          <span className="text-violet-700 dark:text-violet-300">Ask your agent:</span> <span className="text-ink">{text.trim()}</span>
+                        </>
+                      ) : (
+                        <Marked text={i.label} needle={needle} />
+                      )}
+                    </span>
+                    <span data-slot-for={i.id} className="flex shrink-0 items-center">
+                      {i.agent}
+                    </span>
+                    <span className="kbd shrink-0 opacity-0 group-data-[active=true]/item:opacity-100 max-sm:hidden [@media(pointer:coarse)]:hidden" aria-hidden="true">↵</span>
+                  </div>
+                </div>
+              );
+            }
             return (
               <div key={i.id}>
                 {head && <div className="px-2.5 pb-1.5 pt-3 text-[12px] font-medium text-stone-400 first:pt-1.5">{head}</div>}
