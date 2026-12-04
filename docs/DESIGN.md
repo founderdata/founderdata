@@ -17,25 +17,28 @@ a `dark:` color variant for anything these cover.
 | Role | Class | Notes |
 |---|---|---|
 | Page | `bg-paper` | The bottom layer: white in light (#ffffff), #07080b in dark. No wash. |
-| Panel | `bg-white` | A card. Soft warm gray in light (#f5f5f2), #101116 in dark. `.card` sets it. |
+| Panel | `bg-white` | A card. Soft warm gray in light (#f5f5f2), #101116 in dark. `.card` sets it. A filled card is for something you act on (a queue item, a setup step). |
+| Data panel | `.panel` | Numbers and charts you read: a hairline on the page color, no fill. Wells inside it keep `bg-stone-50`. Prefer it to `.card` for read-only data. |
 | Well, hover | `bg-stone-50` | A well inside a panel (#edede9 / #17181e), a row hover. |
 | Fill on the page | `bg-stone-100` | A fill that sits on the page, a skeleton. |
 | Raised | `bg-raised` | White in light, #18191f in dark: menus (`.pop`), inputs, the segmented thumb. |
 | Tint | `bg-ink/[0.055]` | The translucent ink of `.btn`, `.seg`, `.chip`; `bg-ink/[0.06]` marks the current tab or nav entry. It reads on the page and on a panel alike. |
 | Accent | `--btn-bg`, `--btn-fg` | The primary button: ink on light, mint on dark, as on the site. `.btn-dark` uses it. |
-| Hairline | `border-stone-200` or plain `border` | Only where two same-colored surfaces meet: table rows, tiles in a strip, the scrolled header. Panels have none. |
+| Hairline | `border-stone-200` or plain `border` | Where two same-colored surfaces meet: table rows, tiles in a strip, the scrolled header, the sidebar's edge, and the edge of a data panel (`.panel`). |
 | Text | `text-ink` | Headings, numbers, labels that matter. |
 | Secondary text | `text-stone-500` | Descriptions, column headers. |
 | Muted text | `text-stone-400` | The lightest shade that may carry text (AA 4.5:1 on card and page in both themes). |
 | Decoration | `text-stone-300`, `bg-stone-300` | Dashes for "not measured", off dots. Never text a person must read. |
-| On a fill | `text-onFill` | Text on a solid coral, blue or mint fill (live pills). Dark in both themes: white on these fills is 3:1 or less. Heatmap cells keep `text-ink` on a fill capped at 70 %. |
+| On a fill | `text-onFill` | Text on a solid teal, blue or mint fill (live pills). Dark in both themes: white on these fills is 3:1 or less. Heatmap cells keep `text-ink` on a fill capped at 70 %. |
 | Visitors | `visitors`, `visitorsSoft` | Blue. Every visitor, session or traffic series. |
-| Revenue | `revenue`, `revenueSoft`, `revenueText` | Coral. Every money series. `revenueText` is coral text on the `revenueSoft` tint (pills), 4.5:1 or more in both themes. |
+| Money | `revenue`, `revenueSoft`, `revenueText` | Deep teal: #0f766e in light, #3fd0bd in dark. Every money number and series: revenue, MRR, worth, its tile dot, bars and legend. `text-revenue` and `revenueText` are the text shades (#0d6861 and #5fdccb), 5.6:1 or more on the page, a panel and the `revenueSoft` tint. |
+| Agent | `agent`, `agentSoft`, `agentText` (`text-agent`), the `violet-*` ramp | Violet: #6d4bd8 in light, #a98bff in dark. Only what the coding agent wrote or did: its last session, a handed task, an "Ask agent" action. `agentText` is 6.4:1 or more on the page, a panel and `agentSoft`. Never a data series. `Badge` and `StatusChip` take `tone="agent"`. |
 | Brand | `brand`, `brand-text`, `brand-soft`, `brand-navy` | Mint and navy from the logo. `brand-text` for mint text (AA), `brand` for dots and glows. |
-| Status | `emerald-*`, `amber-*`, `red-*`, `sky-*` | Good, warning, bad, info. `-50` chip background, `-700` chip text. |
+| Status | `emerald-*`, `amber-*`, `red-*`, `sky-*` | Good, warning, bad, info. `-50` chip background, `-700` chip text. Red means broken, at risk or worse, and nothing milder. |
+| Count | `CountBadge` | A count beside a nav entry or tab is ink on a quiet tint. It turns red (`broken`) only when what it counts is broken. |
 | Focus | `focus` | The ring color. Global `:focus-visible` already draws it. |
 
-Blue and coral are data colors and mean the same thing on every screen. A third series takes `stone-400` or a chart
+Blue and teal are data colors and mean the same thing on every screen. A third series takes `stone-400` or a chart
 note color (`--note-*`), never brand mint. Brand mint never draws data, with one exception.
 
 **Where the globe lives.** Home opens with it: `LiveCard` is the live globe panel beside the money card (right after
@@ -46,7 +49,7 @@ the visitor feed.
 
 **The live globe may draw live visitors in brand mint.** `components/live/GlobeView.tsx` and its flat map fallback
 draw each person online now as a mint glow, and the places of the window picked on the live page (30 min, 1 h, 24 h)
-as a dimmer mint glow. Trials, signups and the primary goal of the last hour are mint dots; payments stay coral. The
+as a dimmer mint glow. Trials, signups and the primary goal of the last hour are mint dots; payments stay teal. The
 land grid is gray and draws no data. Mint is the color of the `live` status chip, so the globe uses it for people
 online now. No other chart, map or table takes mint for data.
 
@@ -67,7 +70,7 @@ nothing). Figures are tabular everywhere; add `normal-nums` to prose where tabul
 | Body | `text-sm` (14) |
 | Controls, table cells | `text-[13px]` |
 | Fine print, axis labels | `text-xs` (12), `text-[11px]` |
-| Group labels | `text-micro uppercase text-stone-400` |
+| Group labels | `text-[12px] font-medium text-stone-400`, sentence case (`.menu-label`, the sidebar's Products and Views). No uppercase eyebrows. |
 
 These are the only sizes: 11, 12, 13, 14, 15, 17, 22, 30, 32, 48. Nothing is smaller than 11 except the 9 px Pro mark in
 the section row. The word marks keep their own sizes (16 in the bar, 17 on the logo link).
@@ -173,8 +176,8 @@ import { chartDefs, chartGrid, chartXAxis, chartYAxis, chartTooltip, chartAnim, 
   the 5 largest, each in its own categorical color. From the sixth series on, the rest fold into one grey "Other"
   line (`foldSeries`, `MAX_NAMED_SERIES`), in both themes; its legend entry and its tooltip row read "Other" in
   `--stone-400`. A metric that does not add up (a rate, an average) cannot fold: the chart shows the 5 largest and
-  says how many lines it draws. Blue stays visitors, coral revenue and mint FounderData's own color, so the
-  categorical slots never use mint and never use coral for a name.
+  says how many lines it draws. Blue stays visitors, teal revenue and mint FounderData's own color, so the
+  categorical slots never use mint and never use teal for a name.
 - **Markers on the x axis** (notes, avatars on bars) never print over each other. The chart measures its plot width;
   note markers closer than a 16 px disc and a 2 px gap share the first one's place and show the count of their notes
   (the hover card lists them), and avatars on the bars keep 22 px apart, the days with the most new customers first
@@ -240,7 +243,7 @@ add only what is specific to your control.
 - Do reuse `.card`, `.btn`, `.btn-dark`, `.btn-ghost`, `.btn-sm`, `.chip`, `.input`, `.label`, `.tabs`, `.tab`, `.seg`,
   `.pop`, `.kbd`, `.code` and the `ui/` components before writing a new style. No page carries its own button, tab or
   card styling.
-- Do keep blue for visitors and coral for money on every screen, including tooltips and legends.
+- Do keep blue for visitors and teal for money on every screen, including tooltips and legends.
 - Do give every signed-in page the shared header (`Header`, see Header below). Never draw a top bar of your own.
 - Do show a row of headline numbers as one `StatStrip`, a card header as `CardHeader`, a thin share as `MeterBar`.
 - Do use `NumberTicker` for a headline number that changes with the period, and plain text for numbers in tables.
@@ -370,7 +373,7 @@ column of a `.fd-table` inside it. `Table` and `Card` use it already; a hand-wri
 `<ScrollX sticky label="...">` and adds `fd-table` to the `<table>`.
 
 **StatusChip** a state in a word or two: `ok`, `warn`, `error`, `info`, `neutral`, `live` (pulses in mint), `revenue`
-(coral, a paying person or a payment state only). `variant="dashed"` for a state still measuring.
+(teal, a paying person or a payment state only), `agent` (violet, the agent's state only). `variant="dashed"` for a state still measuring.
 
 ```tsx
 <StatusChip tone="ok">Connected</StatusChip>
@@ -395,7 +398,7 @@ column of a `.fd-table` inside it. `Table` and `Card` use it already; a hand-wri
 ```
 
 **Badge** a 20 px label inside a row: what a thing is. Tones `neutral`, `ok`, `warn`, `error`, `info`, `revenue`
-(money or a paying person), `visitors`; `icon` adds a 12 px glyph.
+(money or a paying person), `visitors`, `agent` (something the agent wrote); `icon` adds a 12 px glyph.
 
 ```tsx
 <Badge>App</Badge>  <Badge tone="info">New</Badge>  <Badge tone="revenue">Customer</Badge>
@@ -457,31 +460,59 @@ Shared components outside `ui/` follow the same rules: `Modal` (springs in, trap
 (fine print), `CommandPalette` (⌘K), `ThemeToggle` (crossfades the theme through a view transition), `LogoMark`
 (`animated` draws the trail in), `Panel` (breakdown rows whose bars grow by transform).
 
+## Shell
+
+The frame around every signed-in page except Get started (`components/shell/`). It stays mounted across pages, so
+nothing in it reloads or moves on a page change. `index.html` paints its frame before any script runs, and the session
+check's skeleton (`Shell skeleton`) draws the same frame.
+
+- **Sidebar, from 768 px.** 232 px from 1280 px, a 64 px rail of icons and dots below. The toggle at the top switches
+  between them at any width, and `localStorage` `fd-sidebar` keeps the choice (`index.html` reads it before first
+  paint, `data-side` on `<html>`). `.fd-shell` sets `--fd-side` to the width; the content's left padding and the top
+  bar's full-bleed backing (`.fd-bleed`) read it.
+- **Order, top to bottom.** The logo (to the Brief) and the toggle. Brief with its one `CountBadge`: products that
+  need a look, red when one is broken. Pro's Plan and Inbox. Products: one row per product, A to Z, with a health dot,
+  the name and one short number, then "Add product" (the Add site flow); in the rail a letter tile with the dot on its
+  corner. Pro's Views. At the foot Settings (the open product's, else the last one opened, else the first), the account
+  menu and the theme, both opening upward.
+- **Health dot.** Green: growing or steady. Amber: no data for a day, or down against the period before. Red: no data
+  for two days, never any data, an integration that stopped (payments, a refused webhook) or the write cap reached.
+  Gray: too new to judge. The row's tooltip and accessible name say it in words (`components/shell/health.ts`).
+- **The number.** The period's revenue when the product takes payments, else the product type's main count
+  (subscribers, weekly active), else visitors. It comes from the Brief's answer (`/api/home`) in the tab's cache; a tab
+  that opened on a product page asks for it once, after the page's own requests. Until then the rows show visitors in
+  the last 24 hours from `/api/sites`, which every page loads. The tooltip names what the number counts.
+- **Phone, under 768 px.** No sidebar. A bottom bar of 56 px tabs that clears the home indicator: Brief, Products and
+  Pro's Plan and Inbox. Products opens a sheet with every product (48 px rows), Add product and Settings. The account
+  menu sits in the top bar and carries the theme choice.
+- **Pro.** The slot `sidebarPro` (`components/shell/nav.tsx`) renders three times with `part` `nav` (rows under
+  Brief), `views` (the Views group) and `tabs` (phone tabs), each with `siteId` (the open product or null),
+  `collapsed` (the rail) and `path`. Pro draws its rows with the exported `SidebarLink`, `SidebarSection`, `PhoneTab`,
+  the shell icons and `CountBadge`, so they match core's. Core renders nothing there.
+- Every icon-only row has its label in `aria-label` and `title`; the current page carries `aria-current="page"`. The
+  skip link is the first Tab stop and jumps past the sidebar and the top bar.
+
 ## Header
 
-One bar on every signed-in page, so nothing in it moves when you navigate. `components/Header.tsx` renders
-`components/ui/AppBar.tsx` with the real buttons; the loading skeleton (`RouteFallback`) renders the same `AppBar` with
-stand-ins of the same size, and `index.html` paints its logo and right cluster where the bar puts them.
+The top bar of the content area, on every signed-in page. `components/Header.tsx` renders `components/ui/AppBar.tsx`
+with the real controls; the loading skeleton (`RouteFallback`) renders the same `AppBar` with stand-ins of the same size.
 `HomeHeader`, `PageBar` and `Toolbar` keep their names and props and render `Header`.
 
-- **Bar row.** 56 px below lg, 64 px from lg. Left to right: the logo (`data-header="logo"`, the word mark from xl),
-  the nav (`data-header="nav"`), the `controls` slot, the right cluster (`data-header="right"`: Search, Theme, account
-  menu). It is sticky at every width; scrolling turns on a translucent backing and a hairline and changes nothing else.
-- **Nav.** One order, set by the edition and the role, never by the page: Sites, Needs you (Pro, owner), Dashboards
-  (Pro), Apps, Mail (Pro, owner), Live. Every site page marks Sites. Below lg the nav is one Pages button next to the
-  logo that opens the same list. Notifications (where alerts go) sits in the account menu with Support and Log out.
-- **Slots.** `controls` (a period, the live time window) fills the room between the nav and the right cluster and aligns
-  right; a page without controls leaves the room empty. Below lg the controls get their own row under the bar. The
-  page row under the bar is 48 px tall: `context` (the site switcher, a breadcrumb; 240 px), `tabs` (the section row)
-  and `aside` (online now; 104 px, empty when there is none). From lg it is one row and, with tabs, pins under the bar on
-  screens 800 px tall or more; below lg it stacks context, tabs, controls, so the section row sits right under the
-  switcher on every site page.
-- **Pro.** Pro adds nothing to the bar's code: the nav lists its pages when `proUi` is there. Needs you's count comes
-  from the slot `needsYouLink` and Mail's unread count from the slot `mailLink`, each drawn on the pill's corner so the
-  pill keeps its width. Without the slot the plain link stays.
-- **Exception.** A share link (`/share/<token>`) is for people without a session: the same bar with the logo in place,
-  no nav, and the theme button as its right cluster.
-- Layout checks read the `data-header` boxes to prove this contract; keep the attributes.
+- **Bar row.** 56 px below lg, 60 px from lg. Left to right: the logo on a phone only (`data-header="logo"`), the
+  ask-or-jump bar (`data-header="ask"`, opens the command palette, ⌘K), the period, and the right cluster
+  (`data-header="right"`): Live and, on a phone, the account menu. No nav: the sidebar holds it. Sticky at every width;
+  scrolling turns on a translucent backing and a hairline and changes nothing else.
+- **Period.** One control for the whole app, `PeriodControl` in `components/shell/period.tsx`, held in the URL as
+  `?period=` (none means 30 days). Pages read it with `usePeriod()`. A track of Today, 7D, 30D, 90D and 12M with a More
+  menu from sm up, one compact button on a phone. It shows on the Brief, product pages and All apps by default;
+  `<Header period={false}>` hides it, and a page that passes its own `controls` replaces it.
+- **Live.** A pulse dot and the number of people on any product in the last 5 minutes (from `/api/sites`). Mint and
+  pulsing above 0, gray at 0. It opens `/live`.
+- **Page row.** Under the bar, 48 px: `context`, `tabs` (a product's lens row) and `aside`. From lg it is one row and,
+  with tabs, pins under the bar on screens 800 px tall or more; below lg it stacks context, tabs, controls.
+- **Exception.** A share link (`/share/<token>`) is for people without a session: the bar with the logo and the word
+  mark at every width, no ask bar, and the theme button as its right cluster.
+- Layout checks read the `data-header` boxes; keep the attributes.
 
 **Section row** (`Toolbar.tsx`, `SectionNav`) the site's sections in five groups, in the header's page row after the
 site switcher. The first group, Agent, holds the Plan alone; a site still opens on the Overview. The row shows every
