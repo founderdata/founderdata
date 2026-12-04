@@ -1,6 +1,6 @@
 // The redesign's shell: the sidebar's product rows (health dot and number) and the one period in the URL.
 import { describe, expect, it } from 'vitest';
-import { briefCount, productRows, type SiteListRow } from '../src/dashboard/components/shell/health';
+import { briefCount, productRows, type HomeLike, type SiteListRow } from '../src/dashboard/components/shell/health';
 import { periodPatch, readPeriod } from '../src/dashboard/components/shell/period';
 import { isRail } from '../src/dashboard/components/shell/state';
 
@@ -30,7 +30,7 @@ describe('sidebar product rows', () => {
   });
 
   it("shows the period's revenue from the Brief's answer, and the Brief's own verdicts", () => {
-    const home = {
+    const home: HomeLike = {
       period: '7d',
       sites: [
         { id: 'a', currency: 'USD', payments: true, lastSeen: NOW - H, current: { visitors: 300, revenue: { USD: 421_600 } }, trend: { status: 'growing' } },
