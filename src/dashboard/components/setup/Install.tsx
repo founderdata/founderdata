@@ -10,7 +10,8 @@ import { LiveDot, Note, Skeleton, Tabs, toast } from '../ui';
 import { SetupIcons } from './icons';
 import { Integration } from './Integration';
 import { CopyButton, Mark, Step, Steps } from './kit';
-import { quietSince as statusQuiet, useSetup } from './status';
+import { useSetup } from './status';
+import { freshnessText } from '../shell/health';
 
 const GUIDE = 'https://github.com/founderdata/founderdata/blob/main/docs/GUIDE.md';
 const REPO = 'https://github.com/founderdata/founderdata';
@@ -213,7 +214,7 @@ export function FirstData({ site, already = false, compact = false, quietSince =
       </span>
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
-          {had ? statusQuiet(quietSince!, site.timezone) : gaveUp ? `No ${thing} in 30 minutes` : `Waiting for the first ${thing}`}
+          {had ? freshnessText(quietSince!, site.timezone) : gaveUp ? `No ${thing} in 30 minutes` : `Waiting for the first ${thing}`}
           {web && type === 'website' && (
             <InfoTip label="About localhost" className="text-stone-400">
               The script skips localhost unless the tag has <code>data-allow-localhost</code>.

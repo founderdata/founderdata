@@ -14,7 +14,7 @@ import { METRIC_KEYS, RULES, providerName } from './evidence/sources';
 import { NoteHoverCard, NoteLegend, noteLines, type ChartNotes, type NoteHover, type NoteHoverFn } from './ChartNotes';
 import { Avatar, AvatarMark } from './Icons';
 import type { ChartNote } from '../lib/api';
-import { BasisChip } from './BasisChip';
+import { BasisChip, basisNote } from './BasisChip';
 import { DOWN_IS_GOOD, METRIC_NOTE, TYPE_TILES, typeOf, type ProductNumbers } from './ProductType';
 import { chartAnim, chartDefs, chartGrid, chartLine, chartLineCursor, chartTooltip, chartXAxis, chartYAxis, SERIES } from './ui/chart';
 import { Skeleton, SkeletonChart } from './ui/Skeleton';
@@ -316,6 +316,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
     } else if (key === 'revenue') {
       ev.numerator = { label: `Payments, ${fmtNumber(c.customers)} of them first purchases`, value: fmtNumber(c.payments) };
       if (coverage && coverage.payments > 0) ev.notes = [...(ev.notes ?? []), `${fmtNumber(coverage.linked)} of ${fmtNumber(coverage.payments)} payments link to a visit, so the source cards explain ${fmtPct(coverage.amount ? coverage.linkedAmount / coverage.amount : 0)} of the money.`];
+      if (data?.basis === 'mixed' || data?.basis === 'app_store_gross') ev.notes = [...(ev.notes ?? []), basisNote([data.basis])];
       if (data?.imported?.revenue) ev.notes = [...(ev.notes ?? []), `Imported days (${data.imported.from} to ${data.imported.to}) are shown on the chart and left out of this total.`];
     } else if (key === 'visitors') {
       if (app) ev.notes = [...(ev.notes ?? []), APP_VISITORS_NOTE];

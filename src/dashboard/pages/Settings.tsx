@@ -12,6 +12,7 @@ import { ReportingCurrencySection } from '../components/ReportingCurrency';
 import { ReportingTimezoneSection } from '../components/ReportingTimezone';
 import { ShareSection } from '../components/ShareSection';
 import { CardLevel } from '../components/ui/Heading';
+import { WritePoolLine } from '../components/CapBadge';
 import { AlertsCard } from '../components/setup/Alerts';
 import { AppStoreGroup } from '../components/setup/AppStore';
 import { SetupIcons } from '../components/setup/icons';
@@ -405,6 +406,8 @@ function SettingsBody({ site, setSite, save, origin }: { site: Site; setSite: (s
             )}
             {group.id === 'privacy' && (
               <>
+                {/* The row budget lives here, not on the Brief: all products' rows today against the shared pool. */}
+                <WritePoolLine className="-mt-1 px-1" />
                 <DataLocationCard site={site} />
                 <WriteCapCard site={site} save={save} />
                 {web && <DatacenterCard site={site} save={save} />}

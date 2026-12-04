@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type Site } from '../../lib/api';
 import { fmtAgo } from '../../lib/format';
+import { freshnessText } from '../shell/health';
 import { isPro } from '../../lib/pro';
 import { hasWebsite, isAppOnly } from '../../lib/siteKind';
 import type { CardStatus } from './kit';
@@ -211,7 +212,7 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
       const v = row.visitors24h ?? 0;
       if (v > 0) return { tone: 'ok', label: 'Receiving data', detail: `${plural(v, 'visitor')} in 24 hours${row.online ? `, ${row.online} online` : ''}` };
       // Setup is only missing for a site that never sent anything. One that did and went quiet needs a look, not setup.
-      if (row.last_session_at) return { tone: 'warn', label: 'Quiet', detail: quietSince(row.last_session_at, site.timezone) };
+      if (row.last_session_at) return { tone: 'warn', label: 'Late', detail: freshnessText(row.last_session_at, site.timezone) };
       return { tone: 'warn', label: 'Needs setup', detail: id === 'ios-sdk' ? 'No app session yet' : 'No visit yet' };
     }
     case 'stripe':
@@ -244,7 +245,7 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
       const a = d.asa;
       if (!a) return null;
       if (a.error) return { tone: 'error', label: 'Import failed', detail: a.error };
-      if (!a.configured) return a.hasData ? importedNotSyncing(a.lastDay, 'Needs Apple Search Ads API keys on the server') : { tone: 'neutral', label: 'Not connected', detail: 'Needs Apple Search Ads API keys on the server' };
+      if (!a.configured) return a.hasData ? importedNotSyncing(a.lastDay, 'Needs your Apple Search Ads keys') : { tone: 'neutral', label: 'Not connected', detail: 'Needs your Apple Search Ads keys' };
       return { tone: 'ok', label: 'Connected', detail: a.importedAt ? `Imported ${agoMs(a.importedAt)}` : 'Waiting for the first daily import' };
     }
     case 'google': {
@@ -253,8 +254,8 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
       const mine = g.sites.find((s) => s.site_id === site.id);
       // A snapshot pushed by script (scripts/gsc-sync.mjs, docs/SEO.md) fills the SEO tab without the Google sign-in.
       const pushed = d.seo?.gscPushedAt ?? null;
-      const viaScript: CardStatus | null = pushed ? { tone: 'ok', label: 'Connected', detail: `Pushed by script, ${agoMs(pushed)}` } : null;
-      if (!g.configured) return viaScript ?? { tone: 'neutral', label: 'Not connected', detail: 'Needs a Google sign-in client on the server' };
+      const viaScript: CardStatus | null = pushed ? { tone: 'ok', label: 'Connected', detail: `Last updated ${agoMs(pushed)}` } : null;
+      if (!g.configured) return viaScript ?? { tone: 'neutral', label: 'Not connected', detail: 'Needs your Google sign-in' };
       if (g.error) return { tone: 'error', label: 'Error', detail: g.error };
       if (!g.connected) return viaScript ?? { tone: 'neutral', label: 'Not connected', detail: 'Sign in with Google' };
       if (!mine) return viaScript ?? { tone: 'warn', label: 'Pick a property', detail: 'Pick this site\'s property' };
@@ -264,7 +265,7 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
     case 'meta-ads': {
       const m = d.meta;
       if (!m) return null;
-      if (!m.configured) return m.account?.imported_at ? importedNotSyncing(m.account.last_day, 'Needs a Meta access token on the server') : { tone: 'neutral', label: 'Not connected', detail: 'Needs a Meta access token on the server' };
+      if (!m.configured) return m.account?.imported_at ? importedNotSyncing(m.account.last_day, 'Needs your Meta login') : { tone: 'neutral', label: 'Not connected', detail: 'Needs your Meta login' };
       if (!m.settings.adAccountId) return { tone: 'warn', label: 'Needs setup', detail: 'Pick the ad account' };
       if (m.settings.capiLastError) return { tone: 'warn', label: 'Check', detail: m.settings.capiLastError };
       return { tone: 'ok', label: 'Connected', detail: `Ad account ${m.settings.adAccountId}` };
@@ -272,7 +273,7 @@ export function statusFor(id: string, site: Site, d: SetupData): CardStatus | nu
     case 'x-posts': {
       const x = d.x;
       if (!x) return null;
-      if (!x.configured) return { tone: 'neutral', label: 'Not connected', detail: 'Needs X credentials' };
+      if (!x.configured) return { tone: 'neutral', label: 'Not connected', detail: 'Needs your X login' };
       if (!x.username) return { tone: 'neutral', label: 'Not connected', detail: 'Add your X handle' };
       if (x.last_error) return { tone: 'error', label: 'Error', detail: x.last_error };
       return { tone: 'ok', label: 'Connected', detail: x.last_polled_at ? `@${x.username}, read ${agoMs(Date.parse(x.last_polled_at))}` : `@${x.username}, first read pending` };

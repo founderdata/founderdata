@@ -32,6 +32,8 @@ export interface Evidence {
   through?: string | null;
   /** The counting rule, one or two sentences. */
   rule: string;
+  /** Longer fine print in place of `rule`: a card's full methodology, moved out of its tooltip. */
+  body?: ReactNode;
   /** Extra fine print under the rule, such as why rows add up to more than the total. */
   notes?: string[];
   /** Where the rows behind the number are listed. */
@@ -64,13 +66,25 @@ export function EvidenceProvider({ children }: { children: ReactNode }) {
   }, []);
   return (
     <EvidenceCtx.Provider value={show}>
-      {children}
+      <InProvider.Provider value>{children}</InProvider.Provider>
       {open && <EvidenceDrawer evidence={open} onClose={close} />}
     </EvidenceCtx.Provider>
   );
 }
 
 export const useEvidence = () => useContext(EvidenceCtx);
+
+const InProvider = createContext(false);
+
+/**
+ * For a tooltip whose fine print runs past two lines: opens the drawer with that text under the card's name. Null
+ * outside a page with the drawer, where the tooltip keeps all of it.
+ */
+export function useFinePrint(): ((title: string, body: ReactNode, opener?: HTMLElement | null) => void) | null {
+  const show = useContext(EvidenceCtx);
+  const on = useContext(InProvider);
+  return on ? (title, body, opener) => show({ siteId: '', metric: '', title, value: '', period: '', periodKey: '', sources: [], rule: '', body }, opener) : null;
+}
 
 /** The (i) on a tile or a card title that opens its evidence. `get` builds it at the click, from the numbers on screen. */
 export function EvidenceButton({ label, get, className = '' }: { label: string; get: () => Evidence | null; className?: string }) {
@@ -173,7 +187,7 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
         </div>
         <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-3 sm:px-6 sm:pt-6">
           <div className="min-w-0">
-            <p className="text-[13px] text-stone-500">{e.movers?.length ? 'What moved it and how it is counted' : 'How this is counted'}</p>
+            <p className="text-[13px] text-stone-500">{e.movers?.length ? 'What moved it and how it is counted' : "How it's counted"}</p>
             <h2 id={titleId} className="mt-0.5 text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">
               {e.title}
             </h2>
@@ -185,7 +199,8 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(20px,env(safe-area-inset-bottom))] sm:px-6">
-          {/* The number now and before, side by side. */}
+          {/* The number now and before, side by side. A card's fine print alone has no number. */}
+          {e.value !== '' && (
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-inset bg-stone-200/70">
             <div className="bg-white py-3 pr-3">
               <dt className="text-[12px] text-stone-500">{e.period}</dt>
@@ -197,6 +212,7 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
               {e.previous?.change && <dd className="mt-0.5 text-[12px] text-stone-500">{e.previous.change}</dd>}
             </div>
           </dl>
+          )}
 
           {!!e.movers?.length && (
             <Section title="What moved it">
@@ -257,7 +273,7 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
           )}
 
           <Section title="The rule">
-            <p className="text-[13px] leading-relaxed text-stone-600">{e.rule}</p>
+            {e.body ? <div className="space-y-2 text-[13px] leading-relaxed text-stone-600">{e.body}</div> : <p className="text-[13px] leading-relaxed text-stone-600">{e.rule}</p>}
             {e.notes?.map((n) => (
               <p key={n} className="mt-2 text-[13px] leading-relaxed text-stone-600">
                 {n}
@@ -265,6 +281,7 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
             ))}
           </Section>
 
+          {e.sources.length > 0 && (
           <Section title="Sources">
             <ul className="space-y-1.5 text-[13px] text-stone-600">
               {e.sources.map((s) => (
@@ -280,7 +297,9 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
               )}
             </ul>
           </Section>
+          )}
 
+          {e.metric !== '' && (
           <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-stone-200/70 pt-4">
             {e.rows && (
               <a className="btn btn-sm" href={e.rows.href} onClick={go(e.rows.href)}>
@@ -290,6 +309,7 @@ export function EvidenceDrawer({ evidence: e, onClose }: { evidence: Evidence; o
             {e.csv && <ExportButton url={e.csv} className="btn btn-sm disabled:cursor-progress" label="Download CSV" />}
             <ProSlot name="askAgentWhy" siteId={e.siteId} metric={e.metric} period={e.periodKey} />
           </div>
+          )}
         </div>
       </div>
     </div>,

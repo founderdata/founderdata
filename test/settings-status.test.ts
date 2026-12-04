@@ -13,11 +13,12 @@ const data = (row: Partial<NonNullable<SetupData['row']>>, extra: Partial<SetupD
 });
 
 describe('tracker and SDK chips', () => {
-  it('says Quiet since <day> for a site that had visits, and keeps Needs setup for one that never had any', () => {
+  it("says No data since <time> for a site that had visits, in the shell's words, and keeps Needs setup for one that never had any", () => {
     const quiet = statusFor('tracker', site(), data({ visitors24h: 0, last_session_at: NOV_17 }))!;
-    expect(quiet).toMatchObject({ tone: 'warn', label: 'Quiet', detail: 'Quiet since Nov 17' });
+    expect(quiet).toMatchObject({ tone: 'warn', label: 'Late' });
+    expect(quiet.detail).toMatch(/^No data since Nov 17, \d\d:\d\d$/);
     const sdk = statusFor('ios-sdk', site({ app_bundle_id: 'app.example' }), data({ visitors24h: 0, last_session_at: NOV_17 }))!;
-    expect(sdk.label).toBe('Quiet');
+    expect(sdk.label).toBe('Late');
     expect(statusFor('tracker', site(), data({ visitors24h: 0, last_session_at: null }))).toMatchObject({ label: 'Needs setup', detail: 'No visit yet' });
     expect(statusFor('ios-sdk', site(), data({ visitors24h: 0, last_session_at: null }))).toMatchObject({ label: 'Needs setup', detail: 'No app session yet' });
     expect(statusFor('tracker', site(), data({ visitors24h: 12, last_session_at: NOV_17 }))!.label).toBe('Receiving data');
@@ -36,7 +37,7 @@ describe('Apple Search Ads and Meta chips', () => {
   it('says where the numbers came from when data is stored without credentials (UX round 3, J1)', () => {
     expect(statusFor('apple-search-ads', app, data({}, { asa: { configured: false, hasData: true, importedAt: null, lastDay: '2026-11-22', error: null } }))).toMatchObject({
       label: 'Imported, not syncing',
-      detail: 'Numbers through Nov 22. Needs Apple Search Ads API keys on the server to import more',
+      detail: 'Numbers through Nov 22. Needs your Apple Search Ads keys to import more',
     });
     expect(statusFor('apple-search-ads', app, data({}, { asa: { configured: false, hasData: false, importedAt: null, lastDay: null, error: null } }))).toMatchObject({ label: 'Not connected' });
     expect(statusFor('apple-search-ads', app, data({}, { asa: { configured: true, hasData: true, importedAt: Date.now(), lastDay: '2026-11-22', error: null } }))!.label).toBe('Connected');
@@ -44,7 +45,7 @@ describe('Apple Search Ads and Meta chips', () => {
 
   it('does the same for a Meta ad account that imported before its token went away', () => {
     const meta = (account: { imported_at: number | null; last_day: string | null } | null) => ({ configured: false, settings: { adAccountId: 'act_1', capiLastError: null }, account });
-    expect(statusFor('meta-ads', site(), data({}, { meta: meta({ imported_at: NOV_17, last_day: '2026-11-16' }) }))).toMatchObject({ label: 'Imported, not syncing', detail: 'Numbers through Nov 16. Needs a Meta access token on the server to import more' });
+    expect(statusFor('meta-ads', site(), data({}, { meta: meta({ imported_at: NOV_17, last_day: '2026-11-16' }) }))).toMatchObject({ label: 'Imported, not syncing', detail: 'Numbers through Nov 16. Needs your Meta login to import more' });
     expect(statusFor('meta-ads', site(), data({}, { meta: meta(null) }))).toMatchObject({ label: 'Not connected' });
   });
 });
@@ -61,11 +62,11 @@ describe('Search Console pushed by script', () => {
   const google = (extra: Partial<NonNullable<SetupData['google']>> = {}) => ({ configured: false, connected: false, error: null, sites: [], ...extra });
   it('counts a pushed snapshot as connected and names its source', () => {
     const at = Date.now() - 2 * 3_600_000;
-    expect(statusFor('google', site(), data({}, { google: google(), seo: { gscPushedAt: at } }))).toMatchObject({ tone: 'ok', label: 'Connected', detail: 'Pushed by script, 2 hours ago' });
+    expect(statusFor('google', site(), data({}, { google: google(), seo: { gscPushedAt: at } }))).toMatchObject({ tone: 'ok', label: 'Connected', detail: 'Last updated 2 hours ago' });
     expect(statusFor('google', site(), data({}, { google: google({ configured: true }), seo: { gscPushedAt: at } }))).toMatchObject({ label: 'Connected' });
   });
   it('says what is missing in words, never a secret name', () => {
-    expect(statusFor('google', site(), data({}, { google: google(), seo: { gscPushedAt: null } }))).toMatchObject({ label: 'Not connected', detail: 'Needs a Google sign-in client on the server' });
+    expect(statusFor('google', site(), data({}, { google: google(), seo: { gscPushedAt: null } }))).toMatchObject({ label: 'Not connected', detail: 'Needs your Google sign-in' });
   });
 });
 

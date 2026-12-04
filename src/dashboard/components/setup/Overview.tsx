@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { navigate } from '../../App';
 import { isViewer, type Site } from '../../lib/api';
 import { isPro } from '../../lib/pro';
-import { nextStep, stepsOfSite, type SetupState, type Step } from '../../lib/setup';
+import { nextStep, outcomeTitle, stepsOfSite, type SetupState, type Step } from '../../lib/setup';
 import { useSetupState } from '../../lib/useSetupState';
 import { StatusMark, WhoChip } from '../onboarding/parts';
 import { ProSlot } from '../ProSlot';
@@ -11,8 +11,9 @@ import { SetupChecklist } from '../SetupChecklist';
 import { Skeleton, StatusChip, Stagger } from '../ui';
 import { SetupIcons } from './icons';
 import { CopyButton, Disclosure, SettingsCard, type CardStatus } from './kit';
-import { statusFor, useSetup, type SetupData } from './status';
+import { CARDS, GROUPS, statusFor, useSetup, type SetupData } from './status';
 import { CardTitle } from '../ui/Heading';
+import { productHealth } from '../shell/health';
 
 const PROVIDERS: [string, string][] = [
   ['stripe', 'Stripe'],
@@ -80,6 +81,18 @@ export function paymentsTile(site: Site, d: SetupData, state: SetupState | null 
   return { id, title: 'Payments', icon: SetupIcons.payments, status };
 }
 
+/**
+ * A tracker that worked and went silent is not "Working": past the same gap the sidebar and the product header use
+ * (components/shell/health.ts productHealth), the tile turns amber with the same words, "No data since Dec 3, 14:00".
+ */
+export function lateStatus(status: CardStatus | null, site: Site, d: SetupData, now = Date.now()): CardStatus | null {
+  if (!status || status.tone !== 'ok') return status;
+  const last = d.row?.last_session_at ?? null;
+  if (last === null) return status;
+  const h = productHealth({ type: site.app_bundle_id && !hasWebsite(site) ? 'app' : 'website', createdAt: site.created_at, lastSeen: last, broken: null, tz: site.timezone }, now);
+  return h.freshness ? { tone: 'warn', label: 'Late', detail: h.freshness } : status;
+}
+
 /** The setup step behind a tile, where there is one. */
 function stepFor(tile: string, site: Site, state: SetupState | null): Step | undefined {
   if (!state) return undefined;
@@ -99,7 +112,8 @@ function tilesFor(site: Site, d: SetupData, state: SetupState | null): { label: 
   const app = !!site.app_bundle_id;
   const t = (id: string, title: string, icon: ReactNode): Tile => {
     const step = stepFor(id, site, state);
-    return { id, title, icon, status: step ? stepStatus(step) : statusFor(id, site, d) };
+    const status = step ? stepStatus(step) : statusFor(id, site, d);
+    return { id, title, icon, status: id === 'tracker' || id === 'ios-sdk' ? lateStatus(status, site, d) : status };
   };
   return [
     {
@@ -191,8 +205,15 @@ export function AskAgent({ site, title, evidence, href, prompt }: { site: Site; 
 function ScoreCard({ site, score, next, loaded }: { site: Site; score: SetupScore; next: Step | null; loaded: boolean }) {
   const total = score.working + score.waiting + score.optional;
   const seg = (n: number) => `${total ? (n / total) * 100 : 0}%`;
-  const hash = next?.url && /^\/settings(#[\w-]+)$/.exec(next.url)?.[1];
-  const here = hash ?? (next?.url?.startsWith(`/site/${site.id}/settings#`) ? next.url.slice(next.url.indexOf('#')) : null);
+  // A step that lives in Settings opens its section on this page, whichever product the server's link names. A section
+  // this edition has no group for (Alerts in core) opens the page that holds it instead.
+  const hash = next?.url ? /\/settings(#[\w-]+)$/.exec(next.url)?.[1] ?? null : null;
+  const known = hash ? GROUPS.some((g) => `#${g.id}` === hash) || CARDS.some((c) => `#${c.id}` === hash) : false;
+  const here = known ? hash : null;
+  const elsewhere = hash === '#alerts' && !known ? '/notifications' : null;
+  // "Add an email channel in Settings, Alerts." reads odd inside Settings: the button names the place instead.
+  const nextText = (next?.next ?? next?.outcome ?? '').replace(/ in Settings, [\w ]+\./, '.');
+  const placeName = hash === '#alerts' ? 'Open Alerts' : 'Set up';
   return (
     <section className="card p-5" aria-label={`Setup of ${site.name}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -233,17 +254,21 @@ function ScoreCard({ site, score, next, loaded }: { site: Site; score: SetupScor
           <StatusMark status={next.status} />
           <div className="min-w-0 flex-1 basis-60">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-sm font-semibold text-ink">{next.title}</span>
+              <span className="text-sm font-semibold text-ink">{outcomeTitle(next)}</span>
               <WhoChip who={next.who} />
             </div>
-            <div className="text-[13px] text-stone-500">{next.next ?? next.outcome}</div>
+            <div className="text-[13px] text-stone-500">{nextText}</div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <AskAgent site={site} title={next.title} evidence={next.next ?? next.outcome} href={here ? `/site/${site.id}/settings${here}` : `/get-started?step=${encodeURIComponent(next.id)}`} prompt={next.prompt} />
             {here ? (
               <a className="btn-dark btn-sm" href={here}>
-                Set up
+                {placeName}
               </a>
+            ) : elsewhere ? (
+              <button type="button" className="btn-dark btn-sm" onClick={() => navigate(elsewhere)}>
+                {placeName}
+              </button>
             ) : (
               <button type="button" className="btn-dark btn-sm" onClick={() => navigate(`/get-started?step=${encodeURIComponent(next.id)}`)}>
                 Set up
@@ -276,6 +301,9 @@ function promptFor(tile: Tile, site: Site, state: SetupState | null): string | n
   return step?.prompt ?? null;
 }
 
+/** Tiles only the owner can act on: sharing, a teammate's invite, a sign-in to an ad account. */
+const OWNER_ONLY = new Set(['share', 'team', 'meta-ads', 'x-posts', 'iphone-app']);
+
 /** One tile: its state, and while it is not working, the two ways to get it there. */
 function SetupTile({ tile: x, site, state }: { tile: Tile; site: Site; state: SetupState | null }) {
   const pending = x.status && x.status.tone !== 'ok' && x.status.label !== 'Pro';
@@ -297,7 +325,8 @@ function SetupTile({ tile: x, site, state }: { tile: Tile; site: Site; state: Se
           <a className="btn btn-sm" href={`#${x.id}`}>
             Set up
           </a>
-          <AskAgent site={site} title={`Set up ${x.title} for ${site.name}`} evidence={x.status!.detail ?? x.status!.label} href={`/site/${site.id}/settings#${x.id}`} prompt={promptFor(x, site, state)} />
+          {/* An agent cannot share a link or invite a teammate for you: those tiles offer Set up only. */}
+          {!OWNER_ONLY.has(x.id) && <AskAgent site={site} title={`Set up ${x.title} for ${site.name}`} evidence={x.status!.detail ?? x.status!.label} href={`/site/${site.id}/settings#${x.id}`} prompt={promptFor(x, site, state)} />}
         </div>
       )}
     </div>
@@ -337,8 +366,8 @@ export function OverviewGroup({ site }: { site: Site }) {
       ))}
 
       {/* The deployment's secrets and scheduled jobs: detail for whoever runs the server, folded away from the main flow. */}
-      <SettingsCard id="setup-checklist" title="Server details" className="mt-2" desc="Secrets and scheduled jobs the server needs for every product, shown by name only.">
-        <Disclosure summary="Show the server checks">
+      <SettingsCard id="setup-checklist" title="Server checks" className="mt-2" desc="What the server needs for every product, checked one by one.">
+        <Disclosure summary="Show the checks">
           <SetupChecklist />
         </Disclosure>
       </SettingsCard>

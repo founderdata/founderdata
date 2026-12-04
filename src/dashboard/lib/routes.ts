@@ -123,8 +123,9 @@ export function kindOf(route: Route): FallbackKind {
       return 'site';
     case 'live':
       return 'live';
+    // Get started sits in the shell like every other signed-in page.
     case 'getStarted':
-      return 'plain';
+      return 'list';
     default:
       return 'list';
   }

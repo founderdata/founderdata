@@ -127,8 +127,8 @@ export function App() {
   return (
     <>
       <SkipLink />
-      {/* Get started is the owner's full-screen first run: no sidebar. Every other signed-in page sits in the shell. */}
-      {route.page === 'getStarted' ? page : <Shell path={path}>{page}</Shell>}
+      {/* Every signed-in page sits in the shell, Get started too. */}
+      <Shell path={path}>{page}</Shell>
       <PaletteHost />
     </>
   );

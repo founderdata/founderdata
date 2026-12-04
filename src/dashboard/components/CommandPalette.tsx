@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../App';
 import { isViewer, qs, type BreakdownRow, type Site } from '../lib/api';
 import { isPro, proUi } from '../lib/pro';
-import { ALL_VIEWS, carriedSearch, INNER_VIEWS, SECTION_LABELS, sectionState, sectionUrl } from '../lib/sections';
+import { ALL_VIEWS, carriedSearch, INNER_VIEWS, LENSES, lensHome, lensReady, SEARCH_PILLS, SECTION_LABELS, sectionState, sectionUrl, viewFit } from '../lib/sections';
 import { contentPageUrl } from '../lib/paths';
 import { rowActions } from '../lib/rowActions';
 import { readQuery, searchWithFilter } from '../lib/useQueryState';
@@ -11,7 +11,9 @@ import { hasWebsite } from '../lib/siteKind';
 import { setThemePref } from '../lib/theme';
 import { useApi } from '../lib/useApi';
 import { SiteIcon } from './Icons';
-import { PERIOD_OPTIONS as PERIODS, setPeriod } from './shell/period';
+import { PERIOD_OPTIONS as PERIODS, readPeriod, setPeriod, withPeriod } from './shell/period';
+import { ProSlot } from './ProSlot';
+import { CopyButton } from './setup/kit';
 import { CARDS, GROUPS } from './setup/status';
 
 interface Item {
@@ -94,6 +96,8 @@ const GROUP_ICON: Record<string, ReactNode> = {
 };
 const SECTION_ICON = glyph('M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z');
 const SETTINGS_ICON = glyph('M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6');
+const METRIC_ICON = glyph('M4 19V9M10 19V5M16 19v-7M22 19H2');
+const ASK_ICON = glyph('M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z');
 const PERSON_ICON = glyph('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.8 20c1.3-3.2 4-4.8 7.2-4.8s5.9 1.6 7.2 4.8');
 
 /** The label with the typed text in bold, so the eye finds why a row matched. */
@@ -109,6 +113,24 @@ function Marked({ text, needle }: { text: string; needle: string }) {
   );
 }
 
+
+/**
+ * The numbers a founder asks for by name: "Revenue, ShipKit" opens ShipKit's Overview with the revenue evidence drawer
+ * (?evidence=, components/OverviewCard.tsx). `key` is the tile's evidence key; `words` are what people type for it.
+ */
+export const PALETTE_METRICS: { key: string; label: string; words: string; money?: boolean }[] = [
+  { key: 'revenue', label: 'Revenue', words: 'money sales income earnings made', money: true },
+  { key: 'visitors', label: 'Visitors', words: 'traffic visits people users' },
+  { key: 'conversion_rate', label: 'Conversion rate', words: 'conversion customers buyers rate', money: true },
+  { key: 'revenue_per_visitor', label: 'Revenue per visitor', words: 'rpv value per visit', money: true },
+  { key: 'bounce_rate', label: 'Bounce rate', words: 'bounce leave one page' },
+  { key: 'session_time', label: 'Session time', words: 'duration time on site length' },
+];
+
+/** The prompt the ask row copies in core: the question, the product and the period, for any coding agent. */
+export function askPrompt(question: string, product: string | null, period: string): string {
+  return `Use the FounderData MCP server to answer this about ${product ?? 'all my products'}, for the period ${period}: ${question}\nRead the numbers with get_overview and get_breakdown before you answer, and name the numbers you used.`;
+}
 
 /** What to try when nothing matches: only kinds of row the palette has here (Home lists no sections or settings). */
 export function emptyHint(items: Pick<Item, 'id'>[]): string {
@@ -126,6 +148,7 @@ export function CommandPalette() {
   const [text, setText] = useState('');
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  const askRow = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   // What had focus before the palette opened (the Search button, or whatever the shortcut was pressed on). Focus goes
   // back there however the palette closes, as it does for a dialog (Modal).
@@ -236,6 +259,15 @@ export function CommandPalette() {
           hint: !isPro && v !== 'overview' ? 'Pro' : sectionState(current, v).muted ? 'Not set up' : undefined,
           run: () => navigate(sectionUrl(current.id, v)),
         });
+    // The lenses of the product in view, and the Search and AI pills: "keywords" opens Keywords.
+    if (current) {
+      for (const l of LENSES)
+        if (lensReady(current, l))
+          out.push({ id: `lens-${l.id}`, group: current.name, label: l.label, keywords: `lens ${l.about}`, icon: SECTION_ICON, run: () => navigate(sectionUrl(current.id, lensHome(current, l))) });
+      for (const pill of SEARCH_PILLS)
+        if (pill.id !== 'search' && pill.id !== 'ai' && pill.id !== 'aso' && viewFit(current, pill.view) === 'ready')
+          out.push({ id: `pill-${pill.id}`, group: current.name, label: pill.label, keywords: 'search seo google', icon: SECTION_ICON, run: () => navigate(`/site/${current.id}${pill.path}${carriedSearch(window.location.search)}`) });
+    }
     // Pages inside a section with their own address (People retention, Content paths), and the cohorts card.
     if (current && isPro)
       for (const v of INNER_VIEWS)
@@ -273,6 +305,25 @@ export function CommandPalette() {
             run: () => navigate(rowActions(current, 'campaign', r, `?${qs({ ...readQuery(), filters: {} })}`)[0]?.href ?? `/site/${current.id}${searchWithFilter(`?${qs({ ...readQuery(), filters: {} })}`, 'utm_campaign', r.label!)}`),
           });
     }
+    // Each product's numbers and lenses by name, once something is typed: "rev ship" finds "Revenue, ShipKit".
+    if (searching)
+      for (const s of sites ?? []) {
+        for (const m of PALETTE_METRICS) {
+          if (m.money && s.payments_connected === false) continue;
+          out.push({
+            id: `metric-${s.id}-${m.key}`,
+            group: 'Numbers',
+            label: `${m.label}, ${s.name}`,
+            keywords: `${m.words} ${s.domain}`,
+            icon: METRIC_ICON,
+            run: () => navigate(withPeriod(`/site/${s.id}?evidence=${m.key}`)),
+          });
+        }
+        if (s.id !== current?.id)
+          for (const l of LENSES)
+            if (l.id !== 'overview' && lensReady(s, l))
+              out.push({ id: `lens-${s.id}-${l.id}`, group: 'Lenses', label: `${l.label}, ${s.name}`, keywords: 'lens', icon: SECTION_ICON, run: () => navigate(withPeriod(sectionUrl(s.id, lensHome(s, l), ''))) });
+      }
     for (const s of sites ?? [])
       out.push({
         id: `site-${s.id}`,
@@ -280,7 +331,7 @@ export function CommandPalette() {
         label: s.name,
         hint: s.domain.endsWith('.invalid') ? s.app_bundle_id ?? undefined : s.domain,
         icon: <SiteIcon domain={s.domain} app={!!s.app_bundle_id} size={16} />,
-        run: () => navigate(`/site/${s.id}${window.location.search}`),
+        run: () => navigate(withPeriod(`/site/${s.id}`)),
       });
     if (onData) for (const p of PERIODS) out.push({ id: `p-${p.value}`, group: 'Period', label: p.label, run: () => setPeriod(p.value) });
     out.push({ id: 'go-home', group: 'Go to', label: 'Brief', keywords: 'home all sites apps products', run: () => navigate('/') });
@@ -301,9 +352,10 @@ export function CommandPalette() {
         });
     if (!isViewer()) out.push({ id: 'go-alerts', group: 'Go to', label: 'Notifications and alerts', run: () => navigate('/notifications') });
     out.push({ id: 'go-apps', group: 'Go to', label: 'Connected apps', hint: isPro ? undefined : 'Pro', run: () => navigate('/apps') });
-    out.push({ id: 'go-dashboards', group: 'Go to', label: 'Dashboards', hint: isPro ? undefined : 'Pro', run: () => navigate('/dashboards') });
+    out.push({ id: 'go-dashboards', group: 'Go to', label: 'Views', keywords: 'dashboards custom', hint: isPro ? undefined : 'Pro', run: () => navigate('/dashboards') });
     if (!isViewer() && proUi?.slots.needsYouPage) out.push({ id: 'go-needs-you', group: 'Go to', label: 'Needs you', run: () => navigate('/needs-you') });
-    if (!isViewer()) out.push({ id: 'go-mail', group: 'Go to', label: 'Mail', hint: isPro ? undefined : 'Pro', run: () => navigate('/mail') });
+    if (!isViewer()) out.push({ id: 'go-mail', group: 'Go to', label: 'Inbox', keywords: 'mail email reply support', hint: isPro ? undefined : 'Pro', run: () => navigate('/mail') });
+    if (!isViewer()) out.push({ id: 'go-get-started', group: 'Go to', label: 'Get started', keywords: 'setup steps install onboarding', run: () => navigate('/get-started') });
     for (const t of ['system', 'light', 'dark'] as const)
       out.push({ id: `t-${t}`, group: 'Theme', label: t === 'system' ? 'Follow the system' : t === 'light' ? 'Light' : 'Dark', run: () => setThemePref(t) });
     return out;
@@ -330,6 +382,8 @@ export function CommandPalette() {
     return found;
   }, [items, needle, peopleSite, text]);
   const pick = Math.min(at, Math.max(0, shown.length - 1));
+  // The product the ask row asks about: the one in view, else every product.
+  const askSite = sites?.find((s) => window.location.pathname.startsWith(`/site/${s.id}`)) ?? null;
 
   useEffect(() => {
     // Scroll the list only; scrollIntoView would move the page behind the overlay too.
@@ -392,7 +446,11 @@ export function CommandPalette() {
               else if (e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p')) (e.preventDefault(), setAt((a) => (a - 1 + shown.length) % Math.max(1, shown.length)));
               else if (e.key === 'Home') (e.preventDefault(), setAt(0));
               else if (e.key === 'End') (e.preventDefault(), setAt(shown.length - 1));
-              else if (e.key === 'Enter') run(shown[pick]);
+              else if (e.key === 'Enter') {
+                if (shown.length) run(shown[pick]);
+                // Nothing matches: Enter asks the agent, the row's own button.
+                else askRow.current?.querySelector<HTMLButtonElement>('button')?.click();
+              }
             }}
           />
           {/* Closes the palette; a phone has no Escape key, so there it reads "Close". */}
@@ -403,10 +461,29 @@ export function CommandPalette() {
         </div>
         <div ref={list} id="fd-palette-list" role="listbox" aria-label="Results" tabIndex={-1} className="relative max-h-[min(52vh,440px)] overflow-y-auto overscroll-contain p-1.5">
           {shown.length === 0 && (
-            <div className="px-3 py-10 text-center">
-              <div className="text-sm text-ink">Nothing matches "{text}"</div>
-              <div className="mt-1 text-xs text-stone-400">{emptyHint(items)}</div>
-            </div>
+            <>
+              <div className="px-3 pb-3 pt-6 text-center">
+                <div className="text-sm text-ink">No page or number matches "{text}"</div>
+                <div className="mt-1 text-xs text-stone-400">{emptyHint(items)}</div>
+              </div>
+              {needle.length >= 3 && (
+                // The last row hands the question to the agent: Pro's askAgentWhy, or a prompt to copy in core.
+                <div ref={askRow} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] bg-violet-50/70 px-2.5 py-2 text-sm dark:bg-violet-500/10" data-active="true">
+                  <span className="flex w-4 shrink-0 justify-center text-violet-700 dark:text-violet-300">{ASK_ICON}</span>
+                  <span className="min-w-0 flex-1 truncate text-ink">
+                    <span className="text-violet-700 dark:text-violet-300">Ask your agent:</span> {text.trim()}
+                  </span>
+                  <ProSlot
+                    name="askAgentWhy"
+                    siteId={askSite?.id ?? ''}
+                    period={readPeriod()}
+                    question={text.trim()}
+                    fallback={<CopyButton value={askPrompt(text.trim(), askSite?.name ?? null, readPeriod())} label="Copy prompt" className="btn btn-sm" />}
+                  />
+                  <span className="kbd shrink-0 max-sm:hidden [@media(pointer:coarse)]:hidden" aria-hidden="true">↵</span>
+                </div>
+              )}
+            </>
           )}
           {shown.map((i, n) => {
             const head = i.group !== group ? (group = i.group) : null;
