@@ -176,7 +176,9 @@ function useReducedMotion() {
  */
 export function ProUpsellView() {
   const route = matchRoute(window.location.pathname);
-  const section = route.page === 'dashboard' ? PRO_SECTIONS[route.view] : route.page === 'apps' ? PRO_APPS_PAGE : route.page === 'mail' ? PRO_MAIL_PAGE : route.page === 'dashboards' ? PRO_DASHBOARDS_PAGE : undefined;
+  // /plan (the portfolio Plan) is not a route of lib/routes.ts: App.tsx opens it, so it is matched by its path here.
+  const portfolioPlan = /^\/plan\/?$/.test(window.location.pathname);
+  const section = portfolioPlan ? PRO_SECTIONS.plan : route.page === 'dashboard' ? PRO_SECTIONS[route.view] : route.page === 'apps' ? PRO_APPS_PAGE : route.page === 'mail' ? PRO_MAIL_PAGE : route.page === 'dashboards' ? PRO_DASHBOARDS_PAGE : undefined;
   const o = useOffer();
   const offer = o.state === 'ready' ? o.offer : null;
   const [install, setInstall] = useState(false);

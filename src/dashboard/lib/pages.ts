@@ -24,6 +24,8 @@ export const Pages = {
   NeedsYou: proUi?.slots.needsYouPage ?? Upsell,
   // Custom dashboards (/dashboards) that agents build over MCP: Pro's page (slot `dashboardsPage`), the Pro card in core.
   Dashboards: (proUi?.slots.dashboardsPage ?? Upsell) as Preloadable<ComponentType<{ id: string | null }>>,
+  // The portfolio Plan (/plan): FounderData Pro's page across every product (slot `planPage`), the Pro card in core.
+  Plan: proUi?.slots.planPage ?? Upsell,
   Live: lazyNamed(() => import('../pages/Live'), 'Live'),
   // Get started (/get-started): the owner's first run, full screen (docs/GUIDE.md, "Setup checklist").
   GetStarted: lazyNamed(() => import('../pages/GetStarted'), 'GetStarted'),

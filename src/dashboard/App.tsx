@@ -15,6 +15,13 @@ import { pageTitle } from './lib/title';
 // Pages import navigate from here, so it stays exported from App; it lives in lib/nav.ts.
 export { navigate };
 
+/**
+ * The portfolio Plan (decision 6 of the redesign's fix round): FounderData Pro's page at /plan, through the slot
+ * `planPage` (lib/pages.ts Pages.Plan), and the Pro card in core. Matched here rather than in lib/routes.ts, so the
+ * router's other users (the lens row, the prefetcher) see it as a page of its own without a route of their own.
+ */
+const isPlanPath = (path: string) => /^\/plan\/?$/.test(path);
+
 function usePath() {
   const [path, setPath] = useState(window.location.pathname);
   useEffect(() => {
@@ -82,7 +89,7 @@ export function App() {
   // A signed-in address no page has (a typo, a docs link, /mail for a viewer) opens Home, so the address says so too
   // instead of keeping the typo in the bar. Under /site/<id>/ the page itself says "no page at this address".
   useLayoutEffect(() => {
-    if (!auth || isAppPath(path)) return;
+    if (!auth || isAppPath(path) || isPlanPath(path)) return;
     window.history.replaceState(window.history.state, '', `/${window.location.search}`);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }, [auth, path]);
@@ -170,6 +177,7 @@ function Page({ kind, children }: { kind: FallbackKind; children: ReactNode }) {
 }
 
 function Routes({ path }: { path: string }) {
+  if (isPlanPath(path)) return <Pages.Plan />;
   const route = matchRoute(path);
   switch (route.page) {
     case 'apps':
@@ -262,17 +270,18 @@ function shellTitle(route: Route, auth: boolean | null, path: string): string | 
   if (/^\/share\//.test(path)) return null;
   if (/^\/join\//.test(path)) return pageTitle('Join');
   if (auth === false) return pageTitle('Log in');
+  if (isPlanPath(path)) return pageTitle('Plan');
   switch (route.page) {
     case 'home':
       return pageTitle('Brief');
     case 'apps':
       return pageTitle('All apps');
     case 'mail':
-      return pageTitle('Mail');
+      return pageTitle('Inbox');
     case 'needsYou':
       return pageTitle('Needs you');
     case 'dashboards':
-      return pageTitle('Dashboards');
+      return pageTitle('Views');
     case 'notifications':
       return pageTitle('Notifications');
     case 'live':
