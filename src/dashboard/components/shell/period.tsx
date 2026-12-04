@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { fmtDayRange } from '../../lib/format';
+import { quarterOf, resolveRange } from '../../../worker/lib/time';
+import { dayInTz, fmtDayRange } from '../../lib/format';
 import { warmQuery } from '../../lib/prefetch';
 import { useUrlChange, writeSearch } from '../../lib/urlState';
 import { Check } from '../ThemeToggle';
@@ -81,6 +82,35 @@ export function periodQuery(period: string, search: string = typeof window === '
     return `period=${DEFAULT_PERIOD}`;
   }
   return `period=${encodeURIComponent(period)}`;
+}
+
+/**
+ * An in-app link that keeps the period on screen (decision 10): `withPeriod('/site/abc')` on a 7-day Brief is
+ * `/site/abc?period=7d`. It carries `period`, or `from` and `to` for a custom range, and nothing else: filters belong to
+ * one product. A link that names its own period keeps it, 30 days leaves the URL clean, and a #hash stays at the end.
+ * The sidebar, the phone tabs, the Products sheet, every Brief link and the product links use it.
+ */
+export function withPeriod(href: string, search: string = typeof window === 'undefined' ? '' : window.location.search): string {
+  if (!href.startsWith('/')) return href;
+  const hashAt = href.indexOf('#');
+  const hash = hashAt >= 0 ? href.slice(hashAt) : '';
+  const base = hashAt >= 0 ? href.slice(0, hashAt) : href;
+  const qAt = base.indexOf('?');
+  const path = qAt >= 0 ? base.slice(0, qAt) : base;
+  const own = new URLSearchParams(qAt >= 0 ? base.slice(qAt + 1) : '');
+  if (own.has('period') || own.has('from') || own.has('to')) return href;
+  const here = new URLSearchParams(search);
+  const period = readPeriod(search);
+  if (period === 'custom') {
+    const from = here.get('from');
+    const to = here.get('to');
+    if (from && to && DAY.test(from) && DAY.test(to)) {
+      own.set('from', from);
+      own.set('to', to);
+    }
+  } else if (period !== DEFAULT_PERIOD) own.set('period', period);
+  const q = own.toString();
+  return `${path}${q ? `?${q}` : ''}${hash}`;
 }
 
 /** The Brief's request for a period. */
@@ -198,5 +228,83 @@ export function PeriodControl({
         </Dropdown>
       </SegTrack>
     </>
+  );
+}
+
+/** The first day of the calendar quarter a period shows, or null when it shows something else. */
+function quarterShown(period: string, from: string | null, to: string | null, today: string): string | null {
+  if (period === 'thisquarter') return quarterOf(today).from;
+  if (period === 'lastquarter') return quarterOf(today, -1).from;
+  if (period !== 'custom' || !from || !to) return null;
+  const q = quarterOf(from);
+  if (from !== q.from) return null;
+  return to === q.to || (to === today && today < q.to) ? q.from : null;
+}
+
+/**
+ * The step a period arrow takes: the same span right before or after the one on screen, or the calendar quarter
+ * before or after. Null when the step would start after today. A product page's toolbar and the top bar use the same
+ * rule, so the arrows behave alike on every page.
+ */
+export function periodStep(search: string, dir: -1 | 1, tz: string, now = Date.now()): Record<string, string | null> | null {
+  const p = new URLSearchParams(search);
+  const period = readPeriod(search);
+  const today = dayInTz(now, tz);
+  const quarter = quarterShown(period, p.get('from'), p.get('to'), today);
+  if (quarter) {
+    const next = quarterOf(quarter, dir);
+    if (next.from > today) return null;
+    if (next.from === quarterOf(today).from) return periodPatch('thisquarter');
+    if (next.from === quarterOf(today, -1).from) return periodPatch('lastquarter');
+    return { period: 'custom', from: next.from, to: next.to, granularity: null };
+  }
+  const range = resolveRange({ period, from: p.get('from') ?? undefined, to: p.get('to') ?? undefined }, tz, now, now);
+  const span = Math.max(range.to - range.from, 86_400_000);
+  const nf = range.from + dir * span;
+  if (nf > now) return null;
+  return { period: 'custom', from: dayInTz(nf, tz), to: dayInTz(Math.min(nf + span - 1, now), tz), granularity: null };
+}
+
+/**
+ * The period control with its two arrows, for pages that draw the shared control in the top bar (the Brief, All apps).
+ * The arrows step one whole period back or forward; the forward one says why it does nothing when the period ends today.
+ * All time has no step, so it shows no arrows.
+ */
+export function PeriodWithArrows({ tz, extra }: { tz?: string; extra?: (close: () => void) => ReactNode }) {
+  const [period] = usePeriod();
+  const zone = tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
+  const search = typeof window === 'undefined' ? '' : window.location.search;
+  const quarter = period === 'thisquarter' || period === 'lastquarter';
+  const unit = quarter ? 'quarter' : 'period';
+  const arrow = (dir: -1 | 1) => {
+    const next = period === 'all' ? null : periodStep(search, dir, zone);
+    const off = !next;
+    const name = off && dir === 1 ? `Next ${unit}: this one ends today` : dir === 1 ? `Next ${unit}` : `Previous ${unit}`;
+    return (
+      <button
+        type="button"
+        className="btn-ghost hidden w-9 rounded-full px-0 aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent lg:inline-flex"
+        onClick={() => {
+          if (!next) return;
+          writeSearch(next, 'replace');
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        }}
+        aria-disabled={off || undefined}
+        aria-label={name}
+        title={name}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={dir === 1 ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} />
+        </svg>
+      </button>
+    );
+  };
+  if (period === 'all') return <PeriodControl extra={extra} />;
+  return (
+    <div className="flex items-center gap-0.5">
+      {arrow(-1)}
+      <PeriodControl extra={extra} />
+      {arrow(1)}
+    </div>
   );
 }

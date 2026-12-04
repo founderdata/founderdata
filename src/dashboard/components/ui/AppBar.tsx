@@ -43,7 +43,7 @@ export function AskBar({ skeleton = false }: { skeleton?: boolean }) {
       aria-label="Ask or jump to a page"
       aria-keyshortcuts="Meta+K Control+K"
       title={`Ask or jump to a page (${mac ? '⌘K' : 'Ctrl K'})`}
-      className="fd-ask group/ask flex h-10 w-10 shrink-0 items-center justify-center gap-2.5 rounded-full text-stone-500 transition-[background-color,border-color,color] duration-fast hover:text-ink sm:h-9 sm:w-full sm:max-w-[420px] sm:flex-1 sm:justify-start sm:pl-3 sm:pr-1.5"
+      className="fd-ask group/ask flex h-10 w-10 shrink-0 sm:min-w-[180px] sm:shrink items-center justify-center gap-2.5 rounded-full text-stone-500 transition-[background-color,border-color,color] duration-fast hover:text-ink sm:h-9 sm:w-full sm:max-w-[420px] sm:flex-1 sm:justify-start sm:pl-3 sm:pr-1.5"
     >
       <AskIcon size={16} />
       <span className="hidden min-w-0 flex-1 truncate text-left text-[13px] font-normal text-stone-400 group-hover/ask:text-stone-500 sm:block">Ask or jump to a page</span>
@@ -152,7 +152,7 @@ export function AppBar({
           <BarLogo link={nav} always={!nav} />
           {nav && <AskBar skeleton={skeleton} />}
           {/* The controls slot: the room between the ask bar and the right cluster, reserved whether or not it is used. */}
-          <div data-slot="controls" className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+          <div data-slot="controls" className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:min-w-max">
             {controls ? <div className="hidden min-w-0 items-center justify-end gap-1.5 lg:flex">{controls}</div> : period}
           </div>
           <div data-header="right" className="flex shrink-0 items-center gap-1">

@@ -35,7 +35,9 @@ const warm = (to: string) => () => {
 
 /**
  * One sidebar row: an 18 px icon, the label and an optional badge (a CountBadge) at the right. In the rail the row is
- * a 40 px square with the icon alone, the label in its tooltip and accessible name, and the badge on its corner.
+ * a 40 px square with the icon alone, the label in its tooltip and accessible name, and the badge on the icon's top
+ * right edge, inside the rail so it never clips. `hideInRail` drops a row from the rail (Pro's "New view", whose plus
+ * would sit right under Add product's).
  */
 export function SidebarLink({
   to,
@@ -45,6 +47,7 @@ export function SidebarLink({
   badge,
   collapsed,
   onClick,
+  hideInRail = false,
 }: {
   to: string;
   label: string;
@@ -53,7 +56,9 @@ export function SidebarLink({
   badge?: ReactNode;
   collapsed: boolean;
   onClick?: (e: MouseEvent) => void;
+  hideInRail?: boolean;
 }) {
+  if (collapsed && hideInRail) return null;
   const cls = collapsed
     ? 'fd-side-row relative mx-auto flex h-10 w-10 items-center justify-center rounded-[11px]'
     : 'fd-side-row flex h-9 items-center gap-2.5 rounded-[10px] px-2.5';
@@ -70,7 +75,7 @@ export function SidebarLink({
     >
       <span className="flex shrink-0 text-stone-500">{icon}</span>
       {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
-      {badge && <span className={collapsed ? 'absolute -right-0.5 -top-0.5 flex' : 'flex'}>{badge}</span>}
+      {badge && <span className={collapsed ? 'fd-rail-badge absolute left-[21px] top-[3px] flex' : 'flex'}>{badge}</span>}
     </a>
   );
 }
@@ -113,7 +118,7 @@ export function PhoneTab({
     <>
       <span className="relative flex">
         {icon}
-        {badge && <span className="absolute -right-2.5 -top-1.5 flex">{badge}</span>}
+        {badge && <span className="fd-rail-badge absolute left-[calc(100%-5px)] top-[-6px] flex">{badge}</span>}
       </span>
       <span className="text-[11px] font-medium leading-none">{label}</span>
     </>

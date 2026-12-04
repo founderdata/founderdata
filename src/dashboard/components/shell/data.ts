@@ -3,6 +3,7 @@ import { peek, prefetch, subscribe, whenQuiet } from '../../lib/cache';
 import { lastSite } from '../../lib/lastSite';
 import { matchRoute } from '../../lib/routes';
 import { useApi } from '../../lib/useApi';
+import { isPro, proUi } from '../../lib/pro';
 import { useKnownSetup } from '../../lib/useSetupState';
 import { coreNeedsYou, needsCounts } from '../home/brief';
 import type { HomeData } from '../home/types';
@@ -51,8 +52,9 @@ export function siteIdOf(path: string): string | null {
 /**
  * What the shell shows about the products: the sorted rows with health and number, the online count across all of
  * them, the product Settings opens (the open one, else the last one opened in this tab, else the first), and the
- * Needs you count for the Brief's badge: the count the Brief last showed (state.ts setShownNeeds), else core's count
- * from the cached Brief answer, the same function the Brief's headline uses.
+ * Needs you count for the Brief's badge (decision 3, one badge): the count the Brief or Pro's sidebar slot last wrote
+ * (state.ts setShownNeeds). A core build falls back to core's count from the cached Brief answer, the same function
+ * the Brief's headline uses. A Pro build, whose queue holds more than core can count, shows no badge until Pro writes.
  */
 export function useProducts(path: string, reload = 0, enabled = true) {
   const [period] = usePeriod();
@@ -70,10 +72,11 @@ export function useProducts(path: string, reload = 0, enabled = true) {
   const shown = useShownNeeds();
   const sites = Array.isArray(res.data) ? res.data : null;
   const rows: ProductRow[] | null = sites ? productRows(sites, home, Date.now(), setup) : null;
-  const needs: NeedsCount | null = shown ?? (home && Array.isArray(home.attention) ? needsCounts(coreNeedsYou(home, setup)) : null);
+  const proQueue = isPro && !!proUi?.slots.briefNeedsYou;
+  const needs: NeedsCount | null = shown ?? (!proQueue && home && Array.isArray(home.attention) ? needsCounts(coreNeedsYou(home, setup)) : null);
   const open = siteIdOf(path);
   const last = lastSite();
   const settingsSite = open ?? (sites?.some((s) => s.id === last) ? last : (sites?.[0]?.id ?? null));
   const online = sites ? sites.reduce((n, s) => n + (s.online ?? 0), 0) : null;
-  return { rows, online, needs, siteId: open, settingsSite, error: res.error };
+  return { rows, online, needs, siteId: open, settingsSite, tz: home?.tz, error: res.error };
 }

@@ -1,48 +1,73 @@
 import type { ReactNode } from 'react';
 import { isViewer } from '../../lib/api';
-import { carriedSearch } from '../../lib/sections';
 import { AccountMenu } from '../AccountMenu';
 import { LogoMark } from '../Logo';
 import { ProSlot } from '../ProSlot';
 import { ThemeToggle } from '../ThemeToggle';
 import { CountBadge } from '../ui/CountBadge';
-import { HEALTH_DOT, type ProductRow } from './health';
+import { SiteIcon } from '../home/shared';
+import { PERFORMANCE_DOT, type ProductRow } from './health';
+import { withPeriod } from './period';
 import { needsBadge, type NeedsCount } from './state';
 import { BriefIcon, PlusIcon, SettingsIcon, SidebarIcon } from './icons';
 import { go, SidebarLink, SidebarSection } from './nav';
 
-/** The search a link to another page carries: the period and filters, nothing page-specific. */
-export const carried = () => carriedSearch(typeof window === 'undefined' ? '' : window.location.search);
+/** The search a link to another page carries: the period, nothing page-specific (shell/period.tsx withPeriod). */
+export const carried = () => {
+  const to = withPeriod('/');
+  return to.slice(1);
+};
 
-/** The first letter or digit of a product's name, for its tile in the rail. */
-const initial = (name: string) => (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '•');
+/**
+ * Two letters for a product's rail tile: the first letters of its first two words ("Indie Notes" IN, "ShipKit" SK),
+ * or its first two letters ("Habitly" HA), so two products that start alike stay apart.
+ */
+export function monogram(name: string): string {
+  const words = name
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  if (!words.length) return '•';
+  const two = words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2);
+  return two.toUpperCase();
+}
 
-/** One product: the health dot, the name and the short number. In the rail, a letter tile with the dot on its corner. */
+/** The row's accessible name and tooltip: name, the dot's meaning, and the number. */
+const rowName = (row: ProductRow) => `${row.name}. ${row.performanceText}${row.value ? `. ${row.valueText}: ${row.value}` : ''}`;
+
+/**
+ * One product: the health dot, the name and the short number. In the rail, a 40 px tile with the product's icon over
+ * two letters, and the dot on its corner. Late data turns the dot red and its words are the freshness words.
+ */
 export function ProductLink({ row, current, collapsed, onPick }: { row: ProductRow; current: boolean; collapsed: boolean; onPick?: () => void }) {
-  const to = `/site/${row.id}${carried()}`;
-  const name = `${row.name}. ${row.healthText}${row.value ? `. ${row.valueText}: ${row.value}` : ''}`;
+  const to = withPeriod(`/site/${row.id}`);
+  const name = rowName(row);
+  const icon = { type: row.type as 'website', kind: row.app ? ('app' as const) : ('web' as const), domain: row.domain };
   if (collapsed)
     return (
       <a
         href={to}
-        className="fd-side-row relative mx-auto flex h-10 w-10 items-center justify-center rounded-[11px]"
+        className="fd-side-row relative mx-auto flex h-11 w-10 flex-col items-center justify-center gap-[3px] rounded-[11px]"
         aria-current={current ? 'page' : undefined}
         aria-label={name}
-        title={`${row.name}: ${row.healthText}${row.value ? `, ${row.value}` : ''}`}
+        title={`${row.name}: ${row.performanceText}${row.value ? `, ${row.value}` : ''}`}
         onClick={go(to, onPick)}
       >
-        <span className="flex h-6 w-6 items-center justify-center rounded-[7px] bg-ink/[0.06] text-[11px] font-semibold uppercase text-stone-600" aria-hidden="true">
-          {initial(row.name)}
+        <span className="flex" aria-hidden="true">
+          <SiteIcon site={icon} size={14} />
         </span>
-        <span className={`absolute bottom-[6px] right-[6px] h-2 w-2 rounded-full ring-2 ring-paper ${HEALTH_DOT[row.health]}`} aria-hidden="true" />
+        <span className="text-[9.5px] font-semibold leading-none tracking-[0.02em] text-stone-500" aria-hidden="true">
+          {monogram(row.name)}
+        </span>
+        <span className={`absolute right-[3px] top-[3px] h-[7px] w-[7px] rounded-full ring-2 ring-paper ${PERFORMANCE_DOT[row.performance]}`} aria-hidden="true" />
       </a>
     );
   return (
-    <a href={to} className="fd-side-row flex h-8 items-center gap-2.5 rounded-[10px] pl-3 pr-2.5" aria-current={current ? 'page' : undefined} aria-label={name} title={row.healthText} onClick={go(to, onPick)}>
-      <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${HEALTH_DOT[row.health]}`} aria-hidden="true" />
+    <a href={to} className="fd-side-row flex h-8 items-center gap-2.5 rounded-[10px] pl-3 pr-2.5" aria-current={current ? 'page' : undefined} aria-label={name} title={row.performanceText} onClick={go(to, onPick)}>
+      <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${PERFORMANCE_DOT[row.performance]}`} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{row.name}</span>
       {row.value && (
-        <span className="shrink-0 text-[12px] font-normal tabular-nums text-stone-400" title={row.valueText}>
+        <span className={`shrink-0 text-[12px] font-normal tabular-nums ${row.freshness ? 'text-stone-300 dark:text-stone-500' : 'text-stone-400'}`} title={row.freshness ?? row.valueText}>
           {row.value}
         </span>
       )}
@@ -112,7 +137,7 @@ export function Sidebar({
       <nav aria-label="Main" className={`fd-side-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-3 pt-2 ${collapsed ? 'px-3' : 'px-2.5'}`}>
         <div className="flex flex-col gap-px">
           <SidebarLink
-            to={`/${carried()}`}
+            to={withPeriod('/')}
             label="Brief"
             icon={<BriefIcon />}
             current={path === '/'}
@@ -149,7 +174,7 @@ export function Sidebar({
         {slot('views')}
       </nav>
       <div className={`shrink-0 border-t border-stone-200/80 py-2 ${collapsed ? 'flex flex-col items-center gap-1 px-3' : 'px-2.5'}`}>
-        {settingsSite && <SidebarLink to={`/site/${settingsSite}/settings`} label="Settings" icon={<SettingsIcon />} current={onSettings} collapsed={collapsed} />}
+        {settingsSite && <SidebarLink to={withPeriod(`/site/${settingsSite}/settings`)} label="Settings" icon={<SettingsIcon />} current={onSettings} collapsed={collapsed} />}
         {!skeleton && (
           <div className={collapsed ? 'flex flex-col items-center gap-1' : 'mt-1 flex items-center justify-between gap-1 pl-0.5'}>
             <AccountMenu up align="left" />

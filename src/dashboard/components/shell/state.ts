@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 /**
- * The sidebar's width. Under 1280 px it is a 64 px rail of icons and dots, from 1280 px the full 232 px sidebar, and
+ * The sidebar's width. Under 1024 px it is a 64 px rail of icons and dots, from 1024 px the full 232 px sidebar, and
  * under 768 px there is none (the phone's bottom tabs take over). The toggle overrides the width rule at any size, and
  * the choice stays in localStorage. index.html reads the same key before first paint, so keep the two in step.
  */
 export const SIDEBAR_KEY = 'fd-sidebar';
 export type SidebarPref = 'rail' | 'full' | null;
 
-export const WIDE_QUERY = '(min-width: 1280px)';
+export const WIDE_QUERY = '(min-width: 1024px)';
 export const PHONE_QUERY = '(max-width: 767px)';
 
 export function sidebarPref(): SidebarPref {
@@ -82,9 +82,11 @@ const needsListeners = new Set<() => void>();
  * components/home/brief.ts) or Pro's queue, which reports through the `briefNeedsYou` slot's `onCount`. The sidebar's
  * Brief badge and the phone's Brief tab read it with useShownNeeds(), so badge and headline never disagree.
  *
- * Hook for Pro: a Pro component may call setShownNeeds({ broken, waiting }) itself whenever its queue changes, also off
- * the Brief (its sidebar slot, after an item is handed off). The last value written wins until the tab reloads. Until
- * anything writes, the shell falls back to core's count from the cached Brief answer (components/shell/data.ts).
+ * Hook for Pro: the `sidebarPro` slot calls setShownNeeds({ broken, waiting }) on every page, from the same queue the
+ * Brief shows, and again whenever the queue changes (an item done, snoozed or handed off). The last value written wins
+ * until the tab reloads. In a core build, until anything writes, the shell counts core's list from the cached Brief
+ * answer (components/shell/data.ts). In a Pro build it waits for Pro's count and shows no badge until then, so the
+ * badge never shows a number the Brief would not.
  */
 export function setShownNeeds(c: NeedsCount | null): void {
   if (c === shownNeeds || (c && shownNeeds && c.broken === shownNeeds.broken && c.waiting === shownNeeds.waiting)) return;

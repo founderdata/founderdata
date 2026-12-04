@@ -7,17 +7,41 @@ import { fmtMoney, fmtNumber, currencyDecimals } from '../../lib/format';
  */
 
 /**
- * A product's health, one rule for the sidebar's dot, the Brief's Products panel and the product header's chip
- * (docs/DESIGN.md, "Product health"):
+ * A product's health is two signals (docs/DESIGN.md, "Product health"), one rule for the sidebar, the Brief's Products
+ * panel, the product header and Settings:
  *
- * - good (green): growing or steady.
- * - quiet (amber): no data for 24 to 72 hours, or falling against the period before.
- * - broken (red): silent, no data for over 72 hours, or broken, an integration that fails now.
- * - unknown (grey): added in the last day and nothing sent yet, or a product type with no numbers yet.
+ * 1. The dot is performance against the period before: growing (green), steady (neutral), falling (amber), broken
+ *    (red), unknown (hollow, nothing measured yet). Red only means broken: an integration that fails now, the write
+ *    cap, or data that stopped arriving past the product's normal gap (at most 72 hours).
+ * 2. Freshness is its own chip, shown only once data is late, always in the words of freshnessText():
+ *    "No data since Dec 3, 14:00".
+ */
+export type Performance = 'growing' | 'steady' | 'falling' | 'broken' | 'unknown';
+
+/** The dot's color for each performance. Its meaning is always in words too (a tooltip and the accessible name). */
+export const PERFORMANCE_DOT: Record<Performance, string> = {
+  growing: 'bg-emerald-500',
+  steady: 'bg-stone-400',
+  falling: 'bg-amber-500',
+  broken: 'bg-red-500',
+  unknown: 'bg-transparent ring-1 ring-inset ring-stone-400',
+};
+
+/** The legend for the dot, in the order the Products panel's tooltip lists it. */
+export const PERFORMANCE_LEGEND: { performance: Performance; text: string }[] = [
+  { performance: 'growing', text: 'Growing against the period before' },
+  { performance: 'steady', text: 'About the same' },
+  { performance: 'falling', text: 'Falling against the period before' },
+  { performance: 'broken', text: 'Broken: data stopped arriving, or a payment or integration fails' },
+];
+
+/**
+ * The old four-state health, kept so code written against it still compiles: growing and steady are `good`, falling or
+ * late data is `quiet`. New code reads `performance` and `freshness`.
+ * @deprecated Use Performance and freshnessText.
  */
 export type Health = 'good' | 'quiet' | 'broken' | 'unknown';
-
-/** The health dot's color. Its meaning is always in words too (a tooltip and the accessible name). */
+/** @deprecated Use PERFORMANCE_DOT. */
 export const HEALTH_DOT: Record<Health, string> = {
   good: 'bg-emerald-500',
   quiet: 'bg-amber-500',
@@ -25,9 +49,44 @@ export const HEALTH_DOT: Record<Health, string> = {
   unknown: 'bg-stone-300',
 };
 
-/** Hours without data before a product turns amber, and before it turns red. */
-export const QUIET_HOURS = 24;
+/** Data is never called late before this many hours, and always called broken after this many. */
+export const QUIET_HOURS = 12;
 export const SILENT_HOURS = 72;
+
+const HOUR = 3_600_000;
+
+/**
+ * Hours without data after which a product counts as broken: eight of its usual gaps between visits, from 12 to 72
+ * hours. A product with 1,000 visits a day is late after 12 hours; one with 3 a day after 64. Without a measured rate
+ * it is 24 hours.
+ */
+export function lateAfterHours(perDay: number | undefined): number {
+  if (perDay === undefined || !Number.isFinite(perDay)) return 24;
+  if (perDay <= 0) return SILENT_HOURS;
+  return Math.min(SILENT_HOURS, Math.max(QUIET_HOURS, Math.ceil((8 * 24) / perDay)));
+}
+
+/**
+ * The one wording for late data, everywhere: "No data since Dec 3, 14:00", or "No data yet" when nothing ever arrived.
+ * `tz` is the reporting timezone when the screen knows it, else the browser's.
+ */
+export function freshnessText(lastSeen: number | null, tz?: string): string {
+  if (lastSeen === null) return 'No data yet';
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+  let when: string;
+  try {
+    when = new Date(lastSeen).toLocaleString('en-US', tz ? { ...opts, timeZone: tz } : opts);
+  } catch {
+    when = new Date(lastSeen).toLocaleString('en-US', opts);
+  }
+  return `No data since ${when}`;
+}
+
+/** "28 hours" or "5 days", for sentences that count the gap. */
+export function lateFor(ms: number): string {
+  const h = Math.floor(ms / HOUR);
+  return h >= 48 ? `${Math.floor(h / 24)} days` : `${h} ${h === 1 ? 'hour' : 'hours'}`;
+}
 
 /** The fields of a GET /api/sites row the sidebar reads. */
 export interface SiteListRow {
@@ -47,6 +106,10 @@ export interface SiteListRow {
 /** The fields of GET /api/home the sidebar reads (components/home/types.ts HomeData). */
 export interface HomeLike {
   period: string;
+  /** The reporting timezone, for the freshness words. */
+  tz?: string;
+  /** The period's bounds, for the visitors a day each product's normal gap is measured from. */
+  range?: { from: number; to: number };
   sites: {
     id: string;
     currency: string;
@@ -71,16 +134,24 @@ export interface ProductRow {
   name: string;
   domain: string;
   app: boolean;
-  health: Health;
-  /** The dot's meaning in words, for its tooltip and the screen reader. */
-  healthText: string;
+  /** website, app, extension or newsletter: the rail's icon. */
+  type: string;
+  /** The dot: growing, steady, falling, broken or unknown. */
+  performance: Performance;
+  /** The dot's meaning in words ("Growing", "No data since Dec 3, 14:00"), for its tooltip and the screen reader. */
+  performanceText: string;
+  /** freshnessText() once data is late, else null: the freshness chip. */
+  freshness: string | null;
   /** The short number, or null while there is none to show. */
   value: string | null;
   /** What the number counts ("Revenue, last 30 days"). */
   valueText: string;
+  /** @deprecated The old four-state health; read performance and freshness. */
+  health: Health;
+  /** @deprecated performanceText. */
+  healthText: string;
 }
 
-const HOUR = 3_600_000;
 /** Attention kinds that mean an integration fails now, and how the dot's tooltip says it. */
 const BROKEN_KINDS: Record<string, string> = {
   payments_stopped: 'Payments stopped arriving',
@@ -103,18 +174,12 @@ const PERIOD_WORDS: Record<string, string> = {
 
 const typeOf = (s: SiteListRow) => s.product_type || (s.app_bundle_id ? 'app' : 'website');
 
-/** "30 hours" or "5 days". */
-function since(ms: number): string {
-  const h = Math.floor(ms / HOUR);
-  return h >= 48 ? `${Math.floor(h / 24)} days` : `${h} hours`;
-}
-
 /** What health is decided from. Each screen fills it from the answers it has; `productHealth` is the one rule. */
 export interface HealthFacts {
   /** website, app, extension or newsletter. */
   type: string;
   createdAt: number;
-  /** The newest visit or app session, or null when none ever arrived. */
+  /** The newest visit, app session or event, or null when none ever arrived. */
   lastSeen: number | null;
   /** An integration that fails now, in words, or null. */
   broken: string | null;
@@ -124,30 +189,60 @@ export interface HealthFacts {
   trend?: string;
   /** Some numbers for the period exist (an extension's or a newsletter's own counts). */
   hasNumbers?: boolean;
+  /** Visitors a day in the period, for the product's normal gap (lateAfterHours). */
+  perDay?: number;
+  /** The reporting timezone, for the freshness words. */
+  tz?: string;
 }
 
-/** The health rule (docs/DESIGN.md, "Product health"). Broken first, then time since data, then the trend. */
-export function productHealth(f: HealthFacts, now = Date.now()): { health: Health; text: string } {
-  if (f.broken) return { health: 'broken', text: f.broken };
-  // An extension or a newsletter sends events, not sessions, so the newest session says nothing about it.
-  const counted = f.type === 'website' || f.type === 'app';
-  if (counted) {
-    if (f.lastSeen === null) {
-      const age = now - f.createdAt;
-      // A product added in the last day has not had time to send anything.
-      if (age < QUIET_HOURS * HOUR) return { health: 'unknown', text: 'Waiting for the first visit' };
-      return age < SILENT_HOURS * HOUR ? { health: 'quiet', text: 'No data yet' } : { health: 'broken', text: 'No data since it was added' };
-    }
-    const age = now - f.lastSeen;
-    if (age > SILENT_HOURS * HOUR) return { health: 'broken', text: `No data for ${since(age)}` };
-    if (age >= QUIET_HOURS * HOUR) return { health: 'quiet', text: `No data for ${since(age)}` };
-  }
-  if (f.quiet || f.trend === 'quiet') return { health: 'quiet', text: 'No data for a day or more' };
-  if (f.trend === 'declining') return { health: 'quiet', text: 'Down against the period before' };
-  if (f.trend === 'growing') return { health: 'good', text: 'Growing' };
-  if (!counted && !f.trend && !f.hasNumbers) return { health: 'unknown', text: 'No numbers yet' };
-  return { health: 'good', text: 'Steady' };
+/** What productHealth answers: the dot, its words, and the freshness chip's words once data is late. */
+export interface ProductHealth {
+  performance: Performance;
+  text: string;
+  /** freshnessText() when data is late, else null. */
+  freshness: string | null;
+  /** @deprecated The old four-state health. */
+  health: Health;
 }
+
+const LEGACY: Record<Performance, Health> = { growing: 'good', steady: 'good', falling: 'quiet', broken: 'broken', unknown: 'unknown' };
+
+function answer(performance: Performance, text: string, freshness: string | null = null): ProductHealth {
+  return { performance, text, freshness, health: freshness && performance !== 'broken' ? 'quiet' : LEGACY[performance] };
+}
+
+/**
+ * The health rule (docs/DESIGN.md, "Product health"). Broken first: a failing integration, then data late past the
+ * product's normal gap (lateAfterHours) or past 72 hours. Then the trend decides the dot.
+ */
+export function productHealth(f: HealthFacts, now = Date.now()): ProductHealth {
+  if (f.broken) return answer('broken', f.broken);
+  // A website or an app sends visits; an extension or a newsletter sends events, which the server's `quiet` reads.
+  const counted = f.type === 'website' || f.type === 'app';
+  if (f.lastSeen === null && counted) {
+    const age = now - f.createdAt;
+    // A product added in the last day has not had time to send anything.
+    if (age < 24 * HOUR) return answer('unknown', 'Waiting for the first visit');
+    return age < SILENT_HOURS * HOUR ? answer('unknown', 'No data yet', 'No data yet') : answer('broken', 'No data since it was added', 'No data yet');
+  }
+  if (f.lastSeen !== null) {
+    const age = now - f.lastSeen;
+    const late = counted ? age > lateAfterHours(f.perDay) * HOUR || age > SILENT_HOURS * HOUR : !!f.quiet;
+    if (late) {
+      const words = freshnessText(f.lastSeen, f.tz);
+      return answer('broken', words, words);
+    }
+  } else if (f.quiet) {
+    return answer('broken', 'No data yet', 'No data yet');
+  }
+  if (f.trend === 'declining') return answer('falling', 'Falling against the period before');
+  if (f.trend === 'growing') return answer('growing', 'Growing against the period before');
+  if (!counted && !f.trend && !f.hasNumbers) return answer('unknown', 'No numbers yet');
+  return answer('steady', 'About the same as the period before');
+}
+
+/** Health without the freshness part: the old name for productHealth. */
+export const siteHealth = productHealth;
 
 /**
  * Why a product is broken, from what the Brief's answer and the setup state say: a payment that stopped, a webhook
@@ -160,46 +255,81 @@ export function brokenReason(siteId: string, home: Pick<HomeLike, 'attention' | 
   return step ? `${step.title} is failing` : null;
 }
 
-function valueOf(s: SiteListRow, row: HomeLike['sites'][number] | undefined, period: string): { value: string | null; text: string } {
+/** The short number and what it counts, plus the two sort keys: revenue in minor units (null without money) and the count. */
+function valueOf(s: SiteListRow, row: HomeLike['sites'][number] | undefined, period: string): { value: string | null; text: string; money: number | null; count: number } {
   const when = PERIOD_WORDS[period] ?? 'this period';
   if (row) {
     const minor = row.current.revenue[row.currency] ?? 0;
-    if (row.payments !== false && minor > 0) return { value: fmtMoney(minor, row.currency, currencyDecimals(row.currency), true), text: `Revenue, ${when}` };
+    if (row.payments !== false && minor > 0) return { value: fmtMoney(minor, row.currency, currencyDecimals(row.currency), true), text: `Revenue, ${when}`, money: minor, count: 0 };
     const head = row.product?.metrics.find((m) => m.key === row.product!.headline);
-    if (head) return { value: fmtNumber(head.value), text: `${head.label}, ${when}` };
-    return { value: fmtNumber(row.current.visitors), text: `Visitors, ${when}` };
+    if (head) return { value: fmtNumber(head.value), text: `${head.label}, ${when}`, money: null, count: head.value };
+    return { value: fmtNumber(row.current.visitors), text: `Visitors, ${when}`, money: null, count: row.current.visitors };
   }
-  if (typeof s.visitors24h === 'number') return { value: fmtNumber(s.visitors24h), text: 'Visitors, last 24 hours' };
-  return { value: null, text: '' };
+  if (typeof s.visitors24h === 'number') return { value: fmtNumber(s.visitors24h), text: 'Visitors, last 24 hours', money: null, count: s.visitors24h };
+  return { value: null, text: '', money: null, count: 0 };
 }
 
 /**
- * One row per product, A to Z, so the list never reorders while answers arrive. `home` is the Brief's answer when the
- * Brief has loaded it for the period on screen; without it the rows show today's visitors from /api/sites. `setup` is
- * the last setup state this tab read, if any: a failing step turns its product red here as on the Brief.
+ * The one product order, for the sidebar and the Brief's Products panel: broken first, then products with money by the
+ * period's revenue, then the rest by their main count, both largest first, then A to Z.
+ */
+export function rankProducts<T extends { performance: Performance; money: number | null; count: number; name: string }>(rows: T[]): T[] {
+  return [...rows].sort(
+    (a, b) =>
+      Number(b.performance === 'broken') - Number(a.performance === 'broken') ||
+      Number(b.money !== null) - Number(a.money !== null) ||
+      (b.money ?? 0) - (a.money ?? 0) ||
+      b.count - a.count ||
+      a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
+  );
+}
+
+/** Days between two instants, at least one. */
+const daysOf = (r: { from: number; to: number } | undefined) => (r ? Math.max(1, (r.to - r.from) / 86_400_000) : 0);
+
+/**
+ * One row per product, in the one product order (rankProducts). `home` is the Brief's answer when the tab has it for
+ * the period on screen; without it the rows show today's visitors from /api/sites. `setup` is the last setup state
+ * this tab read, if any: a failing step turns its product red here as on the Brief.
  */
 export function productRows(sites: SiteListRow[], home: HomeLike | null, now = Date.now(), setup: SetupLike | null = null): ProductRow[] {
   const rows = new Map((home?.sites ?? []).map((r) => [r.id, r]));
-  return [...sites]
-    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
-    .map((s) => {
-      const row = rows.get(s.id);
-      const broken = s.capped_at ? "Reached today's write cap" : s.app_rejected_at ? 'App events refused: no bundle id' : brokenReason(s.id, home, setup);
-      const h = productHealth(
-        {
-          type: typeOf(s),
-          createdAt: s.created_at,
-          lastSeen: row ? row.lastSeen : (s.last_session_at ?? null),
-          broken,
-          quiet: (home?.attention ?? []).some((a) => a.siteId === s.id && a.kind === 'quiet'),
-          trend: row?.trend?.status,
-          hasNumbers: !!row,
-        },
-        now,
-      );
-      const v = valueOf(s, row, home?.period ?? '30d');
-      return { id: s.id, name: s.name, domain: s.domain, app: !!s.app_bundle_id, health: h.health, healthText: h.text, value: v.value, valueText: v.text };
-    });
+  const days = daysOf(home?.range);
+  const list = sites.map((s) => {
+    const row = rows.get(s.id);
+    const broken = s.capped_at ? "Reached today's write cap" : s.app_rejected_at ? 'App events refused: no bundle id' : brokenReason(s.id, home, setup);
+    const h = productHealth(
+      {
+        type: typeOf(s),
+        createdAt: s.created_at,
+        lastSeen: row ? row.lastSeen : (s.last_session_at ?? null),
+        broken,
+        quiet: (home?.attention ?? []).some((a) => a.siteId === s.id && a.kind === 'quiet'),
+        trend: row?.trend?.status,
+        hasNumbers: !!row,
+        perDay: row && days ? row.current.visitors / days : undefined,
+        tz: home?.tz,
+      },
+      now,
+    );
+    const v = valueOf(s, row, home?.period ?? '30d');
+    const out: ProductRow = {
+      id: s.id,
+      name: s.name,
+      domain: s.domain,
+      app: !!s.app_bundle_id,
+      type: typeOf(s),
+      performance: h.performance,
+      performanceText: h.text,
+      freshness: h.freshness,
+      value: v.value,
+      valueText: v.text,
+      health: h.health,
+      healthText: h.freshness ?? h.text,
+    };
+    return { row: out, performance: h.performance, money: v.money, count: v.count, name: s.name };
+  });
+  return rankProducts(list).map((x) => x.row);
 }
 
 /** People on every product in the last 5 minutes. */

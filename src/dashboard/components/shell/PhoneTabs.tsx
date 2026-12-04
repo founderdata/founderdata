@@ -7,7 +7,8 @@ import type { ProductRow } from './health';
 import { needsBadge, type NeedsCount } from './state';
 import { BriefIcon, PlusIcon, ProductsIcon, SettingsIcon } from './icons';
 import { go, PhoneTab } from './nav';
-import { carried, ProductLink, ProductSkeleton } from './Sidebar';
+import { withPeriod } from './period';
+import { ProductLink, ProductSkeleton } from './Sidebar';
 
 /**
  * The phone's navigation under 768 px: a bottom bar with Brief, Products, then Pro's Plan and Inbox (slot
@@ -40,7 +41,7 @@ export function PhoneTabs({
       <nav aria-label="Main" className="fd-phone-tabs fixed inset-x-0 bottom-0 z-40 border-t border-stone-200/80 md:hidden">
         <div className="flex items-stretch gap-1 px-2 pt-1">
           <PhoneTab
-            to={`/${carried()}`}
+            to={withPeriod('/')}
             label="Brief"
             icon={<BriefIcon size={22} />}
             current={path === '/' && !sheet}
@@ -117,7 +118,7 @@ function ProductsSheet({ rows, siteId, settingsSite, onClose, onAdd }: { rows: P
             </button>
           )}
           {settingsSite && (
-            <a href={`/site/${settingsSite}/settings`} className="btn h-11 flex-1" onClick={go(`/site/${settingsSite}/settings`, onClose)}>
+            <a href={withPeriod(`/site/${settingsSite}/settings`)} className="btn h-11 flex-1" onClick={go(withPeriod(`/site/${settingsSite}/settings`), onClose)}>
               <SettingsIcon size={16} />
               Settings
             </a>

@@ -693,12 +693,12 @@ header[data-appbar][data-stuck] > .fd-bar-backing {
 
 /*
  * The shell (components/shell, docs/DESIGN.md "Shell"). --fd-side is the sidebar's width: none under 768 px (the
- * bottom tabs take over), the 64 px rail under 1280 px, the 232 px sidebar from 1280 px. data-side on <html> (set by
+ * bottom tabs take over), the 64 px rail under 1024 px, the 232 px sidebar from 1024 px. data-side on <html> (set by
  * the toggle, and by index.html before first paint) overrides the width rule from 768 px up.
  */
 .fd-shell { --fd-side: 0px; --fd-tabs: calc(60px + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { .fd-shell { --fd-side: 64px; --fd-tabs: 0px; } }
-@media (min-width: 1280px) { .fd-shell { --fd-side: 232px; } }
+@media (min-width: 1024px) { .fd-shell { --fd-side: 232px; } }
 @media (min-width: 768px) {
   html[data-side='rail'] .fd-shell { --fd-side: 64px; }
   html[data-side='full'] .fd-shell { --fd-side: 232px; }
@@ -720,6 +720,8 @@ header[data-appbar][data-stuck] > .fd-bar-backing {
 .fd-side-row[aria-current='page'] { background-color: rgb(var(--ink) / 0.065); color: rgb(var(--ink)); }
 .fd-side-row[aria-current='page'] > span:first-child { color: rgb(var(--ink)); }
 .fd-side-row:active { background-color: rgb(var(--ink) / 0.08); }
+/* A count on an icon's corner (the rail, the phone tabs): a ring of the page color keeps it off the icon's strokes. */
+.fd-rail-badge > span { box-shadow: 0 0 0 2px rgb(var(--paper)); }
 .fd-side-scroll { scrollbar-gutter: stable; }
 .fd-sidebar[data-collapsed] .fd-side-scroll { scrollbar-width: none; }
 
