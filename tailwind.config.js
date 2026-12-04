@@ -35,7 +35,7 @@ export default {
       borderRadius: { card: '22px', inset: '14px', menu: '16px', field: '12px' },
       // Text in a series colour takes its darker text shade, so `text-revenue` and `text-visitors` stay AA in both
       // themes while bg-, fill- and stroke- keep the bright series tone.
-      textColor: { revenue: v('revenue-text'), visitors: v('visitors-text') },
+      textColor: { revenue: v('revenue-text'), visitors: v('visitors-text'), agent: v('agent-text') },
       colors: {
         white: v('white'),
         paper: v('paper'),
@@ -48,13 +48,17 @@ export default {
         revenueText: v('revenue-text'),
         visitorsSoft: v('visitors-soft'),
         visitorsText: v('visitors-text'),
+        // Agent-authored content and agent actions (docs/DESIGN.md, Color). `text-agent` reads agent-text, AA on agentSoft.
+        agent: v('agent'),
+        agentSoft: v('agent-soft'),
+        agentText: v('agent-text'),
         brand: { DEFAULT: v('brand'), text: v('brand-text'), navy: v('brand-navy'), soft: v('brand-soft') },
         focus: v('focus'),
         stone: ramp('stone', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]),
         amber: ramp('amber', [50, 100, 200, 500, 600, 700, 800, 900]),
         red: ramp('red', [50, 200, 500, 600, 700, 800]),
         emerald: ramp('emerald', [50, 200, 500, 600, 700]),
-        violet: ramp('violet', [50, 200, 700]),
+        violet: ramp('violet', [50, 100, 200, 500, 600, 700]),
         sky: ramp('sky', [50, 200, 700]),
       },
       boxShadow: { card: 'var(--shadow-card)', raised: 'var(--shadow-raised)', pop: 'var(--shadow-pop)', overlay: 'var(--shadow-overlay)' },

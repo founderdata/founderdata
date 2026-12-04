@@ -11,6 +11,7 @@ export { SetupRow } from './SetupRow';
 export { CardHeader } from './CardHeader';
 export { StatusChip, type StatusTone } from './StatusChip';
 export { Badge, type BadgeTone } from './Badge';
+export { CountBadge } from './CountBadge';
 export { Segmented, SegTrack, type SegmentOption } from './Segmented';
 export { Tabs, TabRow, type TabItem } from './Tabs';
 export { Tooltip } from './Tooltip';

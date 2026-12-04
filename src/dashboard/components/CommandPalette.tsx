@@ -11,7 +11,7 @@ import { hasWebsite } from '../lib/siteKind';
 import { setThemePref } from '../lib/theme';
 import { useApi } from '../lib/useApi';
 import { SiteIcon } from './Icons';
-import { PERIODS } from './Toolbar';
+import { PERIOD_OPTIONS as PERIODS, setPeriod } from './shell/period';
 import { CARDS, GROUPS } from './setup/status';
 
 interface Item {
@@ -109,16 +109,6 @@ function Marked({ text, needle }: { text: string; needle: string }) {
   );
 }
 
-/** Sets the period in the URL; useQueryState reads it back on popstate. */
-function setPeriod(period: string) {
-  const p = new URLSearchParams(window.location.search);
-  p.set('period', period);
-  p.delete('from');
-  p.delete('to');
-  p.delete('granularity');
-  window.history.replaceState(null, '', `${window.location.pathname}?${p}`);
-  window.dispatchEvent(new PopStateEvent('popstate'));
-}
 
 /** What to try when nothing matches: only kinds of row the palette has here (Home lists no sections or settings). */
 export function emptyHint(items: Pick<Item, 'id'>[]): string {
@@ -286,15 +276,15 @@ export function CommandPalette() {
     for (const s of sites ?? [])
       out.push({
         id: `site-${s.id}`,
-        group: 'Sites and apps',
+        group: 'Products',
         label: s.name,
         hint: s.domain.endsWith('.invalid') ? s.app_bundle_id ?? undefined : s.domain,
         icon: <SiteIcon domain={s.domain} app={!!s.app_bundle_id} size={16} />,
         run: () => navigate(`/site/${s.id}${window.location.search}`),
       });
     if (onData) for (const p of PERIODS) out.push({ id: `p-${p.value}`, group: 'Period', label: p.label, run: () => setPeriod(p.value) });
-    out.push({ id: 'go-home', group: 'Go to', label: 'All sites and apps', run: () => navigate('/') });
-    if (current) out.push({ id: 'go-settings', group: 'Go to', label: `${current.name} settings and install`, run: () => navigate(`/site/${current.id}/settings`) });
+    out.push({ id: 'go-home', group: 'Go to', label: 'Brief', keywords: 'home all sites apps products', run: () => navigate('/') });
+    if (current) out.push({ id: 'go-settings', group: 'Go to', label: `${current.name} settings`, run: () => navigate(`/site/${current.id}/settings`) });
     // Every Settings group, for the site in view (or the only site). Card names count as words: "stripe" finds Payments.
     const target = current ?? (sites?.length === 1 ? sites[0] : undefined);
     if (target && !isViewer())
@@ -358,7 +348,7 @@ export function CommandPalette() {
   };
   let group = '';
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const placeholder = peopleSite ? 'Find a section, setting, site or person' : 'Find a site, section, period or setting';
+  const placeholder = 'Ask or jump to a page';
   return (
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center bg-stone-900/25 p-4 pt-[12vh] backdrop-blur-[6px] dark:bg-black/60"

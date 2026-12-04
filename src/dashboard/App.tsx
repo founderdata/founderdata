@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Shell } from './components/shell/Shell';
 import { RouteFallback, type FallbackKind } from './components/ui/RouteFallback';
 import { CONTENT_ID } from './components/ui/StickyBar';
 import { api, setRole } from './lib/api';
@@ -95,7 +96,15 @@ export function App() {
   if (join) return <Page kind="plain"><Pages.Join token={join[1]} onDone={() => { navigate('/'); check(); }} /></Page>;
   // The skeleton of the page being opened holds the screen until the session check answers.
   const route = matchRoute(path);
-  if (auth === null) return <RouteFallback kind={kindOf(route)} />;
+  // The sidebar's frame holds its place too, so the page does not jump sideways when the session check answers.
+  if (auth === null)
+    return kindOf(route) === 'plain' ? (
+      <RouteFallback kind="plain" />
+    ) : (
+      <Shell path={path} skeleton>
+        <RouteFallback kind={kindOf(route)} />
+      </Shell>
+    );
   if (!auth)
     return (
       <Page kind="login">
@@ -110,20 +119,24 @@ export function App() {
         />
       </Page>
     );
+  const page = (
+    <Page kind={kindOf(route)}>
+      <Routes path={path} />
+    </Page>
+  );
   return (
     <>
       <SkipLink />
-      <Page kind={kindOf(route)}>
-        <Routes path={path} />
-      </Page>
+      {/* Get started is the owner's full-screen first run: no sidebar. Every other signed-in page sits in the shell. */}
+      {route.page === 'getStarted' ? page : <Shell path={path}>{page}</Shell>}
       <PaletteHost />
     </>
   );
 }
 
 /**
- * The first Tab stop on every signed-in page: it moves focus past the header (logo, site switcher, period, the
- * section row) to the page's content. Hidden until it has focus.
+ * The first Tab stop on every signed-in page: it moves focus past the sidebar and the top bar (ask bar, period, the
+ * lens row) to the page's content. Hidden until it has focus.
  */
 function SkipLink() {
   return (
@@ -187,7 +200,7 @@ function Routes({ path }: { path: string }) {
   }
 }
 
-// The palette opens with the keyboard or the toolbar's Search button. The shell listens for both and loads the
+// The palette opens with the keyboard or the top bar's ask-or-jump bar. The shell listens for both and loads the
 // palette on the first one, so the shortcut answers at once and the palette's code downloads only for people who use it.
 function PaletteOpened({ typed }: { typed: () => string }) {
   // The palette listens for this event once it has mounted; the keystroke that loaded it is already gone. Effects of
@@ -251,7 +264,7 @@ function shellTitle(route: Route, auth: boolean | null, path: string): string | 
   if (auth === false) return pageTitle('Log in');
   switch (route.page) {
     case 'home':
-      return pageTitle('All sites and apps');
+      return pageTitle('Brief');
     case 'apps':
       return pageTitle('All apps');
     case 'mail':

@@ -66,21 +66,26 @@
   --btn-bg-hover: 0 0 0;
   --btn-fg: 255 255 255;
   --ink: 20 20 19;
-  /* Text on a coral, blue or mint fill: dark in both themes (AA on all three; white on these fills is 3:1 or less). */
+  /* Text on a teal, blue or mint fill: dark in both themes (AA on all three; white on these fills is 3:1 or less). */
   --on-fill: 20 20 19;
   --border-default: 225 225 221;
-  /* Series. Coral is money, blue is visitors; both pass the dataviz palette checks on white and on the dark card. */
+  /* Series. Deep teal is money (revenue, MRR, worth), blue is visitors. Teal is 5.5:1 on the page and 5:1 on a panel. */
   --visitors: 59 125 221;
-  --revenue: 224 89 58;
+  --revenue: 15 118 110;
   --visitors-soft: 228 238 251;
-  --revenue-soft: 251 228 221;
+  --revenue-soft: 221 242 239;
   /*
    * Text shades of the two series. `text-revenue` and `text-visitors` use these (tailwind.config.js), so a money or
    * visitor number is 4.5:1 or more on the card, the page, a hover row and both soft tints. Fills, strokes and chart
    * marks keep the brighter series tones above, which only need 3:1.
    */
-  --revenue-text: 176 58 28;
+  --revenue-text: 13 104 97;
   --visitors-text: 37 99 196;
+  /* Agent: what the coding agent wrote or did (a session, a handed task, a suggestion). Violet, never a data series.
+     agent-text is 6.4:1 or more on the page, a panel, a well and agent-soft. */
+  --agent: 109 75 216;
+  --agent-soft: 240 236 255;
+  --agent-text: 92 56 196;
   /* Brand: the logo's navy and its mint trail. For brand and live moments only, never for a data series. */
   --brand: 46 230 166;
   --brand-text: 10 122 86;
@@ -118,8 +123,11 @@
   --emerald-600: 22 132 78;
   --emerald-700: 18 112 66;
   --violet-50: 245 243 255;
+  --violet-100: 236 231 254;
   --violet-200: 221 214 254;
-  --violet-700: 109 40 217;
+  --violet-500: 124 92 230;
+  --violet-600: 109 75 216;
+  --violet-700: 92 56 196;
   --sky-50: 240 247 255;
   --sky-200: 190 220 250;
   --sky-700: 30 100 180;
@@ -178,11 +186,14 @@
   --on-fill: 16 17 20;
   --border-default: 36 37 44;
   --visitors: 79 143 234;
-  --revenue: 226 96 63;
+  --revenue: 63 208 189;
   --visitors-soft: 26 36 54;
-  --revenue-soft: 56 32 27;
-  --revenue-text: 240 128 98;
+  --revenue-soft: 15 46 43;
+  --revenue-text: 95 220 203;
   --visitors-text: 79 143 234;
+  --agent: 169 139 255;
+  --agent-soft: 38 31 62;
+  --agent-text: 190 168 255;
   --brand: 46 230 166;
   --brand-text: 72 232 176;
   --brand-navy: 22 32 63;
@@ -219,7 +230,10 @@
   --emerald-600: 72 196 132;
   --emerald-700: 120 220 166;
   --violet-50: 36 31 50;
+  --violet-100: 46 38 70;
   --violet-200: 66 55 104;
+  --violet-500: 169 139 255;
+  --violet-600: 185 160 255;
   --violet-700: 196 181 253;
   --sky-50: 19 33 48;
   --sky-200: 26 64 96;
@@ -259,7 +273,7 @@
     color: rgb(var(--ink));
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
-    /* Page headers span the window with 50vw margins, which overshoot by the scrollbar where scrollbars take room. */
+    /* The top bar spans the content area with vw-based margins (.fd-bleed), which overshoot by the scrollbar where scrollbars take room. */
     overflow-x: clip;
   }
   /* The body stays transparent so the fixed backdrop below can sit between the page color and the content. */
@@ -334,6 +348,13 @@
   .card-inset { @apply rounded-inset border border-transparent bg-stone-50; }
   /* A card that answers on hover: for cards that are links or buttons. The fill deepens one step; nothing moves. */
   .card-hover { @apply transition-[background-color] duration-base ease-out hover:bg-stone-50 active:bg-stone-100; }
+  /*
+   * A data panel: numbers and charts you read, not act on. A hairline on the page color instead of a fill, so the
+   * filled .card is left for things you act on (a queue item, a setup step). Wells inside it keep stone-50.
+   */
+  .panel { @apply rounded-card border border-stone-200/80 bg-paper; --fd-surface: rgb(var(--paper)); }
+  .dark .panel { border-color: rgb(255 255 255 / 0.07); }
+  .panel .card { @apply rounded-inset bg-stone-50 shadow-none; }
 
   /*
    * A row of stat tiles in one card (ui/StatStrip). Each tile draws a hairline on its right and bottom edge, and the
@@ -522,7 +543,7 @@
   @media (max-width: 1023px) { .menu-item { min-height: 44px; } }
   .menu-item-danger { @apply text-red-700 hover:bg-red-50 hover:text-red-700; }
   .menu-sep { @apply mx-1.5 my-1 border-t border-stone-200/70; }
-  .menu-label { @apply px-3 pb-1 pt-2 text-micro uppercase text-stone-400; }
+  .menu-label { @apply px-3 pb-1 pt-2 text-[12px] font-medium leading-4 text-stone-400; }
 
   /* An error where content should be (ui/ErrorState, ErrorLine, Note tone="error"): a soft red well, the message, and
      a "Try again" button. */
@@ -669,3 +690,55 @@ header[data-appbar][data-stuck] > .fd-bar-backing {
     backdrop-filter: saturate(160%) blur(16px);
   }
 }
+
+/*
+ * The shell (components/shell, docs/DESIGN.md "Shell"). --fd-side is the sidebar's width: none under 768 px (the
+ * bottom tabs take over), the 64 px rail under 1280 px, the 232 px sidebar from 1280 px. data-side on <html> (set by
+ * the toggle, and by index.html before first paint) overrides the width rule from 768 px up.
+ */
+.fd-shell { --fd-side: 0px; --fd-tabs: calc(60px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { .fd-shell { --fd-side: 64px; --fd-tabs: 0px; } }
+@media (min-width: 1280px) { .fd-shell { --fd-side: 232px; } }
+@media (min-width: 768px) {
+  html[data-side='rail'] .fd-shell { --fd-side: 64px; }
+  html[data-side='full'] .fd-shell { --fd-side: 232px; }
+}
+.fd-shell-main { padding-left: var(--fd-side); padding-bottom: var(--fd-tabs); min-height: 100vh; }
+.fd-sidebar { width: var(--fd-side); }
+/* A row that spans the content area edge to edge (the top bar's backing), whatever the sidebar's width. */
+.fd-bleed { margin-left: calc(50% - (100vw - var(--fd-side, 0px)) / 2); margin-right: calc(50% - (100vw - var(--fd-side, 0px)) / 2); }
+
+/* A sidebar row: quiet text, a tint on hover, the ink tint and ink text when it is the page you are on. */
+.fd-side-row {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: rgb(var(--stone-600));
+  outline-offset: -2px;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.fd-side-row:hover { background-color: rgb(var(--ink) / 0.045); color: rgb(var(--ink)); }
+.fd-side-row[aria-current='page'] { background-color: rgb(var(--ink) / 0.065); color: rgb(var(--ink)); }
+.fd-side-row[aria-current='page'] > span:first-child { color: rgb(var(--ink)); }
+.fd-side-row:active { background-color: rgb(var(--ink) / 0.08); }
+.fd-side-scroll { scrollbar-gutter: stable; }
+.fd-sidebar[data-collapsed] .fd-side-scroll { scrollbar-width: none; }
+
+/* The ask-or-jump bar: a field on the page, a hairline that firms up on hover. On a phone, a round icon button. */
+@media (min-width: 640px) {
+  .fd-ask { border: 1px solid rgb(var(--stone-200)); background-color: rgb(var(--paper)); box-shadow: 0 1px 2px rgb(20 20 19 / 0.03); }
+  .fd-ask:hover { border-color: rgb(var(--stone-300)); }
+  .dark .fd-ask { border-color: rgb(255 255 255 / 0.09); background-color: rgb(255 255 255 / 0.02); box-shadow: none; }
+  .dark .fd-ask:hover { border-color: rgb(255 255 255 / 0.16); }
+}
+@media (max-width: 639px) { .fd-ask { background-color: rgb(var(--ink) / 0.055); } }
+
+/* The phone's bottom tabs and the Products sheet that rises above them. */
+.fd-phone-tabs {
+  padding-bottom: env(safe-area-inset-bottom);
+  background-color: rgb(var(--paper) / 0.92);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  backdrop-filter: saturate(160%) blur(16px);
+}
+.fd-sheet { bottom: var(--fd-tabs, 60px); animation: fd-sheet-in var(--dur-slow) var(--ease-out) both; }
+.fd-sheet-list .fd-side-row { min-height: 48px; font-size: 15px; }
+@keyframes fd-sheet-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }

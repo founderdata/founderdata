@@ -56,7 +56,7 @@ describe('round 3 shell', () => {
 
   it('keeps series text at 4.5:1 in both themes: text-revenue and text-visitors use the text shades (P1)', () => {
     const tw = read('tailwind.config.js');
-    expect(tw).toContain("textColor: { revenue: v('revenue-text'), visitors: v('visitors-text') }");
+    expect(tw).toContain("textColor: { revenue: v('revenue-text'), visitors: v('visitors-text'), agent: v('agent-text') }");
     const css = read('src/dashboard/styles.css');
     expect(css.match(/--visitors-text: /g)).toHaveLength(2);
   });

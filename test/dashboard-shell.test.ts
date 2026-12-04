@@ -103,7 +103,9 @@ describe('page landmarks', () => {
   it('has one main landmark, in the shell, and a skip link first', () => {
     const app = fs.readFileSync(path.join(ROOT, 'src/dashboard/App.tsx'), 'utf8');
     expect(app).toContain('<main>');
-    expect(app).toMatch(/<SkipLink \/>\s*<Page/);
+    // The skip link comes before the shell (sidebar and top bar), so it is the first Tab stop.
+    expect(app.indexOf('<SkipLink />')).toBeGreaterThan(-1);
+    expect(app.indexOf('<SkipLink />')).toBeLessThan(app.indexOf('<Shell path={path}>{page}</Shell>'));
     const pages = ['src/dashboard/pages', 'pro/dashboard/pages'].flatMap((d) => (fs.existsSync(path.join(ROOT, d)) ? fs.readdirSync(path.join(ROOT, d)).map((f) => path.join(ROOT, d, f)) : []));
     for (const f of pages) expect(fs.readFileSync(f, 'utf8'), f).not.toMatch(/<main\b/);
   });
