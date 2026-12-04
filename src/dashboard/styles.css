@@ -333,14 +333,16 @@
      separate from the page and from each other by fill, as on the site. */
   .card { @apply rounded-card border border-transparent bg-white; }
   /* A card inside a card is never the parent's surface: it drops to the well shade. */
-  .card .card { @apply rounded-inset bg-stone-50 shadow-none; background-image: none; }
+  /* A tile inside a panel sits raised: white on the light page, a lifted dark gray in dark, as the landing's panel tiles. */
+  .card .card { @apply rounded-inset bg-raised shadow-none; background-image: none; }
 
   /*
    * ui/ScrollX: a sideways scroller fades the edge that hides content, so a cut-off column reads as "more this way",
    * not as a bug. With `sticky`, a .fd-table's first column stays put on the card's surface while the rest scrolls.
    */
   .card { --fd-surface: rgb(var(--white)); }
-  .card .card, .card-inset { --fd-surface: rgb(var(--stone-50)); }
+  .card .card { --fd-surface: rgb(var(--raised)); }
+  .card-inset { --fd-surface: rgb(var(--stone-50)); }
   .fd-scroll[data-fade-right] { -webkit-mask-image: linear-gradient(to left, transparent, #000 40px); mask-image: linear-gradient(to left, transparent, #000 40px); }
   .fd-scroll[data-fade-left] { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
   .fd-scroll[data-fade-left][data-fade-right] {

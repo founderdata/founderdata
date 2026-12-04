@@ -158,7 +158,7 @@ export function SetupChecklist() {
 
       {look.length > 0 && (
         <section aria-label="Needs a look">
-          <CardSubtitle className="mb-2 text-micro uppercase text-stone-400">Needs a look</CardSubtitle>
+          <CardSubtitle className="mb-2 text-[13px] font-medium text-stone-500">Needs a look</CardSubtitle>
           <ul className="space-y-2">
             {look.map((r, i) => (
               <RowView key={r.id} row={r} reload={again} lead={i === 0} />
@@ -168,7 +168,7 @@ export function SetupChecklist() {
       )}
       {ok.length > 0 && (
         <section aria-label="Working">
-          <CardSubtitle className="mb-1 text-micro uppercase text-stone-400">Working</CardSubtitle>
+          <CardSubtitle className="mb-1 text-[13px] font-medium text-stone-500">Working</CardSubtitle>
           <ul className="divide-y divide-stone-200/60">
             {ok.map((r) => (
               <RowView key={r.id} row={r} reload={again} />

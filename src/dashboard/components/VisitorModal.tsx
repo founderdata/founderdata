@@ -132,7 +132,7 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
           </StatStrip>
 
           <div className="mt-7">
-            <div className="mb-3 text-micro uppercase text-stone-400">Timeline, newest first</div>
+            <div className="mb-3 text-[13px] font-medium text-stone-500">Timeline, newest first</div>
             <ol className="relative space-y-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-stone-200">
               {p.sessions.map((s) => {
                 const evs = [...(bySession.get(s.id) ?? [])].reverse();

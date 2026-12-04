@@ -23,7 +23,7 @@ export default {
         display: ['34px', { lineHeight: '40px', letterSpacing: '-0.04em', fontWeight: '480' }],
         title: ['17px', { lineHeight: '24px', letterSpacing: '-0.02em', fontWeight: '520' }],
         stat: ['30px', { lineHeight: '36px', letterSpacing: '-0.04em', fontWeight: '500' }],
-        micro: ['11px', { lineHeight: '16px', letterSpacing: '0.04em', fontWeight: '500' }],
+        micro: ['11px', { lineHeight: '16px', letterSpacing: '-0.005em', fontWeight: '500' }],
         // A heading inside a page (a Settings group, a notice before sign-in) and the one large number of a card (Home's
         // revenue, Live's online count). docs/DESIGN.md, Type.
         h2: ['22px', { lineHeight: '28px', letterSpacing: '-0.03em', fontWeight: '500' }],
@@ -60,6 +60,8 @@ export default {
         agentSoft: v('agent-soft'),
         agentText: v('agent-text'),
         brand: { DEFAULT: v('brand'), text: v('brand-text'), navy: v('brand-navy'), soft: v('brand-soft') },
+        // The primary pill: ink on the light page, mint in dark (styles.css --btn-*), as on founderdata.app.
+        btn: { DEFAULT: v('btn-bg'), hover: v('btn-bg-hover'), fg: v('btn-fg') },
         focus: v('focus'),
         stone: ramp('stone', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]),
         amber: ramp('amber', [50, 100, 200, 500, 600, 700, 800, 900]),
