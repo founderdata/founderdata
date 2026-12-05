@@ -38,7 +38,7 @@ a `dark:` color variant for anything these cover.
 | Agent | `agent`, `agentSoft`, `agentText` (`text-agent`), the `violet-*` ramp | Violet: #6d4bd8 in light, #a98bff in dark. Only what the coding agent wrote or did: its last session, a handed task, an "Ask agent" action. `agentText` is 6.4:1 or more on the page, a panel and `agentSoft`. Never a data series. `Badge` and `StatusChip` take `tone="agent"`. |
 | Brand | `brand`, `brand-text`, `brand-soft`, `brand-navy` | Mint and navy from the logo. `brand-text` for mint text (AA), `brand` for dots and glows. |
 | Status | `emerald-*`, `amber-*`, `red-*`, `sky-*` | Good, warning, bad, info. `-50` chip background, `-700` chip text. Red means broken, at risk or worse, and nothing milder. |
-| Count | `CountBadge` | A count beside a nav entry or tab is ink on a quiet tint. It turns red (`broken`) only when what it counts is broken. |
+| Count | `CountBadge` | A count beside a nav entry or tab is ink on a quiet tint, always. `broken` adds a small red dot on its corner when some of what it counts is broken. Its `label` is also its tooltip and says what it counts ("8 unread threads"). |
 | Focus | `focus` | The ring color: ink in light, mint in dark, as on the site. Global `:focus-visible` already draws it. |
 
 Blue and teal are data colors and mean the same thing on every screen. A third series takes `stone-400` or a chart
@@ -504,8 +504,10 @@ check's skeleton (`Shell skeleton`) draws the same frame.
   between them at any width, and `localStorage` `fd-sidebar` keeps the choice (`index.html` reads it before first
   paint, `data-side` on `<html>`). `.fd-shell` sets `--fd-side` to the width; the content's left padding and the top
   bar's full-bleed backing (`.fd-bleed`) read it.
-- **Order, top to bottom.** The logo (to the Brief) and the toggle. Brief with its one `CountBadge`: the Needs you
-  count the Brief's headline says, red when something is broken. Pro's Plan and Inbox. Products: one row per product
+- **Order, top to bottom.** The logo (to the Brief) and the toggle. Brief with its one `CountBadge`: every item in
+  Needs you, the count the Brief's headline says, with a red dot when some are broken and the tooltip "Needs you: 11
+  things wait on you, 2 of them broken" (`needsBadge`). Pro's Plan, and Inbox with its unread threads ("8 unread
+  threads"). Products: one row per product
   in the one product order (`rankProducts`: broken first, then by the period's revenue, then by the main count), with
   a health dot, the name and one short number, then "Add product" (the Add site flow). In the rail each product is a
   tile with its favicon or type icon over two letters ("IN", "IW"), the dot on its corner. A rail badge sits on the
@@ -584,13 +586,25 @@ with the real controls; the loading skeleton (`RouteFallback`) renders the same 
 
 `pages/Home.tsx` and `components/home/`. The answer first: the headline, four vitals, then what needs the owner.
 
+- **First screen.** At 1440x900 and 1100x800 the headline, Last night (`briefLastNight`), the four vitals and the reach
+  row (`briefReach`) all sit above the fold. The vitals are low: from 240 px of tile content the sparkline sits beside
+  the number (`.fd-vital` container query); a narrower tile sets it beside the change. The late-data caveat and the
+  setup line share one row. `BriefLastNightProps` in `brief.ts` holds the card's height budget. On a phone the order is
+  the headline, Last night, reach, Needs you, the vitals.
+- **Reach row.** `ReachStrip` (`components/home/ReachStrip.tsx`) draws the cells Pro sends in the vitals' hairline
+  grid, one size down. One row from lg; three over two for five cells and two by two for four in a narrower column; two
+  across on a phone with an odd last cell spanning the row. Never one tile alone on a row.
+
 - **Severity.** Three tones for Needs you, in this order (`sortNeeds` in `components/home/brief.ts`, which Pro's queue
   uses too): `broken` (red: data late past the product's normal gap, payments or webhooks failing, an error hitting
   paying customers, the write cap), `money` (teal: revenue at risk, a declined card, a refund ask, a decision that
   spends money), `waits` (neutral: replies and other decisions). Products whose data stopped in the same hour share
   one row: "No data from 4 products since Dec 3, 14:00".
-- **Headline.** Counts broken first: "One thing is broken and three things wait on you." When data is late, a muted
-  line with a red dot sits under it: "Data is 28 hours old for 4 products." (`staleCaveat`).
+- **Headline.** Money first, then reach when a product has it (`reachSentence`, or the `briefReach` slot's
+  `onSentence`): "Google sent 21% more clicks, and 9 of 19 AI answers on Dec 1 named you." Without reach the second
+  sentence names the product that brought the most. Then the status, broken first: "One thing is broken and three
+  things wait on you." When data is late, a muted line with a red dot sits under it: "Data is 28 hours old for 4
+  products." (`staleCaveat`).
 - **Rows.** The title wraps to two lines and never cuts its money; the worth chip sits beside it. The actions have
   their own line under the evidence, visible at rest, and wrap on a phone. Hand to agent shows only on items with
   something to do (`agentCanHelp`): never on good news or the agent's own log.
