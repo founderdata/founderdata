@@ -310,7 +310,7 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
       if (list.length) {
         const fmtM = by === 'revenue' ? (n: number) => money(n) : fmtNumber;
         ev.movers = list.slice(0, 3).map((m) => ({
-          label: moverName(m),
+          label: moverName(m, isAppOnly(site)),
           change: `${m.delta > 0 ? '+' : '−'}${fmtM(Math.abs(m.delta))}`,
           detail: `${fmtM(m.previous)} before, ${fmtM(m.current)} now`,
           href: withPeriod(`/site/${site.id}${searchWithFilter(window.location.search, m.dim === 'channel' ? 'channel' : 'entry_page', m.label)}`),
@@ -411,11 +411,11 @@ export function OverviewCard({ data, notes, controls }: { data: Overview | null;
                   key: 'asaCpp',
                   label: 'Search Ads cost per paid',
                   ...(asa ? (asa.totals.cpa === null ? { num: null, display: <span className="text-stone-300" title="No paid user from Search Ads yet">–</span> } : { num: asa.totals.cpa, fmt: (n: number) => money(n) }) : pending(asaRes)),
-                  title: `Apple Search Ads spend over the users it brought who paid, over the same days as the other numbers${asa ? `, ${dayRange(asa.from, asa.to)}` : ''}. Apple reports a day late, so the last day of a period that reaches today has no spend yet${asaLag ? `. Apple reports through ${oneDay(asaLag)}` : ''}. ROAS is the revenue to date from those users, before Apple's cut, over the spend. The Paid overview's MER divides all revenue after the cut by all spend, so the two differ.`,
+                  title: `Apple Search Ads spend over the users it brought who paid, over the same days as the other numbers${asa ? `, ${dayRange(asa.from, asa.to)}` : ''}. Apple reports a day late, so the last day of a period that reaches today has no spend yet${asaLag ? `. Apple reports through ${oneDay(asaLag)}` : ''}. Revenue per ad dollar is the revenue to date from those users, before Apple's cut, over the spend. The Spend tab's revenue per ad dollar uses all revenue after the cut, so the two differ.`,
                   sub: asa ? (
                     <>
                       {money(asa.totals.spend ?? 0, true)} spend, {dayRange(asa.from, asa.to)}
-                      {asa.totals.roas !== null && <>, gross ROAS {fmtPct(asa.totals.roas)}</>}
+                      {asa.totals.roas !== null && <>, {money(Math.round(asa.totals.roas * 10 ** decimals))} per ad dollar, credited to ads, before Apple's cut</>}
                       {asaLag && <>. Apple reports through {oneDay(asaLag)}</>}
                     </>
                   ) : undefined,

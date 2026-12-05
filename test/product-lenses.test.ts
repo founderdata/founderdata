@@ -235,6 +235,15 @@ describe('the story line rules', async () => {
     );
   });
 
+  it("names an app's screen as a screen, not as a path", async () => {
+    const { moverName } = await import('../src/dashboard/components/product/movers');
+    expect(moverName({ dim: 'entry_page', label: '/Today' }, true)).toBe('The Today screen');
+    expect(moverName({ dim: 'entry_page', label: '/' }, true)).toBe('The first screen');
+    expect(moverName({ dim: 'entry_page', label: '/' })).toBe('The home page');
+    expect(moverName({ dim: 'entry_page', label: '/pricing' })).toBe('/pricing');
+    expect(moverName({ dim: 'channel', label: 'Apple Search Ads' }, true)).toBe('Apple Search Ads');
+  });
+
   it('names what fell the most on a down period', () => {
     const cur = [row('Newsletter', 40, 7_000), row('Google', 10, 3_000)];
     const prev = [row('Newsletter', 40, 6_000), row('Google', 30, 6_000)];

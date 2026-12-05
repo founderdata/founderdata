@@ -32,6 +32,8 @@ export interface StoryInput {
    * With it the line names the cause of the change; without it, the channel that brought the most.
    */
   driver?: Mover | null;
+  /** An app without a website: a page it names is a screen ("The Today screen"). */
+  app?: boolean;
   /** An extension's or a newsletter's own numbers (GET /api/sites/:id/product): it leads with them when nothing was paid. */
   product?: ProductNumbers | null;
 }
@@ -142,7 +144,7 @@ export function storyLine(s: StoryInput): string {
     const head = `Revenue ${s.money(c.revenue)}${scope}${changeWords(c.revenue, p?.revenue ?? null, s.money)}.`;
     if (s.driver && s.driver.delta !== 0 && p && p.revenue !== c.revenue) {
       // A page is always worth naming; a channel only when it is not nearly all of the money.
-      if (s.driver.dim === 'entry_page' || topShare(s.channels, 'revenue', c.revenue) <= 0.9) return `${head} ${driverWords({ label: moverName(s.driver), delta: s.driver.delta, format: s.money }, true)}`;
+      if (s.driver.dim === 'entry_page' || topShare(s.channels, 'revenue', c.revenue) <= 0.9) return `${head} ${driverWords({ label: moverName(s.driver, s.app), delta: s.driver.delta, format: s.money }, true)}`;
       return head;
     }
     const top = topChannel(s.channels, 'revenue');
@@ -162,7 +164,7 @@ export function storyLine(s: StoryInput): string {
   const visitors = `${fmtNumber(c.visitors)} ${c.visitors === 1 ? 'visitor' : 'visitors'}${scope}${changeWords(c.visitors, p?.visitors ?? null, fmtNumber)}.`;
   const lead = s.noPayments ? visitors : `No revenue in this period. ${visitors}`;
   if (topShare(s.channels, 'visitors', c.visitors) > 0.9) return lead;
-  if (s.driver && s.driver.delta !== 0 && p && p.visitors !== c.visitors) return `${lead} ${driverWords({ label: moverName(s.driver), delta: s.driver.delta })}`;
+  if (s.driver && s.driver.delta !== 0 && p && p.visitors !== c.visitors) return `${lead} ${driverWords({ label: moverName(s.driver, s.app), delta: s.driver.delta })}`;
   const top = topChannel(s.channels, 'visitors');
   return top ? `${lead} ${top.label} brought the most, ${fmtNumber(top.visitors)}.` : lead;
 }
@@ -260,6 +262,7 @@ function OverviewStory({ overview }: { overview: Overview | null }) {
     money: (n) => money(n),
     day: (ts) => new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: site.timezone }).format(ts),
     driver,
+    app: !hasWebsite(site) && !!site.app_bundle_id,
     product,
   });
   const day = (ts: number) => new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: site.timezone }).format(ts);

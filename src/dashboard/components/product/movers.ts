@@ -17,7 +17,18 @@ export interface Mover {
 }
 
 /** A row's name as a sentence reads it: the bare "/" entry page is the home page. */
-export const moverName = (m: Pick<Mover, 'dim' | 'label'>) => (m.dim === 'entry_page' && m.label === '/' ? 'The home page' : m.label);
+/**
+ * A mover as the story line names it: "/pricing" for a web page, "The home page" for "/", and for an app's screen its
+ * name: "The Today screen", never the path "/Today".
+ */
+export const moverName = (m: Pick<Mover, 'dim' | 'label'>, app = false) => {
+  if (m.dim !== 'entry_page') return m.label;
+  if (app) {
+    const name = m.label.replace(/^\/+/, '').trim();
+    return name ? `The ${name} screen` : 'The first screen';
+  }
+  return m.label === '/' ? 'The home page' : m.label;
+};
 
 /** Rows that are not a source or a page ("No source", "App Store, no source") explain nothing about the change. */
 const real = (r: BreakdownRow) => !!r.label && !r.noVisit && !r.appStore;
