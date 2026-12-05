@@ -81,6 +81,24 @@ export interface GrowthSite {
   search: GrowthSearch | null;
   /** null: no AI answer check in either window. */
   ai: GrowthAi | null;
+  // The fields below come from FounderData Pro's route (pro/worker/growth.ts) and only when it has the data; a core
+  // reader treats a missing field as "not measured". They feed the Brief's reach row and its headline sentence.
+  /**
+   * For a site with no runner checks in the window: the AI answer panel its agent pushed in the SEO snapshot
+   * (docs/SEO.md aiPanel). `date` is the panel's day (YYYY-MM-DD), `measured` the answers it holds, `mentioned` how
+   * many of them name the product. A rate built from it says its basis: "9 of 19 answers in the Dec 1 check".
+   */
+  ai_panel?: { date: string; measured: number; mentioned: number };
+  /**
+   * App Store keywords the app ranks 1 to 10 for in the newest rank check, the count a week before (null when no check
+   * reaches back that far), and when the newest check ran (ISO 8601). Apps only.
+   */
+  aso?: { top10: number; top10_previous: number | null; checked_at: string } | null;
+  /**
+   * Distinct sites that link to the product in the newest backlink check, the count 28 days before (null when no check
+   * reaches back that far), and when the newest check ran (ISO 8601).
+   */
+  backlinks?: { linking_sites: number; linking_sites_previous: number | null; checked_at: string } | null;
 }
 
 export interface GrowthData {
