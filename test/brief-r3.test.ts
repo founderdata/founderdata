@@ -68,16 +68,17 @@ describe('the reach row', () => {
   const cell = (id: string): ReachCell => ({ id, label: id, value: '1', change: '+1 in 28 days', tone: 'good', href: `/site/a/${id}` });
 
   it('never leaves one tile alone on a row', () => {
-    // Five: three over two from sm, one row from lg; on a phone the fifth spans both columns.
+    // Five: three over two from sm, one row from xl; on a phone the fifth spans both columns.
     const five = reachGrid(5);
     expect(five.list).toContain('sm:grid-cols-6');
-    expect(five.list).toContain('lg:grid-cols-5');
+    expect(five.list).toContain('xl:grid-cols-5');
     expect([0, 1, 2].map(five.cell).every((c) => c.includes('sm:col-span-2'))).toBe(true);
     expect([3, 4].map(five.cell).every((c) => c.includes('sm:col-span-3'))).toBe(true);
     expect(five.cell(4)).toContain('max-sm:col-span-2');
     expect(reachGrid(4).list).toContain('sm:grid-cols-2');
     expect(reachGrid(4).cell(3)).not.toContain('col-span-2');
-    expect(reachGrid(6).list).toContain('lg:grid-cols-6');
+    expect(reachGrid(6).list).toContain('xl:grid-cols-6');
+    expect(reachGrid(6).list).toContain('sm:grid-cols-3');
     expect(reachGrid(3).cell(2)).toContain('max-sm:col-span-2');
   });
 

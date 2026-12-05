@@ -592,8 +592,9 @@ with the real controls; the loading skeleton (`RouteFallback`) renders the same 
   setup line share one row. `BriefLastNightProps` in `brief.ts` holds the card's height budget. On a phone the order is
   the headline, Last night, reach, Needs you, the vitals.
 - **Reach row.** `ReachStrip` (`components/home/ReachStrip.tsx`) draws the cells Pro sends in the vitals' hairline
-  grid, one size down. One row from lg; three over two for five cells and two by two for four in a narrower column; two
-  across on a phone with an odd last cell spanning the row. Never one tile alone on a row.
+  grid, one size down. One row from xl; below it (1100 with the sidebar) three over two for five cells, three by two for
+  six and two by two for four; two across on a phone with an odd last cell spanning the row. Never one tile alone on a
+  row, and labels wrap rather than cut.
 
 - **Severity.** Three tones for Needs you, in this order (`sortNeeds` in `components/home/brief.ts`, which Pro's queue
   uses too): `broken` (red: data late past the product's normal gap, payments or webhooks failing, an error hitting

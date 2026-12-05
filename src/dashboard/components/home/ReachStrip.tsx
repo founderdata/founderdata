@@ -9,7 +9,7 @@ import { withPeriod } from '../shell/period';
  */
 export interface ReachCell {
   id: string;
-  /** "Google clicks", sentence case, short: the strip gives each cell about 150 px at 1100. */
+  /** "Google clicks", sentence case, short (about 20 characters): a cell is about 160 px wide at 1440. */
   label: string;
   /** "835", "8.8", "9 of 19". */
   value: string;
@@ -25,24 +25,25 @@ const TONE: Record<ReachCell['tone'], string> = { good: 'text-emerald-700', bad:
 
 /**
  * The grid for n cells, so no row ends with one tile alone. Phones: two across, an odd last tile spans the row. From
- * sm up to lg (a narrow column): up to three across; four as two by two; five as three over two on a six-column grid;
- * six as three by two. From lg up: one row, every cell the same width. Exported for tests.
+ * sm up to xl (a column under about 1,000 px, as at 1100 with the sidebar): up to three across; four as two by two;
+ * five as three over two on a six-column grid; six as three by two. From xl up: one row, every cell the same width.
+ * Labels and changes wrap rather than cut. Exported for tests.
  */
 export function reachGrid(n: number): { list: string; cell: (i: number) => string } {
   const phoneOdd = (i: number) => (n % 2 === 1 && i === n - 1 ? 'max-sm:col-span-2' : '');
-  const lgRow = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6' }[Math.min(n, 6)] ?? 'lg:grid-cols-6';
+  const xlRow = { 1: 'xl:grid-cols-1', 2: 'xl:grid-cols-2', 3: 'xl:grid-cols-3', 4: 'xl:grid-cols-4', 5: 'xl:grid-cols-5', 6: 'xl:grid-cols-6' }[Math.min(n, 6)] ?? 'xl:grid-cols-6';
   if (n === 5)
     return {
-      list: `grid-cols-2 sm:grid-cols-6 ${lgRow}`,
-      cell: (i) => `${phoneOdd(i)} ${i < 3 ? 'sm:col-span-2' : 'sm:col-span-3'} lg:col-span-1`,
+      list: `grid-cols-2 sm:grid-cols-6 ${xlRow}`,
+      cell: (i) => `${phoneOdd(i)} ${i < 3 ? 'sm:col-span-2' : 'sm:col-span-3'} xl:col-span-1`,
     };
   const mid = { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-2' }[n] ?? 'sm:grid-cols-3';
-  return { list: `grid-cols-2 ${mid} ${lgRow}`, cell: (i) => `${phoneOdd(i)} sm:col-span-1` };
+  return { list: `grid-cols-2 ${mid} ${xlRow}`, cell: (i) => `${phoneOdd(i)} sm:col-span-1` };
 }
 
 function Arrow({ down }: { down: boolean }) {
   return (
-    <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 max-sm:mt-[3.5px] ${down ? 'rotate-180' : ''}`}>
+    <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 mt-[3.5px] ${down ? 'rotate-180' : ''}`}>
       <path d="M5 8.5v-7M2 4.5l3-3 3 3" />
     </svg>
   );
@@ -66,24 +67,22 @@ export function ReachStrip({ cells, label = 'Reach' }: { cells: ReachCell[]; lab
         {cells.map((c, i) => {
           const body = (
             <>
-              <span className="block text-[13px] leading-[18px] text-stone-500 sm:truncate" title={c.label}>
+              <span className="block text-[13px] leading-[18px] text-stone-500">
                 {c.label}
               </span>
-              <span className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+              <span className="fd-reach-val mt-0.5 min-w-0">
                 <span className="truncate text-[22px] font-[500] leading-7 tracking-[-0.035em] tabular-nums text-ink">{c.value}</span>
                 {c.change && (
-                  <span className={`flex min-w-0 items-start gap-1 text-[12px] leading-4 tabular-nums sm:items-center ${TONE[c.tone]}`}>
+                  <span className={`flex min-w-0 items-start gap-1 text-[12px] leading-4 tabular-nums ${TONE[c.tone]}`}>
                     {c.tone !== 'flat' && <Arrow down={c.tone === 'bad'} />}
-                    <span className="sm:truncate" title={c.change}>
-                      {c.change}
-                    </span>
+                    <span>{c.change}</span>
                   </span>
                 )}
               </span>
             </>
           );
           return (
-            <li key={c.id} className={`min-w-0 bg-paper ${grid.cell(i)}`}>
+            <li key={c.id} className={`fd-reach-cell min-w-0 bg-paper ${grid.cell(i)}`}>
               {c.href ? (
                 <a
                   href={withPeriod(c.href)}

@@ -402,6 +402,12 @@
     .fd-vital-spark { align-self: end; padding: 0 0 4px; }
     .fd-vital-before { display: inline; }
   }
+  /* A reach cell (ReachStrip): the value over its change in a narrow cell, side by side from 240 px, never half wrapped. */
+  .fd-reach-cell { container-type: inline-size; }
+  .fd-reach-val { display: flex; flex-direction: column; }
+  @container (min-width: 240px) {
+    .fd-reach-val { flex-direction: row; align-items: baseline; column-gap: 10px; }
+  }
   .fd-atmos { position: relative; isolation: isolate; }
   .fd-atmos::before {
     content: '';

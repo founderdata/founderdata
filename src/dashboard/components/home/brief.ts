@@ -71,9 +71,10 @@ export interface BriefItem {
  * this slot, the right column's `briefAgent` panel is not drawn, so the agent shows once.
  *
  * Height budget (round 3, decision 3): the headline, this card, the vitals and the reach row all fit on the first
- * screen. With core's parts as they are (a three-line headline, one caveat and setup row, vitals 140 px at 1440 and
- * 166 px at 1100, reach 86 px), the card may be about 320 px tall at 1440x900 and about 210 px at 1100x800. Below that
- * width it may grow: on a phone the card wraps every line in full, and reach follows right after it.
+ * screen. Core's parts measured with six reach cells: the card starts at 319 px from the top at 1440x900 and 312 px
+ * at 1100x800, and the vitals and reach under it take 272 px and 333 px (reach is one row from xl, three by two below).
+ * So the card may be about 300 px tall at 1440 and about 155 px at 1100: one line per part there (Did as names, the
+ * newest Result, the count, Tonight). On a phone it may grow: the card wraps every line in full, and reach follows it.
  */
 export interface BriefLastNightProps {
   sites: SiteRow[];
