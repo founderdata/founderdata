@@ -77,11 +77,13 @@ describe('sidebar product rows', () => {
 });
 
 describe('the Needs you badge', () => {
-  it('counts what the Brief shows, red only when something is broken', () => {
+  it('counts every Needs you item and says so; broken adds a red dot', () => {
     expect(needsBadge(null)).toBeNull();
     expect(needsBadge({ broken: 0, waiting: 0 })).toBeNull();
-    expect(needsBadge({ broken: 0, waiting: 2 })).toEqual({ count: 2, broken: false, label: '2 things wait on you' });
-    expect(needsBadge({ broken: 1, waiting: 2 })).toMatchObject({ count: 3, broken: true, label: '1 broken and 2 waiting on you' });
+    expect(needsBadge({ broken: 0, waiting: 2 })).toEqual({ count: 2, broken: false, label: 'Needs you: 2 things wait on you' });
+    expect(needsBadge({ broken: 1, waiting: 2 })).toMatchObject({ count: 3, broken: true, label: 'Needs you: 3 things wait on you, 1 of them broken' });
+    expect(needsBadge({ broken: 1, waiting: 0 })?.label).toBe('Needs you: 1 thing waits on you, and it is broken');
+    expect(needsBadge({ broken: 2, waiting: 0 })?.label).toBe('Needs you: 2 things wait on you, all broken');
   });
 });
 

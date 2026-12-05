@@ -106,16 +106,16 @@ export function useShownNeeds(): NeedsCount | null {
   );
 }
 
-/** The badge for a count: the total, red only when something is broken, and its words for a screen reader. */
+/**
+ * The Brief's badge (round 3, decision 6): every item in Needs you, which is everything that waits on the owner. Ink,
+ * with a red dot when some of them are broken (CountBadge). `label` is its screen-reader words and its tooltip, and
+ * says what the number counts, so it never reads as the Inbox's unread threads.
+ */
 export function needsBadge(c: NeedsCount | null): { count: number; broken: boolean; label: string } | null {
   if (!c) return null;
   const count = c.broken + c.waiting;
   if (!count) return null;
-  const label =
-    c.broken && c.waiting
-      ? `${c.broken} broken and ${c.waiting} waiting on you`
-      : c.broken
-        ? `${c.broken} ${c.broken === 1 ? 'thing is' : 'things are'} broken`
-        : `${c.waiting} ${c.waiting === 1 ? 'thing waits' : 'things wait'} on you`;
+  const wait = `Needs you: ${count} ${count === 1 ? 'thing waits' : 'things wait'} on you`;
+  const label = !c.broken ? wait : c.broken === count ? `${wait}, ${count === 1 ? 'and it is broken' : 'all broken'}` : `${wait}, ${c.broken} of them broken`;
   return { count, broken: c.broken > 0, label };
 }
