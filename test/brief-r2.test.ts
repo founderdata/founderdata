@@ -81,16 +81,17 @@ describe('card headers are one link', () => {
 });
 
 describe('the Brief order', () => {
-  it('puts the agent card under the headline and Needs you right after it on a phone', () => {
+  it('puts the agent card under the headline, then reach, then Needs you on a phone', () => {
     const home = read('src/dashboard/pages/Home.tsx');
-    const order = (cls: string) => home.indexOf(cls);
-    // Phone order by CSS order: Last night 1, Needs you 2, vitals 3, What changed 4, the right column 5.
+    // Phone order by CSS order (round 3, decision 3 moved reach up): Last night 1, reach 2, Needs you 3, vitals 4,
+    // What changed 5, the right column 6.
     expect(home).toMatch(/order-1[^"]*lg:col-span-12[^>]*>\s*<LastNight/);
-    expect(order('order-2 min-w-0 lg:order-none')).toBeGreaterThan(0);
-    expect(home).toMatch(/order-3[^"]*lg:col-span-12[^>]*>\s*<div className=\{dim\}>\s*<Vitals/);
-    expect(home).toContain('<ProSlot name="briefReach" sites={data.sites} period={period} data={data} />');
-    // The left column dissolves below lg so its cards can take their own order.
+    expect(home).toMatch(/order-2[^"]*"[^>]*>\s*<ProSlot name="briefReach"/);
+    expect(home).toMatch(/order-3 min-w-0 lg:order-none">\s*\{proQueue/);
+    expect(home).toMatch(/order-4[^"]*"[^>]*>\s*<div className=\{dim\}>\s*<Vitals/);
+    // The left column and the numbers block dissolve below lg so their cards can take their own order.
     expect(home).toContain('contents lg:col-span-7 lg:flex');
+    expect(home).toContain('contents lg:col-span-12 lg:flex');
   });
 });
 

@@ -85,22 +85,27 @@ export function DateLine({ data, period, previous, right }: { data: HomeData; pe
  * The answer first: what the products made or how many came, and what needs the owner. Built from measured totals, so it
  * reads the same as the tiles under it. `needs` is null while Pro's queue has not answered, and the status part waits.
  */
-export function Headline({ data, previous, needs, caveat }: { data: HomeData; previous: string; needs: { broken: number; waiting: number } | null; caveat?: string | null }) {
-  const numbers = numbersSentence(data, previous);
+export function Headline({ data, previous, needs, caveat, reach }: { data: HomeData; previous: string; needs: { broken: number; waiting: number } | null; caveat?: string | null; reach?: string | null }) {
+  // With reach (round 3, decision 3) the second sentence is reach, not which product brought the money.
+  const numbers = numbersSentence(data, previous, reach);
   return (
     <>
-      <h1 className="mt-4 max-w-[60rem] text-balance text-brief text-ink">
+      <h1 className="mt-3 max-w-[72rem] text-balance text-brief text-ink">
         {numbers}{' '}
         <span className={`title-mute transition-opacity duration-base ${needs ? '' : 'opacity-0'}`}>{needs ? statusSentence(needs.broken, needs.waiting) : 'Checking what needs you.'}</span>
       </h1>
-      {/* Late data makes every total above it short: say so under the sentence, before anyone quotes it. */}
-      {caveat && (
-        <p className="mt-3 flex items-center gap-2 text-[13px] text-stone-500">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
-          {caveat}
-        </p>
-      )}
+      {caveat && <Caveat text={caveat} className="mt-2.5" />}
     </>
+  );
+}
+
+/** Late data makes every total above it short: one muted line says so, before anyone quotes the headline. */
+export function Caveat({ text, className = '' }: { text: string; className?: string }) {
+  return (
+    <p className={`flex min-h-9 items-center gap-2 text-[13px] text-stone-500 ${className}`}>
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
+      {text}
+    </p>
   );
 }
 
@@ -113,9 +118,9 @@ function ArrowRight() {
 }
 
 /** "7 setup steps left · your agent can do 5 · Continue", in place of the old setup card. */
-export function SetupLine({ left, agent, onDismiss }: { left: number; agent: number; onDismiss: () => void }) {
+export function SetupLine({ left, agent, onDismiss, className = 'mt-3' }: { left: number; agent: number; onDismiss: () => void; className?: string }) {
   return (
-    <div className="mt-3 flex items-center gap-1">
+    <div className={`flex items-center gap-1 ${className}`}>
       <a
         href="/get-started"
         onClick={(e) => {
@@ -337,10 +342,14 @@ const SPARK = { revenue: 'text-revenue', visitors: 'text-visitors', muted: 'text
 const NUM = { revenue: 'stat-num-revenue', visitors: 'stat-num-visitors', muted: '' };
 const COLS: Record<number, string> = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' };
 
+/**
+ * One vital. A wide tile (260 px and up, a container query in styles.css, .fd-vital) sets the sparkline beside the
+ * number, so the row stays low enough for the reach row to fit on the first screen; a narrow one stacks it under.
+ */
 function VitalTile({ v, minBase, countUp, partial }: { v: Vital; minBase: number; countUp: boolean; partial: boolean }) {
   const spark = v.spark && v.spark.length > 1 && v.spark.some((x) => x) ? v.spark : null;
   return (
-    <div className="flex min-w-0 flex-col bg-paper px-4 pb-3.5 pt-4 sm:px-6 sm:pt-5">
+    <div className="fd-vital flex min-w-0 flex-col bg-paper px-4 pb-3 pt-3.5 sm:px-5 sm:pt-4">
       <div className="stat-label flex h-5 items-center gap-1.5">
         <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${SWATCH[v.tone]}`} aria-hidden="true" />
         <span className="truncate">{v.label}</span>
@@ -349,29 +358,31 @@ function VitalTile({ v, minBase, countUp, partial }: { v: Vital; minBase: number
           {v.info}
         </InfoTip>
       </div>
-      <div className={`stat-num mt-2 truncate text-[28px] leading-[34px] sm:text-[34px] sm:leading-[40px] ${NUM[v.tone]}`}>
-        <NumberTicker value={v.value} format={v.format} countUp={countUp} />
-      </div>
-      <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-0.5">
-        {v.prev === null ? null : v.points ? (
-          <Delta cur={v.value * 100} prev={v.prev * 100} minBase={Infinity} fmt={(n) => `${n.toFixed(2)} pts`} />
-        ) : (
-          <Delta cur={v.value} prev={v.prev} minBase={v.tone === 'revenue' ? 0 : minBase} fmt={v.format} />
-        )}
-        {v.before && <span className="hidden min-w-0 text-xs leading-4 text-stone-400 sm:inline">{v.before}</span>}
+      <div className="fd-vital-main mt-1.5">
+        <div className={`fd-vital-num stat-num truncate text-[28px] leading-[34px] sm:text-[34px] sm:leading-[40px] ${NUM[v.tone]}`}>
+          <NumberTicker value={v.value} format={v.format} countUp={countUp} />
+        </div>
+        <div className="fd-vital-delta mt-1 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5" title={v.before}>
+          {v.prev === null ? null : v.points ? (
+            <Delta cur={v.value * 100} prev={v.prev * 100} minBase={Infinity} fmt={(n) => `${n.toFixed(2)} pts`} />
+          ) : (
+            <Delta cur={v.value} prev={v.prev} minBase={v.tone === 'revenue' ? 0 : minBase} fmt={v.format} />
+          )}
+          {v.before && <span className="fd-vital-before min-w-0 text-xs leading-4 text-stone-400">{v.before}</span>}
+        </div>
+        <div className="fd-vital-spark">
+          {spark ? (
+            <AreaSpark values={spark} height={30} dot partial={partial} className={SPARK[v.tone]} label={`${v.label} per bucket in this period${partial ? ', the last one so far' : ''}`} />
+          ) : (
+            <div className="h-[30px]" aria-hidden="true" />
+          )}
+        </div>
       </div>
       {v.split && (
         <p className="mt-1 text-xs leading-4 text-stone-500" title="Net: payments after refunds, from products that sell on the web. App Store gross: what customers paid in the App Store, before Apple's cut. Each product counts in one part, so the parts match the Products list.">
           {v.split}
         </p>
       )}
-      <div className="mt-auto pt-2.5">
-        {spark ? (
-          <AreaSpark values={spark} height={30} dot partial={partial} className={SPARK[v.tone]} label={`${v.label} per bucket in this period${partial ? ', the last one so far' : ''}`} />
-        ) : (
-          <div className="h-[30px]" aria-hidden="true" />
-        )}
-      </div>
     </div>
   );
 }

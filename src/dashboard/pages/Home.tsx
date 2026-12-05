@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { navigate } from '../App';
 import { AddSite } from '../components/AddSite';
 import { CopySummary } from '../components/CopySummary';
-import { coreChanges, coreNeedsYou, needsCounts, periodDays, rankItems, setupLine, staleCaveat, type BriefItem } from '../components/home/brief';
+import { coreChanges, coreNeedsYou, needsCounts, periodDays, rankItems, reachSentence, setupLine, staleCaveat, type BriefItem } from '../components/home/brief';
 import { NeedsYouList, WhatChanged } from '../components/home/BriefList';
 import { AgentPanel, GrowPanel, LastNight, moneyLensPath, PhoneMoreDetail, ProductsPanel, SourcesPanel, topProduct } from '../components/home/BriefSide';
-import { DateLine, Headline, SetupLine, useFirstLoadToday, Vitals } from '../components/home/BriefTop';
+import { Caveat, DateLine, Headline, SetupLine, useFirstLoadToday, Vitals } from '../components/home/BriefTop';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { BriefSkeleton, FirstRun, HomeError, HowCounted } from '../components/home/HomeStates';
 import { RevenueChartCard } from '../components/home/MoneyCard';
@@ -108,12 +108,17 @@ export function Home() {
   // the Last night card, nothing up top and Pro's Your agent panel in the right column as before.
   const lastNightSlot: 'pro' | 'core' | 'none' = !isPro ? 'core' : proUi?.slots.briefLastNight ? 'pro' : 'none';
   const top = data ? topProduct(data) : null;
+  // Reach in the headline (round 3, decision 3): the Brief's own sentence from the growth answer of the same period,
+  // unless Pro's reach row says one (`onSentence`, a string or null). undefined: the slot has not said anything.
+  const [slotReach, setSlotReach] = useState<string | null | undefined>(undefined);
+  const ownReach = useMemo(() => (growth.data && data && growth.data.period === data.period ? reachSentence(growth.data) : null), [growth.data, data]);
+  const reach = slotReach !== undefined ? slotReach : ownReach;
 
   return (
     <div className={ACCOUNT_PAGE}>
       <HomeHeader onLogout={logout} />
 
-      <div className="mt-6 sm:mt-8">
+      <div className="mt-5 sm:mt-6">
         {error && data && (
           <div className="mb-4">
             <HomeError inline message={error} onRetry={() => setReload((n) => n + 1)} />
@@ -153,40 +158,54 @@ export function Home() {
                 }
               />
               <div className={dim}>
-                <Headline data={data} previous={previous} needs={counts} caveat={caveat} />
+                <Headline data={data} previous={previous} needs={counts} reach={reach} />
               </div>
-              {steps && (
-                <SetupLine
-                  left={steps.left}
-                  agent={steps.agent}
-                  onDismiss={() => {
-                    dismissCard();
-                    setDismissed(true);
-                  }}
-                />
+              {/* The caveat and the setup line share one row, so the first screen keeps room for the reach row. */}
+              {(caveat || steps) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1">
+                  {caveat && <Caveat text={caveat} />}
+                  {steps && (
+                    <SetupLine
+                      className=""
+                      left={steps.left}
+                      agent={steps.agent}
+                      onDismiss={() => {
+                        dismissCard();
+                        setDismissed(true);
+                      }}
+                    />
+                  )}
+                </div>
               )}
             </Reveal>
 
-            {/* Round 2, decision 1. Wide: the agent's Last night card, the vitals with the reach row, then Needs you and What
-                changed beside the products, sources and Grow. A phone reads the headline, Last night, Needs you, then the
-                numbers: the left column dissolves (contents) below lg, so its cards take their place by order. */}
-            <div className="mt-6 flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start">
+            {/* Round 3, decision 3. Wide: the agent's Last night card, the four vitals and the reach row, all on the first
+                screen at 1440x900 and 1100x800, then Needs you and What changed beside the products, sources and Grow. A
+                phone reads the headline, Last night, reach, Needs you, then the numbers: the columns dissolve (contents)
+                below lg, so their cards take their place by order. */}
+            <div className="mt-5 flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start">
               {lastNightSlot !== 'none' && (
                 <Reveal delay={40} className="order-1 min-w-0 empty:hidden lg:order-none lg:col-span-12">
                   <LastNight data={data} period={period} setup={setup.state} viewer={viewer} needs={counts} />
                 </Reveal>
               )}
-              <Reveal delay={60} className="order-3 flex min-w-0 flex-col gap-4 lg:order-none lg:col-span-12">
-                <div className={dim}>
-                  <Vitals data={data} countUp={countUp} />
-                </div>
-                {/* Reach next to money (decision 1): Google clicks, average position, AI answers, linking sites, App Store
-                    keywords. Pro draws it (`briefReach`); core has none of these numbers, so nothing shows. */}
-                {isPro && <ProSlot name="briefReach" sites={data.sites} period={period} data={data} />}
-              </Reveal>
+              <div className="contents lg:col-span-12 lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
+                <Reveal delay={60} className="order-4 min-w-0 lg:order-none">
+                  <div className={dim}>
+                    <Vitals data={data} countUp={countUp} />
+                  </div>
+                </Reveal>
+                {/* Reach next to money: Google clicks, average position, AI answers, linking sites, App Store keywords.
+                    Pro draws it (`briefReach`, with ReachStrip); core has none of these numbers, so nothing shows. */}
+                {isPro && (
+                  <Reveal delay={70} className="order-2 min-w-0 empty:hidden lg:order-none">
+                    <ProSlot name="briefReach" sites={data.sites} period={period} data={data} onSentence={setSlotReach} />
+                  </Reveal>
+                )}
+              </div>
 
               <div className="contents lg:col-span-7 lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
-                <Reveal delay={90} className="order-2 min-w-0 lg:order-none">
+                <Reveal delay={90} className="order-3 min-w-0 lg:order-none">
                   {proQueue ? (
                     <ProSlot name="briefNeedsYou" coreItems={needs} sites={data.sites} period={period} onCount={setProCounts} fallback={needsFallback} loading={<Skeleton className="h-[232px] w-full rounded-card" />} />
                   ) : isPro && !viewer ? (
@@ -196,7 +215,7 @@ export function Home() {
                     needsFallback
                   )}
                 </Reveal>
-                <Reveal delay={120} className="order-4 min-w-0 lg:order-none">
+                <Reveal delay={120} className="order-5 min-w-0 lg:order-none">
                   <div className={dim}>
                     <WhatChanged items={changes} sites={data.sites} viewer={viewer} href={isPro ? withPeriod('/plan') : null} />
                   </div>
@@ -211,7 +230,7 @@ export function Home() {
                 {/* Pro's rows for What changed (errors, recordings): the slot draws nothing and hands them over. */}
                 {isPro && <ProSlot name="briefChanges" sites={data.sites} period={period} onItems={setProItems} />}
               </div>
-              <div className="order-5 flex min-w-0 flex-col gap-4 lg:order-none lg:col-span-5">
+              <div className="order-6 flex min-w-0 flex-col gap-4 lg:order-none lg:col-span-5">
                 <Reveal delay={110}>
                   <div className={dim}>
                     <ProductsPanel data={data} setup={setup.state} />

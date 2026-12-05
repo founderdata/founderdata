@@ -388,6 +388,20 @@
    * The one atmosphere a page may have (the Brief's header): a soft mint and blue glow over a faint dotted grid that
    * fades out toward the content, as behind the site's hero. Decoration only; it never sits behind numbers.
    */
+  /* A Brief vital (BriefTop VitalTile). A narrow tile (1100 px windows) sets the sparkline beside the change and keeps
+     "before" in the change's tooltip; from 240 px of content the sparkline sits beside the number and "before" shows.
+     Either way the vitals row stays low, so the reach row fits on the first screen (round 3, decision 3). */
+  .fd-vital { container-type: inline-size; }
+  .fd-vital-main { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "num num" "delta spark"; column-gap: 10px; }
+  .fd-vital-num { grid-area: num; }
+  .fd-vital-delta { grid-area: delta; }
+  .fd-vital-spark { grid-area: spark; min-width: 0; align-self: center; padding-top: 4px; }
+  .fd-vital-before { display: none; }
+  @container (min-width: 240px) {
+    .fd-vital-main { grid-template-areas: "num spark" "delta delta"; column-gap: 14px; }
+    .fd-vital-spark { align-self: end; padding: 0 0 4px; }
+    .fd-vital-before { display: inline; }
+  }
   .fd-atmos { position: relative; isolation: isolate; }
   .fd-atmos::before {
     content: '';

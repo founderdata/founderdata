@@ -10,6 +10,7 @@ import type { SetupState, Step } from '../../../shared/setup-steps';
 import { isPro } from '../../lib/pro';
 import { currencyDecimals, fmtMoney, fmtNumber } from '../../lib/format';
 import type { HomeData, NextAction, SiteRow } from './types';
+import type { GrowthData } from '../../../shared/growth';
 import { brokenReason, freshnessText, lateFor, productHealth, type ProductHealth } from '../shell/health';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -68,6 +69,11 @@ export interface BriefItem {
  * until Dec 9"), the Needs you count, and Tonight (the next planned work); its header links to /plan. Core's fallback
  * (BriefSide LastNight) is a compact card that says whether a coding agent is connected over MCP. When a Pro build has
  * this slot, the right column's `briefAgent` panel is not drawn, so the agent shows once.
+ *
+ * Height budget (round 3, decision 3): the headline, this card, the vitals and the reach row all fit on the first
+ * screen. With core's parts as they are (a three-line headline, one caveat and setup row, vitals 140 px at 1440 and
+ * 166 px at 1100, reach 86 px), the card may be about 320 px tall at 1440x900 and about 210 px at 1100x800. Below that
+ * width it may grow: on a phone the card wraps every line in full, and reach follows right after it.
  */
 export interface BriefLastNightProps {
   sites: SiteRow[];
@@ -84,13 +90,24 @@ export interface BriefLastNightProps {
  * Slot `briefReach`: one row under the four vitals with reach next to money (round 2, decision 1): Google clicks,
  * average position, AI answers that name you, linking sites, and App Store top-10 keywords for apps. Each with its
  * change against the period before, and only the ones with data. Core has none of these numbers in GET /api/home, so
- * its fallback is nothing; the slot renders nothing too when no product has any of them.
+ * its fallback is nothing; the slot renders nothing too when no product has any of them. Draw the cells with ReachStrip
+ * (components/home/ReachStrip.tsx): its grid never leaves one tile alone on a row, and it keeps the row low enough for
+ * the first screen at 1440x900 and 1100x800 (round 3, decision 3). On a phone the Brief puts the row right after the
+ * agent's card.
  */
 export interface BriefReachProps {
   sites: SiteRow[];
   period: string;
   /** GET /api/home as the Brief has it, for the period's bounds and the reporting currency and timezone. */
   data: HomeData;
+  /**
+   * Optional (round 3, decision 3): the headline's reach sentence, from the numbers the row shows, so the two agree.
+   * The Brief writes one itself from GET /api/home/growth (reachSentence below); a slot that calls this replaces it.
+   * Call it with one or two short sentences that state their basis ("Google sent 21% more clicks, and AI answers named
+   * you in 9 of 19 answers on Dec 1."), or with null to keep reach out of the headline. Never call it with a rate
+   * that the row beside it does not show.
+   */
+  onSentence?: (sentence: string | null) => void;
 }
 
 const TONE_RANK: Record<BriefTone, number> = { broken: 0, money: 1, waits: 2, down: 3, idea: 4, up: 5, agent: 6 };
@@ -199,6 +216,56 @@ export function hasMoney(data: HomeData): boolean {
 // ---------------------------------------------------------------------------------------------------------------------
 // The headline sentence
 
+/** "Dec 1" from "2026-12-01". */
+function shortDay(ymd: string): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? ymd : d.toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * The headline's reach sentence (round 3, decision 3), from GET /api/home/growth, or null when no product has reach
+ * numbers. At most two parts, in this order: Google clicks with their change, AI answers that name the product with
+ * their basis, App Store keywords in the top 10, sites linking to you. The AI part adds runner checks and pushed answer
+ * panels the way the reach row does, and says which it counted: "in 36% of 84 checks", or "9 of 19 AI answers on Dec 1"
+ * when one panel is all there is. Pro's `briefReach` slot can replace it through `onSentence`.
+ */
+export function reachSentence(growth: Pick<GrowthData, 'sites'> | null | undefined): string | null {
+  if (!growth?.sites.length) return null;
+  const parts: string[] = [];
+  const searched = growth.sites.filter((s) => s.search);
+  if (searched.length) {
+    const clicks = searched.reduce((n, s) => n + s.search!.clicks, 0);
+    const prev = searched.every((s) => s.search!.previous) ? searched.reduce((n, s) => n + s.search!.previous!.clicks, 0) : null;
+    const p = prev !== null ? pctChange(clicks, prev) : null;
+    if (p !== null && p !== 0) parts.push(`Google sent ${fmtNumber(Math.abs(p))}% ${p > 0 ? 'more' : 'fewer'} clicks`);
+    else if (p === 0) parts.push(`Google sent as many clicks as before, ${fmtNumber(clicks)}`);
+    else if (clicks > 0) parts.push(`Google sent ${fmtNumber(clicks)} ${clicks === 1 ? 'click' : 'clicks'}`);
+  }
+  const checked = growth.sites.filter((s) => s.ai && s.ai.checks > 0);
+  const panels = growth.sites.filter((s) => !(s.ai && s.ai.checks > 0) && s.ai_panel && s.ai_panel.measured > 0);
+  if (checked.length || panels.length) {
+    const named = checked.reduce((n, s) => n + s.ai!.mentioned, 0) + panels.reduce((n, s) => n + s.ai_panel!.mentioned, 0);
+    const asked = checked.reduce((n, s) => n + s.ai!.checks, 0) + panels.reduce((n, s) => n + s.ai_panel!.measured, 0);
+    const who = growth.sites.length === 1 ? 'it' : 'you';
+    if (!checked.length && panels.length === 1) parts.push(`${fmtNumber(named)} of ${fmtNumber(asked)} AI answers on ${shortDay(panels[0].ai_panel!.date)} named ${who}`);
+    else parts.push(`AI answers named ${who} in ${Math.round((named / asked) * 100)}% of ${fmtNumber(asked)} ${checked.length ? 'checks' : 'answers'}`);
+  }
+  const apps = growth.sites.filter((s) => s.aso);
+  if (parts.length < 2 && apps.length) {
+    const top10 = apps.reduce((n, s) => n + s.aso!.top10, 0);
+    if (top10 > 0) parts.push(`${fmtNumber(top10)} App Store ${top10 === 1 ? 'keyword ranks' : 'keywords rank'} in the top 10`);
+  }
+  const linked = growth.sites.filter((s) => s.backlinks && s.backlinks.linking_sites > 0);
+  if (parts.length < 2 && linked.length) {
+    const n = linked.reduce((a, s) => a + s.backlinks!.linking_sites, 0);
+    parts.push(`${fmtNumber(n)} ${n === 1 ? 'site links' : 'sites link'} to ${growth.sites.length === 1 ? 'it' : 'you'}`);
+  }
+  if (!parts.length) return null;
+  const two = parts.slice(0, 2);
+  // Every part starts with a name or a number (Google, AI, 12), so it joins without a change of case.
+  return `${cap(two.join(', and '))}.`;
+}
+
 /** The status part: "Nothing needs you.", "One thing is broken and three things wait on you." */
 export function statusSentence(broken: number, waiting: number): string {
   if (!broken && !waiting) return 'Nothing needs you.';
@@ -212,7 +279,13 @@ export function statusSentence(broken: number, waiting: number): string {
  * "Your products made $25,291, up 166%. ShipKit brought in 83% of it." One product says its name; no money connected
  * leads with visitors, or with a newsletter's or an extension's main count when every product is one.
  */
-export function numbersSentence(data: HomeData, previousPhrase: string): string {
+export function numbersSentence(data: HomeData, previousPhrase: string, reach?: string | null): string {
+  const lead = moneySentence(data, previousPhrase, !!reach);
+  return reach ? `${lead} ${reach}` : lead;
+}
+
+/** numbersSentence without reach. `short`: the first sentence only, so a reach sentence takes the second place. */
+function moneySentence(data: HomeData, previousPhrase: string, short: boolean): string {
   const sites = data.sites;
   const one = sites.length === 1;
   const subject = one ? sites[0].name : 'Your products';
@@ -232,7 +305,7 @@ export function numbersSentence(data: HomeData, previousPhrase: string): string 
       : prev > 0
         ? `${subject} made ${fullMoney(cur, cc)}${changeWords(cur, prev)}.`
         : `${subject} made ${fullMoney(cur, cc)}, against nothing ${previousPhrase}.`;
-    if (one) return first;
+    if (one || short) return first;
     const earners = sites.map((s) => ({ s, v: s.current.revenue[cc] ?? 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
     if (earners.length < 2) return earners.length ? `${first} All of it came from ${earners[0].s.name}.` : first;
     const share = Math.round((earners[0].v / cur) * 100);
