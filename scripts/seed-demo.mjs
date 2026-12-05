@@ -2916,6 +2916,23 @@ Each change gets a chart note, and its result shows on this page when its window
     sentiment_per_day: 0, schedule: 'smart', done_day: day(now),
   });
   for (const r of AI.rows) insert('ai_answers', { site_id: SITE, ...r });
+  // The hourly AI counts production keeps in cron_state (pro/worker/growth.ts refreshAiDaily): one row per site with
+  // [day, checks, mentioned, cited] per UTC day, and the run row whose time is the counts' counted_at. Without them the
+  // Brief's reach row would fall back to the pushed panel (Dec 1) while the AI answers page leads with the newest check.
+  {
+    const days = new Map();
+    for (const r of AI.rows) {
+      const d = days.get(r.day) ?? [r.day, 0, 0, 0];
+      d[1] += 1;
+      d[2] += r.mentioned;
+      d[3] += r.domain_cited;
+      days.set(r.day, d);
+    }
+    const counted = [...days.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    out.push(`DELETE FROM cron_state WHERE key >= 'ai_daily:demo' AND key < 'ai_daily:demp';`);
+    out.push(`INSERT OR REPLACE INTO cron_state (key, value, at) VALUES (${q(`ai_daily:${SITE}`)}, ${q(JSON.stringify(counted))}, ${now});`);
+    out.push(`INSERT OR REPLACE INTO cron_state (key, value, at) VALUES ('ai_daily', ${q(day(now))}, ${now});`);
+  }
   {
     const spend = new Map();
     for (const r of AI.rows) {
