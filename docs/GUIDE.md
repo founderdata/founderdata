@@ -59,7 +59,7 @@ it as pills:
 | Money | Subscriptions, App Store |
 | Spend | All channels (Paid overview), Meta ads, Apple Search Ads |
 
-The Search and AI lens has one pill row: Search, Keywords, Ranks, Pages, AI answers and App Store. The Plan is not a
+The Search and AI lens has one pill row: Search, Keywords, Ranks, Pages, AI answers and App Store, and in Pro Links for a product with a website. The Plan is not a
 lens. Every old address, such as `/site/SITE_ID/seo` or `/site/SITE_ID/ads/asa`, still opens, inside its lens.
 
 A lens is a tab when one of its sections has data or a setup step behind it. The others are dashed tabs at the end of
@@ -2366,7 +2366,7 @@ same list ([MOBILE-API.md](MOBILE-API.md), section 12), so a card you finish on 
 login and teammates with the viewer role don't see it.
 
 The list is a decision queue. The Brief shows its first 5 rows and **See all** opens the whole list at `/needs-you`.
-It has four kinds of row, sorted in three tones: broken first (red), then money at stake, then what waits.
+It has these kinds of row, sorted in three tones: broken first (red), then money at stake, then what waits.
 
 - **Reply** is a mail that waits on your answer. An agent flagged it with the MCP tool `mail`, or a buyer's mail went 24
   hours without an answer. Open it to read the whole mail, why it is here, what the agent checked and the agent's draft.
@@ -2377,6 +2377,13 @@ It has four kinds of row, sorted in three tones: broken first (red), then money 
   row that opens the Inbox.
 - **Decide** is a question from a plan's agent. Click an answer and it is sent. **Undo** takes it back for 6 seconds.
   **Answer in your own words** opens a text field.
+- **Pick the next target** is a goal your agent reached. It shows the goal, where it stands and the day it was reached,
+  with two suggested targets. Picking one hands it to your agent as the goal's new target, with a receipt and **Undo**.
+  The row goes away once you picked.
+- **Send** is a link pitch your agent drafted. Open it to read the page, the angle and the draft, then send the pitch from
+  your own inbox. **Mark as sent** tells FounderData you did, and your agent follows up after 7 days if it set no
+  other day. **Skip** drops the pitch. Neither sends mail. Once the pitch is live, declined or lost, only your agent
+  changes it.
 - **Fix** is something broken now, such as a refused payment webhook. **Open** goes to the screen where you fix it.
   Products whose data stopped in the same hour share one row.
 - The dashboard's own rows are payments that stopped arriving, a product that went quiet, and a setup step that
@@ -2901,8 +2908,9 @@ one. At the end it walks you through one schedule for all of them.
   again. In the Done list, **Mark as not done** takes back a done, and **Take back your no** takes back a no. These
   answers are the only thing you change in the tab.
 - **Goals.** Each goal shows its current value against its target ("$3,920 of $5,000"), a bar, a mark where you should
-  be today, and a chip: ahead, on track or behind. A goal at or above its target reads reached. A number FounderData
-  cannot read says "Not measured" and why, never 0.
+  be today, and a chip: ahead, on track or behind. A goal at or above its target reads reached. Once your agent has
+  worked a session after that, the goal says "Reached on Dec 1", the day its numbers showed it, and **Pick the next
+  target** appears in Needs you with two suggestions. A number FounderData cannot read says "Not measured" and why, never 0.
 - **Doing now, Up next and Done.** Three lists of tasks. Each of the agent's tasks says what it expected, on the number
   FounderData will judge it on, and a done task shows what it got on that number: "Expected +10% conversion · got +3%
   conversion". When the change could only be judged on another number, the line says so: "judged on paywall
@@ -2957,9 +2965,26 @@ its next session, before its own tasks. The button keeps the status across reloa
 - "Your agent took it on" while it works on it.
 - "Done", or the agent's reason when it dropped the task.
 
+**Undo** in the receipt takes the request back, and it deletes the task as if you never sent it. It works while the
+agent has not started on it. After the agent took it on or closed it, the task stays, and a second Undo tells you so.
 A second click on the same item finds the task that is there. After the agent closed it, the button offers to hand it
 over again. A site without a plan works too: the agent sees the task when it calls `get_plan`. With no schedule, copy
 the prompt the button offers and paste it into your agent. Only owners can hand work over. A viewer sees the status.
+
+### Steer your agent
+
+The plan's header, each product's row on the Plan page and the Search and AI lens carry a **Steer** strip. It has three controls,
+and each one hands your agent a request the same way **Hand to agent** does, so nothing changes until the agent
+applies it on its next run:
+
+- **Focus this month**: AI answers, Google, Links or Conversion. The chip you picked stays marked, and a line under the
+  strip says where the request stands: "Asked, your agent applies it on its next run", "Your agent is applying it" or
+  "Applied". Your agent puts that lens first in its to do list.
+- **Budget**: your agent's money a month for this product. **Raise** offers two higher amounts. On the Plan page, **Raise** on the plans row asks for more money across every product.
+- **Pause the agent** and **Resume the agent**. A paused agent changes nothing on the site until you resume it.
+
+A new pick of the same kind takes the earlier one back while your agent has not started it, so the newest one holds.
+Each pick leaves a receipt with **Undo**. The agent's side is in [MCP.md](MCP.md#steer-and-next-target-requests).
 
 ### Check-in
 

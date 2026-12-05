@@ -686,8 +686,9 @@ Web Home draws its Growth row from `GET /api/home/growth?period=`, with the same
 answers the named periods only, so web Home shows no Growth row for a custom range. It
 is a request of its own, so Home's numbers never wait for it. It writes nothing. It reads one stored Search Console
 row per site, the spend rows of both periods, and one AI count row per site. The Worker counts AI checks per site and
-day once an hour, at minute 55, so a Home load never reads the checks themselves. It takes 2 D1 round trips, or 3 when
-some spend came in another currency than the site's (the exchange rates).
+day once an hour, at minute 55, so a Home load never reads the checks themselves. It also counts the AI answer panel an
+agent pushed with the SEO snapshot, in SQL, one row per site, at the same time as the other reads. It takes 2 D1
+round trips, or 3 when some spend came in another currency than the site's (the exchange rates).
 
 ```json
 { "period": "30d", "tz": "UTC", "from": "...", "to": "...", "previous_from": "...", "previous_to": "...",
@@ -697,7 +698,9 @@ some spend came in another currency than the site's (the exchange rates).
                 "previous": { "from": "2026-09-16", "to": "2026-10-15", "clicks": 150, "impressions": 3000, "position": 8 }, "stale": false },
     "ai": { "from": "2026-10-19", "to": "2026-11-17", "days": 30, "checks": 10, "mentioned": 4, "cited": 2,
             "mention_rate": 0.4, "citation_rate": 0.2, "previous": { "checks": 10, "mentioned": 2, "cited": 0, "mention_rate": 0.2, "citation_rate": 0 },
-            "counted_at": "2026-11-17T08:50:00.000Z" } }],
+            "counted_at": "2026-11-17T08:50:00.000Z" } },
+    { "id": "OTHER_SITE_ID", "spend": null, "search": null, "ai": null,
+      "ai_panel": { "date": "2026-12-01", "measured": 19, "mentioned": 9 } }],
   "ai_counted_at": "2026-11-17T08:50:00.000Z" }
 ```
 
@@ -707,6 +710,12 @@ some spend came in another currency than the site's (the exchange rates).
   `current.customers`, the same numbers as the portfolio's `mer` and `cac`.
 - `search` and `ai` are the portfolio's fields of the same name ([API.md](API.md), "Portfolio"), `null` when the site
   has no Search Console data or no AI checks.
+- `ai_panel` is there only for a site with no AI checks FounderData ran itself in the window (`ai` is `null`) and an AI
+  answer panel its agent pushed: `date` is the panel's day (`YYYY-MM-DD`), `measured` how many of its answers were
+  measured and `mentioned` how many of those named the product. Its rate is `mentioned` over `measured`, "47% of 19
+  answers in the Dec 1 check": a different basis from `ai.mention_rate`, which counts the runner's checks over the
+  period. A site with runner checks has `ai` and no `ai_panel`. The AI answers
+  page shows the same panel ([SEO.md](SEO.md), `aiPanel`), so the Brief and the page read one snapshot.
 - `spend_truncated` is `true` when more spend in other currencies came in than one request converts.
 - `ai_counted_at` is when the hourly AI count last ran, or `null` before the first one. Until then every `ai` is `null`.
 
@@ -1599,6 +1608,18 @@ back. `POST .../unhide` with `{ "id": "..." }` is the Undo. Each call writes 1 r
 
 The list answers `hidden: [{ "id", "until", "version" }]` with the rows hidden now. The list itself still holds those
 cards and counts them; a client leaves out the rows `hidden` names. The iPhone app does not read `hidden` yet.
+
+Two kinds of row exist only in the web dashboard's queue. Neither is a card of this list, and neither is in `counts`:
+
+- A **reached goal** waiting for its next target, id `goal:<site id>:<goal id>`. The dashboard builds it from
+  `GET /api/home/plans` (a goal with status `reached`, `reached_on` the day) and drops it once a hand-over keyed
+  `goal:<goal id>:<value>` exists ([API.md](API.md#steer-and-next-target-requests)).
+- A **link pitch** the agent drafted, id `pitch:<site id>:<page url>`. It comes from `GET /api/sites/<id>/links`, and
+  its Mark as sent and Skip buttons call `POST /api/sites/<id>/links/status` ([API.md](API.md#the-links-routes-of-the-dashboard)).
+
+Done and Snooze work on both through `hide` with their ids, and their Undo goes through `unhide`. The receipt
+after an owner's answer to a Decide card keeps its Undo for 6 seconds: it sends `{ "undo": true }` to the answer route,
+as in the DecideCard text above, and needs no route of its own.
 
 ### `GET .../settings` and `PUT .../settings`
 

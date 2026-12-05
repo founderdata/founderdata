@@ -256,6 +256,13 @@ that would cost the owner their name: a declined target goes back only to `live`
 `contact` and `draft` come back only to a key with `research:write`, the scope that writes them. A key with `read`
 alone sees the rest. [API.md](API.md#link-building-pro) has the routes.
 
+**What the owner changes.** The owner sends each drafted pitch and tells FounderData in the dashboard (Needs you or the
+Links view): Mark as sent saves `status: "sent"`, with `actor: "owner"` and the note "sent by the owner" in `history`, and
+sets `follow_up_on` to 7 days out when you set none. Skip saves `skipped` the same way. Read `due` as usual: `follow_up`
+comes when that day arrives, and a pitch the owner skipped needs nothing. The owner cannot change a pitch that is `live`, `declined` or
+`lost` (the route answers `409`), so those statuses are always yours. The routes are in
+[API.md](API.md#the-links-routes-of-the-dashboard).
+
 ## The plan (Pro)
 
 A plan is the growth project the agent runs for one site, with the owner. It holds up to 5 goals, the strategy, the
@@ -272,6 +279,36 @@ state into a task for the agent ([API.md](API.md#hand-to-agent)). It is an ordin
 reason. The owner's button shows each step. A site without a plan gets them too: `get_plan` answers `exists: false`
 with the tasks in `tasks.todo`, and `update_tasks` may change those tasks before a plan exists. Adding a task still
 needs a plan. Without `site`, each line of a key for several sites counts them in `requests`.
+
+**Steer and next-target requests.** Some hand-overs are the owner steering you, not pointing at an insight. Their
+`request.key` has a fixed shape ([API.md](API.md#steer-and-next-target-requests)), and the task's `title` and `detail` say
+what the owner asked. FounderData changes nothing when the owner clicks, so you make the change with `update_plan`, inside
+the rules, and close the task with an `outcome` that says what you did. The dashboard shows "Applied" for `done` and
+"Not applied" with your `outcome` for `dropped`, so say why when you do not apply a request.
+
+| `request.key` | What to do |
+| --- | --- |
+| `steer:focus:ai`, `steer:focus:google`, `steer:focus:links`, `steer:focus:conversion` | Put that lens first this month: reorder the plan's to do list so its tasks come first, and say so in the next `log_session` line. The rules still hold: a task that needs an `ask` item still waits for a yes |
+| `steer:budget:<minor units>` | The owner raised this plan's money a month to that amount, in minor units of the currency of `share.money_per_month`. Set `share.money_per_month` with `update_plan`. If the plans' shares then add up to more than the portfolio has, the save answers a warning: say so in `outcome`. Spending still follows `rules.ask` |
+| `steer:pause:on` | Change nothing on the site until a `steer:pause:off` arrives. Log one short session that says you paused |
+| `steer:pause:off` | Carry on with the plan from the top of `tasks.todo` |
+| `steer:portfolio-budget:<minor units>` | The owner raised the monthly budget for every plan together, in minor units of `portfolio.currency`. Send `update_plan` with `portfolio.money_per_month` (this needs a key for every site) and share it out across the plans' `share`. A key for one site cannot, so close the task `dropped` and say so |
+| `goal:<goalId>:<value>` | The owner picked the next target for a goal that reached its old one. `<goalId>` is the goal's `id`, `<value>` is in the goal's unit: minor units for money, a fraction for a rate. Send the goal back with `update_plan` with its `id`, the new `target` and a `due` day (a goal with a metric and no `due` gets no pace), then plan the work toward it. The old `reached_on` clears with the new target |
+
+Read the newest request of a kind when two are open: the owner changed their mind, and the dashboard takes an earlier
+request back while it still waits.
+
+**Goals that reached their target.** `log_session` stamps `reached_on` (`YYYY-MM-DD`, site timezone) on an active goal whose
+metric is at or above its target, in the plan row it writes anyway. `get_plan` shows it on the goal next to
+`status: "reached"`. A reached goal needs a next target from the owner: the dashboard shows "Pick the next target" in
+Needs you with two suggested targets, about a quarter and a half above where the goal stands, and sends the pick as a
+`goal:` request. You do not need to ask: keep working on the plan, and a `goal:` request in `tasks.todo` is the answer.
+`reached_on` is read only: sending it back with a goal
+lists it in `ignored`, and a save with the same `metric` and `target` keeps it.
+
+**Your last session's `next`.** The line you pass as `next` to `log_session` (what you will do on your next run) is
+shown on the Brief's Last night card as Tonight, from `last_session.next`. Write it as the next action, with the
+screen or page it touches.
 
 **Rules** are three lists, each up to 12 lines of 200 characters: `alone` (what the agent may do without asking),
 `ask` (what needs the owner's yes first) and `never`. A plan has its own, and `portfolio.rules` holds the owner's rules
@@ -321,7 +358,7 @@ latest check-in, no version list, and `autopilot.setup` only while the runs are 
 but not their steps. `full: true` answers all
 of it. Without `site`, a key for several sites gets `{ plans, portfolio, guide }`: one line per site, including the
 sites with no plan (`exists: false`), each with the top goal and its pace, the tasks waiting on the owner, what the
-agent is doing, the newest result, the plan's `share`, the autopilot status with `last_failure`, and the last session.
+agent is doing, the newest result, the plan's `share`, the autopilot status with `last_failure`, and the last session with its `next` line.
 Each answer has `plan_url`, the Plan tab to link the owner to.
 
 When the owner asks how to run the agent on a schedule, the agent reads `autopilot.setup` with `full: true`. It holds the steps the
@@ -520,7 +557,7 @@ tool, because it can write notes with the site API key ([Older setup](#older-set
 | `alert_rules` | Pro | `GET`, `POST /api/v1/alerts/rules`, `DELETE /api/v1/alerts/rules/<id>`, `POST /api/v1/alerts/rules/<id>/test`, `GET /api/v1/alerts` | `action` `list` (the default): the site's alert rules and the rules for all sites, how often each is checked, what is over the line now, the last 20 deliveries and a sample payload; without `site`, every site's. `create`, `delete` and `test` need `alerts:write`; `create` takes `auth_header` and `format`. `events`: the alert inbox after `since`, oldest first, with `limit` and `next_since`. |
 | `list_research` | Pro | `GET /api/v1/research` | The research log, newest first, by `kind`, `tag`, text (`q`) and `since`. `current: true` leaves out stale entries. Without `site`, every site's entries. |
 | `add_research` | Pro | `POST /api/v1/research` | Records a finding, a decision or a purchase with its cost. Needs `research:write`. |
-| `get_plan` | Pro | `GET /api/v1/plan` | The site's growth plan, and the tasks the owner handed over from the dashboard, with a plan or without one. Lean by default: the document and its rules, goals with current value, progress, pace and source, tasks (waiting on the owner, doing, to do, the 5 newest done with each note's verdict and its numbers), the 5 newest sessions, the latest check-in, the autopilot status with the schedule steps, what is due, `guide`, which says what to do next, `loop`, the steps of a session, and `plan_url`. `full` answers every list; `version` answers an older document. Without `site`, a key for several sites gets one line per plan. A long plan is cut to fit, never the to do, doing or waiting lists. See [The plan](#the-plan-pro). |
+| `get_plan` | Pro | `GET /api/v1/plan` | The site's growth plan, and the tasks the owner handed over from the dashboard, with a plan or without one. Lean by default: the document and its rules, goals with current value, progress, pace, source and `reached_on`, tasks (waiting on the owner, doing, to do, the 5 newest done with each note's verdict and its numbers), the 5 newest sessions, the latest check-in, the autopilot status with the schedule steps, what is due, `guide`, which says what to do next, `loop`, the steps of a session, and `plan_url`. `full` answers every list; `version` answers an older document. Without `site`, a key for several sites gets one line per plan. A long plan is cut to fit, never the to do, doing or waiting lists. See [The plan](#the-plan-pro). |
 | `update_plan` | Pro | `PUT /api/v1/plan` | Creates the plan or changes the fields sent: title, summary, body, rules, goals, `cadence_hours`, with a `reason`. Answers the version, the goals with their numbers, `warnings` to fix, `ignored` fields, the autopilot status and `plan_url`, not the whole plan. Needs `research:write`. |
 | `update_tasks` | Pro | `POST /api/v1/plan/tasks` | Adds and changes up to 20 tasks. `owner: "human"` for what only the owner can do, `question` for a choice or a short answer the owner gives (below), `note_id` for a task that shipped a change, `actor` for who made the change. Answers `ignored` fields. Needs `research:write`. |
 | `log_session` | Pro | `POST /api/v1/plan/sessions` | Ends a session with one line the owner reads. Answers `ignored` fields. Needs `research:write`. |

@@ -353,12 +353,18 @@ descriptions.
 | Where | What |
 | --- | --- |
 | Dashboard, AI answers page | Everything on this page, with the setup form. It reads the period at the top, held to 7 to 90 days, the days a check report covers. It also shows the AI answers pushed with the SEO snapshot ([SEO.md](SEO.md)) |
+| `GET /api/sites/<id>/ai-answers/history?days=90` | The mention rate per day across every stored check, and the prompts no answer named you in ([API.md](API.md#get-apisitesidai-answershistory)). The dashboard's trend line and its list of misses read it, with a login |
 | `GET /api/v1/ai-visibility` | The metrics as JSON ([API.md](API.md#ai-visibility-pro)) |
 | `GET /api/v1/ai-answers?engine=openai` | The stored rows, with `engine`, `mentions` and `cost_usd` |
 | `GET /api/v1/ai-sentiment` | Sentiment counts per engine ([API.md](API.md#ai-visibility-pro)) |
 | `GET /api/v1/ai-access` | Which AI bots robots.txt lets reach your pages ([below](#can-ai-engines-reach-your-pages)) |
 | MCP `get_ai_answers` (with `view: "visibility"`, `"sentiment"` or `"access"`), `add_ai_prompts` | The same, for agents ([MCP.md](MCP.md)) |
-| The Brief's Growth row, `ai` on `GET /api/v1/portfolio` and MCP `get_portfolio` | Mention and citation rate per site against the window before. The Worker counts the checks per site and day once an hour, at minute 55, so today's checks can be up to an hour behind the tab |
+| The Brief's Growth row, `ai` on `GET /api/v1/portfolio` and MCP `get_portfolio` | Mention and citation rate per site against the window before. The Worker counts the checks per site and day once an hour, at minute 55, so today's checks can be up to an hour behind the tab. A site with no checks of its own in the window shows the panel its agent pushed instead (`ai_panel`: its day, answers measured, answers that named the site) |
+
+Each rate on a screen names its basis, because three counts exist: the checks FounderData ran in the period, every stored
+check in the window (the trend), and one pushed panel on one day. "47% of 19 answers in the Dec 1 check" and "36% over
+the last 3 checks" are both right and answer different questions, so a screen shows one of them as its main number and
+labels any other.
 
 ## Can AI engines reach your pages
 
