@@ -39,17 +39,25 @@ const g = (id: string, extra: Partial<GrowthSite> = {}): GrowthSite => ({ id, sp
 
 describe('the reach sentence', () => {
   it('says Google clicks and AI answers with their basis, two parts at most', () => {
-    const sites = [g('a', { search: search(835, 690), ai_panel: { date: '2026-12-01', measured: 19, mentioned: 9 }, backlinks: { linking_sites: 214, linking_sites_previous: 205, checked_at: '2026-12-04T00:00:00Z' } })];
+    const sites = [g('a', { search: search(835, 690), ai_panel: { date: '2026-12-01', measured: 19, mentioned: 9 }, backlinks: { linking_sites: 214, linking_sites_previous: 205, checked_at: '2026-12-04', previous_checked_at: '2026-11-06' } })];
     expect(reachSentence({ sites: [...sites, g('b')] })).toBe('Google sent 21% more clicks, and 9 of 19 AI answers on Dec 1 named you.');
   });
 
   it('counts runner checks as a rate of checks, and falls back to App Store and links', () => {
     expect(reachSentence({ sites: [g('a', { ai: ai(84, 30) }), g('b')] })).toBe('AI answers named you in 36% of 84 checks.');
-    expect(reachSentence({ sites: [g('a', { aso: { top10: 10, top10_previous: 9, checked_at: 'x' } }), g('b', { backlinks: { linking_sites: 1, linking_sites_previous: null, checked_at: 'x' } })] })).toBe(
+    expect(reachSentence({ sites: [g('a', { aso: { top10: 10, top10_previous: 9, checks: 24, checks_previous: 24, checked_at: '2026-12-04', previous_checked_at: '2026-11-27' } }), g('b', { backlinks: { linking_sites: 1, linking_sites_previous: null, checked_at: '2026-12-04', previous_checked_at: null } })] })).toBe(
       '10 App Store keywords rank in the top 10, and 1 site links to you.',
     );
     expect(reachSentence({ sites: [g('a', { search: search(40, 50) })] })).toBe('Google sent 20% fewer clicks.');
     expect(reachSentence({ sites: [g('a', { search: search(40, null) })] })).toBe('Google sent 40 clicks.');
+  });
+
+  it("states the newest AI check when Pro sends it, the reach row's number", () => {
+    const check = (day: string, answers: number, named: number) => ({ day, answers, named, source: 'checks' as const, previous: null });
+    // The newest check wins over the runner's window and the panel.
+    expect(reachSentence({ sites: [g('a', { search: search(835, 690), ai: ai(84, 30), ai_check: check('2026-12-04', 28, 13) }), g('b')] })).toBe('Google sent 21% more clicks, and 46% of 28 AI answers on Dec 4 named you.');
+    expect(reachSentence({ sites: [g('a', { ai_check: check('2026-12-04', 28, 13) }), g('b', { ai_check: check('2026-12-03', 12, 1) })] })).toBe("35% of 40 AI answers in each product's newest check named you.");
+    expect(reachSentence({ sites: [g('a', { ai_check: check('2026-12-04', 40, 1) })] })).toBe('2.5% of 40 AI answers on Dec 4 named it.');
   });
 
   it('is null without reach numbers', () => {

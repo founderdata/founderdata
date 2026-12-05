@@ -90,15 +90,21 @@ export interface GrowthSite {
    */
   ai_panel?: { date: string; measured: number; mentioned: number };
   /**
-   * App Store keywords the app ranks 1 to 10 for in the newest rank check, the count a week before (null when no check
-   * reaches back that far), and when the newest check ran (ISO 8601). Apps only.
+   * The newest AI check and the one before it: one UTC day (YYYY-MM-DD) of answers, how many were measured and how many
+   * named the product. `source` is `checks` (FounderData's runner) or `panel` (the pushed panel, when its day is newer).
+   * The Brief states it with its basis: "46% of 28 answers in the Dec 4 check".
    */
-  aso?: { top10: number; top10_previous: number | null; checked_at: string } | null;
+  ai_check?: { day: string; answers: number; named: number; source: 'checks' | 'panel'; previous: { day: string; answers: number; named: number } | null };
   /**
-   * Distinct sites that link to the product in the newest backlink check, the count 28 days before (null when no check
-   * reaches back that far), and when the newest check ran (ISO 8601).
+   * App Store keyword and country pairs the app ranks 1 to 10 for over the newest two snapshot days, of `checks` pairs
+   * with a reading, and the same a week before (null without a snapshot that old). Days are YYYY-MM-DD. Apps only.
    */
-  backlinks?: { linking_sites: number; linking_sites_previous: number | null; checked_at: string } | null;
+  aso?: { top10: number; top10_previous: number | null; checks: number; checks_previous: number | null; checked_at: string; previous_checked_at: string | null } | null;
+  /**
+   * Distinct sites that link to the product in the SEO snapshot's backlinks, and the history entry closest to 28 days
+   * before, 7 to 35 days back (null without one). Days are YYYY-MM-DD.
+   */
+  backlinks?: { linking_sites: number; linking_sites_previous: number | null; checked_at: string; previous_checked_at: string | null } | null;
 }
 
 export interface GrowthData {

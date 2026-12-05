@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { navigate } from '../App';
 import { AddSite } from '../components/AddSite';
 import { CopySummary } from '../components/CopySummary';
-import { coreChanges, coreNeedsYou, needsCounts, periodDays, rankItems, reachSentence, setupLine, staleCaveat, type BriefItem } from '../components/home/brief';
+import { coreChanges, coreNeedsYou, mergeChanges, needsCounts, periodDays, reachSentence, setupLine, staleCaveat, type BriefItem } from '../components/home/brief';
 import { NeedsYouList, WhatChanged } from '../components/home/BriefList';
 import { AgentPanel, GrowPanel, LastNight, moneyLensPath, PhoneMoreDetail, ProductsPanel, SourcesPanel, topProduct } from '../components/home/BriefSide';
 import { Caveat, DateLine, Headline, SetupLine, useFirstLoadToday, Vitals } from '../components/home/BriefTop';
@@ -93,9 +93,10 @@ export function Home() {
     if (counts && data) setShownNeeds(counts);
   }, [counts, data]);
 
-  // What changed: core's rows and Pro's (briefChanges hands them over), ranked together.
+  // What changed: core's rows and Pro's (briefChanges hands them over), ranked together. Pro's count of the agent's
+  // changes replaces core's chart-note count, so the card states one count.
   const [proItems, setProItems] = useState<BriefItem[]>([]);
-  const changes = useMemo(() => (data ? rankItems([...coreChanges(data, previous), ...proItems]) : []), [data, previous, proItems]);
+  const changes = useMemo(() => (data ? mergeChanges(coreChanges(data, previous), proItems) : []), [data, previous, proItems]);
 
   async function logout() {
     await api('/api/auth/logout', { method: 'POST' });
@@ -149,9 +150,9 @@ export function Home() {
                     <HowCounted tz={data.tz} sites={data.sites} />
                     <CopySummary />
                     {!viewer && (
-                      <button className="btn-ghost h-9 px-2.5 sm:px-3" onClick={() => setAdding(true)}>
+                      <button className="btn-ghost h-9 px-2.5 sm:px-3" onClick={() => setAdding(true)} title="Add product">
                         <PlusIcon />
-                        <span className="max-sm:sr-only">Add product</span>
+                        <span className="max-xl:sr-only">Add product</span>
                       </button>
                     )}
                   </>

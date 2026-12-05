@@ -75,6 +75,8 @@ export interface BriefItem {
  * at 1100x800, and the vitals and reach under it take 272 px and 333 px (reach is one row from xl, three by two below).
  * So the card may be about 300 px tall at 1440 and about 155 px at 1100: one line per part there (Did as names, the
  * newest Result, the count, Tonight). On a phone it may grow: the card wraps every line in full, and reach follows it.
+ * Pro's card, measured with the demo data on Dec 5, 2026: 238 px at 1440x900 (reach row ends at 829) and 152 px at
+ * 1100x800 (reach row ends at 797).
  */
 export interface BriefLastNightProps {
   sites: SiteRow[];
@@ -119,6 +121,16 @@ export function rankItems(items: BriefItem[]): BriefItem[] {
     .map((it, i) => ({ it, i }))
     .sort((a, b) => b.it.stake - a.it.stake || TONE_RANK[a.it.tone] - TONE_RANK[b.it.tone] || a.i - b.i)
     .map(({ it }) => it);
+}
+
+/**
+ * What changed, core's rows and Pro's together, ranked. Pro's plan count (`kind: 'changes'`) counts every change its
+ * agent made from the plans, so when Pro sends one, core's own count of chart notes (`changes:7d`) is dropped: two
+ * counts of one thing over two windows would disagree on the same card.
+ */
+export function mergeChanges(core: BriefItem[], pro: BriefItem[]): BriefItem[] {
+  const proCounts = pro.some((it) => it.kind === 'changes');
+  return rankItems([...(proCounts ? core.filter((it) => it.id !== 'changes:7d') : core), ...pro]);
 }
 
 /**
@@ -223,12 +235,20 @@ function shortDay(ymd: string): string {
   return Number.isNaN(d.getTime()) ? ymd : d.toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
+/** A share of AI answers as a percent; under 10% with one decimal, so 1 of 40 does not read 3%. */
+function checkPct(named: number, answers: number): string {
+  const r = answers > 0 ? (named / answers) * 100 : 0;
+  return r > 0 && r < 10 ? `${r.toFixed(1)}%` : `${Math.round(r)}%`;
+}
+
 /**
  * The headline's reach sentence (round 3, decision 3), from GET /api/home/growth, or null when no product has reach
  * numbers. At most two parts, in this order: Google clicks with their change, AI answers that name the product with
- * their basis, App Store keywords in the top 10, sites linking to you. The AI part adds runner checks and pushed answer
- * panels the way the reach row does, and says which it counted: "in 36% of 84 checks", or "9 of 19 AI answers on Dec 1"
- * when one panel is all there is. Pro's `briefReach` slot can replace it through `onSentence`.
+ * their basis, App Store keywords in the top 10, sites linking to you. The AI part is the newest AI check when Pro sends
+ * `ai_check` ("46% of 28 AI answers on Dec 4 named it"), the number the reach row and the AI answers page lead with.
+ * From an older Worker it adds runner checks and pushed panels and says which it counted: "in 36% of 84 checks", or
+ * "9 of 19 AI answers on Dec 1" when one panel is all there is. Pro's `briefReach` slot hands this same sentence to
+ * `onSentence`.
  */
 export function reachSentence(growth: Pick<GrowthData, 'sites'> | null | undefined): string | null {
   if (!growth?.sites.length) return null;
@@ -242,12 +262,22 @@ export function reachSentence(growth: Pick<GrowthData, 'sites'> | null | undefin
     else if (p === 0) parts.push(`Google sent as many clicks as before, ${fmtNumber(clicks)}`);
     else if (clicks > 0) parts.push(`Google sent ${fmtNumber(clicks)} ${clicks === 1 ? 'click' : 'clicks'}`);
   }
-  const checked = growth.sites.filter((s) => s.ai && s.ai.checks > 0);
-  const panels = growth.sites.filter((s) => !(s.ai && s.ai.checks > 0) && s.ai_panel && s.ai_panel.measured > 0);
-  if (checked.length || panels.length) {
+  const checks = growth.sites.filter((s) => s.ai_check && s.ai_check.answers > 0);
+  const checked = checks.length ? [] : growth.sites.filter((s) => s.ai && s.ai.checks > 0);
+  const panels = checks.length ? [] : growth.sites.filter((s) => !(s.ai && s.ai.checks > 0) && s.ai_panel && s.ai_panel.measured > 0);
+  const who = growth.sites.length === 1 ? 'it' : 'you';
+  if (checks.length) {
+    // The newest check of each product (Pro's ai_check), as the reach row and the AI answers page state it.
+    const named = checks.reduce((n, s) => n + s.ai_check!.named, 0);
+    const asked = checks.reduce((n, s) => n + s.ai_check!.answers, 0);
+    parts.push(
+      checks.length === 1
+        ? `${checkPct(named, asked)} of ${fmtNumber(asked)} AI ${asked === 1 ? 'answer' : 'answers'} on ${shortDay(checks[0].ai_check!.day)} named ${who}`
+        : `${checkPct(named, asked)} of ${fmtNumber(asked)} AI answers in each product's newest check named ${who}`,
+    );
+  } else if (checked.length || panels.length) {
     const named = checked.reduce((n, s) => n + s.ai!.mentioned, 0) + panels.reduce((n, s) => n + s.ai_panel!.mentioned, 0);
     const asked = checked.reduce((n, s) => n + s.ai!.checks, 0) + panels.reduce((n, s) => n + s.ai_panel!.measured, 0);
-    const who = growth.sites.length === 1 ? 'it' : 'you';
     if (!checked.length && panels.length === 1) parts.push(`${fmtNumber(named)} of ${fmtNumber(asked)} AI answers on ${shortDay(panels[0].ai_panel!.date)} named ${who}`);
     else parts.push(`AI answers named ${who} in ${Math.round((named / asked) * 100)}% of ${fmtNumber(asked)} ${checked.length ? 'checks' : 'answers'}`);
   }

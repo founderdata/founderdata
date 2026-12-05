@@ -1,7 +1,7 @@
 // The Brief's words and lists (src/dashboard/components/home/brief.ts): the headline from measured totals, Needs you,
 // What changed ranked by money at stake, and the setup line.
 import { describe, expect, it } from 'vitest';
-import { coreChanges, coreNeedsYou, growRows, healthOf, mainNumber, needsCounts, numbersSentence, productVerdict, rankItems, setupLine, sortNeeds, staleCaveat, statusSentence, type BriefItem } from '../src/dashboard/components/home/brief';
+import { coreChanges, coreNeedsYou, growRows, healthOf, mainNumber, mergeChanges, needsCounts, numbersSentence, productVerdict, rankItems, setupLine, sortNeeds, staleCaveat, statusSentence, type BriefItem } from '../src/dashboard/components/home/brief';
 import type { HomeData, Kpis, SiteRow } from '../src/dashboard/components/home/types';
 import type { SetupState, Step } from '../src/shared/setup-steps';
 import { productRows } from '../src/dashboard/components/shell/health';
@@ -166,6 +166,13 @@ describe('What changed', () => {
   it('keeps Pro rows in the same ranking', () => {
     const row = (id: string, stake: number): BriefItem => ({ id, kind: 'x', tone: 'down', places: [], title: id, evidence: '', href: '/', stake });
     expect(rankItems([row('small', 10), row('big', 500), row('none', 0)]).map((i) => i.id)).toEqual(['big', 'small', 'none']);
+  });
+
+  it("drops core's change count when Pro sends its own", () => {
+    const row = (id: string, kind: string): BriefItem => ({ id, kind, tone: 'agent', places: [], title: id, evidence: '', href: '/', stake: 0 });
+    const core = [row('changes:7d', 'changes'), row('verdict:1', 'verdict')];
+    expect(mergeChanges(core, [row('plan-changes:30d', 'changes')]).map((i) => i.id)).toEqual(['verdict:1', 'plan-changes:30d']);
+    expect(mergeChanges(core, [row('errors:a', 'errors')]).map((i) => i.id)).toEqual(['changes:7d', 'verdict:1', 'errors:a']);
   });
 });
 

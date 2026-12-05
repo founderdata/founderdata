@@ -191,6 +191,7 @@ export function Popover({ label, trigger, children, align = 'left', triggerClass
         aria-expanded={open}
         aria-controls={id}
         aria-label={typeof trigger === 'string' ? undefined : label}
+        title={typeof trigger === 'string' ? undefined : label}
         onClick={() => setOpen((o) => !o)}
       >
         {trigger}

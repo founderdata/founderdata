@@ -19,6 +19,8 @@ export interface ReachCell {
   tone: 'good' | 'bad' | 'flat';
   /** The page the number comes from, without the period (the strip adds it). */
   href: string | null;
+  /** Optional: more words on hover, such as what the change is counted against ("Up 10 points from Nov 27"). */
+  hint?: string;
 }
 
 const TONE: Record<ReachCell['tone'], string> = { good: 'text-emerald-700', bad: 'text-stone-600', flat: 'text-stone-400' };
@@ -71,7 +73,7 @@ export function ReachStrip({ cells, label = 'Reach' }: { cells: ReachCell[]; lab
                 {c.label}
               </span>
               <span className="fd-reach-val mt-0.5 min-w-0">
-                <span className="truncate text-[22px] font-[500] leading-7 tracking-[-0.035em] tabular-nums text-ink">{c.value}</span>
+                <span className="shrink-0 text-[22px] font-[500] leading-7 tracking-[-0.035em] tabular-nums text-ink">{c.value}</span>
                 {c.change && (
                   <span className={`flex min-w-0 items-start gap-1 text-[12px] leading-4 tabular-nums ${TONE[c.tone]}`}>
                     {c.tone !== 'flat' && <Arrow down={c.tone === 'bad'} />}
@@ -87,12 +89,15 @@ export function ReachStrip({ cells, label = 'Reach' }: { cells: ReachCell[]; lab
                 <a
                   href={withPeriod(c.href)}
                   onClick={open(c.href)}
-                  className="block h-full px-4 py-2.5 outline-none transition-colors duration-fast hover:bg-ink/[0.03] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none sm:px-5"
+                  title={c.hint}
+                  className="block h-full px-4 py-2.5 outline-none lg:max-xl:py-2 transition-colors duration-fast hover:bg-ink/[0.03] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none sm:px-5"
                 >
                   {body}
                 </a>
               ) : (
-                <div className="h-full px-4 py-2.5 sm:px-5">{body}</div>
+                <div className="h-full px-4 py-2.5 sm:px-5 lg:max-xl:py-2" title={c.hint}>
+                  {body}
+                </div>
               )}
             </li>
           );

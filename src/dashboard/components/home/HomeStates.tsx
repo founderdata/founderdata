@@ -142,7 +142,7 @@ export function HowCounted({ tz, sites }: { tz: string; sites: SiteRow[] }) {
       trigger={
         <>
           <InfoIcon size={14} />
-          <span className="max-sm:sr-only">How it's counted</span>
+          <span className="max-xl:sr-only">How it's counted</span>
         </>
       }
     >
