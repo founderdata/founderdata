@@ -686,8 +686,9 @@ Web Home draws its Growth row from `GET /api/home/growth?period=`, with the same
 answers the named periods only, so web Home shows no Growth row for a custom range. It
 is a request of its own, so Home's numbers never wait for it. It writes nothing. It reads one stored Search Console
 row per site, the spend rows of both periods, and one AI count row per site. The Worker counts AI checks per site and
-day once an hour, at minute 55, so a Home load never reads the checks themselves. It also counts the AI answer panel an
-agent pushed with the SEO snapshot, in SQL, one row per site, at the same time as the other reads. It takes 2 D1
+day once an hour, at minute 55, so a Home load never reads the checks themselves. It also reads, in SQL and at the same
+time as the others, the SEO snapshot's `meta` part for the AI answer panel an agent pushed and the linking websites
+(one row per site), and for an app its App Store keyword snapshots of the last 37 days. It takes 2 D1
 round trips, or 3 when some spend came in another currency than the site's (the exchange rates).
 
 ```json
@@ -700,7 +701,10 @@ round trips, or 3 when some spend came in another currency than the site's (the 
             "mention_rate": 0.4, "citation_rate": 0.2, "previous": { "checks": 10, "mentioned": 2, "cited": 0, "mention_rate": 0.2, "citation_rate": 0 },
             "counted_at": "2026-11-17T08:50:00.000Z" } },
     { "id": "OTHER_SITE_ID", "spend": null, "search": null, "ai": null,
-      "ai_panel": { "date": "2026-12-01", "measured": 19, "mentioned": 9 } }],
+      "ai_panel": { "date": "2026-12-01", "measured": 19, "mentioned": 9 },
+      "ai_check": { "day": "2026-12-01", "answers": 19, "named": 9, "source": "panel", "previous": null },
+      "backlinks": { "linking_sites": 214, "linking_sites_previous": 207, "checked_at": "2026-12-01", "previous_checked_at": "2026-11-03" },
+      "aso": { "top10": 10, "top10_previous": 9, "checks": 24, "checks_previous": 24, "checked_at": "2026-12-04", "previous_checked_at": "2026-11-27" } }],
   "ai_counted_at": "2026-11-17T08:50:00.000Z" }
 ```
 
@@ -716,6 +720,19 @@ round trips, or 3 when some spend came in another currency than the site's (the 
   answers in the Dec 1 check": a different basis from `ai.mention_rate`, which counts the runner's checks over the
   period. A site with runner checks has `ai` and no `ai_panel`. The AI answers
   page shows the same panel ([SEO.md](SEO.md), `aiPanel`), so the Brief and the page read one snapshot.
+- `ai_check` is the newest AI check of the site and the one before it, the number the Brief states with its basis, "47% of
+  19 answers in the Dec 1 check". A check is one UTC day of answers: `day`, `answers` measured that day and `named` of
+  them that named the product. `source` is `checks` (FounderData's own runner, from the hourly counts) or `panel` (the
+  pushed panel, when its day is newer than the runner's last day; on the same day the runner wins). `previous` is the
+  check before as `{ day, answers, named }`, or `null`. A rate over several checks is a different number and is labelled
+  with its window ("36% over the last 3 checks"). The field is missing for a site with neither.
+- `backlinks` is the linking websites of the SEO snapshot's `meta.backlinks`: `linking_sites` now, and
+  `linking_sites_previous`, the history entry (`meta.backlinks.history`, optional) closest to 28 days before and 7 to 35
+  days back, else `null`. `checked_at` and `previous_checked_at` are their days. Missing for a site with no backlink data.
+- `aso` is for an app with tracked App Store keywords: how many keyword and country pairs rank 1 to 10 by their newest
+  rank (`top10`) of `checks` pairs with a reading, and the same count as it stood 7 days before the newest snapshot
+  (`top10_previous`, `checks_previous`, both `null` without a snapshot that old), with the days they were read.
+  Missing for an app with no tracked keyword or snapshot.
 - `spend_truncated` is `true` when more spend in other currencies came in than one request converts.
 - `ai_counted_at` is when the hourly AI count last ran, or `null` before the first one. Until then every `ai` is `null`.
 
