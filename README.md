@@ -1,5 +1,7 @@
 # FounderData
 
+<a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives"></a>
+
 Open-source analytics for your company. Host it yourself, and follow each visitor from the first visit to the
 payment.
 
