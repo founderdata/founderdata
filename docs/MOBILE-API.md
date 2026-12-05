@@ -714,11 +714,11 @@ round trips, or 3 when some spend came in another currency than the site's (the 
   `current.customers`, the same numbers as the portfolio's `mer` and `cac`.
 - `search` and `ai` are the portfolio's fields of the same name ([API.md](API.md), "Portfolio"), `null` when the site
   has no Search Console data or no AI checks.
-- `ai_panel` is there only for a site with no AI checks FounderData ran itself in the window (`ai` is `null`) and an AI
-  answer panel its agent pushed: `date` is the panel's day (`YYYY-MM-DD`), `measured` how many of its answers were
+- `ai_panel` is there only for a site with no AI checks FounderData ran itself in the window (`ai` is `null`, or its
+  `checks` is 0) and an AI answer panel its agent pushed: `date` is the panel's day (`YYYY-MM-DD`), `measured` how many of its answers were
   measured and `mentioned` how many of those named the product. Its rate is `mentioned` over `measured`, "47% of 19
   answers in the Dec 1 check": a different basis from `ai.mention_rate`, which counts the runner's checks over the
-  period. A site with runner checks has `ai` and no `ai_panel`. The AI answers
+  period. A site with runner checks in the window has `ai` and no `ai_panel`. The AI answers
   page shows the same panel ([SEO.md](SEO.md), `aiPanel`), so the Brief and the page read one snapshot.
 - `ai_check` is the newest AI check of the site and the one before it, the number the Brief states with its basis, "47% of
   19 answers in the Dec 1 check". A check is one UTC day of answers: `day`, `answers` measured that day and `named` of
@@ -730,9 +730,10 @@ round trips, or 3 when some spend came in another currency than the site's (the 
   `linking_sites_previous`, the history entry (`meta.backlinks.history`, optional) closest to 28 days before and 7 to 35
   days back, else `null`. `checked_at` and `previous_checked_at` are their days. Missing for a site with no backlink data.
 - `aso` is for an app with tracked App Store keywords: how many keyword and country pairs rank 1 to 10 by their newest
-  rank (`top10`) of `checks` pairs with a reading, and the same count as it stood 7 days before the newest snapshot
-  (`top10_previous`, `checks_previous`, both `null` without a snapshot that old), with the days they were read.
-  Missing for an app with no tracked keyword or snapshot.
+  rank over the newest two snapshot days (`top10`) of `checks` pairs with a reading, and the same count over the
+  snapshots 7 and 8 days before the newest (`top10_previous`, `checks_previous`, both `null` without a snapshot that
+  old). `checked_at` and `previous_checked_at` are the newest snapshot day of each (`YYYY-MM-DD`). Missing for an app
+  with no tracked keyword, or no snapshot in the last 37 days.
 - `spend_truncated` is `true` when more spend in other currencies came in than one request converts.
 - `ai_counted_at` is when the hourly AI count last ran, or `null` before the first one. Until then every `ai` is `null`.
 

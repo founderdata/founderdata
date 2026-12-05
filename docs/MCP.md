@@ -288,7 +288,7 @@ the rules, and close the task with an `outcome` that says what you did. The dash
 
 | `request.key` | What to do |
 | --- | --- |
-| `steer:focus:ai`, `steer:focus:google`, `steer:focus:links`, `steer:focus:conversion` | Put that lens first this month: reorder the plan's to do list so its tasks come first, and say so in the next `log_session` line. The rules still hold: a task that needs an `ask` item still waits for a yes |
+| `steer:focus:ai`, `steer:focus:google`, `steer:focus:links`, `steer:focus:conversion`, `steer:focus:appstore`, `steer:focus:ads` | Put that lens first this month: reorder the plan's to do list so its tasks come first, and say so in the next `log_session` line. The rules still hold: a task that needs an `ask` item still waits for a yes |
 | `steer:budget:<minor units>` | The owner raised this plan's money a month to that amount, in minor units of the currency of `share.money_per_month`. Set `share.money_per_month` with `update_plan`. If the plans' shares then add up to more than the portfolio has, the save answers a warning: say so in `outcome`. Spending still follows `rules.ask` |
 | `steer:pause:on` | Change nothing on the site until a `steer:pause:off` arrives. Log one short session that says you paused |
 | `steer:pause:off` | Carry on with the plan from the top of `tasks.todo` |

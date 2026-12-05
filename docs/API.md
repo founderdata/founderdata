@@ -3216,6 +3216,7 @@ line per site, sites without a plan included, as
   | `hint` | For the agent, only with `verdict: null`: what to call to get the verdict |
   | `change_pct` | The metric's change, as a fraction, when there is one |
   | `review_after`, `reviewed` | When the window closes, and whether someone reviewed the change |
+  | `outcome`, `reviewed_at` | What the review of the change's note said, `kept`, `reverted` (the change was taken out) or `iterated`, and when it came in (ISO). Both `null` before a review. A screen reads a `reverted` change as history: "Taken out on Dec 2", never as a live problem |
   | `day` | While measuring: the day of the window it is. `null` otherwise |
   | `window_days` | The days on each side of the change, while measuring and with a verdict |
   | `before`, `after` | The verdict metric in the window before the change and in the one after. `null` when the impact has no number for it |
@@ -3391,19 +3392,27 @@ One line per site: every site the key covers, or every site for the login.
 ```json
 { "plans": [ { "site_id": "SITE_ID", "site_name": "Acme", "exists": true, "title": "Grow Acme to 5,000 USD MRR",
                "summary": "...", "top_goal": { "...": "the first active goal, with current, progress and pace" },
-               "waiting_on_you": 2, "waiting": [ { "id": "t5e6f7g8", "title": "Approve 200 USD for Apple Search Ads" } ],
+               "waiting_on_you": 2,
+               "waiting": [ { "id": "t5e6f7g8", "title": "Approve 200 USD for Apple Search Ads", "kind": "approval", "question": true } ],
                "doing": 1, "share": { "hours_per_week": 1, "money_per_month": 5000 },
                "newest_result": { "task_id": "t1a2b3c4", "title": "Rewrite the pricing page headline", "verdict": "better",
-                                  "change_pct": 0.18, "metric_label": "conversion rate", "at": "2026-11-14T07:00:00.000Z" },
+                                  "change_pct": 0.18, "metric_label": "conversion rate", "at": "2026-11-14T07:00:00.000Z",
+                                  "before": 0.022, "after": 0.026, "unit": "percent", "window_days": 7,
+                                  "outcome": "kept", "reviewed_at": "2026-11-15T09:12:00.000Z" },
                "autopilot": { "cadence_hours": 24, "last_session_at": "...", "next_expected_at": "...", "status": "on_time",
                               "last_failure": null },
                "last_session": { "at": "...", "summary": "Shipped the pricing headline", "next": "Test the yearly price" } } ],
   "portfolio": null }
 ```
 
-`waiting` holds the first 3 tasks waiting on the owner, in the plan's order; `waiting_on_you` counts them all.
+`waiting` holds the first 10 tasks waiting on the owner, in the plan's order; `waiting_on_you` counts them all. Each has
+its `id`, `title`, `kind` (`approval`, or `task` for every other kind) and `question`: `true` when the task asks the
+owner something, a question or an approval, so Needs you lists it as a question from the agent.
 `requests` counts the open tasks the owner handed over from the dashboard, on a site with a plan or without one.
-`newest_result` is the most recently done task whose verdict is kept, with `at`, when its window closed, or `null`.
+`newest_result` is the most recently done task whose verdict is kept, or `null`. It has the task's `task_id` and
+`title`, the result's `verdict`, `change_pct` and `metric_label`, `at` (when its window closed), and the proof and
+review fields of a [task result](#get-apiv1plan): `before`, `after`, `unit`, `window_days`, `outcome` and `reviewed_at`.
+`outcome: "reverted"` means the change was taken out after its verdict; the Brief's Last night card shows it as history.
 `last_session` is the newest session the agent logged: `at`, its `summary` and `next`, the line it wrote on what it does
 on its next run (`null` when it wrote none). The Brief's Last night card shows `next` as Tonight.
 `GET /api/home/plans` and `get_plan` without a site add `portfolio` next to `plans`. `PUT /api/home/portfolio`
@@ -3509,7 +3518,7 @@ does with each. A request has no other effect: FounderData changes no plan field
 
 | `key` | The owner asked for |
 | --- | --- |
-| `steer:focus:<lens>` | The month's focus: `<lens>` is `ai`, `google`, `links` or `conversion` |
+| `steer:focus:<lens>` | The month's focus: `<lens>` is `ai`, `google`, `links`, `conversion`, `appstore` (App Store search) or `ads` (customers per ad dollar) |
 | `steer:budget:<minor units>` | A new monthly budget for this plan, in minor units of the currency of `share.money_per_month`: `steer:budget:30000` with USD is $300 |
 | `steer:pause:on`, `steer:pause:off` | Pause the agent on this site, or resume it |
 | `steer:portfolio-budget:<minor units>` | A new monthly budget for every plan together, in minor units of `portfolio.currency` |

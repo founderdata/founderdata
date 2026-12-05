@@ -2967,24 +2967,33 @@ its next session, before its own tasks. The button keeps the status across reloa
 
 **Undo** in the receipt takes the request back, and it deletes the task as if you never sent it. It works while the
 agent has not started on it. After the agent took it on or closed it, the task stays, and a second Undo tells you so.
+Later, take it back from where it waits: the button's "Handed to your agent" status opens a menu with **Take back**,
+and the request's "You asked" row in the Plan tab and its row under "You handed over" on the Plan page have a **Take
+back** button. Each shows only while the agent has not started.
 A second click on the same item finds the task that is there. After the agent closed it, the button offers to hand it
 over again. A site without a plan works too: the agent sees the task when it calls `get_plan`. With no schedule, copy
 the prompt the button offers and paste it into your agent. Only owners can hand work over. A viewer sees the status.
 
 ### Steer your agent
 
-The plan's header, each product's row on the Plan page and the Search and AI lens carry a **Steer** strip. It has three controls,
-and each one hands your agent a request the same way **Hand to agent** does, so nothing changes until the agent
-applies it on its next run:
+**Steer** sits in the Plan tab's header, on each product's row on the Plan page, on the Search and AI lens, and on App
+Store and Spend. On the Plan tab and the Plan page it is a strip of controls. On the lenses, and everywhere on a phone,
+it is one **Steer** pill that shows your current choice and opens the same controls. Each control hands your agent a
+request the same way **Hand to agent** does, so nothing changes until the agent applies it on its next run:
 
-- **Focus this month**: AI answers, Google, Links or Conversion. The chip you picked stays marked, and a line under the
-  strip says where the request stands: "Asked, your agent applies it on its next run", "Your agent is applying it" or
-  "Applied". Your agent puts that lens first in its to do list.
-- **Budget**: your agent's money a month for this product. **Raise** offers two higher amounts. On the Plan page, **Raise** on the plans row asks for more money across every product.
-- **Pause the agent** and **Resume the agent**. A paused agent changes nothing on the site until you resume it.
+- **Focus this month**: Google, AI answers, Links or Conversion. On App Store and Spend the chips are App Store, Ads,
+  Conversion and AI answers. The chip you picked has a check, or a pulsing dot while the request waits. Your agent puts
+  that lens first in its to do list.
+- **Budget**: your agent's money a month for this product, shown as a pill with the amount. The pill offers two higher
+  amounts and a lower one. With no budget it reads **Set a budget** and offers 50, 100 or 200 a month. On the Plan page,
+  **Raise** on the plans row asks for more money across every product. It shows only when the plans use all of a budget
+  you set, so a $0 budget is set from Steer instead.
+- **Pause the agent** and **Resume**. A paused agent changes nothing on the site until you resume it.
 
-A new pick of the same kind takes the earlier one back while your agent has not started it, so the newest one holds.
-Each pick leaves a receipt with **Undo**. The agent's side is in [MCP.md](MCP.md#steer-and-next-target-requests).
+A line under the controls says what your choice changes and where the request stands: "Asked · your agent applies it on
+the next run", "Your agent is applying it", "Applied", or "Not applied" with the agent's reason. A new pick of the same
+kind takes the earlier one back while your agent has not started it, so the newest one holds. Each pick leaves a
+receipt with **Undo**. The agent's side is in [MCP.md](MCP.md#steer-and-next-target-requests).
 
 ### Check-in
 
@@ -3007,7 +3016,7 @@ the verdict: Better, Worse or Inconclusive, or "Day 3 of 7" while the window is 
 or delete notes** once the period has some) adds a note at any date and time and lists the period's notes with a
 Delete button.
 
-The Brief's What changed sums up every site in one row: "6 changes logged in the last 7 days, 1 helped", with how many made things worse, had no clear effect or are ready for a check, and a row for the worse change with the biggest drop. In Pro the row opens the Plan page, which lists every change with its verdict. In core it opens the product's chart notes. "This week" is the last 7 days. A
+The Brief's What changed sums up every site in one row: "6 changes logged in the last 7 days, 1 helped", with how many made things worse, had no clear effect or are ready for a check, and a row for the worse change with the biggest drop. It opens the product's chart notes. In Pro the row counts your agent's changes from the plans instead, over 30 days: "Your agent made 6 changes in 30 days, 2 helped". It is the same count as the Last night card and the Plan page, and it opens the Plan page, which lists every change with its verdict. A change your agent took out reads as taken out, never as the worse change. "This week" is the last 7 days. A
 verdict comes when a change's window closes, so most verdicts are for changes made 7 to 14 days ago, and SEO and AI
 verdicts for changes made about a month ago. "Due for review" counts changes from the last 90 days whose window closed
 and that nobody reviewed. A change logged on several pages with one `group` counts once, and a review of any of its

@@ -334,8 +334,18 @@ Content list counts them per page. `GET /api/v1/content/page` answers them as `s
 - `aiPanel`: prompts you asked AI assistants and whether they mentioned the site. The AI answers page shows the latest run beside FounderData's own checks ([AI-VISIBILITY.md](AI-VISIBILITY.md)).
   To keep the history, push each check to `POST /api/v1/ai-answers` as well ([API.md](API.md#ai-answer-checks-pro)).
 - `serpCompetitors`: who ranks for your terms instead.
-- `backlinks`: domain rating and backlink counts. Pro's link building keeps the pages you pitch for a link apart from
-  this snapshot ([MCP.md](MCP.md#link-building-pro)).
+- `backlinks`: domain rating and backlink counts from your backlink tool, as of one day: `date` (`YYYY-MM-DD` or an ISO
+  time), `domainRating`, `backlinks` and `linkingWebsites` (the number of distinct sites that link to you). Optional
+  `history` lists earlier readings, `{ "date", "linkingWebsites" }` each, with `linkingWebsites` a whole number. With an entry 7 to 35 days
+  before `date`, Pro's Brief and Links view state the change in linking sites since the entry closest to 28 days before
+  ("214 sites link to you, up 37 since Nov 8"), and `GET /api/home/growth` sends it as `backlinks`
+  ([MOBILE-API.md](MOBILE-API.md#growth-row)). Push the whole list each time: the snapshot replaces the part. Pro's
+  link building keeps the pages you pitch for a link apart from this snapshot ([MCP.md](MCP.md#link-building-pro)).
+
+  ```json
+  "backlinks": { "date": "2026-11-29", "domainRating": 21, "backlinks": 1480, "linkingWebsites": 214,
+                 "history": [ { "date": "2026-11-08", "linkingWebsites": 177 }, { "date": "2026-11-22", "linkingWebsites": 203 } ] }
+  ```
 
 ## Decay and opportunities
 
