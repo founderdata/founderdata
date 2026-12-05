@@ -26,6 +26,10 @@
 // stopped naming ShipKit, 30 days of Google ranks that agree with the Keywords table, four weekly backlink snapshots, plans for
 // Indie Weekly (nothing to report) and Tabsaver (a short task list, recovered from a 2-day outage), and a clean handoff queue and
 // Needs you list on every reseed (no rq- tasks and no hide or mute rows survive).
+// Round 3: ShipKit's first goal is reached and stamped (reached_on), it has a goal for AI answers that carries the agent's own count
+// (plan goals measure no AI metric), a check-in from yesterday with today's numbers, and the home page video says when it was taken
+// out. Habitly's rules and reach agree (it edits the store listing through App Store Connect, it cannot ship a build) and it has an
+// App Store downloads goal.
 // Freshness: every product but Indie Notes has an event within the last hour; Indie Notes is quiet for 5 days.
 // Usage: npm run seed (runs this, then loads .wrangler/seed.sql into the local DB binding)
 import { createHash } from 'node:crypto';
@@ -103,13 +107,14 @@ const CITY_COORDS = {
 const shipkitBuyers = new Map();
 // The visits and payments of ShipKit (and the visits of Tabsaver and Indie Weekly) as they go in, so the agent block can
 // give each closed change its verdict and each goal its number from the same rows the Worker will read.
-const tally = { sessions: [], payments: [], notes: [] };
+const tally = { sessions: [], payments: [], notes: [], downloads: [] };
 const insert = (table, row) => {
   if (table === 'sessions' && ['demo0001', 'demo0004', 'demo0005'].includes(row.site_id)) {
     tally.sessions.push({ site_id: row.site_id, id: row.id, visitor_id: row.visitor_id, started_at: row.started_at, entry_page: row.entry_page ?? null });
   }
   if (table === 'payments' && row.site_id === 'demo0001') tally.payments.push(row);
   if (table === 'notes' && row.site_id === 'demo0001') tally.notes.push(row);
+  if (table === 'asc_sales' && row.kind === 'download') tally.downloads.push({ date: row.report_date, units: row.units });
   if (table === 'payments' && row.site_id === 'demo0001' && row.email && row.kind === 'payment' && !String(row.provider).includes('sandbox')) {
     const before = shipkitBuyers.get(row.email);
     shipkitBuyers.set(row.email, { email: row.email, name: row.name ?? before?.name ?? null, paidAt: Math.max(row.ts ?? 0, before?.paidAt ?? 0) });
@@ -800,10 +805,13 @@ NOTES.forEach(([site, d, hour, text, kind, extra], i) => insert('notes', { id: `
 //   (the tracker block below sends no event in that gap). It is the product that recovered: data is fresh now.
 const GAP_FROM = noteAt(10, 0);
 const GAP_TO = noteAt(8, 0);
+// The day the agent took the home page video out, as the note's review and the task's outcome name it ("Taken out on Dec 3").
+const VIDEO_OUT_AT = now - 2 * DAY - 6 * HOUR_MS + 20 * MIN_MS;
+const VIDEO_OUT_DAY = new Date(VIDEO_OUT_AT).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 insert('notes', {
   id: 'note_demo_video', site_id: 'demo0001', ts: noteAt(10, 14), text: 'Product video above the fold on the home page', kind: 'api', created_at: noteAt(10, 14), actor: 'landing-agent',
   change_kind: 'copy', target: '/', before_text: 'Three static screenshots', after_text: 'A 45-second product video with sound off by default', metric: 'visits', window_days: 7,
-  reviewed_at: now - 2 * DAY - 6 * HOUR_MS + 20 * MIN_MS, review_outcome: 'reverted', review_comment: 'Revenue per visitor fell, so the three screenshots are back.',
+  reviewed_at: VIDEO_OUT_AT, review_outcome: 'reverted', review_comment: `Taken out on ${VIDEO_OUT_DAY}. Revenue per visitor fell, so the three screenshots are back.`,
 });
 insert('notes', {
   id: 'note_demo_answers', site_id: 'demo0001', ts: noteAt(13, 10), text: 'Plain-language answer block on the pricing page', kind: 'api', created_at: noteAt(13, 10), actor: 'seo-agent',
@@ -2034,8 +2042,10 @@ const seoParts = (() => {
   }
 
   // ----- goals: the numbers FounderData measures now, so a goal's start and line agree with the data
-  // Monthly recurring revenue the Subscriptions tab shows now, in cents, rounded: about $460 for ShipKit and $1,010 for Habitly.
-  const MRR_NOW = { demo0001: 46_000, demo0002: 100_000 };
+  // Monthly recurring revenue as a plan goal reads it now, in cents, rounded: the subscriptions that have not ended or lapsed,
+  // a cancelled one until its period ends included (pro/worker/subscription-metrics.ts mrrForSite). That is $1,048 for
+  // ShipKit, which is past its first goal, and about $1,010 for Habitly.
+  const MRR_NOW = { demo0001: 104_800, demo0002: 100_000 };
   // ----- verdicts: the rule of src/worker/notes.ts (judge), run over the visits and payments seeded above, so a closed
   // window's cached result (plan_tasks.result_cache, which the Worker writes when it first judges the task) agrees with
   // what GET /api/v1/notes/<id>/impact answers. A note aimed at a page counts only the visits that entered on it.
@@ -2147,6 +2157,8 @@ const seoParts = (() => {
   const PLAN_AGE = 37 * DAY + 7 * HOUR;
   const shipCreated = now - PLAN_AGE;
   const shipMrr = MRR_NOW.demo0001;
+  // The goals as the plan's earlier versions and check-ins held them. shipGoalsNow adds the day the first one was reached and an
+  // AI answers goal (below).
   const shipGoals = [
     {
       id: 'g1', text: `Reach ${usd(100_000)} a month by ${shortDay(Date.parse(`${dueDay}T00:00:00Z`))}`, metric: 'mrr', target: 100_000,
@@ -2157,13 +2169,42 @@ const seoParts = (() => {
       baseline: clicksThen, start: day(now - 29 * DAY), due: dueDay, status: 'active',
     },
   ];
+  // The session that found the first goal reached stamps its day, in the plan row it writes anyway (log_session): the one
+  // 2 days and 6 hours ago, the same one that took the home page video out.
+  const reachedDay = day(now - 2 * DAY - 6 * HOUR);
+  // The AI answers goal. Plan goals measure no AI metric (docs/API.md "Plan (Pro)": mrr, revenue_30d, customers_30d, visitors_30d,
+  // google_clicks_28d, app_downloads_30d, trials_30d, trial_to_paid_30d, visitor_to_customer_30d), so it is a goal with no
+  // metric: the plan shows the agent's own count from the newest closed task on it, marked as the agent's, with no pace.
+  const aiAnswers = seoParts.meta.aiPanel.prompts.filter((r) => r.mentioned !== null);
+  const aiMeasured = aiAnswers.length;
+  const aiNamed = aiAnswers.filter((r) => r.mentioned).length;
+  const aiDay = seoParts.meta.aiPanel.date;
+  const shipGoalsNow = [
+    { ...shipGoals[0], reached_on: reachedDay },
+    shipGoals[1],
+    { id: 'g3', text: 'Get ShipKit named in 6 of 10 AI answers', metric: null, target: null, baseline: null, start: day(now - 7 * DAY), due: dueDay, status: 'active' },
+  ];
   const habitMrr = MRR_NOW.demo0002;
+  // App Store downloads as the goal reads them (pro/worker/plan-store.ts readMetricsMany): 'download' rows over the 30 days that
+  // end on the newest report day.
+  const downloadsOver = (end, days) => {
+    const to = Date.parse(`${end}T00:00:00Z`);
+    return tally.downloads.filter((r) => Date.parse(`${r.date}T00:00:00Z`) > to - days * DAY && Date.parse(`${r.date}T00:00:00Z`) <= to).reduce((a, r) => a + r.units, 0);
+  };
+  const lastReport = tally.downloads.reduce((a, r) => (r.date > a ? r.date : a), '');
+  const downloadsNow = downloadsOver(lastReport, 30);
+  const downloadsThen = downloadsOver(day(Date.parse(`${lastReport}T00:00:00Z`) - 30 * DAY), 30);
+  const downloadsTarget = Math.ceil((downloadsNow * 1.3) / 100) * 100;
   const habitGoals = [
     {
       id: 'g1', text: `Reach ${usd(150_000)} a month by ${shortDay(Date.parse(`${dueDay}T00:00:00Z`))}`, metric: 'mrr', target: 150_000,
       baseline: Math.round((habitMrr * 0.85) / 1000) * 1000, start: day(now - 30 * DAY), due: dueDay, status: 'active',
     },
     { id: 'g2', text: 'Turn 6 in 10 trials into paying users', metric: 'trial_to_paid_30d', target: 0.6, baseline: 0.45, start: day(now - 30 * DAY), due: dueDay, status: 'active' },
+    {
+      id: 'g3', text: `Reach ${downloadsTarget.toLocaleString('en-US')} App Store downloads a month`, metric: 'app_downloads_30d', target: downloadsTarget,
+      baseline: downloadsThen, start: day(now - 30 * DAY), due: dueDay, status: 'active',
+    },
   ];
 
   // ----- ShipKit's plan
@@ -2182,7 +2223,7 @@ const seoParts = (() => {
 
 ShipKit gets about ${clicksNow.toLocaleString('en-US')} Google clicks a month. Three guides lost a third of their impressions over the last five weeks: the SaaS landing page checklist, the Stripe vs Paddle comparison and the Next.js boilerplate guide. ${
     final
-      ? `The Pro plan went from $79 to $99 on ${priceDay}, and revenue per visitor rose ${rpvSpan(priceRead)} over 14 days, so the price stays. A product video on the home page cut it ${rpvSpan(videoRead)} over 7 days, so the three screenshots are back.`
+      ? `The Pro plan went from $79 to $99 on ${priceDay}, and revenue per visitor rose ${rpvSpan(priceRead)} over 14 days, so the price stays. A product video on the home page cut it ${rpvSpan(videoRead)} over 7 days, so it was taken out on ${VIDEO_OUT_DAY} and the three screenshots are back.`
       : 'The Pro plan costs $79 a month.'
   }
 
@@ -2221,11 +2262,11 @@ Each change gets a chart note, and its result shows on this page when its window
   ];
   const shipPlan = {
     site_id: 'demo0001', created_at: shipCreated, updated_at: planNow, version: 3, version_at: planNow,
-    reason: 'Kept the new price and took the home page video out, after their results.',
+    reason: 'Kept the new price, took the home page video out after their results, and added a goal for AI answers.',
     title: 'Grow ShipKit to $1,000 a month',
     summary: 'Win more Google visitors with guides that hold their rank, then turn more of them into customers on the pricing page. Prices and ad spend need your yes first.',
     body: nl(bodyNow), rules: JSON.stringify(RULES_SHIP), reach: JSON.stringify(REACH_SHIP),
-    share: JSON.stringify({ hours_per_week: 3, money_per_month: 5_000 }), goals: JSON.stringify(shipGoals), cadence_hours: 24,
+    share: JSON.stringify({ hours_per_week: 3, money_per_month: 5_000 }), goals: JSON.stringify(shipGoalsNow), cadence_hours: 24,
     last_session_at: shipSession(6 * HOUR), away_alerted_at: null, last_failure: null, actor: AGENT, questions_pushed_at: shipSession(6 * HOUR),
   };
 
@@ -2273,12 +2314,15 @@ Each change gets a chart note, and its result shows on this page when its window
     { id: rid('ship:task:paddle-guide'), title: 'Refresh the Stripe vs Paddle guide with 2026 fees', status: 'done', created_at: noteAt(13, 9), done_at: noteAt(11, 10) + 30 * MIN, done_by: 'agent', goal_id: 'g2', note_id: 'note_demo_11',
       outcome: 'Published the new fee table and an FAQ.', expect: { text: '+20% visitors to the guide', metric: 'visitors', change_pct: 20 }, allowed_by: ruleBy(RULES_SHIP.alone[0]) },
     { id: rid('ship:task:video'), title: 'Put a product video above the fold on the home page', status: 'done', created_at: noteAt(11, 9), updated_at: now - 2 * DAY - 6 * HOUR + 25 * MIN, done_at: noteAt(10, 14) + 30 * MIN, done_by: 'agent',
-      goal_id: 'g1', note_id: 'note_demo_video', outcome: `Taken out after 7 days. Revenue per visitor fell ${rpvSpan(videoRead)}, so the three screenshots are back.`,
+      goal_id: 'g1', note_id: 'note_demo_video', outcome: `Taken out on ${VIDEO_OUT_DAY}, 7 days after it went live. Revenue per visitor fell ${rpvSpan(videoRead)}, so the three screenshots are back.`,
       expect: { text: '+10% revenue per visitor', metric: 'revenue_per_visitor', change_pct: 10 }, allowed_by: ruleBy(RULES_SHIP.alone[1]) },
     { id: rid('ship:task:hero'), title: 'Rewrite the home page headline', status: 'done', created_at: noteAt(7, 10), done_at: noteAt(5, 16) + 30 * MIN, done_by: 'agent', goal_id: 'g1', note_id: 'note_demo_12',
       outcome: 'Live as "Launch a paid SaaS this weekend".', expect: { text: '+10% conversion rate', metric: 'conversion_rate', change_pct: 10 }, allowed_by: ruleBy(RULES_SHIP.alone[1]) },
     { id: rid('ship:task:faq'), title: 'Cut the pricing FAQ from 9 questions to 5', status: 'done', created_at: noteAt(4, 10), done_at: noteAt(2, 11) + 30 * MIN, done_by: 'agent', goal_id: 'g1', note_id: 'note_demo_14',
       outcome: 'Live. The four removed answers moved into the docs.', expect: { text: '+5% conversion rate', metric: 'conversion_rate', change_pct: 5 }, allowed_by: ruleBy(RULES_SHIP.alone[1]) },
+    // The agent's own count for the AI answers goal, which FounderData has no metric for: the newest closed task on it is what the plan shows.
+    { id: rid('ship:task:ai-count'), title: 'Count how many AI answers name ShipKit', status: 'done', created_at: Date.parse(`${aiDay}T07:00:00Z`), done_at: Date.parse(`${aiDay}T09:00:00Z`), done_by: 'agent', goal_id: 'g3',
+      outcome: `ShipKit is named in ${aiNamed} of ${aiMeasured} measured answers in the ${shortDay(Date.parse(`${aiDay}T00:00:00Z`))} check. No answer to the Stripe vs Paddle prompt names it.` },
   ];
 
   // The results the Worker keeps on a task once its window has closed (plan-store.ts cacheVerdicts): the price change, the
@@ -2298,7 +2342,7 @@ Each change gets a chart note, and its result shows on this page when its window
       'Read the plan and the last 7 days.\n\n- Visitors, trials and revenue are flat against the week before.\n- The home page headline is still inside its 7-day window, so I left it alone.\n- The landing page checklist sits at position 9, down from 5 five weeks ago. It came from your handed list, so I took it first and wrote the 2026 examples.\n\nI did not touch prices. The yearly plan test is in To do, and I will ask you before I start it.',
       'Finish the checklist rewrite and open the pull request. Then start the LaunchFast comparison table.'],
     [2 * DAY + 6 * HOUR, 'schedule', `Both results are in. The Pro price stays, and the home page video comes out. Then I started the LaunchFast table.`,
-      `The windows of two changes closed.\n\n- Pro plan from $79 to $99: revenue per visitor ${rpvSpan(priceRead)} over 14 days. Better, so I kept it and marked the change reviewed.\n- Product video on the home page: revenue per visitor ${rpvSpan(videoRead)} over 7 days. Worse, so I opened a pull request that brings the three screenshots back and marked the change reverted.\n- Stripe vs Paddle refresh: ${paddleRead.before.visitors} visitors before and ${paddleRead.after.visitors} after, too few for a verdict. I left it as is.\n\nI did not touch prices.`,
+      `The windows of two changes closed.\n\n- Pro plan from $79 to $99: revenue per visitor ${rpvSpan(priceRead)} over 14 days. Better, so I kept it and marked the change reviewed.\n- Product video on the home page: revenue per visitor ${rpvSpan(videoRead)} over 7 days. Worse, so I opened a pull request that brings the three screenshots back and marked the change reverted.\n- Stripe vs Paddle refresh: ${paddleRead.before.visitors} visitors before and ${paddleRead.after.visitors} after, too few for a verdict. I left it as is.\n- MRR is ${usd(shipMrr)}, past the ${usd(100_000)} goal. I marked the goal reached. The next target is yours to pick.\n\nI did not touch prices.`,
       'Finish the landing page checklist, then the LaunchFast table.'],
     [5 * DAY + 6 * HOUR, 'manual', 'You asked how the price test is going. Revenue per visitor is up after 12 of 14 days, so I keep the new price and wait for the last two.',
       'The Pro plan went from $79 to $99 12 days ago and revenue per visitor is up on enough visitors to trust it. The home page video is on day 5 of 7 and looks worse than the screenshots did, so I wait for its window to close before I act. The Stripe vs Paddle refresh is on a small page, so visits will not settle it. Next I work on the pages that lose Google clicks.',
@@ -2321,12 +2365,38 @@ Each change gets a chart note, and its result shows on this page when its window
     title: 'The new price looks good so far, the guides come next',
     body: nl(
       `The Pro plan went from $79 to $99 eight days ago and revenue per visitor is up so far. The 14-day window closes in six days, so the price stays until then. The Stripe vs Paddle refresh and a product video on the home page are measuring too, and the Stripe vs Paddle page is too small for visits to settle it.\n\n` +
-      `Monthly income is at ${usd(mrr9)}. The line to ${usd(100_000)} asks for ${usd(g1Line.expected)} by now, so we are ${g1Line.pace === 'behind' ? 'behind' : 'on track'}. ` +
+      `Monthly income is at ${usd(mrr9)}. The line to ${usd(100_000)} asks for ${usd(g1Line.expected)} by now, so we are ${{ behind: 'behind', ahead: 'ahead of the line' }[g1Line.pace] ?? 'on track'}. ` +
       `The next two weeks go to the three guides that lose Google clicks, starting with the landing page checklist. Prices stay where they are.`),
     numbers: JSON.stringify({
       goals: shipReviewGoals,
       tasks: { done: 4, dropped: 0, open: 4, measured: 0, measuring: 3 },
       verdicts: { better: 0, worse: 0, inconclusive: 0, measuring: 3, not_judged: 0 },
+      sessions: 5,
+    }),
+    actor: AGENT, idempotency_key: null,
+  };
+
+  // The third check-in, written yesterday after the first goal was reached and both windows had closed: the numbers are today's, so
+  // "How the last 4 weeks went" is not a stale story. The one before stays as the older check-in.
+  const r3At = now - DAY - 3 * HOUR;
+  const shipReviewGoals3 = [
+    ...reviewGoals(shipGoals.slice(0, 2), { g1: shipMrr, g2: clicksNow }, r3At).map((g, i) => (i === 0 ? { ...g, status: 'reached' } : g)),
+    { id: 'g3', text: shipGoalsNow[2].text, metric: null, baseline: null, current: null, target: null, progress: null, pace: null, status: 'active' },
+  ];
+  const clicks3 = goalMath(shipGoals[1], clicksNow, r3At);
+  const shipReview3 = {
+    site_id: 'demo0001', created_at: r3At, id: rid('ship:review:3'), from_day: day(r3At - 28 * DAY), to_day: day(r3At),
+    title: 'The price change helped, the video is out and MRR is past $1,000',
+    body: nl(
+      `Monthly recurring revenue is ${usd(shipMrr)}, past the ${usd(100_000)} goal. The Pro plan went from $79 to $99 on ${priceDay} and revenue per visitor rose ${rpvSpan(priceRead)} over 14 days. That change helped, and the new price stays.\n\n` +
+      `The home page video did the opposite. Revenue per visitor fell ${rpvSpan(videoRead)} over 7 days, so I took it out on ${VIDEO_OUT_DAY} and the three screenshots are back. ` +
+      `The Stripe vs Paddle refresh is on a page too small for visits to give a verdict. The headline and the shorter pricing FAQ are still measuring.\n\n` +
+      `Google sent ${clicksNow.toLocaleString('en-US')} clicks in the last 28 days, ${clicks3.pace === 'behind' ? 'behind' : clicks3.pace === 'ahead' ? 'ahead of' : 'on'} the line to ${shipGoals[1].target.toLocaleString('en-US')}. ` +
+      `${aiNamed} of ${aiMeasured} AI answers name ShipKit in the ${shortDay(Date.parse(`${aiDay}T00:00:00Z`))} check. The next two weeks go to the guides that lose clicks, then the LaunchFast table. Prices stay where they are until you pick a next target.`),
+    numbers: JSON.stringify({
+      goals: shipReviewGoals3,
+      tasks: { done: 7, dropped: 0, open: 6, measured: 3, measuring: 2 },
+      verdicts: { better: 1, worse: 1, inconclusive: 1, measuring: 2, not_judged: 0 },
       sessions: 5,
     }),
     actor: AGENT, idempotency_key: null,
@@ -2353,7 +2423,9 @@ About half of Habitly's trials turn paid. Installs come from App Store search, T
     ask: ['Ad spend', 'The price and the length of the free trial'],
     never: ['Ship an app build', 'Buy reviews or ratings'],
   };
-  const REACH_HABIT = { can: ['FounderData', 'The ASO keyword list'], cannot: ['App Store Connect', 'Apple Search Ads'] };
+  // The agent edits the store listing through App Store Connect (keywords, subtitle, screenshots), so those sit under "does alone". It
+  // cannot ship a build or run Apple Search Ads.
+  const REACH_HABIT = { can: ['FounderData', 'The ASO keyword list', 'App Store Connect, for the keywords, subtitle and screenshots'], cannot: ['App builds and releases', 'Apple Search Ads'] };
   const habitPlan = {
     site_id: 'demo0002', created_at: habitCreated, updated_at: habitCreated, version: 1, version_at: habitCreated, reason: null,
     title: 'Grow Habitly to $1,500 a month',
@@ -2520,6 +2592,7 @@ Each change gets a chart note, and its result shows on this page when its window
   insert('plan_tasks', quietTask);
   for (const s of [...shipSessions, ...habitSessions, ...weeklySessions, ...tabSessions]) insert('plan_sessions', s);
   insert('plan_reviews', shipReview);
+  insert('plan_reviews', shipReview3);
 
   // ----- mail: three ShipKit buyer threads with the agent's flag and draft, and five more that wait for a reply
   // A deployment that already has mail for ShipKit (an import, or a real inbox) keeps it: the flags and drafts attach to its
