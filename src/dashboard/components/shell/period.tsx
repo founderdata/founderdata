@@ -259,6 +259,8 @@ export function periodStep(search: string, dir: -1 | 1, tz: string, now = Date.n
     return { period: 'custom', from: next.from, to: next.to, granularity: null };
   }
   const range = resolveRange({ period, from: p.get('from') ?? undefined, to: p.get('to') ?? undefined }, tz, now, now);
+  // A period that ends today has no next one. The product page's toolbar tests the same (`canForward`).
+  if (dir === 1 && range.to >= now - 60_000) return null;
   const span = Math.max(range.to - range.from, 86_400_000);
   const nf = range.from + dir * span;
   if (nf > now) return null;

@@ -8,6 +8,7 @@ import type { Site } from '../src/dashboard/lib/api';
 import { ALL_VIEWS, INNER_VIEWS, sectionState, type View } from '../src/dashboard/lib/sections';
 import { rankItem } from '../src/dashboard/components/CommandPalette';
 import { isPro } from '../src/dashboard/lib/pro';
+import { periodStep } from '../src/dashboard/components/shell/period';
 
 const ROOT = path.resolve(__dirname, '..');
 const site = (fields: Partial<Site> = {}): Site => ({ id: 's1', name: 'Shop', domain: 'shop.example.com', ...fields }) as Site;
@@ -159,5 +160,19 @@ describe('design round 2 fixes', () => {
   it('a dialog or the palette closed by a press on the backdrop keeps the press from taking focus', () => {
     expect(read('src/dashboard/components/Modal.tsx')).toMatch(/onMouseDown=\{\(e\) => \{\s*e\.preventDefault\(\);\s*onClose\(\);/);
     expect(read('src/dashboard/components/CommandPalette.tsx')).toMatch(/onMouseDown=\{\(e\) => \{\s*e\.preventDefault\(\);\s*setOpen\(false\);/);
+  });
+});
+
+describe('the period arrows on a page without a product (All apps, the Brief)', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z');
+  it('has no next period when the period ends today', () => {
+    for (const q of ['', '?period=7d', '?period=30d', '?period=90d']) expect(periodStep(q, 1, 'UTC', now)).toBeNull();
+    expect(periodStep('?period=7d', 1, 'Asia/Bangkok', now)).toBeNull();
+  });
+  it('steps back by a whole period and forward again from there', () => {
+    const back = periodStep('?period=30d', -1, 'UTC', now);
+    expect(back).toMatchObject({ period: 'custom' });
+    const q = `?period=custom&from=${back!.from}&to=${back!.to}`;
+    expect(periodStep(q, 1, 'UTC', now)).not.toBeNull();
   });
 });
