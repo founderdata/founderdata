@@ -176,3 +176,12 @@ describe('the period arrows on a page without a product (All apps, the Brief)', 
     expect(periodStep(q, 1, 'UTC', now)).not.toBeNull();
   });
 });
+
+describe('the Copy button of a code block', () => {
+  it('says Copied only after the browser copied, and tells the person when it could not', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/dashboard/components/Code.tsx'), 'utf8');
+    expect(src).toContain('if (!navigator.clipboard) return failed();');
+    expect(src.indexOf('writeText(children).then(')).toBeLessThan(src.indexOf('setCopied(true)'));
+    expect(src).toContain('Copying did not work in this browser');
+  });
+});
