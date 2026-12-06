@@ -286,6 +286,8 @@ function shellTitle(route: Route, auth: boolean | null, path: string): string | 
       return pageTitle('Notifications');
     case 'live':
       return pageTitle('Live');
+    case 'getStarted':
+      return pageTitle('Get started');
     default:
       return null;
   }
