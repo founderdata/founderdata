@@ -422,9 +422,10 @@ describe('no emoji in the UI', () => {
     expect(JSON.stringify(avatarLook('visitor-2', 'Grace Hopper'))).toContain('"initials":"GH"');
   });
 
-  it('writes the live globe exception into DESIGN.md', () => {
+  it('writes the live globe colors into DESIGN.md: people blue, purchases teal, no mint for data', () => {
     const design = fs.readFileSync(path.join(ROOT, 'docs/DESIGN.md'), 'utf8');
-    expect(design).toContain('The live globe may draw live visitors in brand mint.');
+    expect(design).toContain('**The live globe draws in the data colors.**');
+    expect(design).toContain('Brand mint never draws data.');
   });
 });
 

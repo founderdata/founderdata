@@ -43,17 +43,36 @@ a `dark:` color variant for anything these cover.
 
 Blue and teal are data colors and mean the same thing on every screen. A third series takes `stone-400` or a chart
 note color (`--note-*`), never brand mint. No chart note color is teal or blue: a release note is orange (#ea580c,
-#fb923c in dark), so a note line never reads as money or traffic. Brand mint never draws data, with one exception.
+#fb923c in dark), so a note line never reads as money or traffic. Brand mint never draws data.
 
-**Where the globe lives.** On `/live` only, large in the page column between the count and the visitor feed. The
-Brief has no globe: the top bar's Live pulse shows how many people are on any product now and opens `/live`. The globe
-stops drawing while it is off screen or the tab is hidden.
+**Where the globe lives.** On the Brief, in the Live card (`components/home/LiveCard.tsx`), and full screen at
+`/live`. From lg up the card heads the right column, beside Needs you: the money, agent and reach rows above keep the
+first screen, and the globe shows on the first scroll at 1440x900. In core, with no reach row, the card's top is on
+the first screen.
+On a phone it comes after Needs you and the four numbers, full width, with a 264 px globe. The card shows the last 24
+hours and the people online now, the count line ("3 online now · 1,204 visitors and 9 purchases in 24 hours"), the 4
+newest purchases, 3 on a phone, and the top 3 places. Its header is one link to `/live`. The sidebar's Live entry,
+the phone's Products sheet and the top bar's online count open `/live` too. `/live` opens on 24 h, with Now, 30 min and 1 h beside it, a back link to the
+Brief, Where they came from (the top 4 places) and Where they bought (the window's money and its purchases, trials
+and sign-ups).
 
-**The live globe may draw live visitors in brand mint.** `components/live/GlobeView.tsx` and its flat map fallback
-draw each person online now as a mint glow, and the places of the window picked on the live page (30 min, 1 h, 24 h)
-as a dimmer mint glow. Trials, signups and the primary goal of the last hour are mint dots; payments stay teal. The
-land grid is gray and draws no data. Mint is the color of the `live` status chip, so the globe uses it for people
-online now. No other chart, map or table takes mint for data.
+**Cost of the card.** The globe's chunk loads when the card comes within 320 px of the viewport. The card polls
+`GET /api/live?places=0` every 30 s and asks for the day's places every 5 minutes, only while it is on screen and the
+tab is visible (`useLive` `paused`, `pollMs`). The online count in the sidebar and the top bar comes from
+`/api/sites`, which the shell reads anyway. Every globe stops drawing while it is off screen or the tab is hidden.
+
+**The live globe draws in the data colors.** `components/live/GlobeView.tsx` and its flat map fallback draw people in
+blue: a bright glow with a slow pulse for each person online now, and a dimmer dot sized by visitors for each city of
+the window (24 hours on the card; 30 min, 1 h or 24 h on `/live`). Purchases are teal, with a solid core and a slow
+pulse, so a city where someone bought stays findable under the blue. Trials, sign-ups and the primary goal are small
+gray dots. The land grid is gray and draws no data. Brand mint is the halo around the sphere only, a live moment. With
+reduced motion the globe stands still: no spin, no pulse, no turn toward a new purchase. Hovering or tapping a marker
+shows its city, the window's visitors there, who is online there and what was bought from there (`spotOf` in
+`components/live/summary.ts`). A list row lights its marker on hover or focus. The legend under each globe
+(`GlobeLegend`) has the same words on the card and on `/live`: Online now, Visitors in 24 hours (or the window
+picked), Purchases, Trials and sign-ups. In light the sphere is white on the page color; in dark it is the landing's
+dark product panel. A screen reader hears a summary instead of the globe: the counts, the top places and the newest
+purchase (`globeSummary`).
 
 ## Type
 
@@ -507,7 +526,8 @@ check's skeleton (`Shell skeleton`) draws the same frame.
 - **Order, top to bottom.** The logo (to the Brief) and the toggle. Brief with its one `CountBadge`: every item in
   Needs you, the count the Brief's headline says, with a red dot when some are broken and the tooltip "Needs you: 11
   things wait on you, 2 of them broken" (`needsBadge`). Pro's Plan, and Inbox with its unread threads ("8 unread
-  threads"). Products: one row per product
+  threads"). Live, with the visitors' blue pulse and the online count while someone is online (in the rail the dot
+  alone; the row's name says "Live, 3 online now"). Products: one row per product
   in the one product order (`rankProducts`: broken first, then by the period's revenue, then by the main count), with
   a health dot, the name and one short number, then "Add product" (the Add site flow). In the rail each product is a
   tile with its favicon or type icon over two letters ("IN", "IW"), the dot on its corner. A rail badge sits on the
@@ -540,7 +560,7 @@ check's skeleton (`Shell skeleton`) draws the same frame.
   that opened on a product page asks for it once, after the page's own requests. Until then the rows show visitors in
   the last 24 hours from `/api/sites`, which every page loads. The tooltip names what the number counts.
 - **Phone, under 768 px.** No sidebar. A bottom bar of 56 px tabs that clears the home indicator: Brief, Products and
-  Pro's Plan and Inbox. Products opens a sheet with every product (48 px rows), Add product and Settings. The account
+  Pro's Plan and Inbox. Products opens a sheet with Live (and its online count), every product (48 px rows), Add product and Settings. The account
   menu sits in the top bar and carries the theme choice.
 - **Pro.** The slot `sidebarPro` (`components/shell/nav.tsx`) renders three times with `part` `nav` (rows under
   Brief), `views` (the Views group) and `tabs` (phone tabs), each with `siteId` (the open product or null),

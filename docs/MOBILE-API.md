@@ -818,8 +818,8 @@ of their currency, as on `/api/home` (`4900` with `USD` is $49.00).
   a visit also has to have started in the 6 hours before the window, as for `online`. `city` is `null` when the lookup
   had none. Visits without a country stay out. Send `?places=0` to leave them out: `places`, `placesMinutes`,
   `recent` and the four other `recent...` fields are then `null`. A client that polls every few seconds should ask for places once every few minutes. The dashboard's
-  live page asks for none by default, so its globe glows only where people are online; its 30 min, 1 h and 24 h
-  buttons ask for that window.
+  Brief card and its live page ask for 24 hours every 5 minutes and leave places out of the polls in between; the
+  live page's Now asks for none, and its 30 min and 1 h ask for that window.
 - `recent` lists the visitors seen in the same `placesMinutes` window one by one, in the shape of `visitors`: one entry
   per visitor and site, the visit seen last, newest activity first, at most 150. Visits without a country count here.
   A visitor online is in both lists with the same `id`. It comes and goes with `places`, so it can be a few minutes
