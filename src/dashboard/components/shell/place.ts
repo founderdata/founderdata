@@ -92,6 +92,8 @@ function fallback(target: PlaceTarget, view: View, path: string): string {
  * (the Brief, the portfolio Plan, Live) it is the product's Overview with the period, as before.
  */
 export function samePlaceFor(target: PlaceTarget, path: string, search = '', hash = ''): string {
+  // The portfolio Plan (/plan, drawn by Pro outside matchRoute): a product link opens that product's own plan.
+  if (/^\/plan\/?$/.test(path)) return withPeriod(`/site/${target.id}/plan`, search);
   const r = matchRoute(path);
   if (r.page === 'settings') return `/site/${target.id}/settings${keepQuery(search, ANY_SECTION)}${/^#[\w-]+$/.test(hash) ? hash : ''}`;
   if (r.page === 'notFound') return `/site/${target.id}${keepQuery(search, ANY_SECTION)}`;

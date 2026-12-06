@@ -50,8 +50,8 @@ When a product page is open, another product's row opens the same place on that 
 on `/site/B/plan`, and from Keywords on Keywords. A page about one record (a person, a recording, an error, an
 experiment, one page of Content) opens its list on the other product instead. If the other product lacks the section,
 for example App Store on a website, you land on the nearest view of the same lens, else its Overview. The period comes
-along; filters stay behind, because they belong to one product. From the Brief, the Plan page or Live, a product row
-opens the product's Overview.
+along; filters stay behind, because they belong to one product. On the Plan page across products, a product row
+opens that product's plan. From the Brief or Live, a product row opens the product's Overview.
 
 A product's page has a header with its name, its kind and a health chip, and **Plan** and **Settings** buttons. Click
 the name, or press **P**, to switch products from there: type to filter, use the arrow keys and Enter, or Escape to

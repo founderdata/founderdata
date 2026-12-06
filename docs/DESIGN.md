@@ -559,7 +559,7 @@ check's skeleton (`Shell skeleton`) draws the same frame.
   (subscribers, weekly active), else visitors. It comes from the Brief's answer (`/api/home`) in the tab's cache; a tab
   that opened on a product page asks for it once, after the page's own requests. Until then the rows show visitors in
   the last 24 hours from `/api/sites`, which every page loads. The tooltip names what the number counts.
-- **Switching keeps your place.** On a product page, every link to another product opens the same place there
+- **Switching keeps your place.** On the portfolio Plan (`/plan`) a product link opens that product's plan. On a product page, every link to another product opens the same place there
   (`samePlaceFor` and `productHref` in `components/shell/place.ts`): the sidebar rows, the rail tiles, the phone's
   Products sheet, the product header's switcher and the ask bar's product results. A section keeps its sub-view
   (`/seo/keywords`, `/people/retention`, `/content/paths`, the Settings group in the hash). One record's page (a person,

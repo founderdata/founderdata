@@ -99,7 +99,8 @@ describe('the query on another product', () => {
 
   it('opens the Overview with the period from outside a product page, as before', () => {
     expect(samePlaceFor(web, '/', '?period=7d')).toBe('/site/b?period=7d');
-    expect(samePlaceFor(web, '/plan', '?period=7d&x=1')).toBe('/site/b?period=7d');
+    // The portfolio Plan is the exception: a product link there opens that product's own plan (below).
+    expect(samePlaceFor(web, '/plan', '?period=7d&x=1')).toBe('/site/b/plan?period=7d');
     expect(samePlaceFor(web, '/live', '')).toBe('/site/b');
   });
 
@@ -181,3 +182,10 @@ describe('the product switcher', () => {
     expect(isSwitcherShortcut(key('k'), none)).toBe(false);
   });
 });
+
+describe('from the portfolio Plan', () => {
+  it("opens the product's own plan and keeps the period", () => {
+    expect(samePlaceFor({ id: 'demo0002', url: 'habitly.invalid' } as any, '/plan', '?period=7d')).toBe('/site/demo0002/plan?period=7d');
+  });
+});
+
