@@ -64,7 +64,8 @@ export function ProductHeader({ site, view }: { site: Site; view: View | null })
         )}
         <div className="min-w-0">
           <ProductSwitcher siteId={site.id} name={site.name} rows={rows} />
-          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          {/* One chip tall at least, so a product without a chip does not sit the lens row a few pixels higher. */}
+          <div className="mt-0.5 flex min-h-6 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[13px] text-stone-500">{kindLabel(site)}</span>
             {/* Two signals (docs/DESIGN.md, "Product health"): how the product performs, and, only once data is late, since when. */}
             {health.performance !== 'broken' && health.performance !== 'unknown' && <StatusChip tone={PERF_TONE[health.performance]} title={`${health.performanceText}, ${periodLabel(readPeriod()).toLowerCase()}`}>{PERF_SHORT[health.performance]}</StatusChip>}
