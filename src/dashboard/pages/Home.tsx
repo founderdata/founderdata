@@ -24,6 +24,7 @@ import { ACCOUNT_PAGE } from '../lib/layout';
 import { isPro, proUi } from '../lib/pro';
 import { cardDismissed, dismissCard, getStartedSkipped, homeSetupView } from '../lib/setup';
 import { useApi } from '../lib/useApi';
+import { useMedia } from '../lib/useMedia';
 import { useSetupState } from '../lib/useSetupState';
 import type { GrowthData } from '../../shared/growth';
 
@@ -62,6 +63,7 @@ export function Home() {
   const viewer = isViewer();
   const hasSites = !!data?.sites.length;
   const countUp = useFirstLoadToday();
+  const fromSm = useMedia('(min-width: 640px)');
   // What the period is compared with, in words. All time has nothing before it: an empty phrase says no comparison.
   const previous = custom ? (data ? `the ${periodDays(data)} days before` : 'the period before') : (PREVIOUS[period] ?? 'the period before');
 
@@ -285,6 +287,8 @@ export function Home() {
                 </div>
                 <Payments payments={data.payments.slice(0, 5)} href={top ? withPeriod(moneyLensPath(top)) : null} />
               </div>
+              {/* Mounted from sm up only: a chart under display: none measures 0 by 0 and warns. */}
+              {fromSm && (
               <div className={`mt-4 hidden grid-cols-1 gap-4 sm:grid lg:grid-cols-12 ${dim}`}>
                 {isPro && !custom && (
                   <div className="lg:col-span-12">
@@ -316,6 +320,7 @@ export function Home() {
                   <Ranking sites={data.sites} period={period} minBase={data.minBase} tz={data.tz} data={data} />
                 </div>
               </div>
+              )}
             </section>
           </div>
         )}
