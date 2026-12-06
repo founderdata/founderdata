@@ -16,6 +16,13 @@ import { api, ApiError } from './api';
  * ask the server again for the same answer; a tab that comes back after a minute away reloads (pages/Dashboard.tsx).
  */
 export const FRESH_MS = 30_000;
+/**
+ * A failed request is not repeated by a mount for this long. A page that draws an error with a header in it mounts that
+ * header on every failure, and each mount used to start the request again: the error cleared, the page went back to its
+ * skeleton, the header unmounted, the request failed, and the loop sent about 40 requests a second. Retry buttons and
+ * reload keys pass `force`, so asking again stays one click away.
+ */
+export const RETRY_AFTER_ERROR_MS = 5_000;
 /** prefetch() skips a URL answered more recently than this, so hovering a link twice does not call twice. */
 const PREFETCH_TTL_MS = 30_000;
 /** The most answers kept; the oldest go first. */
@@ -30,6 +37,8 @@ export interface Entry<T = any> {
   ts: number;
   /** A request for this URL is running. */
   inflight: boolean;
+  /** When the last request failed (ms). A mount within RETRY_AFTER_ERROR_MS of it does not ask again. */
+  failedAt?: number;
 }
 
 const EMPTY: Entry = { has: false, data: undefined, error: null, ts: 0, inflight: false };
@@ -149,7 +158,7 @@ function start(url: string, pinned: boolean): Flight {
       if (flights.get(url) !== flight) return;
       flights.delete(url);
       // Keep the last good answer on screen, and say that the refresh failed.
-      put(url, { ...peek(url), error: err?.message ?? 'Request failed', inflight: false });
+      put(url, { ...peek(url), error: err?.message ?? 'Request failed', inflight: false, failedAt: Date.now() });
       settleQuiet();
     },
   );
@@ -171,12 +180,13 @@ function abort(url: string, flight: Flight) {
 export function acquire(url: string, force: boolean): () => void {
   const entry = store.get(url);
   const fresh = !!entry?.has && !entry.error && Date.now() - entry.ts < FRESH_MS;
+  const justFailed = !!entry?.error && Date.now() - (entry.failedAt ?? 0) < RETRY_AFTER_ERROR_MS;
   const running = flights.get(url);
   if (running && running.writes < writes) {
     // The request began before the last write, so its answer may predate it: a mount or a reload wants one that does not.
     abort(url, running);
     start(url, false);
-  } else if (!running && (force || !fresh)) start(url, false);
+  } else if (!running && (force || (!fresh && !justFailed))) start(url, false);
   interest.set(url, (interest.get(url) ?? 0) + 1);
   let released = false;
   return () => {
