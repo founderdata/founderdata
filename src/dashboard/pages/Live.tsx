@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Favicon, Flag } from '../components/Icons';
 import { Header as AppHeader } from '../components/Header';
 import { Segmented } from '../components/ui/Segmented';
 import { LiveGlobe } from '../components/live/Globe';
+import { GlobeLegend } from '../components/live/GlobeLegend';
+import { placesOfVisitors, productLine, spotLines, spotOf, topPlaces } from '../components/live/summary';
+import { Chevron } from '../components/home/CardHeaderLink';
+import { go } from '../components/shell/nav';
+import { withPeriod } from '../components/shell/period';
 import {
   LiveDot,
   LiveStyles,
@@ -36,14 +41,17 @@ const WINDOW_MINUTES: Record<GlobeWindow, number | null> = { now: null, '30m': 3
 const WINDOW_LABEL: Record<GlobeWindow, string> = { now: 'Now', '30m': '30 min', '1h': '1 h', '24h': '24 h' };
 const WINDOW_HEADING: Record<GlobeWindow, string> = { now: 'Last hour', '30m': 'Last 30 minutes', '1h': 'Last hour', '24h': 'Last 24 hours' };
 const WINDOW_TEXT: Record<GlobeWindow, string> = { now: 'right now', '30m': 'in the last 30 minutes', '1h': 'in the last hour', '24h': 'in the last 24 hours' };
+/** The legend's and the hover card's words for the window's dim blue dots, as on the Brief's card ("in 24 hours"). */
+const WINDOW_SHORT: Record<GlobeWindow, string | null> = { now: null, '30m': 'in 30 minutes', '1h': 'in the last hour', '24h': 'in 24 hours' };
 const WINDOW_KEY = 'fd_live_window';
 
 function readWindow(): GlobeWindow {
   try {
     const v = localStorage.getItem(WINDOW_KEY);
-    return v && v in WINDOW_MINUTES ? (v as GlobeWindow) : 'now';
+    // The day by default, as the Brief's card shows it: where people came from and where they bought.
+    return v && v in WINDOW_MINUTES ? (v as GlobeWindow) : '24h';
   } catch {
-    return 'now';
+    return '24h';
   }
 }
 
@@ -62,14 +70,25 @@ export function Live() {
   const live = useLive({ placesMinutes: WINDOW_MINUTES[span] });
   const data = live.data;
   const places = span === 'now' ? NONE : data?.places ?? NONE;
-  // The globe draws the events of its window: the online minutes for `now`, at most the hour the server sends.
-  const events = useMemo(() => (data ? recentEvents(data.events, data.now, WINDOW_MINUTES[span] ?? data.windowMinutes) : []), [data, span]);
+  // The globe draws the events of its window: the online minutes for `now`, else every purchase, trial and sign-up of
+  // the window (the last 30 the server lists, plus the ones every poll has brought since).
+  const minutes = WINDOW_MINUTES[span];
+  const events = useMemo(() => (!data ? [] : minutes === null ? recentEvents(data.events, data.now, data.windowMinutes) : windowActivity(data, minutes).events), [data, minutes]);
   // Everyone the chosen window lists, and how many it had. The count comes from the server, because the list stops at
   // 150; a visitor who arrived since the server counted is in the list already, so the larger of the two is shown.
   const visitors = useMemo(() => feedVisitors(data, span !== 'now'), [data, span]);
   const count = span === 'now' ? data?.online ?? 0 : Math.max(data?.recentCount ?? 0, visitors.length);
   const [hover, setHover] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  // A hovered or tapped marker names its city, the visitors of the window there and what was bought from there.
+  const describe = useCallback(
+    (id: string) => {
+      if (!data) return null;
+      const spot = spotOf(id, { places, visitors: data.visitors, events });
+      return spot ? { title: spot.title, lines: spotLines(spot, WINDOW_SHORT[span]) } : null;
+    },
+    [data, places, events, span],
+  );
 
   // The tab title carries the count, so the tab says it even when another one is in front.
   useEffect(() => {
@@ -103,13 +122,18 @@ export function Live() {
           </section>
           <section className="fd-reveal relative aspect-square w-full lg:aspect-auto lg:max-h-none lg:min-h-0 lg:[grid-area:globe]">
             <div aria-hidden="true" className="pointer-events-none absolute inset-[8%] rounded-full" style={{ background: 'radial-gradient(closest-side, rgb(var(--brand) / 0.09), transparent)' }} />
-            <LiveGlobe visitors={data?.visitors ?? []} places={places} events={events} highlightId={hover} onHover={setHover} fill={0.88} />
+            <LiveGlobe visitors={data?.visitors ?? []} places={places} events={events} eventMinutes={minutes ?? 60} highlightId={hover} onHover={setHover} describe={describe} fill={0.88} />
+            <GlobeLegend className="pointer-events-none absolute inset-x-0 bottom-1 hidden justify-center lg:flex" placesText={WINDOW_SHORT[span]} />
           </section>
+          {/* On a phone the legend sits under the globe, where it cannot cover the sphere. */}
+          <GlobeLegend className="-mt-2 justify-center lg:hidden" placesText={WINDOW_SHORT[span]} />
+          {/* The two stories side by side with the globe: where people came from, then where they bought. */}
           <section className="flex flex-col gap-4 lg:min-h-0 lg:[grid-area:side]">
-            <Sites data={data} span={span} />
+            <Places data={data} span={span} hover={hover} setHover={setHover} />
             <Activity data={data} span={span} hover={hover} setHover={setHover} />
           </section>
-          <section className="flex flex-col lg:min-h-0 lg:[grid-area:feed]">
+          <section className="flex flex-col gap-4 lg:min-h-0 lg:[grid-area:feed]">
+            <Sites data={data} span={span} />
             <Feed data={data} span={span} visitors={visitors} count={count} hover={hover} setHover={setHover} />
           </section>
         </div>
@@ -207,6 +231,7 @@ function Hero({ data, loading, span, visitors, count }: { data: LiveData | null;
   if (loading || !data) {
     return (
       <div role="status" aria-busy="true">
+        <BackToBrief />
         <span className="sr-only">Loading</span>
         <Skeleton className="h-[clamp(56px,7vw,140px)] w-40 rounded-inset" />
         <Skeleton className="mt-3 h-4 w-48" />
@@ -232,6 +257,7 @@ function Hero({ data, loading, span, visitors, count }: { data: LiveData | null;
   }
   return (
     <div>
+      <BackToBrief />
       <div className="flex items-end gap-3">
         <span className="text-[clamp(64px,7vw,152px)] font-[520] leading-[0.85] tracking-[-0.05em]">
           <TickingNumber value={count} />
@@ -247,6 +273,49 @@ function Hero({ data, loading, span, visitors, count }: { data: LiveData | null;
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The way back: a ghost link named after the page it returns to, as on every detail page (docs/DESIGN.md). */
+function BackToBrief() {
+  const to = withPeriod('/');
+  return (
+    <a href={to} onClick={go(to)} className="btn-ghost btn-sm -ml-3 mb-3 inline-flex">
+      <Chevron className="rotate-180" />
+      Brief
+    </a>
+  );
+}
+
+/**
+ * Where people came from: the busiest cities of the window, or of the people online for Now. Hovering a row lights
+ * its place on the globe.
+ */
+function Places({ data, span, hover, setHover }: { data: LiveData | null; span: GlobeWindow; hover: string | null; setHover: (id: string | null) => void }) {
+  const rows = useMemo(() => (!data ? [] : topPlaces(span === 'now' ? placesOfVisitors(data.visitors) : data.places, 4)), [data, span]);
+  if (!data || rows.length === 0) return null;
+  const max = Math.max(1, ...rows.map((p) => p.visitors));
+  return (
+    <div className={panel}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className={`${heading} whitespace-nowrap`}>Where they came from</h2>
+        <div className="text-[12px] text-stone-400">{span === 'now' ? 'Online now' : 'Visitors'}</div>
+      </div>
+      <ul className="mt-3 space-y-2.5 2xl:space-y-3.5">
+        {rows.map((p) => (
+          <li key={p.key} onMouseEnter={() => setHover(p.key)} onMouseLeave={() => setHover(null)} className={`-mx-2 rounded-lg px-2 py-0.5 transition-colors ${hover === p.key ? 'bg-ink/[0.05]' : ''}`}>
+            <div className="flex items-center gap-2.5">
+              <Flag cc={p.country} size={18} />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium 2xl:text-[15px]">{placeLabel(p)}</span>
+              <span className="text-[15px] font-semibold tabular-nums text-visitors 2xl:text-title">{fmtNumber(p.visitors)}</span>
+            </div>
+            <div className="ml-[28px] mt-1.5 h-1 overflow-hidden rounded-full bg-ink/[0.07]">
+              <div className="h-full origin-left rounded-full bg-visitors transition-transform duration-slower ease-out" style={{ transform: `scaleX(${p.visitors / max})` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -326,8 +395,10 @@ function Activity({ data, span, hover, setHover }: { data: LiveData | null; span
   return (
     <div className={`${panel} flex flex-col lg:min-h-0`}>
       <div className="flex items-baseline justify-between gap-3">
-        <div className={heading}>{WINDOW_HEADING[span]}</div>
-        {count > 0 && <div className="text-[12px] text-stone-400">{count === 1 ? '1 payment' : `${count} payments`}</div>}
+        <h2 className={`${heading} whitespace-nowrap`}>Where they bought</h2>
+        <div className="truncate text-[12px] text-stone-400">
+          {[span === 'now' ? WINDOW_HEADING.now : null, count > 0 ? (count === 1 ? '1 purchase' : `${count} purchases`) : null].filter(Boolean).join(' · ')}
+        </div>
       </div>
       {totals.length > 0 ? (
         <div className="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-stat text-revenue 2xl:text-display">
@@ -343,7 +414,7 @@ function Activity({ data, span, hover, setHover }: { data: LiveData | null; span
           ))}
         </div>
       ) : (
-        <div className="mt-2 text-[13px] text-stone-400">No payments {span === 'now' ? 'in the last hour' : WINDOW_TEXT[span]}.</div>
+        <div className="mt-2 text-[13px] text-stone-400">No purchases {span === 'now' ? 'in the last hour' : WINDOW_TEXT[span]}.</div>
       )}
       {rows.length > 0 && (
         <ul className="-mx-2 mt-3 max-h-[420px] space-y-0.5 overflow-y-auto pr-1 [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] pb-7 [scrollbar-width:thin] lg:max-h-none lg:min-h-0 lg:flex-1">
@@ -371,7 +442,7 @@ function EventRow({ e, sites, now, leaving, fresh, lit, setHover }: { e: LiveEve
           <span className={`font-semibold ${money ? 'text-revenue' : 'text-ink'}`}>{money ? eventAmount(e) ?? 'Payment' : eventVerb(e)}</span>
           <span className="text-stone-500"> · {placeLabel(e)}</span>
         </div>
-        {(site || (money && e.label)) && <div className="truncate text-[12px] text-stone-400 2xl:text-[13px]">{[site, money ? e.label : null].filter(Boolean).join(' · ')}</div>}
+        {(site || (money && e.label)) && <div className="truncate text-[12px] text-stone-400 2xl:text-[13px]">{money ? productLine(e.label, site) : site}</div>}
       </div>
       <span className="shrink-0 tabular-nums text-[12px] text-stone-400">{shortAgo(now - e.ts)}</span>
     </li>
