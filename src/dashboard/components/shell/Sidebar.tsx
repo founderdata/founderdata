@@ -216,7 +216,14 @@ export function Sidebar({
         {slot('views')}
       </nav>
       <div className={`shrink-0 border-t border-stone-200/80 py-2 ${collapsed ? 'flex flex-col items-center gap-1 px-3' : 'px-2.5'}`}>
-        {settingsSite && <SidebarLink to={withPeriod(`/site/${settingsSite}/settings`)} label="Settings" icon={<SettingsIcon />} current={onSettings} collapsed={collapsed} />}
+        {settingsSite ? (
+          <SidebarLink to={withPeriod(`/site/${settingsSite}/settings`)} label="Settings" icon={<SettingsIcon />} current={onSettings} collapsed={collapsed} />
+        ) : (
+          !rows && (
+            // The product list has not arrived, so Settings has no product to open yet: its place stays, and the account row does not move when it does.
+            <span aria-hidden="true" className={collapsed ? 'block h-10 w-10' : 'block h-9'} />
+          )
+        )}
         {!skeleton && (
           <div className={collapsed ? 'flex flex-col items-center gap-1' : 'mt-1 flex items-center justify-between gap-1 pl-0.5'}>
             <AccountMenu up align="left" />
