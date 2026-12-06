@@ -75,7 +75,10 @@ export function Favicon({ domain, size = 18, fallback }: { domain?: string | nul
   const broken = fails === 1 || fails > 2 || failedHosts.has(host);
   // An app-only site's placeholder domain (.invalid) and the reserved names (RFC 2606: .example, .test, .invalid, .localhost and example.com, .net, .org; the demo data) have no
   // icon to fetch, so they ask nothing and leave no 404 in the console.
-  if (!host || broken || /(^|\.)(invalid|test|example|localhost)$|(^|\.)example\.(com|net|org)$/.test(host)) {
+  // A share page is read without a login, and the icon route needs one: the glyph shows, and nothing asks (a 401 per
+  // icon, twice, filled the viewer's console).
+  const signedOut = typeof window !== 'undefined' && /^\/share\//.test(window.location.pathname);
+  if (!host || broken || signedOut || /(^|\.)(invalid|test|example|localhost)$|(^|\.)example\.(com|net|org)$/.test(host)) {
     return (
       <span className="inline-flex shrink-0 items-center justify-center rounded-[3px] text-stone-400" style={{ width: size, height: size }}>
         {fallback ?? <LinkIcon size={Math.round(size * 0.85)} />}
