@@ -52,7 +52,8 @@ describe('round 4 dialogs, forms and shell', () => {
     expect(header).toContain('<ProductSwitcher siteId={site.id} name={site.name} rows={rows} />');
     // The name is the switcher's button: it can shrink, and the name inside it truncates.
     const switcher = read('src/dashboard/components/product/ProductSwitcher.tsx');
-    expect(switcher).toContain('flex min-w-0 max-w-full items-center');
+    // The cap gives back the 12 px of its -mx-1.5, or every name wider than the line under it cuts off.
+    expect(switcher).toContain('-mx-1.5 flex min-w-0 max-w-[calc(100%+0.75rem)] items-center');
     expect(switcher).toContain('<span className="truncate text-[26px]');
     expect(header).toContain('<div className="flex shrink-0 items-center gap-1">');
   });
