@@ -48,9 +48,12 @@ export function SidebarLink({
   collapsed,
   onClick,
   hideInRail = false,
+  name,
 }: {
   to: string;
   label: string;
+  /** The accessible name when it should say more than the label (Live's "Live, 3 online now"). */
+  name?: string;
   icon: ReactNode;
   current?: boolean;
   badge?: ReactNode;
@@ -67,8 +70,8 @@ export function SidebarLink({
       href={to}
       className={cls}
       aria-current={current ? 'page' : undefined}
-      aria-label={collapsed ? label : undefined}
-      title={collapsed ? label : undefined}
+      aria-label={collapsed ? (name ?? label) : name}
+      title={collapsed ? (name ?? label) : undefined}
       onClick={onClick ?? go(to)}
       onMouseEnter={warm(to)}
       onFocus={warm(to)}

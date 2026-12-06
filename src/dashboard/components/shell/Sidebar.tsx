@@ -5,11 +5,12 @@ import { LogoMark } from '../Logo';
 import { ProSlot } from '../ProSlot';
 import { ThemeToggle } from '../ThemeToggle';
 import { CountBadge } from '../ui/CountBadge';
+import { LiveDot } from '../ui/LiveDot';
 import { SiteIcon } from '../home/shared';
 import { PERFORMANCE_DOT, type ProductRow } from './health';
 import { withPeriod } from './period';
 import { needsBadge, type NeedsCount } from './state';
-import { BriefIcon, PlusIcon, SettingsIcon, SidebarIcon } from './icons';
+import { BriefIcon, LiveIcon, PlusIcon, SettingsIcon, SidebarIcon } from './icons';
 import { go, SidebarLink, SidebarSection } from './nav';
 
 /** The search a link to another page carries: the period, nothing page-specific (shell/period.tsx withPeriod). */
@@ -87,6 +88,24 @@ export function ProductSkeleton({ collapsed }: { collapsed: boolean }) {
 }
 
 /**
+ * Live's badge: the visitors' blue pulse and how many people are online, only while someone is. In the rail the dot
+ * alone sits on the icon's corner. Its words are in the row's name, so a screen reader hears the count once.
+ */
+export function LiveBadge({ online, collapsed }: { online: number | null; collapsed: boolean }) {
+  if (!online) return null;
+  if (collapsed) return <LiveDot on tone="visitors" size={7} />;
+  return (
+    <span className="flex items-center gap-1.5 text-[12px] tabular-nums text-stone-500">
+      <LiveDot on tone="visitors" size={7} />
+      {online}
+    </span>
+  );
+}
+
+/** The Live row's accessible name: "Live, 3 online now". */
+export const liveLabel = (online: number | null) => (online ? `Live, ${online} online now` : 'Live');
+
+/**
  * The left sidebar from 768 px up (docs/DESIGN.md, "Shell"): the logo and the toggle, Brief, Pro's Plan and Inbox,
  * the products, Pro's Views, then Settings, the theme and the account menu at the bottom. 232 px wide, or the 64 px
  * rail. It stays mounted across pages, so nothing in it moves or reloads on a page change.
@@ -95,6 +114,7 @@ export function Sidebar({
   path,
   rows,
   needs,
+  online = null,
   siteId,
   settingsSite,
   collapsed,
@@ -106,6 +126,8 @@ export function Sidebar({
   rows: ProductRow[] | null;
   /** The Brief's Needs you count (state.ts), for the badge. */
   needs: NeedsCount | null;
+  /** People on any product in the last 5 minutes (the top bar's count), for Live's badge. */
+  online?: number | null;
   siteId: string | null;
   settingsSite: string | null;
   collapsed: boolean;
@@ -145,6 +167,7 @@ export function Sidebar({
             badge={badge ? <CountBadge count={badge.count} broken={badge.broken} label={badge.label} /> : undefined}
           />
           {slot('nav')}
+          <SidebarLink to="/live" label="Live" name={liveLabel(online)} icon={<LiveIcon />} current={path === '/live'} collapsed={collapsed} badge={skeleton ? undefined : <LiveBadge online={online} collapsed={collapsed} />} />
         </div>
         <SidebarSection
           title="Products"

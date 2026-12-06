@@ -5,20 +5,21 @@ import { ProSlot } from '../ProSlot';
 import { CountBadge } from '../ui/CountBadge';
 import type { ProductRow } from './health';
 import { needsBadge, type NeedsCount } from './state';
-import { BriefIcon, PlusIcon, ProductsIcon, SettingsIcon } from './icons';
+import { BriefIcon, LiveIcon, PlusIcon, ProductsIcon, SettingsIcon } from './icons';
 import { go, PhoneTab } from './nav';
 import { withPeriod } from './period';
-import { ProductLink, ProductSkeleton } from './Sidebar';
+import { LiveBadge, liveLabel, ProductLink, ProductSkeleton } from './Sidebar';
 
 /**
  * The phone's navigation under 768 px: a bottom bar with Brief, Products, then Pro's Plan and Inbox (slot
- * `sidebarPro`, part `tabs`). Products opens a sheet with every product, Add product and Settings. The bar clears the
+ * `sidebarPro`, part `tabs`). Products opens a sheet with Live, every product, Add product and Settings. The bar clears the
  * home indicator (safe-area inset) and every tab is a 56 px target.
  */
 export function PhoneTabs({
   path,
   rows,
   needs,
+  online = null,
   siteId,
   settingsSite,
   sheet,
@@ -28,6 +29,7 @@ export function PhoneTabs({
   path: string;
   rows: ProductRow[] | null;
   needs: NeedsCount | null;
+  online?: number | null;
   siteId: string | null;
   settingsSite: string | null;
   sheet: boolean;
@@ -62,13 +64,13 @@ export function PhoneTabs({
           <ProSlot name="sidebarPro" part="tabs" siteId={siteId} collapsed={false} path={path} />
         </div>
       </nav>
-      {sheet && <ProductsSheet rows={rows} siteId={siteId} settingsSite={settingsSite} onClose={() => setSheet(false)} onAdd={onAdd} />}
+      {sheet && <ProductsSheet online={online} live={path === '/live'} rows={rows} siteId={siteId} settingsSite={settingsSite} onClose={() => setSheet(false)} onAdd={onAdd} />}
     </>
   );
 }
 
 /** The Products sheet: rises from the tab bar, closes on Escape, a press outside or a pick, and hands focus back. */
-function ProductsSheet({ rows, siteId, settingsSite, onClose, onAdd }: { rows: ProductRow[] | null; siteId: string | null; settingsSite: string | null; onClose: () => void; onAdd: () => void }) {
+function ProductsSheet({ online, live, rows, siteId, settingsSite, onClose, onAdd }: { online: number | null; live: boolean; rows: ProductRow[] | null; siteId: string | null; settingsSite: string | null; onClose: () => void; onAdd: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -100,6 +102,14 @@ function ProductsSheet({ rows, siteId, settingsSite, onClose, onAdd }: { rows: P
           {rows && <span className="text-[13px] text-stone-400">{rows.length}</span>}
         </div>
         <div className="fd-sheet-list flex min-h-0 flex-col gap-px overflow-y-auto px-2 pb-2">
+          {/* Live first: the globe of who is on the products now and where they bought. */}
+          <a href="/live" className="fd-side-row mb-1 flex h-11 items-center gap-2.5 rounded-full pl-3 pr-3.5" aria-current={live ? 'page' : undefined} aria-label={liveLabel(online)} onClick={go('/live', onClose)}>
+            <span className="flex shrink-0 text-stone-500">
+              <LiveIcon />
+            </span>
+            <span className="min-w-0 flex-1 truncate">Live</span>
+            <LiveBadge online={online} collapsed={false} />
+          </a>
           {rows ? rows.map((r) => <ProductLink key={r.id} row={r} current={r.id === siteId} collapsed={false} onPick={onClose} />) : <ProductSkeleton collapsed={false} />}
           {rows && rows.length === 0 && <p className="px-3 py-2 text-[13px] text-stone-500">No products yet. Add your first website or app.</p>}
         </div>

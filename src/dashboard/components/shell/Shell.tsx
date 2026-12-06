@@ -27,7 +27,7 @@ export function Shell({ path, children, skeleton = false }: { path: string; chil
     setAdding(false);
     setAdded((n) => n + 1);
   }, [path]);
-  const props = { path, rows: skeleton ? null : products.rows, needs: skeleton ? null : products.needs, siteId: products.siteId, settingsSite: products.settingsSite };
+  const props = { path, rows: skeleton ? null : products.rows, needs: skeleton ? null : products.needs, online: skeleton ? null : products.online, siteId: products.siteId, settingsSite: products.settingsSite };
   return (
     <div className="fd-shell">
       <Sidebar {...props} collapsed={rail} onToggle={toggle} onAdd={() => setAdding(true)} skeleton={skeleton} />

@@ -26,6 +26,13 @@ export const ProductsIcon = ({ size }: { size?: number }) => (
     <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" />
   </Svg>
 );
+/** Live: a globe with its equator and one meridian. */
+export const LiveIcon = ({ size }: { size?: number }) => (
+  <Svg size={size}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5Z" />
+  </Svg>
+);
 /** Plan (Pro): a checklist. */
 export const PlanIcon = ({ size }: { size?: number }) => (
   <Svg size={size}>
