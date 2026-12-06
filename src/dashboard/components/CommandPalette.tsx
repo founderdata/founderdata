@@ -393,6 +393,7 @@ export function CommandPalette() {
       });
     if (onData) for (const p of PERIODS) out.push({ id: `p-${p.value}`, group: 'Period', label: p.label, run: () => setPeriod(p.value) });
     out.push({ id: 'go-home', group: 'Go to', label: 'Brief', keywords: 'home all sites apps products', run: () => navigate('/') });
+    out.push({ id: 'go-live', group: 'Go to', label: 'Live', keywords: 'globe map online now visitors purchases', run: () => navigate('/live') });
     if (current) out.push({ id: 'go-settings', group: 'Go to', label: `${current.name} settings`, run: () => navigate(`/site/${current.id}/settings`) });
     // Every Settings group, for the site in view (or the only site). Card names count as words: "stripe" finds Payments.
     const target = current ?? (sites?.length === 1 ? sites[0] : undefined);
