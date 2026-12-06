@@ -1,5 +1,5 @@
 import type { Site } from '../../lib/api';
-import { isPro } from '../../lib/pro';
+import { isPro, proUi } from '../../lib/pro';
 import { matchRoute } from '../../lib/routes';
 import { LENSES, SEARCH_PILLS, lensOf, searchPillOf, sectionPath, viewFit, type View } from '../../lib/sections';
 import { withPeriod } from './period';
@@ -113,3 +113,9 @@ export function productHref(target: PlaceTarget, loc: { pathname: string; search
   if (here === target.id) return withPeriod(`/site/${target.id}`, loc.search);
   return samePlaceFor(target, loc.pathname, loc.search, loc.hash);
 }
+
+/**
+ * Pro's Plan page of one product (/site/<id>/plan). The Plan row is then the current page, so the product's own row and
+ * the phone's Products tab stop carrying `aria-current`: one current page at a time.
+ */
+export const onProductPlan = (path: string): boolean => !!proUi?.slots.sidebarPro && /^\/site\/[^/]+\/plan\/?$/.test(path);

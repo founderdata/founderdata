@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { peek, prefetch, subscribe, whenQuiet } from '../../lib/cache';
 import { lastSite } from '../../lib/lastSite';
+import { inRememberedOrder, rememberedOrder, rememberOrder } from '../../lib/productOrder';
 import { matchRoute } from '../../lib/routes';
 import { useApi } from '../../lib/useApi';
 import { isPro, proUi } from '../../lib/pro';
@@ -71,7 +72,13 @@ export function useProducts(path: string, reload = 0, enabled = true) {
   const setup = useKnownSetup();
   const shown = useShownNeeds();
   const sites = Array.isArray(res.data) ? res.data : null;
-  const rows: ProductRow[] | null = sites ? productRows(sites, home, Date.now(), setup) : null;
+  const ranked: ProductRow[] | null = sites ? productRows(sites, home, Date.now(), setup) : null;
+  // Until the Brief's answer is here the rows rank by today's visitors, which is not the order they take when it lands:
+  // hold the order the tab last settled on, so the list does not reshuffle seconds after the page opens.
+  const rows = ranked && (home ? ranked : inRememberedOrder(ranked, rememberedOrder()));
+  useEffect(() => {
+    if (home && ranked?.length) rememberOrder(ranked.map((r) => r.id));
+  });
   const proQueue = isPro && !!proUi?.slots.briefNeedsYou;
   const needs: NeedsCount | null = shown ?? (!proQueue && home && Array.isArray(home.attention) ? needsCounts(coreNeedsYou(home, setup)) : null);
   const open = siteIdOf(path);

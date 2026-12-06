@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { isViewer } from '../../lib/api';
 import { proUi } from '../../lib/pro';
+import { rememberedCount } from '../../lib/productOrder';
 import { AccountMenu } from '../AccountMenu';
 import { LogoMark } from '../Logo';
 import { ProSlot } from '../ProSlot';
@@ -10,7 +11,7 @@ import { LiveDot } from '../ui/LiveDot';
 import { SiteIcon } from '../home/shared';
 import { PERFORMANCE_DOT, type ProductRow } from './health';
 import { withPeriod } from './period';
-import { placeTarget, productHref } from './place';
+import { onProductPlan, placeTarget, productHref } from './place';
 import { needsBadge, type NeedsCount } from './state';
 import { BriefIcon, LiveIcon, PlusIcon, SettingsIcon, SidebarIcon } from './icons';
 import { go, SidebarLink, SidebarSection } from './nav';
@@ -81,12 +82,12 @@ export function ProductLink({ row, current, collapsed, onPick }: { row: ProductR
   );
 }
 
-/** The product list's stand-ins while /api/sites loads: three rows of the real height. */
+/** The product list's stand-ins while /api/sites loads: as many rows as the list had last time (three at first), of the real height. */
 export function ProductSkeleton({ collapsed }: { collapsed: boolean }) {
   return (
     <>
-      {[0, 1, 2].map((i) => (
-        <span key={i} aria-hidden="true" className={collapsed ? 'mx-auto my-0.5 h-9 w-9 rounded-[11px] bg-ink/[0.05]' : 'mx-2.5 my-[9px] h-3.5 rounded-full bg-ink/[0.05]'} style={collapsed ? undefined : { width: `${70 - i * 12}%` }} />
+      {Array.from({ length: rememberedCount() }, (_, i) => (
+        <span key={i} aria-hidden="true" className={collapsed ? 'mx-auto my-1 h-9 w-9 rounded-[11px] bg-ink/[0.05]' : 'mx-2.5 my-[9px] h-3.5 rounded-full bg-ink/[0.05]'} style={collapsed ? undefined : { width: `${70 - (i % 3) * 12}%` }} />
       ))}
     </>
   );
@@ -144,6 +145,7 @@ export function Sidebar({
   const viewer = isViewer();
   const badge = skeleton ? null : needsBadge(needs);
   const onSettings = /^\/site\/[\w-]+\/settings\/?$/.test(path);
+  const onPlan = onProductPlan(path);
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
   const toggle = (
     <button type="button" className="btn-ghost btn-icon h-9 w-9 rounded-[10px] text-stone-400 hover:text-ink" onClick={onToggle} aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} aria-controls="fd-sidebar">
@@ -197,7 +199,7 @@ export function Sidebar({
             ) : undefined
           }
         >
-          {rows ? rows.map((r) => <ProductLink key={r.id} row={r} current={r.id === siteId && !onSettings} collapsed={collapsed} />) : <ProductSkeleton collapsed={collapsed} />}
+          {rows ? rows.map((r) => <ProductLink key={r.id} row={r} current={r.id === siteId && !onSettings && !onPlan} collapsed={collapsed} />) : <ProductSkeleton collapsed={collapsed} />}
           {!viewer && !skeleton && (
             <button
               type="button"

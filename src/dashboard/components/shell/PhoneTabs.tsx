@@ -7,6 +7,7 @@ import type { ProductRow } from './health';
 import { needsBadge, type NeedsCount } from './state';
 import { BriefIcon, LiveIcon, PlusIcon, ProductsIcon, SettingsIcon } from './icons';
 import { go, PhoneTab } from './nav';
+import { onProductPlan } from './place';
 import { withPeriod } from './period';
 import { LiveBadge, liveLabel, ProductLink, ProductSkeleton } from './Sidebar';
 
@@ -37,7 +38,7 @@ export function PhoneTabs({
   onAdd: () => void;
 }) {
   const badge = needsBadge(needs);
-  const onProduct = /^\/site\//.test(path);
+  const onProduct = /^\/site\//.test(path) && !onProductPlan(path);
   return (
     <>
       <nav aria-label="Main" className="fd-phone-tabs fixed inset-x-0 bottom-0 z-40 border-t border-stone-200/80 md:hidden">
