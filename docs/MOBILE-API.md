@@ -1625,7 +1625,8 @@ The row stays hidden until `until` passes or the row gets a newer version, so a 
 back. `POST .../unhide` with `{ "id": "..." }` is the Undo. Each call writes 1 row.
 
 The list answers `hidden: [{ "id", "until", "version" }]` with the rows hidden now. The list itself still holds those
-cards and counts them; a client leaves out the rows `hidden` names. The iPhone app does not read `hidden` yet.
+cards and counts them; a client leaves out the rows `hidden` names. The iPhone app reads it too, and its Today rows
+use the web's row ids, so Done or Snooze on either side hides the row on both.
 
 Two kinds of row exist only in the web dashboard's queue. Neither is a card of this list, and neither is in `counts`:
 
