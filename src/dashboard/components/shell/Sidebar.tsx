@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { isViewer } from '../../lib/api';
+import { proUi } from '../../lib/pro';
 import { AccountMenu } from '../AccountMenu';
 import { LogoMark } from '../Logo';
 import { ProSlot } from '../ProSlot';
@@ -149,7 +150,19 @@ export function Sidebar({
       <SidebarIcon />
     </button>
   );
-  const slot = (part: 'nav' | 'views'): ReactNode => (skeleton ? null : <ProSlot name="sidebarPro" part={part} siteId={siteId} collapsed={collapsed} path={path} />);
+  // Pro's Plan and Inbox rows load after the shell. Until they do, two stand-in rows of their height hold their place, so
+  // Products does not drop 74 px (82 in the rail) when they arrive. Without Pro the slot is empty and nothing is held.
+  const navRows = (
+    <>
+      {[0, 1].map((i) => (
+        <span key={i} aria-hidden="true" className={collapsed ? 'mx-auto flex h-10 w-10 items-center justify-center' : 'flex h-9 items-center px-3'}>
+          <span className={collapsed ? 'h-[18px] w-[18px] rounded-md bg-ink/[0.05]' : 'h-3.5 rounded-full bg-ink/[0.05]'} style={collapsed ? undefined : { width: `${54 - i * 14}%` }} />
+        </span>
+      ))}
+    </>
+  );
+  const slot = (part: 'nav' | 'views'): ReactNode =>
+    skeleton ? (part === 'nav' && proUi?.slots.sidebarPro ? navRows : null) : <ProSlot name="sidebarPro" part={part} siteId={siteId} collapsed={collapsed} path={path} loading={part === 'nav' ? navRows : null} />;
   return (
     <aside id="fd-sidebar" aria-label="Sidebar" data-collapsed={collapsed || undefined} className="fd-sidebar fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-stone-200/80 bg-paper md:flex">
       <div className={`flex h-[60px] shrink-0 items-center ${collapsed ? 'justify-center' : 'justify-between pl-[19px] pr-2.5'}`}>
