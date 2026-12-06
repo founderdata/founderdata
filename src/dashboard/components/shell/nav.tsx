@@ -121,7 +121,7 @@ export function PhoneTab({
     <>
       <span className="relative flex">
         {icon}
-        {badge && <span className="fd-rail-badge absolute left-[calc(100%-5px)] top-[-6px] flex">{badge}</span>}
+        {badge && <span className="fd-rail-badge absolute left-[calc(100%+1px)] top-[-7px] flex">{badge}</span>}
       </span>
       <span className="text-[11px] font-medium leading-none">{label}</span>
     </>
