@@ -8,6 +8,7 @@ import { AgentPanel, GrowPanel, LastNight, moneyLensPath, PhoneMoreDetail, Produ
 import { Caveat, DateLine, Headline, SetupLine, useFirstLoadToday, Vitals } from '../components/home/BriefTop';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { BriefSkeleton, FirstRun, HomeError, HowCounted } from '../components/home/HomeStates';
+import { LiveCard, useTwoColumns } from '../components/home/LiveCard';
 import { RevenueChartCard } from '../components/home/MoneyCard';
 import { Ranking } from '../components/home/Ranking';
 import { PREVIOUS } from '../components/home/shared';
@@ -114,6 +115,8 @@ export function Home() {
   const [slotReach, setSlotReach] = useState<string | null | undefined>(undefined);
   const ownReach = useMemo(() => (growth.data && data && growth.data.period === data.period ? reachSentence(growth.data) : null), [growth.data, data]);
   const reach = slotReach !== undefined ? slotReach : ownReach;
+  // The Live card mounts once: at the top of the right column from lg up, after Needs you and the numbers below it.
+  const twoColumns = useTwoColumns();
 
   return (
     <div className={ACCOUNT_PAGE}>
@@ -182,7 +185,7 @@ export function Home() {
 
             {/* Round 3, decision 3. Wide: the agent's Last night card, the four vitals and the reach row, all on the first
                 screen at 1440x900 and 1100x800, then Needs you and What changed beside the products, sources and Grow. A
-                phone reads the headline, Last night, reach, Needs you, then the numbers: the columns dissolve (contents)
+                phone reads the headline, Last night, reach, Needs you, the numbers, then Live: the columns dissolve (contents)
                 below lg, so their cards take their place by order. */}
             <div className="mt-5 flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start">
               {lastNightSlot !== 'none' && (
@@ -216,7 +219,12 @@ export function Home() {
                     needsFallback
                   )}
                 </Reveal>
-                <Reveal delay={120} className="order-5 min-w-0 lg:order-none">
+                {!twoColumns && (
+                  <Reveal delay={100} className="order-5 min-w-0">
+                    <LiveCard compact />
+                  </Reveal>
+                )}
+                <Reveal delay={120} className="order-6 min-w-0 lg:order-none">
                   <div className={dim}>
                     <WhatChanged items={changes} sites={data.sites} viewer={viewer} href={isPro ? withPeriod('/plan') : null} />
                   </div>
@@ -231,7 +239,14 @@ export function Home() {
                 {/* Pro's rows for What changed (errors, recordings): the slot draws nothing and hands them over. */}
                 {isPro && <ProSlot name="briefChanges" sites={data.sites} period={period} onItems={setProItems} />}
               </div>
-              <div className="order-6 flex min-w-0 flex-col gap-4 lg:order-none lg:col-span-5">
+              <div className="order-7 flex min-w-0 flex-col gap-4 lg:order-none lg:col-span-5">
+                {/* The globe heads the right column: beside Needs you on the first scroll, and the money, agent and reach
+                    rows above keep the first screen (docs/DESIGN.md, "Where the globe lives"). */}
+                {twoColumns && (
+                  <Reveal delay={100}>
+                    <LiveCard />
+                  </Reveal>
+                )}
                 <Reveal delay={110}>
                   <div className={dim}>
                     <ProductsPanel data={data} setup={setup.state} />
