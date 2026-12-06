@@ -41,6 +41,8 @@ export function ProductSwitcher({ siteId, name, rows }: { siteId: string; name: 
   };
   return (
     <div className="relative min-w-0">
+      {/* -mx-1.5 lines the name up with the line under it. The parent sizes to the button minus those 12 px, so the cap
+          gives them back: max-w-full would cut every name that is wider than the line under it. */}
       <button
         ref={trigger}
         type="button"
@@ -50,7 +52,7 @@ export function ProductSwitcher({ siteId, name, rows }: { siteId: string; name: 
         aria-label={`${name}. Switch product`}
         title={`Switch product (P)`}
         onClick={() => (open ? close() : setOpen(true))}
-        className="group -mx-1.5 flex min-w-0 max-w-full items-center gap-1.5 rounded-[10px] px-1.5 text-left transition-colors duration-fast hover:bg-ink/[0.045] aria-expanded:bg-ink/[0.06]"
+        className="group -mx-1.5 flex min-w-0 max-w-[calc(100%+0.75rem)] items-center gap-1.5 rounded-[10px] px-1.5 text-left transition-colors duration-fast hover:bg-ink/[0.045] aria-expanded:bg-ink/[0.06]"
       >
         <span className="truncate text-[26px] font-[480] leading-8 tracking-[-0.035em] text-ink">{name}</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-stone-400 transition-colors duration-fast group-hover:text-ink" aria-hidden="true">
