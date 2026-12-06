@@ -4,7 +4,7 @@ import { fmtNumber } from '../../lib/format';
 import type { SetupState } from '../../lib/setup';
 import { SourceIcon } from '../Icons';
 import { ProSlot } from '../ProSlot';
-import { MeterBar } from '../ui';
+import { MeterBar, Skeleton } from '../ui';
 import { InfoTip } from '../InfoTip';
 import { agentState, growRows, healthOf, fullMoney, mainCurrency, mainNumber, productVerdict } from './brief';
 import { PERFORMANCE_DOT, PERFORMANCE_LEGEND, rankProducts } from '../shell/health';
@@ -301,7 +301,15 @@ export function LastNight({ data, period, setup, viewer, needs }: { data: HomeDa
         </h2>
       </section>
     );
-  return <ProSlot name="briefLastNight" sites={data.sites} period={period} setup={setup} viewer={viewer} needs={needs} fallback={fallback} />;
+  // Pro's card arrives after its code and its plans. From lg up its height is steady (the compact strip, the full card from
+  // xl), so a stand-in of that height keeps the four numbers below it from dropping 150 to 240 px when it lands. A phone's
+  // card is as tall as its data, so it holds nothing there.
+  const hold = (
+    <div className="hidden lg:block">
+      <Skeleton className="w-full rounded-card lg:h-[152px] xl:h-[238px]" />
+    </div>
+  );
+  return <ProSlot name="briefLastNight" sites={data.sites} period={period} setup={setup} viewer={viewer} needs={needs} fallback={fallback} loading={hold} />;
 }
 
 /** Features not set up yet, one line each, with Ask agent (copies its prompt) or Set up. In core, Pro features say Pro. */
