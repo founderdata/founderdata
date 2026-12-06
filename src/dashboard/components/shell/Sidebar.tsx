@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { isViewer } from '../../lib/api';
 import { AccountMenu } from '../AccountMenu';
 import { LogoMark } from '../Logo';
@@ -9,6 +9,7 @@ import { LiveDot } from '../ui/LiveDot';
 import { SiteIcon } from '../home/shared';
 import { PERFORMANCE_DOT, type ProductRow } from './health';
 import { withPeriod } from './period';
+import { placeTarget, productHref } from './place';
 import { needsBadge, type NeedsCount } from './state';
 import { BriefIcon, LiveIcon, PlusIcon, SettingsIcon, SidebarIcon } from './icons';
 import { go, SidebarLink, SidebarSection } from './nav';
@@ -38,10 +39,13 @@ const rowName = (row: ProductRow) => `${row.name}. ${row.performanceText}${row.v
 
 /**
  * One product: the health dot, the name and the short number. In the rail, a 40 px tile with the product's icon over
- * two letters, and the dot on its corner. Late data turns the dot red and its words are the freshness words.
+ * two letters, and the dot on its corner. Late data turns the dot red and its words are the freshness words. On a
+ * product page the link keeps your place: the same section on this product (place.ts productHref). The address is
+ * worked out again on the click, so a Settings group or a tab picked since the last render comes along.
  */
 export function ProductLink({ row, current, collapsed, onPick }: { row: ProductRow; current: boolean; collapsed: boolean; onPick?: () => void }) {
-  const to = withPeriod(`/site/${row.id}`);
+  const to = productHref(placeTarget(row));
+  const open = (e: MouseEvent) => go(productHref(placeTarget(row)), onPick)(e);
   const name = rowName(row);
   const icon = { type: row.type as 'website', kind: row.app ? ('app' as const) : ('web' as const), domain: row.domain };
   if (collapsed)
@@ -52,7 +56,7 @@ export function ProductLink({ row, current, collapsed, onPick }: { row: ProductR
         aria-current={current ? 'page' : undefined}
         aria-label={name}
         title={`${row.name}: ${row.performanceText}${row.value ? `, ${row.value}` : ''}`}
-        onClick={go(to, onPick)}
+        onClick={open}
       >
         <span className="flex" aria-hidden="true">
           <SiteIcon site={icon} size={14} />
@@ -64,7 +68,7 @@ export function ProductLink({ row, current, collapsed, onPick }: { row: ProductR
       </a>
     );
   return (
-    <a href={to} className="fd-side-row flex h-8 items-center gap-2.5 rounded-full pl-3.5 pr-3" aria-current={current ? 'page' : undefined} aria-label={name} title={row.performanceText} onClick={go(to, onPick)}>
+    <a href={to} className="fd-side-row flex h-8 items-center gap-2.5 rounded-full pl-3.5 pr-3" aria-current={current ? 'page' : undefined} aria-label={name} title={row.performanceText} onClick={open}>
       <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${PERFORMANCE_DOT[row.performance]}`} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{row.name}</span>
       {row.value && (

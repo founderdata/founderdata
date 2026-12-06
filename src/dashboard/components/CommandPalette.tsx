@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../App';
+import { placeTarget, productHref } from './shell/place';
 import { isViewer, qs, type BreakdownRow, type Site } from '../lib/api';
 import { isPro, proUi } from '../lib/pro';
 import { ALL_VIEWS, carriedSearch, INNER_VIEWS, LENSES, lensHome, lensReady, SEARCH_PILLS, SECTION_LABELS, sectionState, sectionUrl, viewFit } from '../lib/sections';
@@ -387,7 +388,8 @@ export function CommandPalette() {
         label: s.name,
         hint: s.domain.endsWith('.invalid') ? s.app_bundle_id ?? undefined : s.domain,
         icon: <SiteIcon domain={s.domain} app={!!s.app_bundle_id} size={16} />,
-        run: () => navigate(withPeriod(`/site/${s.id}`)),
+        // From a product page, the same section on this product (shell/place.ts); elsewhere its Overview.
+        run: () => navigate(productHref(placeTarget(s))),
       });
     if (onData) for (const p of PERIODS) out.push({ id: `p-${p.value}`, group: 'Period', label: p.label, run: () => setPeriod(p.value) });
     out.push({ id: 'go-home', group: 'Go to', label: 'Brief', keywords: 'home all sites apps products', run: () => navigate('/') });

@@ -263,7 +263,7 @@ export function Toolbar({
 
   // The top bar (Header.tsx) holds the period: the shared control, with the extras above. A section with its own window
   // (SEO, the Plan, a setup step) passes hidePeriod and gets no period at all. Under the bar, the product header (name,
-  // health, Plan and Settings) and the lens tabs: products switch in the sidebar, so there is no site switcher.
+  // health, Plan and Settings) and the lens tabs. The name opens the product switcher.
   // Below lg the bar has room for the shared control only (a page's own controls would take a row of their own), so a
   // phone or a tablet gets the shared control with the same range and grouping inside it; the arrows come with a wide
   // screen.

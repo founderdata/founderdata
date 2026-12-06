@@ -12,6 +12,7 @@ import { StatusChip, type StatusTone } from '../ui/StatusChip';
 import { ScrollX } from '../ui/ScrollX';
 import { productRows, type Performance } from '../shell/health';
 import { useProducts } from '../shell/data';
+import { ProductSwitcher } from './ProductSwitcher';
 
 /** A falling product is neutral, not amber or red: red is for broken only (docs/DESIGN.md, "Color roles"). */
 /** The chip's one word; the period it compares sits in its tooltip, so the chip fits the site's 24 px chips. */
@@ -36,7 +37,7 @@ function kindLabel(site: Site) {
 
 /**
  * The top of a product page: its name and kind, its health, and the two places beside the lenses (Plan and Settings).
- * Products switch in the sidebar, so there is no switcher here.
+ * The name opens the product switcher (ProductSwitcher.tsx), which keeps your place on the product you pick.
  */
 export function ProductHeader({ site, view }: { site: Site; view: View | null }) {
   // The sidebar's own row (components/shell/health.ts productHealth), so the dot there and this chip always agree. Before
@@ -62,7 +63,7 @@ export function ProductHeader({ site, view }: { site: Site; view: View | null })
           </span>
         )}
         <div className="min-w-0">
-          <p className="truncate text-[26px] font-[480] leading-8 tracking-[-0.035em] text-ink">{site.name}</p>
+          <ProductSwitcher siteId={site.id} name={site.name} rows={rows} />
           <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[13px] text-stone-500">{kindLabel(site)}</span>
             {/* Two signals (docs/DESIGN.md, "Product health"): how the product performs, and, only once data is late, since when. */}
