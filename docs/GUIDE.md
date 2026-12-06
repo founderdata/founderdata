@@ -46,7 +46,16 @@ The top bar holds the ask-or-jump bar (⌘K), the period and **Live**. The perio
 12M. **More** has the rest, a custom range and the grouping by hour, day, week or month. The arrows step one period
 back or forward. The period is in the address as `?period=`, and every page that shows it reads the same one.
 
-A product's page has a header with its name, its kind and a health chip, and **Plan** and **Settings** buttons. Under
+When a product page is open, another product's row opens the same place on that product. From `/site/A/plan` you land
+on `/site/B/plan`, and from Keywords on Keywords. A page about one record (a person, a recording, an error, an
+experiment, one page of Content) opens its list on the other product instead. If the other product lacks the section,
+for example App Store on a website, you land on the nearest view of the same lens, else its Overview. The period comes
+along; filters stay behind, because they belong to one product. From the Brief, the Plan page or Live, a product row
+opens the product's Overview.
+
+A product's page has a header with its name, its kind and a health chip, and **Plan** and **Settings** buttons. Click
+the name, or press **P**, to switch products from there: type to filter, use the arrow keys and Enter, or Escape to
+close. On a phone the list opens as a sheet. Under
 it, one row of lenses answers the questions a founder asks of one product. Each lens holds the sections that belong to
 it as pills:
 

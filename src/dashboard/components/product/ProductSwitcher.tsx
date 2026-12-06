@@ -100,7 +100,8 @@ function SwitcherPanel({
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    input.current?.focus({ preventScroll: true });
+    // A phone gets the sheet with focus on it, not in the field: the keyboard would cover the list.
+    if (!phone) input.current?.focus({ preventScroll: true });
     // Escape closes it wherever focus is inside (the sheet's Close button too); the field handles its own.
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && close.current();
     window.addEventListener('keydown', esc);
@@ -239,11 +240,15 @@ function SwitcherSheet({ children, onClose }: { children: ReactNode; onClose: ()
     <div className="fixed inset-0 z-[45]" onMouseDown={onClose}>
       <div className="absolute inset-0 bg-stone-900/20 dark:bg-black/50" style={{ animation: 'fd-fade var(--dur-base) var(--ease-out) both' }} aria-hidden="true" />
       <div
+        ref={(el) => {
+          if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+        }}
         role="dialog"
         aria-modal="true"
         aria-label="Switch product"
+        tabIndex={-1}
         onMouseDown={(e) => e.stopPropagation()}
-        className="absolute inset-x-0 bottom-0 flex max-h-[78vh] flex-col overflow-hidden rounded-t-[22px] bg-raised pb-[env(safe-area-inset-bottom)] shadow-overlay"
+        className="absolute inset-x-0 bottom-0 flex max-h-[78vh] outline-none flex-col overflow-hidden rounded-t-[22px] bg-raised pb-[env(safe-area-inset-bottom)] shadow-overlay"
         style={{ animation: 'fd-sheet-in var(--dur-slow) var(--ease-out) both' }}
       >
         <div className="flex h-11 shrink-0 items-center justify-between px-5 pt-1">

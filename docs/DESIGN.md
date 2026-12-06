@@ -559,6 +559,16 @@ check's skeleton (`Shell skeleton`) draws the same frame.
   (subscribers, weekly active), else visitors. It comes from the Brief's answer (`/api/home`) in the tab's cache; a tab
   that opened on a product page asks for it once, after the page's own requests. Until then the rows show visitors in
   the last 24 hours from `/api/sites`, which every page loads. The tooltip names what the number counts.
+- **Switching keeps your place.** On a product page, every link to another product opens the same place there
+  (`samePlaceFor` and `productHref` in `components/shell/place.ts`): the sidebar rows, the rail tiles, the phone's
+  Products sheet, the product header's switcher and the ask bar's product results. A section keeps its sub-view
+  (`/seo/keywords`, `/people/retention`, `/content/paths`, the Settings group in the hash). One record's page (a person,
+  a recording, an error, an experiment, a Content page) falls back to its list. A section the product lacks
+  (`viewFit` says `elsewhere`) falls back to the nearest view of the same lens, in Search and AI the nearest pill, then
+  the Overview. The query keeps `period`, `from`, `to` and `granularity`, plus `tab` and `view` when the section stays
+  the same; filters and record ids stay behind. The open product's own row still opens its Overview. Off a product
+  page (the Brief, `/plan`, Live) a product link opens the Overview with the period, and Pro's Plan page links each
+  product to `/site/<id>/plan`. `test/product-switcher.test.ts` checks every route family.
 - **Phone, under 768 px.** No sidebar. A bottom bar of 56 px tabs that clears the home indicator: Brief, Products and
   Pro's Plan and Inbox. Products opens a sheet with Live (and its online count), every product (48 px rows), Add product and Settings. The account
   menu sits in the top bar and carries the theme choice.
@@ -641,14 +651,22 @@ with the real controls; the loading skeleton (`RouteFallback`) renders the same 
 ## Product page
 
 One page per product (`pages/Dashboard.tsx`). `Toolbar.tsx` draws its top: the `Header` with the period, then the
-product header and the lens row (`components/product/ProductHeader.tsx`). Products switch in the sidebar, so there is
-no site switcher.
+product header and the lens row (`components/product/ProductHeader.tsx`).
 
 - **Product header.** The favicon, or the type glyph for an extension or a newsletter, the name, the kind (Website,
   iOS app, Browser extension, Newsletter) and two chips from the sidebar's rule (`components/shell/health.ts`): how the
   product performs, and, only once data is late, `freshnessText()` ("No data since Dec 3, 14:00"). The late or broken
   chip opens the install check. On the right, Plan and Settings: icon buttons on a phone, labelled from sm. Both keep
   the period (`withPeriod`).
+- **Switcher.** The name is a button (`aria-haspopup="listbox"`) with an up-down chevron, in the name's own type, that
+  opens `components/product/ProductSwitcher.tsx`: a 340 px popover with a filter field that takes focus, then every
+  product in the sidebar's order with its favicon or type icon, the health dot on the icon's corner, the sidebar's
+  number and a check on the open one. The field is a combobox over a listbox; arrow keys, Home, End and Enter work
+  in it, Escape closes and returns focus to the name, Tab or a press outside closes. Typing filters by name and
+  domain, word starts first (`filterProducts` in `switcher.ts`). **P** opens it on any product page, except in a
+  field, with a modifier, or under a dialog (`isSwitcherShortcut`); the footer says so. Picking a product keeps your
+  place (see "Shell"). Under 768 px it opens as a bottom sheet with 48 px rows and focus on the sheet, so the
+  keyboard does not cover the list.
 - **Lenses.** Six tabs in one order (`LENSES` in `lib/sections.ts`): Overview, Traffic, Search and AI, Product, Money,
   Spend. Every section is a sub-view of exactly one lens; the Plan is not a lens. A lens shows as a tab when one of its
   sections has data or setup behind it (`viewFit`, the same answer in core and Pro). The others are dashed ghost tabs
@@ -703,7 +721,8 @@ uses it for "Revenue, ShipKit".
 
 ## Ask bar
 
-`components/CommandPalette.tsx`, opened from the top bar or ⌘K. It finds products, the lenses and Search and AI pills
+`components/CommandPalette.tsx`, opened from the top bar or ⌘K. It finds products (from a product page a product
+opens the same place on it, as the sidebar does), the lenses and Search and AI pills
 of the product in view, each product's numbers ("Revenue, ShipKit" opens that drawer), lenses of other products,
 every Settings section, the period and the theme. When nothing matches, its last row is "Ask your agent: <text>":
 Pro's `askAgentWhy` slot with props `siteId` (the product in view or ''), `period` and `question`; core copies a
