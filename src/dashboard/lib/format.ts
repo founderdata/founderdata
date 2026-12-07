@@ -1,5 +1,12 @@
+/**
+ * The one compact rule (docs/DESIGN.md, "Numbers"): tiles, lists and chips show full numbers under 100,000 ("13,512",
+ * "$21,075"), and from 100,000 a compact one with a capital K or M ("128.4K", "$1.2M"). Counts and money follow the
+ * same threshold and the same case, so a column never mixes "$21K" with "$4,216".
+ */
+export const COMPACT_FROM = 100_000;
+
 export function fmtNumber(n: number): string {
-  if (n >= 10_000) return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n).toLowerCase();
+  if (Math.abs(n) >= COMPACT_FROM) return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
   return new Intl.NumberFormat('en').format(Math.round(n));
 }
 
@@ -12,8 +19,8 @@ export function fmtMoney(minor: number, currency: string, decimals: number, comp
     return new Intl.NumberFormat('en', {
       style: 'currency',
       currency,
-      notation: compact && Math.abs(v) >= 10_000 ? 'compact' : 'standard',
-      maximumFractionDigits: compact || Math.abs(v) >= 1000 ? 0 : small ? 2 : 0,
+      notation: compact && Math.abs(v) >= COMPACT_FROM ? 'compact' : 'standard',
+      maximumFractionDigits: compact && Math.abs(v) >= COMPACT_FROM ? 1 : compact || Math.abs(v) >= 1000 ? 0 : small ? 2 : 0,
       minimumFractionDigits: cents ? 2 : 0,
     }).format(v);
   } catch {

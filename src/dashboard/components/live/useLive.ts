@@ -48,6 +48,14 @@ export function liveUrl(base: string, withPlaces: boolean, placesMinutes?: numbe
   return placesMinutes ? base + join + `placesMinutes=${placesMinutes}` : base;
 }
 
+/** The window's places and lists from the last poll that asked for them, and when it did. */
+interface PlacesMemo {
+  minutes: number | null;
+  places: LiveData['places'] | null;
+  kept: Pick<LiveData, 'recent' | 'recentCount' | 'recentSites' | 'recentRevenue' | 'recentEvents' | 'recentAt'> | null;
+  at: number;
+}
+
 /** True when the page URL carries ?demo=1 (or ?demo, ?demo=true). */
 export function demoRequested(search = typeof window === 'undefined' ? '' : window.location.search): boolean {
   const v = new URLSearchParams(search).get('demo');
@@ -61,26 +69,31 @@ export function demoRequested(search = typeof window === 'undefined' ? '' : wind
  * `data.places` and `data.recent` stay empty. It stops while the tab is hidden (after its first answer, which a page
  * opened in a background tab still gets) and asks again the moment the tab comes back. A failed poll keeps the last answer (marked stale) and waits longer each time, up to two minutes.
  * A 404 means the server is older than this dashboard: polling stops and the view says so.
+ * `paused` (the Brief's card while it is off screen) stops polling, keeping the last answer, until it turns false;
+ * `pollMs` polls less often than every 12 s (never more often).
  * With `demo` (default: ?demo=1 in the URL) it plays the built-in fixture and makes no request at all.
  */
-export function useLive(opts: { demo?: boolean; url?: string; placesMinutes?: number | null } = {}): LiveState {
+export function useLive(opts: { demo?: boolean; url?: string; placesMinutes?: number | null; paused?: boolean; pollMs?: number } = {}): LiveState {
   const demo = opts.demo ?? demoRequested();
   const url = opts.url ?? '/api/live';
   const placesMinutes = opts.placesMinutes ?? null;
+  const paused = opts.paused ?? false;
+  const pollMs = Math.max(LIVE_POLL_MS, opts.pollMs ?? LIVE_POLL_MS);
   const [state, setState] = useState<Omit<LiveState, 'refresh' | 'demo'>>({ status: 'loading', data: null, stale: false, updatedAt: null });
   const kick = useRef<() => void>(() => {});
+  const cache = useRef<PlacesMemo>({ minutes: null, places: null, kept: null, at: -Infinity });
 
   useEffect(() => {
+    if (paused) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
     let inflight: AbortController | null = null;
     let snapshot: ((now?: number) => unknown) | null = null;
     let stopped = false;
-    // The last places the server sent, kept for the polls that leave them out.
-    let places: LiveData['places'] | null = null;
-    let kept: Pick<LiveData, 'recent' | 'recentCount' | 'recentSites' | 'recentRevenue' | 'recentEvents' | 'recentAt'> | null = null;
-    let placesAt = -Infinity;
+    // The last places the server sent, kept for the polls that leave them out, and across a pause (cache.current).
+    const memo: PlacesMemo = cache.current.minutes === placesMinutes ? cache.current : { minutes: placesMinutes, places: null, kept: null, at: -Infinity };
+    cache.current = memo;
 
     let answered = false;
     const accept = (data: LiveData) => {
@@ -113,7 +126,7 @@ export function useLive(opts: { demo?: boolean; url?: string; placesMinutes?: nu
       inflight = ctrl;
       try {
         const every = placesMinutes !== null && placesMinutes < 60 ? 60_000 : PLACES_EVERY_MS;
-        const withPlaces = placesMinutes !== null && (places === null || Date.now() - placesAt >= every);
+        const withPlaces = placesMinutes !== null && (memo.places === null || Date.now() - memo.at >= every);
         const res = await fetch(liveUrl(url, withPlaces, placesMinutes), { credentials: 'include', signal: ctrl.signal, headers: { accept: 'application/json' } });
         if (!alive) return;
         if (res.status === 404) {
@@ -126,20 +139,20 @@ export function useLive(opts: { demo?: boolean; url?: string; placesMinutes?: nu
         const raw: { places?: unknown } | null = await res.json();
         const data = parseLive(raw);
         if (raw && Array.isArray(raw.places)) {
-          places = data.places;
-          kept = { recent: data.recent, recentCount: data.recentCount, recentSites: data.recentSites, recentRevenue: data.recentRevenue, recentEvents: data.recentEvents, recentAt: data.recentAt };
-          placesAt = Date.now();
-        } else if (places) {
-          data.places = places;
-          Object.assign(data, kept);
+          memo.places = data.places;
+          memo.kept = { recent: data.recent, recentCount: data.recentCount, recentSites: data.recentSites, recentRevenue: data.recentRevenue, recentEvents: data.recentEvents, recentAt: data.recentAt };
+          memo.at = Date.now();
+        } else if (memo.places) {
+          data.places = memo.places;
+          Object.assign(data, memo.kept);
         }
         accept(data);
-        schedule(LIVE_POLL_MS);
+        schedule(pollMs);
       } catch (e) {
         if (!alive || (e instanceof DOMException && e.name === 'AbortError')) return;
         failures++;
         setState((s) => (s.data ? { ...s, stale: true } : { ...s, status: 'error' }));
-        schedule(Math.min(MAX_BACKOFF_MS, LIVE_POLL_MS * 2 ** Math.min(failures, 4)));
+        schedule(Math.min(MAX_BACKOFF_MS, pollMs * 2 ** Math.min(failures, 4)));
       } finally {
         if (inflight === ctrl) inflight = null;
       }
@@ -162,7 +175,7 @@ export function useLive(opts: { demo?: boolean; url?: string; placesMinutes?: nu
       inflight?.abort();
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [demo, url, placesMinutes]);
+  }, [demo, url, placesMinutes, paused, pollMs]);
 
   const refresh = useCallback(() => kick.current(), []);
   return { ...state, demo, refresh };

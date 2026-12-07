@@ -42,8 +42,8 @@ const METRICS: { id: Metric; label: string; name: string }[] = [
   { id: 'fcp', label: 'FCP', name: 'First Contentful Paint: when the first text or image shows' },
   { id: 'ttfb', label: 'TTFB', name: 'Time to First Byte: how long the server takes to answer' },
 ];
-const TONE: Record<Rating, string> = { good: 'text-emerald-700', needs_improvement: 'text-amber-700', poor: 'text-red-600' };
-const BAR: Record<Rating, string> = { good: 'bg-emerald-500', needs_improvement: 'bg-amber-400', poor: 'bg-red-500' };
+const TONE: Record<Rating, string> = { good: 'text-emerald-700', needs_improvement: 'text-amber-700', poor: 'text-amber-800' };
+const BAR: Record<Rating, string> = { good: 'bg-emerald-500', needs_improvement: 'bg-amber-300', poor: 'bg-amber-600' };
 const RATING_LABEL: Record<Rating, string> = { good: 'Good', needs_improvement: 'Needs work', poor: 'Poor' };
 
 export function fmtVital(m: Metric, v: number | null): string {

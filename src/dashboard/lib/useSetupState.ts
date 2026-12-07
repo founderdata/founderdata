@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, ApiError } from './api';
 import { startPolling, type SetupState } from './setup';
 import { isFixtureName, setupFixture, type FixtureName } from './setupFixture';
@@ -22,6 +22,22 @@ export function fixtureFromUrl(search = typeof window === 'undefined' ? '' : win
 // The last answer, so a page that opens after another one draws at once and refreshes behind it.
 let last: SetupState | null = null;
 let lastSample = false;
+const knownListeners = new Set<() => void>();
+
+/**
+ * The last setup state any page of this tab read, without a request of its own: the shell's health dots use it, so a
+ * failing step turns its product red in the sidebar once the Brief, Get started or Settings has read the state.
+ */
+export function useKnownSetup(): SetupState | null {
+  return useSyncExternalStore(
+    (cb) => {
+      knownListeners.add(cb);
+      return () => knownListeners.delete(cb);
+    },
+    () => (lastSample ? null : last),
+    () => null,
+  );
+}
 
 /** This deployment's sites, to lend a sample their ids and names. A failure leaves the sample's own. */
 const realSites = () =>
@@ -72,6 +88,7 @@ export function useSetupState({ enabled = true, pollMs = 0 }: { enabled?: boolea
       if (!alive.current) return;
       last = r.state;
       lastSample = r.sample;
+      for (const f of knownListeners) f();
       setState(r.state);
       setSample(r.sample);
       setError(null);

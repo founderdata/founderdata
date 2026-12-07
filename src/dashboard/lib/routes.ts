@@ -3,7 +3,7 @@ import { isViewer, qs } from './api';
 import { Pages, Views } from './pages';
 import { proUi } from './pro';
 import { prefetch } from './cache';
-import type { View } from './sections';
+import { lensOf, type LensId, type View } from './sections';
 import { readQuery } from './useQueryState';
 import { tabFrom } from './urlState';
 import { BREAKDOWN_CARDS } from '../../shared/dashboard-tabs';
@@ -35,8 +35,9 @@ export const overviewViews: View[] = ['overview', 'app', 'content', 'dropoff'];
 
 // Order matters: the first pattern that fits wins, as in the router this replaced.
 const DASHBOARD: [RegExp, View][] = [
-  // The agent's growth plan (FounderData Pro). /seo/plan below is the SEO tab's own view, a different page.
-  [/^\/site\/([\w-]+)\/plan\/?$/, 'plan'],
+  // The agent's growth plan (FounderData Pro). /seo/plan, the SEO tab's old Plan and work view, is the same Plan now:
+  // the page moves the address to /plan (pages/Dashboard.tsx).
+  [/^\/site\/([\w-]+)\/(?:seo\/)?plan\/?$/, 'plan'],
   // The tab reads "Drop-off", so /drop-off is the natural guess: it opens the same page (App.tsx then shows /dropoff).
   [/^\/site\/([\w-]+)\/drop-?off\/?$/, 'dropoff'],
   // Recordings (FounderData Pro): the list, and /recordings/<session id> opens the player. /people/recordings, where the
@@ -50,9 +51,10 @@ const DASHBOARD: [RegExp, View][] = [
   [/^\/site\/([\w-]+)\/errors(?:\/[\w-]+)?\/?$/, 'errors'],
   // Experiments (FounderData Pro): the list, /experiments/new the form, /experiments/<key> one experiment.
   [/^\/site\/([\w-]+)\/experiments(?:\/[\w-]+)?\/?$/, 'experiments'],
-  // /seo/keywords, /seo/cannibalization, /seo/ranks, /seo/ai, /seo/plan and /seo/pages are the SEO tab's views
-  // (VIEWS in SeoSection, which reads them). A view missing here would open Home instead.
-  [/^\/site\/([\w-]+)\/seo(?:\/(?:search|keywords|cannibalization|ranks|ai|plan|pages))?\/?$/, 'seo'],
+  // /seo/keywords, /seo/cannibalization, /seo/ranks, /seo/ai, /seo/pages, /seo/audit and /seo/links are the SEO tab's views
+  // (VIEWS in SeoSection, which reads them). The lens pills (lib/sections.ts SEARCH_PILLS) fold cannibalization into
+  // Keywords and the page audit into Pages. A view missing here would open Home instead.
+  [/^\/site\/([\w-]+)\/seo(?:\/(?:search|keywords|cannibalization|ranks|ai|pages|audit|links))?\/?$/, 'seo'],
   [/^\/site\/([\w-]+)\/ai\/?$/, 'ai'],
   [/^\/site\/([\w-]+)\/subscriptions\/?$/, 'subscriptions'],
   // The Paid group: /paid is every channel's spend (the Paid overview), /ads is Meta, /ads/asa is Apple Search Ads.
@@ -66,6 +68,18 @@ const DASHBOARD: [RegExp, View][] = [
   // The tab reads "Overview", so /overview opens it too (App.tsx then shows the site's own address).
   [/^\/site\/([\w-]+)(?:\/overview)?\/?$/, 'overview'],
 ];
+
+/**
+ * The lens and sub-view an address opens on the product page (lib/sections.ts LENSES). Every section's address keeps
+ * working: /site/<id>/ads opens Spend on Meta ads, /site/<id>/people/retention opens Product on People. The Plan and a
+ * page outside any site have no lens (null).
+ */
+export function lensOfPath(path: string, viewer: boolean = isViewer()): { lens: LensId; view: View } | null {
+  const r = matchRoute(path, viewer);
+  if (r.page !== 'dashboard') return null;
+  const lens = lensOf(r.view);
+  return lens ? { lens, view: r.view } : null;
+}
 
 export function matchRoute(path: string, viewer: boolean = isViewer()): Route {
   if (/^\/apps\/?$/.test(path)) return { page: 'apps' };
@@ -109,8 +123,9 @@ export function kindOf(route: Route): FallbackKind {
       return 'site';
     case 'live':
       return 'live';
+    // Get started sits in the shell like every other signed-in page.
     case 'getStarted':
-      return 'plain';
+      return 'list';
     default:
       return 'list';
   }

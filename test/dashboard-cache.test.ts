@@ -163,6 +163,26 @@ describe('dashboard cache', () => {
     expect(cache.peek('/api/x')).toMatchObject({ has: true, data: { n: 1 }, error: 'nope', inflight: false });
   });
 
+  it('does not repeat a failed request on every mount, so an error screen with a header cannot loop', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    cache.acquire('/api/x', false)();
+    calls[0].resolve({ error: 'down' }, 500);
+    await vi.waitFor(() => expect(cache.peek('/api/x').error).toBe('down'));
+    // A header that mounts inside the error screen asks again: the cache holds the error for a few seconds instead.
+    cache.acquire('/api/x', false)();
+    expect(calls).toHaveLength(1);
+    expect(cache.peek('/api/x').error).toBe('down');
+    // Try again passes force and always asks.
+    cache.acquire('/api/x', true)();
+    expect(calls).toHaveLength(2);
+    calls[1].resolve({ error: 'down' }, 500);
+    await vi.waitFor(() => expect(cache.peek('/api/x').inflight).toBe(false));
+    // After the wait, a mount asks again.
+    vi.advanceTimersByTime(cache.RETRY_AFTER_ERROR_MS);
+    cache.acquire('/api/x', false)();
+    expect(calls).toHaveLength(3);
+  });
+
   it('empties on logout and on a role change, and ignores the answer of a request that was running', async () => {
     cache.acquire('/api/x', false)();
     calls[0].resolve({ n: 1 });

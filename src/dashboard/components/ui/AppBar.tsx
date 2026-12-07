@@ -1,245 +1,115 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
-import { useMenu } from './menu';
-import { isViewer } from '../../lib/api';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SITE_FRAME } from '../../lib/layout';
 import { navigate } from '../../lib/nav';
-import { isPro, proUi } from '../../lib/pro';
-import { matchRoute, warmRoute } from '../../lib/routes';
 import { LogoMark } from '../Logo';
-import { ProSlot } from '../ProSlot';
+import { AskIcon } from '../shell/icons';
 import { CONTENT_ID } from './StickyBar';
 
 /**
- * The one header every signed-in page renders (components/Header.tsx wraps it with the real buttons; the loading
- * skeleton, RouteFallback, renders it with stand-ins of the same size). docs/DESIGN.md, "Header", is the contract:
+ * The top bar of the content area on every signed-in page (components/Header.tsx wraps it with the real controls; the
+ * loading skeleton, RouteFallback, renders it with stand-ins of the same size). docs/DESIGN.md, "Header", is the
+ * contract. The sidebar (components/shell) holds the navigation, so the bar holds no nav:
  *
- * - The bar row is 56 px below lg and 64 px from lg up, on every page. It holds, left to right, the logo, the nav, the
- *   `controls` slot and the right cluster. The logo, the nav and the right cluster never depend on the page, so they
- *   sit in the same place on every route (`data-header="logo|nav|right"`, which test scripts measure).
- * - `controls` (a period, a time window) takes the room between the nav and the right cluster and aligns right. A page
- *   without controls leaves the room empty; nothing else moves. Below lg the controls get a row of their own.
- * - The page row under the bar is 48 px tall and holds `context` (a site switcher, a breadcrumb; 240 px from lg),
- *   `tabs` (a site's section row) and `aside` (the online count; 104 px from lg, kept empty when there is none). A page
- *   without them has no page row. Below lg the rows stack as context, tabs, controls, so the section row sits right
- *   under the switcher whether or not the page has controls.
+ * - The bar row is 56 px below lg and 60 px from lg up. Left to right: the logo on a phone only (the sidebar has it
+ *   from md up), the ask-or-jump bar, the `controls` slot (the period) and the right cluster (Live, and on a phone the
+ *   account menu). `data-header="ask|right"` mark the parts layout checks measure.
+ * - `controls` takes the room between the ask bar and the right cluster and aligns right. A page's own controls move to
+ *   a row of their own below lg; the shared period control (compact on a phone) stays in the bar.
+ * - The page row under the bar is 48 px tall and holds `context`, `tabs` and `aside` (a product's lens row). A page
+ *   without them has no page row.
  * - Scrolling changes the backing and the hairline only: the bar stays at the top at every width.
  */
 
 export type NavKey = 'sites' | 'needsYou' | 'dashboards' | 'apps' | 'mail' | 'live';
 
-interface NavItem {
-  key: NavKey;
-  label: string;
-  to: string;
-}
-
-/**
- * The nav, in its one order. It depends on the edition and the role only, never on the page, so it has the same width
- * on every route. Notifications lives in the account menu: it is a setting (where alerts go), not a place to read.
- */
-export function navItems(viewer = isViewer()): NavItem[] {
-  return [
-    { key: 'sites', label: 'Sites', to: '/' },
-    // Needs you (FounderData Pro): the owner's open cards. A core build has no such page.
-    ...(isPro && !viewer && proUi?.slots.needsYouPage ? [{ key: 'needsYou' as const, label: 'Needs you', to: '/needs-you' }] : []),
-    // Custom dashboards (FounderData Pro): first level, so a person finds them from any page in the same spot.
-    ...(isPro ? [{ key: 'dashboards' as const, label: 'Dashboards', to: '/dashboards' }] : []),
-    { key: 'apps', label: 'Apps', to: '/apps' },
-    ...(isPro && !viewer ? [{ key: 'mail' as const, label: 'Mail', to: '/mail' }] : []),
-    { key: 'live', label: 'Live', to: '/live' },
-  ];
-}
-
-/** The nav entry a path belongs to: every site page counts as Sites. Notifications and share links mark none. */
-export function navKeyOf(path: string): NavKey | null {
-  if (/^\/(share|join)\//.test(path)) return null;
-  const r = matchRoute(path);
-  switch (r.page) {
-    case 'home':
-    case 'dashboard':
-    case 'settings':
-    case 'notFound':
-      return 'sites';
-    case 'apps':
-      return 'apps';
-    case 'mail':
-      return 'mail';
-    case 'needsYou':
-      return 'needsYou';
-    case 'dashboards':
-      return 'dashboards';
-    case 'live':
-      return 'live';
-    default:
-      return null;
-  }
-}
-
-const go = (to: string) => (e: MouseEvent) => {
-  // A new tab or window keeps the browser's own behavior.
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-  e.preventDefault();
-  navigate(to);
-};
-
-/** A nav entry from lg up: a 36 px pill with a 40 px hit area, quiet until hovered, tinted when current. */
-export const NAV_LINK =
-  'fd-hit inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium text-stone-500 transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink aria-[current=page]:bg-ink/[0.06] aria-[current=page]:text-ink';
-/** A count (Needs you's open cards, Mail's unread threads) sits on the pill's corner, so the pill is as wide with a count as without one. */
-const COUNT_ON_CORNER = '[&>span]:absolute [&>span]:-right-1 [&>span]:-top-0.5';
-/** Nav entries whose link is a Pro slot that adds a count (pro/dashboard/index.ts `slots`). */
-const COUNTED: Partial<Record<NavKey, string>> = { needsYou: 'needsYouLink', mail: 'mailLink' };
 /** A square icon button in the bar: 40 px on a phone, 36 px from sm up. */
 export const BAR_ICON = 'h-10 w-10 sm:h-9 sm:w-9';
 
-function LiveMark() {
-  return <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand shadow-[0_0_0_3px_rgb(var(--brand)/0.18)]" aria-hidden="true" />;
-}
+/** Opens the command palette (App.tsx loads it on the first open). */
+export const openPalette = () => window.dispatchEvent(new Event('fd:palette'));
 
-function NavLinks({ current, skeleton }: { current: NavKey | null; skeleton: boolean }) {
+/**
+ * The ask-or-jump bar: a field-shaped button that opens the command palette, with its shortcut. On a phone it is a
+ * round icon button.
+ */
+export function AskBar({ skeleton = false }: { skeleton?: boolean }) {
+  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  if (skeleton) return <span data-header="ask" className="h-10 w-10 shrink-0 rounded-full bg-ink/[0.05] sm:h-[38px] sm:w-full sm:max-w-[420px] sm:flex-1" aria-hidden="true" />;
   return (
-    <>
-      {navItems().map((n) => {
-        const on = n.key === current;
-        const slot = COUNTED[n.key];
-        if (slot) {
-          const cls = `${NAV_LINK} ${COUNT_ON_CORNER}`;
-          const stand = (
-            <a href={n.to} className={cls} aria-current={on ? 'page' : undefined} onClick={go(n.to)} onMouseEnter={() => warmRoute(n.to, '', true)} onFocus={() => warmRoute(n.to, '', true)}>
-              {n.label}
-            </a>
-          );
-          // Pro's link adds the count when its code and the count arrive; until then the plain link holds its place,
-          // and without the slot (an older Pro) the plain link stays.
-          return skeleton ? (
-            <span key={n.key} className="contents">
-              {stand}
-            </span>
-          ) : (
-            <ProSlot key={n.key} name={slot} current={on} className={cls} loading={stand} fallback={stand} />
-          );
-        }
-        return (
-          <a
-            key={n.key}
-            href={n.to}
-            className={NAV_LINK}
-            aria-current={on ? 'page' : undefined}
-            onClick={go(n.to)}
-            onMouseEnter={() => warmRoute(n.to, '', true)}
-            onFocus={() => warmRoute(n.to, '', true)}
-          >
-            {n.key === 'live' && <LiveMark />}
-            {n.label}
-          </a>
-        );
-      })}
-    </>
+    <button
+      type="button"
+      data-header="ask"
+      onClick={openPalette}
+      aria-label="Ask or jump to a page"
+      aria-keyshortcuts="Meta+K Control+K"
+      title={`Ask or jump to a page (${mac ? '⌘K' : 'Ctrl K'})`}
+      className="fd-ask group/ask flex h-10 w-10 shrink-0 sm:min-w-[180px] sm:shrink items-center justify-center gap-2.5 rounded-full text-stone-500 transition-[background-color,border-color,color] duration-fast hover:text-ink sm:h-[38px] sm:w-full sm:max-w-[420px] sm:flex-1 sm:justify-start sm:pl-4 sm:pr-2"
+    >
+      <AskIcon size={16} />
+      <span className="hidden min-w-0 flex-1 truncate text-left text-[13px] font-normal text-stone-400 group-hover/ask:text-stone-500 sm:block">Ask or jump to a page</span>
+      <span className="kbd hidden sm:inline-flex">{mac ? '⌘K' : 'Ctrl K'}</span>
+    </button>
   );
 }
 
-/** Below lg the nav is one button that opens the same list, in the same order. */
-function NavMenu({ current }: { current: NavKey | null }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  // Arrow keys, Escape back to the button, a press outside closes (ui/menu.ts).
-  const { close } = useMenu(open, setOpen, ref);
-  const items = navItems();
-  return (
-    <div ref={ref} className="relative flex">
-      <button
-        type="button"
-        className={`btn-ghost ${BAR_ICON} rounded-full px-0 text-stone-600`}
-        aria-label="Pages"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title="Pages"
-        onClick={() => setOpen((o) => !o)}
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-          <path d="M4 8h16M4 16h16" />
-        </svg>
-      </button>
-      {open && (
-        <div role="menu" aria-label="Pages" className="menu pop-in absolute left-0 top-full z-50 mt-2 w-60 origin-top-left">
-          {items.map((n) => (
-            <a
-              key={n.key}
-              role="menuitem"
-              href={n.to}
-              aria-current={n.key === current ? 'page' : undefined}
-              className="flex min-h-[44px] items-center gap-2.5 rounded-[10px] px-3 text-[15px] font-medium text-stone-600 outline-none transition-colors duration-fast hover:bg-ink/[0.05] hover:text-ink focus-visible:bg-ink/[0.05] aria-[current=page]:bg-ink/[0.06] aria-[current=page]:text-ink"
-              onClick={(e) => {
-                close();
-                go(n.to)(e);
-              }}
-            >
-              {n.key === 'live' && <LiveMark />}
-              {n.label}
-            </a>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** The mark, and from xl up the word mark: the way home from every page. */
-function BarLogo({ link }: { link: boolean }) {
-  const inner = (
-    <>
-      <LogoMark size={28} className="rounded-[22%] shadow-[0_0_0_1px_rgb(255_255_255/0.06)] transition-transform dark:shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_0_14px_-2px_rgb(var(--brand)/0.25)] duration-base ease-spring group-hover/home:scale-105" />
-      <span className="hidden text-[16px] font-[560] tracking-[-0.02em] xl:inline">FounderData</span>
-    </>
-  );
-  const cls = 'fd-hit group/home flex h-10 shrink-0 items-center gap-2 rounded-field';
+/** The mark: on a phone, the way to the Brief; on a share link, at every width. */
+function BarLogo({ link, always }: { link: boolean; always: boolean }) {
+  const cls = `fd-hit h-10 shrink-0 items-center gap-2 rounded-field ${always ? 'flex' : 'flex md:hidden'}`;
+  const mark = <LogoMark size={28} className="rounded-[22%] shadow-[0_0_0_1px_rgb(255_255_255/0.06)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.14)]" />;
   if (!link)
     return (
       <span data-header="logo" className={cls}>
-        {inner}
+        {mark}
+        {always && <span className="hidden text-[16px] font-[540] tracking-[-0.02em] sm:inline">FounderData</span>}
       </span>
     );
   return (
-    <a data-header="logo" href="/" onClick={go('/')} className={cls} aria-label="FounderData home: all sites and apps" title="All sites and apps">
-      {inner}
+    <a
+      data-header="logo"
+      href="/"
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        navigate('/');
+      }}
+      className={cls}
+      aria-label="FounderData: Brief"
+    >
+      {mark}
     </a>
   );
 }
 
-/** The right cluster's stand-ins while a page's code loads: three buttons of the real size. */
+/** The right cluster's stand-ins while a page's code loads. */
 export function RightSkeleton() {
-  return (
-    <>
-      {[0, 1, 2].map((i) => (
-        <span key={i} className={`${BAR_ICON} rounded-full bg-ink/[0.05]`} aria-hidden="true" />
-      ))}
-    </>
-  );
+  return <span className="h-9 w-10 rounded-full bg-ink/[0.05] sm:w-[92px]" aria-hidden="true" />;
 }
 
 export function AppBar({
   right,
   controls,
+  period,
   context,
   tabs,
   aside,
-  current,
   nav = true,
   skeleton = false,
 }: {
-  /** The right cluster: Search, Theme and the account menu (components/Header.tsx). */
+  /** The right cluster: Live, and on a phone the account menu (components/Header.tsx). */
   right: ReactNode;
-  /** Page controls in the bar (a period). Below lg they move to a row of their own under the bar. */
+  /** A page's own controls. Below lg they move to a row of their own under the bar. */
   controls?: ReactNode;
+  /** The shared period control: in the bar at every width (it is compact on a phone). */
+  period?: ReactNode;
   /** The page row's left part: a site switcher or a breadcrumb. */
   context?: ReactNode;
   /** The page row's tabs: a site's section row. */
   tabs?: ReactNode;
   /** The page row's right end from lg up: a small status (online now). */
   aside?: ReactNode;
-  /** The nav entry to mark; by default the one the address belongs to. */
+  /** Kept for the pages that still pass it; the sidebar marks the current page now. */
   current?: NavKey | null;
-  /** False on a page for people without a session (a share link): no nav, and the logo is not a link. */
+  /** False on a page for people without a session (a share link): no ask bar, and the logo is not a link. */
   nav?: boolean;
   /** Draws the loading skeleton's bar: the same boxes, nothing that loads code. */
   skeleton?: boolean;
@@ -267,7 +137,6 @@ export function AppBar({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const mark = current === undefined ? navKeyOf(typeof window === 'undefined' ? '/' : window.location.pathname) : current;
   const row = !!(context || tabs || aside);
   return (
     <>
@@ -276,26 +145,17 @@ export function AppBar({
         data-appbar=""
         data-stuck={stuck || undefined}
         data-split={row && tabs ? '' : undefined}
-        className="group/bar sticky top-0 z-40 mx-[calc(50%-50vw)] px-4 sm:px-6"
+        className="group/bar fd-bleed sticky top-0 z-30 px-4 sm:px-6"
       >
         <div aria-hidden="true" className="fd-bar-backing pointer-events-none absolute inset-0 border-b border-transparent bg-paper transition-[border-color,background-color] duration-base" />
-        <div className={`relative mx-auto flex h-14 items-center gap-1.5 lg:h-16 lg:gap-3 ${SITE_FRAME}`}>
-          <BarLogo link={nav} />
-          {nav && (
-            <>
-              <nav data-header="nav" aria-label="Main" className="hidden shrink-0 items-center gap-0.5 lg:ml-3 lg:flex">
-                <NavLinks current={mark} skeleton={skeleton} />
-              </nav>
-              <div data-header="nav" className="flex shrink-0 lg:hidden">
-                {skeleton ? <span className={`${BAR_ICON} rounded-full`} aria-hidden="true" /> : <NavMenu current={mark} />}
-              </div>
-            </>
-          )}
-          {/* The controls slot: the room between the nav and the right cluster, reserved whether or not it is used. */}
-          <div data-slot="controls" className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-            {controls && <div className="hidden min-w-0 items-center justify-end gap-1.5 lg:flex">{controls}</div>}
+        <div className={`relative mx-auto flex h-14 items-center gap-2 lg:h-[60px] lg:gap-3 ${SITE_FRAME}`}>
+          <BarLogo link={nav} always={!nav} />
+          {nav && <AskBar skeleton={skeleton} />}
+          {/* The controls slot: the room between the ask bar and the right cluster, reserved whether or not it is used. */}
+          <div data-slot="controls" className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:min-w-max">
+            {controls ? <div className="hidden min-w-0 items-center justify-end gap-1.5 lg:flex">{controls}</div> : period}
           </div>
-          <div data-header="right" className="flex shrink-0 items-center gap-1.5">
+          <div data-header="right" className="flex shrink-0 items-center gap-1">
             {right}
           </div>
         </div>
@@ -305,7 +165,7 @@ export function AppBar({
           data-pagerow=""
           data-stuck={stuck || undefined}
           data-pin={tabs ? '' : undefined}
-          className={`fd-pagerow relative z-30 mx-[calc(50%-50vw)] px-4 sm:px-6 ${row ? '' : 'lg:hidden'}`}
+          className={`fd-pagerow fd-bleed relative z-20 px-4 sm:px-6 ${row ? '' : 'lg:hidden'}`}
           style={barH ? ({ '--fd-bar-h': `${barH}px` } as CSSProperties) : undefined}
         >
           <div aria-hidden="true" className="fd-pagerow-backing pointer-events-none absolute inset-0 border-b border-transparent bg-paper transition-[border-color,background-color] duration-base" />

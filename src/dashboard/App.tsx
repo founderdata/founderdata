@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Shell } from './components/shell/Shell';
 import { RouteFallback, type FallbackKind } from './components/ui/RouteFallback';
 import { CONTENT_ID } from './components/ui/StickyBar';
 import { api, setRole } from './lib/api';
@@ -13,6 +14,13 @@ import { pageTitle } from './lib/title';
 
 // Pages import navigate from here, so it stays exported from App; it lives in lib/nav.ts.
 export { navigate };
+
+/**
+ * The portfolio Plan (decision 6 of the redesign's fix round): FounderData Pro's page at /plan, through the slot
+ * `planPage` (lib/pages.ts Pages.Plan), and the Pro card in core. Matched here rather than in lib/routes.ts, so the
+ * router's other users (the lens row, the prefetcher) see it as a page of its own without a route of their own.
+ */
+const isPlanPath = (path: string) => /^\/plan\/?$/.test(path);
 
 function usePath() {
   const [path, setPath] = useState(window.location.pathname);
@@ -81,7 +89,7 @@ export function App() {
   // A signed-in address no page has (a typo, a docs link, /mail for a viewer) opens Home, so the address says so too
   // instead of keeping the typo in the bar. Under /site/<id>/ the page itself says "no page at this address".
   useLayoutEffect(() => {
-    if (!auth || isAppPath(path)) return;
+    if (!auth || isAppPath(path) || isPlanPath(path)) return;
     window.history.replaceState(window.history.state, '', `/${window.location.search}`);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }, [auth, path]);
@@ -95,7 +103,15 @@ export function App() {
   if (join) return <Page kind="plain"><Pages.Join token={join[1]} onDone={() => { navigate('/'); check(); }} /></Page>;
   // The skeleton of the page being opened holds the screen until the session check answers.
   const route = matchRoute(path);
-  if (auth === null) return <RouteFallback kind={kindOf(route)} />;
+  // The sidebar's frame holds its place too, so the page does not jump sideways when the session check answers.
+  if (auth === null)
+    return kindOf(route) === 'plain' ? (
+      <RouteFallback kind="plain" />
+    ) : (
+      <Shell path={path} skeleton>
+        <RouteFallback kind={kindOf(route)} />
+      </Shell>
+    );
   if (!auth)
     return (
       <Page kind="login">
@@ -110,20 +126,24 @@ export function App() {
         />
       </Page>
     );
+  const page = (
+    <Page kind={kindOf(route)}>
+      <Routes path={path} />
+    </Page>
+  );
   return (
     <>
       <SkipLink />
-      <Page kind={kindOf(route)}>
-        <Routes path={path} />
-      </Page>
+      {/* Every signed-in page sits in the shell, Get started too. */}
+      <Shell path={path}>{page}</Shell>
       <PaletteHost />
     </>
   );
 }
 
 /**
- * The first Tab stop on every signed-in page: it moves focus past the header (logo, site switcher, period, the
- * section row) to the page's content. Hidden until it has focus.
+ * The first Tab stop on every signed-in page: it moves focus past the sidebar and the top bar (ask bar, period, the
+ * lens row) to the page's content. Hidden until it has focus.
  */
 function SkipLink() {
   return (
@@ -157,6 +177,7 @@ function Page({ kind, children }: { kind: FallbackKind; children: ReactNode }) {
 }
 
 function Routes({ path }: { path: string }) {
+  if (isPlanPath(path)) return <Pages.Plan />;
   const route = matchRoute(path);
   switch (route.page) {
     case 'apps':
@@ -187,7 +208,7 @@ function Routes({ path }: { path: string }) {
   }
 }
 
-// The palette opens with the keyboard or the toolbar's Search button. The shell listens for both and loads the
+// The palette opens with the keyboard or the top bar's ask-or-jump bar. The shell listens for both and loads the
 // palette on the first one, so the shortcut answers at once and the palette's code downloads only for people who use it.
 function PaletteOpened({ typed }: { typed: () => string }) {
   // The palette listens for this event once it has mounted; the keystroke that loaded it is already gone. Effects of
@@ -249,21 +270,24 @@ function shellTitle(route: Route, auth: boolean | null, path: string): string | 
   if (/^\/share\//.test(path)) return null;
   if (/^\/join\//.test(path)) return pageTitle('Join');
   if (auth === false) return pageTitle('Log in');
+  if (isPlanPath(path)) return pageTitle('Plan');
   switch (route.page) {
     case 'home':
-      return pageTitle('All sites and apps');
+      return pageTitle('Brief');
     case 'apps':
       return pageTitle('All apps');
     case 'mail':
-      return pageTitle('Mail');
+      return pageTitle('Inbox');
     case 'needsYou':
       return pageTitle('Needs you');
     case 'dashboards':
-      return pageTitle('Dashboards');
+      return pageTitle('Views');
     case 'notifications':
       return pageTitle('Notifications');
     case 'live':
       return pageTitle('Live');
+    case 'getStarted':
+      return pageTitle('Get started');
     default:
       return null;
   }

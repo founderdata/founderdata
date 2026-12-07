@@ -13,7 +13,7 @@ import { flag } from '../src/dashboard/lib/format';
 import { initialsOf, avatarLook } from '../src/dashboard/components/Icons';
 import { matchRoute, dataOf } from '../src/dashboard/lib/routes';
 import { rowActions } from '../src/dashboard/lib/rowActions';
-import { ALL_VIEWS, SECTION_GROUPS, SECTION_LABELS, carriedSearch, sectionPath, sectionState, sectionUrl, viewsFor, type View } from '../src/dashboard/lib/sections';
+import { ALL_VIEWS, LENSES, SECTION_GROUPS, SECTION_LABELS, carriedSearch, lensOf, lensViews, sectionPath, sectionState, sectionUrl, viewsFor, type View } from '../src/dashboard/lib/sections';
 import { URL_EVENT, closeVisitor, openVisitor, patchSearch, tabFrom, withTab, type UrlWindow } from '../src/dashboard/lib/urlState';
 import { applyQuery, nextQuery, queryFromUrl, queryHref, readQuery, searchWithFilter } from '../src/dashboard/lib/useQueryState';
 import { dashboardLinks, dashboardUrl, withLink } from '../src/worker/dashboard-url';
@@ -144,39 +144,55 @@ describe('section row', () => {
   });
 });
 
-describe('section row on the page', () => {
-  // Toolbar is what every site page draws on top (Dashboard.tsx). Rendered to HTML with a stand-in window.
+describe('lens row on the page', () => {
+  // LensNav is what every product page draws under its header (Toolbar.tsx). Rendered to HTML with a stand-in window.
   const render = async (s: Site, view: View) => {
-    const { Toolbar } = await import('../src/dashboard/components/Toolbar');
+    const { LensNav } = await import('../src/dashboard/components/product/ProductHeader');
     const g = globalThis as { window?: unknown };
     const before = g.window;
     g.window = Object.assign(new FakeWindow(`${sectionPath(s.id, view)}?period=7d`), { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
     try {
-      const props = { site: s, sites: [s], q: readQuery('?period=7d'), update: () => {}, overview: undefined, view, hidePeriod: false };
-      return renderToStaticMarkup(createElement(Toolbar as any, props));
+      return renderToStaticMarkup(createElement(LensNav, { site: s, view }));
     } finally {
       g.window = before;
     }
   };
-  const nav = (html: string) => html.slice(html.indexOf('<nav aria-label="Sections"'), html.indexOf('</nav>', html.indexOf('<nav aria-label="Sections"')));
+  const navOf = (html: string, label: string) => {
+    const at = html.indexOf(`<nav aria-label="${label}"`);
+    return at < 0 ? '' : html.slice(at, html.indexOf('</nav>', at));
+  };
+  const links = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)];
 
-  it('draws all 17 sections on every page of every kind of site, the open one marked and the unset ones muted', async () => {
+  it('marks the open lens and sub-view on every section of every kind of site', async () => {
     for (const s of [webOnly, appOnly, both]) {
-      for (const view of ALL_VIEWS) {
-        const html = nav(await render(s, view));
-        const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)];
-        expect(links.map((l) => l[1]), `${s.domain} ${view}`).toEqual(ALL_VIEWS.map((v) => sectionUrl(s.id, v, '?period=7d')));
-        expect(links.filter((l) => l[0].includes('aria-current="page"')).map((l) => l[1])).toEqual([sectionUrl(s.id, view, '?period=7d')]);
-        const muted = links.filter((l) => /\((not set up|needs a website|needs an app)\)/.test(l[2])).length;
-        expect(muted).toBe(ALL_VIEWS.filter((v) => sectionState(s, v).muted).length);
+      for (const view of ALL_VIEWS.filter((v) => v !== 'plan')) {
+        const html = await render(s, view);
+        const lens = LENSES.find((l) => l.id === lensOf(view))!;
+        const tabs = links(navOf(html, 'Lenses'));
+        // Every lens is one link: ready ones as tabs, the rest as ghost tabs that say they are not set up.
+        expect(tabs, `${s.domain} ${view}`).toHaveLength(LENSES.length);
+        const on = tabs.filter((l) => l[0].includes('aria-current="page"'));
+        expect(on.map((l) => l[2].replace(/<[^>]+>/g, '')).join(), `${s.domain} ${view}`).toContain(lens.label);
+        if (lensViews(s, lens, view).length > 1) {
+          const pills = links(navOf(html, `${lens.label} views`));
+          expect(pills.filter((l) => l[0].includes('aria-current="page"')).map((l) => l[1])).toEqual([sectionUrl(s.id, view, '?period=7d')]);
+        }
       }
     }
   });
 
-  it('puts the section row on every site page, whatever the section', () => {
+  it('shows a lens with nothing behind it as a ghost tab, and the open ghost lens says what it needs', async () => {
+    const html = await render(webOnly, 'overview');
+    const ghost = links(navOf(html, 'Lenses')).filter((l) => l[2].includes('not set up')).map((l) => l[2].replace(/<[^>]+>/g, ''));
+    // A website without subscriptions or ad spend: Money and Spend wait for setup.
+    expect(ghost).toEqual(['+Money, not set up', '+Spend, not set up']);
+    expect(await render(both, 'overview')).not.toContain('not set up');
+    expect(await render(webOnly, 'paid')).toContain('Spend is not set up for Shop.');
+  });
+
+  it('puts the product header and lens row on every product page, whatever the section', () => {
     const toolbar = fs.readFileSync(path.join(ROOT, 'src/dashboard/components/Toolbar.tsx'), 'utf8');
-    // The shared header's page row carries the section row on every site page (docs/DESIGN.md, Header).
-    expect(toolbar).toMatch(/<Header controls=\{period\} context=\{switcher\} tabs=\{<SectionNav site=\{site\} view=\{view\} \/>\}/);
+    expect(toolbar).toMatch(/<ProductHeader site=\{site\} view=\{view\} \/>\s*<LensNav site=\{site\} view=\{view\} \/>/);
     const page = fs.readFileSync(path.join(ROOT, 'src/dashboard/pages/Dashboard.tsx'), 'utf8');
     // The Toolbar is the first thing inside the page, with no condition on the view.
     expect(page).toMatch(/<div className=\{SITE_PAGE\}>\s*<Toolbar\b/);
@@ -406,9 +422,10 @@ describe('no emoji in the UI', () => {
     expect(JSON.stringify(avatarLook('visitor-2', 'Grace Hopper'))).toContain('"initials":"GH"');
   });
 
-  it('writes the live globe exception into DESIGN.md', () => {
+  it('writes the live globe colors into DESIGN.md: people blue, purchases teal, no mint for data', () => {
     const design = fs.readFileSync(path.join(ROOT, 'docs/DESIGN.md'), 'utf8');
-    expect(design).toContain('The live globe may draw live visitors in brand mint.');
+    expect(design).toContain('**The live globe draws in the data colors.**');
+    expect(design).toContain('Brand mint never draws data.');
   });
 });
 

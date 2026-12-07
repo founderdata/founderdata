@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BreakableWords } from './ui/Breakable';
+import { toast } from './ui/Toast';
 
 /**
  * A dark code block with a Copy button that confirms in place. Long lines wrap at a space; a word wider than the box wraps after a "/" or "_" (ui/Breakable). The
@@ -17,9 +18,13 @@ export function Code({ children }: { children: string }) {
       <button
         className="absolute right-2 top-2 inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#24262c] px-2 text-xs font-medium text-[#e8e8e6] shadow-[-8px_0_12px_4px_#141518] ring-1 ring-inset ring-[#ffffff14] transition-[background-color,transform] duration-fast hover:bg-[#2e3037] active:scale-95"
         onClick={() => {
-          navigator.clipboard.writeText(children);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
+          // The button says Copied only when the browser did copy. A page without https has no clipboard at all.
+          const failed = () => toast('Copying did not work in this browser. Select the text and copy it.', 'error');
+          if (!navigator.clipboard) return failed();
+          navigator.clipboard.writeText(children).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }, failed);
         }}
         aria-label={copied ? 'Copied' : 'Copy code'}
       >

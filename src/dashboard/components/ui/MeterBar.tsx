@@ -3,7 +3,7 @@ const FILL: Record<MeterTone, string> = { visitors: 'bg-visitors', revenue: 'bg-
 
 /**
  * The thin share bar used in tables and breakdowns: 4 px tall, a stone track, a fill that grows by transform (never by
- * width). `share` is a fraction of the track, 0 to 1. Blue is visitors, coral is revenue, `muted` is neither.
+ * width). `share` is a fraction of the track, 0 to 1. Blue is visitors, teal is revenue, `muted` is neither.
  * Decorative by default; pass `label` ("34% of visitors") when the bar is the only place the share is written.
  */
 export function MeterBar({ share, tone = 'visitors', label, className = '' }: { share: number; tone?: MeterTone; label?: string; className?: string }) {

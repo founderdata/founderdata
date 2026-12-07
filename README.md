@@ -74,8 +74,9 @@ Cloudflare's free plan covers about 3,100 web visits a day. [What it costs](#wha
 - A setup checklist in Settings, one row per integration with a live status and the next step: when the cron last ran,
   whether the old hourly cron is still listed, which optional secrets are set (by name), and when each site's payment
   webhook last delivered. Pro adds rows for Google, DataForSEO and X. See [the guide](docs/GUIDE.md#setup-checklist).
-- A home page across all your sites, with totals, a card per site and a "worth a look" list of sites that went quiet
-  or doubled.
+- The Brief, the page the dashboard opens on: one sentence on the period, four numbers, what needs you, what changed
+  (a site that went quiet, traffic that doubled) and a line per product. Each product has its own page, with a lens for
+  traffic, search and AI, the product itself, money and spend.
 - Page speed from your own visitors: LCP, INP, CLS, FCP and TTFB measured in their browsers, as the 75th percentile per
   page and device with Google's ratings. Small sites get numbers too, where Google's Chrome UX Report has none. Core
   collects and stores them and serves them through `GET /api/v1/vitals` and the `get_web_vitals` MCP tool. The Page
@@ -215,7 +216,7 @@ their category (through RevenueCat or Apple's notifications). See [Surveys](docs
   send in the dashboard, per domain, with versions, so a change to a welcome email needs no deploy. Delivery status, a
   suppression list and signed webhooks come with it. Sending needs Workers Paid, which includes 3,000 messages a month
   ([docs/MAIL.md](docs/MAIL.md)).
-- Home across all your sites gets a Growth row (ad spend with MER and CAC, Google Search clicks, the AI mention rate),
+- The Brief across all your sites gets a Growth row (ad spend with MER and CAC, Google Search clicks, the AI mention rate),
   search drops in "worth a look" ([docs/SEO.md](docs/SEO.md#search-drop)), and the top 6 next actions across your
   sites, each with what it is worth in a month ([guide](docs/GUIDE.md#next-actions-pro)).
 - MRR in the alerts and the Monday report, a daily numbers message, and a verdict for each logged change on the number
@@ -351,7 +352,7 @@ Screens, goals, onboarding steps and sign-out are covered in [ios/README.md](ios
 
 ### App Store setup
 
-1. In FounderData, add the app (Home, **Add site or app**, iOS app) with its bundle id, or enter the bundle id in an
+1. In FounderData, add the app (sidebar, **Add product**, iOS app) with its bundle id, or enter the bundle id in an
    existing site's Settings. Until it is set, the server rejects the app's events and Apple's notifications for it.
 2. Buy with `try await FounderData.purchase(product, source: .onboarding)`. It adds the app account token, sends the
    purchase goals and records the verified purchase. FounderData checks Apple's signature itself, so the app needs no
@@ -477,7 +478,9 @@ spend, and DataForSEO's price changes show up only after a call. DataForSEO's ow
 | Chart note from an agent / its review | 3, or 4 with an idempotency key / 1 |
 | Research log entry from an agent | 1, or 2 with an idempotency key |
 | Link building target (Pro), new or changed / saved again unchanged | 1 / 0 |
-| Plan ([docs/API.md](docs/API.md#plan-pro)): create it / change the document, rules or reach / change only the schedule or the share / the portfolio / a task, new or changed, claimed by a run or approved / the owner ticks or answers a task, says yes or no, or undoes it / the question push / a session or a failed run / a check-in / the daily results job / the away alert | 1 / 2 (the plan and the version before; 3 once 30 older versions are kept) / 1 / 1 / 1 each (1 more when an owner task opens), 0 when another run's claim or an owner task refuses it / 1 (2 for an undo, which opens the task again) / 1 per site and push / 2, or 3 with an idempotency key, plus 1 per closed result it keeps (8 at most) / 1, or 2 with an idempotency key, plus 1 per closed result it keeps / 1 per closed result no session kept yet (3 per site a day at most), 0 when there is none / 2 per plan, once per gap. Reading the plan writes 0 |
+| Plan ([docs/API.md](docs/API.md#plan-pro)): create it / change the document, rules or reach / change only the schedule or the share / the portfolio / a task, new or changed, claimed by a run or approved / the owner ticks or answers a task, says yes or no, or undoes it / the question push / a session or a failed run / a check-in / the daily results job / the away alert | 1 / 2 (the plan and the version before; 3 once 30 older versions are kept) / 1 / 1 / 1 each (1 more when an owner task opens), 0 when another run's claim or an owner task refuses it / 1 (2 for an undo, which opens the task again) / 1 per site and push / 2, or 3 with an idempotency key, plus 1 per closed result it keeps (8 at most); a goal it finds reached gets its day in the plan row it writes anyway, 0 more / 1, or 2 with an idempotency key, plus 1 per closed result it keeps / 1 per closed result no session kept yet (3 per site a day at most), 0 when there is none / 2 per plan, once per gap. Reading the plan writes 0 |
+| Hand to agent (Pro, [docs/API.md](docs/API.md#hand-to-agent)): an item handed to the agent / the same item again / handed again after the agent closed it / taken back while it waits | 1 / 0 / 1 / 1 (the task is deleted), 0 when there is nothing to take back. Reading the statuses writes 0 |
+| Link pitch marked sent or skipped by the owner in the dashboard (Pro, [docs/API.md](docs/API.md#the-links-routes-of-the-dashboard)) | 1, 0 when it has that status already. Reading the list writes 0 |
 | Custom dashboard: created, changed or deleted / a widget run | 1 / 0 |
 | AI answer check (one prompt on one AI surface on one day), new or replaced | 1 |
 | Setup checklist: the cron heartbeat / a test button pressed / a refused location code stored | 1 at most every 10 minutes, so 96 a day / 2, 0 inside 15 seconds / 1 a day per refused country, 1 to clear it. Reading the checklist writes none and reads one row per site and payment provider with a signing secret |
@@ -498,7 +501,7 @@ spend, and DataForSEO's price changes show up only after a call. DataForSEO's ow
 | Tracking start: the nightly scan for each site's first web and app visit | 1 for a site the night its first web or app visit is found, else 1 a week while one is unknown (an app without a web tracker stays there), 0 once both are known. Reading `tracking_since` or `sources` writes 0 |
 | Scoped API key: usage (last used, last write, calls) | 1 a minute per key at most, whatever the number of calls |
 | Agent reads, the MCP `query` tool included | 0, besides the key's usage row |
-| Home's Growth row (ad spend, Search Console clicks, AI mention rate) and a site's Paid overview | 0. The Growth row reads one stored Search Console row and one AI count row per site, never the AI checks themselves |
+| The Brief's Growth row (ad spend, Search Console clicks, AI mention rate) and a site's Paid overview | 0. The Growth row reads one stored Search Console row and one AI count row per site, never the AI checks themselves |
 | AI answer counts for the Growth row and `get_portfolio`, at minute 55 of every hour | 1 for each site with new checks, plus 1. A run reads the checks since the previous run's UTC day, about one day of checks. The first run reads 180 days once |
 | Stripe check: a finished check / a second one the same day / a step before the last | 1 (the day's history row) / 1 (it replaces the row) / 0 |
 | Daily numbers message at 07:00 UTC, per channel | 2 (the day's marker, then sent), plus 1 for each retry of a refused send. A second trigger or a tick after it writes 0 |
@@ -514,7 +517,7 @@ spend, and DataForSEO's price changes show up only after a call. DataForSEO's ow
 | Mail import ([docs/MAIL.md](docs/MAIL.md#bring-your-old-mail)): a sent message that starts a thread / a received answer, stored read / a message already imported | 19 / 18 / 0 |
 | Mail on the iPhone app ([docs/MOBILE-API.md](docs/MOBILE-API.md#11-mail)): a reply / a new message / a mail push switch / a received message that pushes | 24 / 26 / 1, or 0 when it is already so / 17, the same as without the push |
 | Mail health alerts, hourly at minute 20: a quiet hour / a domain's daily check / an alert / a received message that could not be read or stored | 0 / 1, plus 1 when its problems change / 2 / 1 |
-| Today ([docs/MOBILE-API.md](docs/MOBILE-API.md#12-today), Pro): an agent's flag or draft / a Reply card sent / Not needed, Mute 24 h, Unmute or a settings change / the 08:00 push / the push for a critical Fix / the nightly cleanup | 2 / the reply's rows + 2 (25 from the dashboard, 26 from a phone) / 1 / 1 a day / 1 per tick that finds one, 0 otherwise / 1 per log row past 90 days and per ended mute. Reading the list writes 0 |
+| Today ([docs/MOBILE-API.md](docs/MOBILE-API.md#12-today), Pro): an agent's flag or draft / a Reply card sent / Dismiss or its Undo, Mute 24 h, Unmute, Done, Snooze, their Undo or a settings change / the 08:00 push / the push for a critical Fix / the nightly cleanup | 2 / the reply's rows + 2 (25 from the dashboard, 26 from a phone) / 1 / 1 a day / 1 per tick that finds one, 0 otherwise / 1 per log row past 90 days and per ended mute. Reading the list writes 0 |
 | Meta ads import: a new ad and day / a new campaign, ad set or ad name / a run that finds nothing new | 2 (the row and its index entry) / 1 / 1. Today's rows change every hour as spend comes in, so 20 active ads write about 500 rows a day |
 | Meta Conversions API: an event sent or skipped / a tick with nothing pending | 1, plus 1 for the site's status when it changes / 0 |
 | Ad spend from Google Ads, TikTok or any channel without an import (`POST /api/v1/spend` or a CSV): a new or changed row of a day and campaign / a row sent again unchanged | 1 / 0. Meta and Apple Search Ads spend joins in from their imports and writes nothing more |

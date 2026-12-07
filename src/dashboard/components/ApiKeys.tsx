@@ -326,7 +326,7 @@ function CreateForm({
 
       {scopes.length > 0 && (
         <div className="rounded-inset bg-raised p-4 ring-1 ring-inset ring-stone-200/70">
-          <div className="mb-3 text-micro uppercase text-stone-400">With this key, the agent can</div>
+          <div className="mb-3 text-[13px] font-medium text-stone-500">With this key, the agent can</div>
           <Abilities scopes={scopes} allSites={reach !== 'this' && (reach === 'all' || picked.length > 1)} />
         </div>
       )}

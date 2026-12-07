@@ -14,13 +14,13 @@ const bar = 'rounded-full bg-ink/[0.05] motion-safe:animate-pulse';
 const card = 'rounded-card bg-white';
 
 /**
- * The shared bar (ui/AppBar) as the page will draw it: the same logo, nav and right cluster, stand-ins for the
- * controls, and for a site page the page row (switcher and section row) at its real height. Nothing moves when the
- * page's code arrives.
+ * The top bar (ui/AppBar) as the page will draw it: the ask bar, the period and the right cluster as stand-ins, and for
+ * a site page the page row (switcher and lens row) at its real height. Nothing moves when the page's code arrives.
  */
 function Header({ kind }: { kind: FallbackKind }) {
-  const period = <span className={`${bar} h-12 w-full sm:h-9 sm:w-[340px]`} aria-hidden="true" />;
-  const controls = kind === 'home' || kind === 'site' || kind === 'live' || kind === 'share' ? period : undefined;
+  // The shared period: a compact button on a phone, the track from sm up. Live's own window sits in the same place.
+  const stand = <span className={`${bar} h-10 w-20 sm:h-9 sm:w-[300px]`} aria-hidden="true" />;
+  const period = kind === 'home' || kind === 'site' || kind === 'live' || kind === 'share' ? stand : undefined;
   const context = kind === 'site' || kind === 'settings' || kind === 'share' ? <span className={`${bar} h-9 w-44 lg:w-[160px]`} aria-hidden="true" /> : undefined;
   const tabs =
     kind === 'site' ? (
@@ -36,7 +36,7 @@ function Header({ kind }: { kind: FallbackKind }) {
       nav={kind !== 'share'}
       current={kind === 'share' ? null : undefined}
       right={kind === 'share' ? <span className={`${BAR_ICON} rounded-full bg-ink/[0.05]`} aria-hidden="true" /> : <RightSkeleton />}
-      controls={controls}
+      period={period}
       context={context}
       tabs={tabs}
     />

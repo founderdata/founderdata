@@ -45,11 +45,17 @@ describe('round 4 dialogs, forms and shell', () => {
     expect(read('src/worker/index.ts').match(/\.slice\(0, 100\)/g)!.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('keeps the site header buttons on the first row with a long site name (J8)', () => {
-    // The switcher takes the room that is left (a zero basis) and truncates the name instead of growing.
-    const toolbar = read('src/dashboard/components/Toolbar.tsx');
-    expect(toolbar).toContain('<div className="flex min-w-0 grow basis-0 self-stretch');
-    expect(toolbar).toContain('min-w-0 max-w-[200px] truncate font-semibold');
+  it('keeps the product header buttons on the first row with a long product name (J8)', () => {
+    // The name block takes the room that is left and truncates the name; Plan and Settings never shrink.
+    const header = read('src/dashboard/components/product/ProductHeader.tsx');
+    expect(header).toContain('<div className="flex min-w-0 flex-1 items-center gap-3">');
+    expect(header).toContain('<ProductSwitcher siteId={site.id} name={site.name} rows={rows} />');
+    // The name is the switcher's button: it can shrink, and the name inside it truncates.
+    const switcher = read('src/dashboard/components/product/ProductSwitcher.tsx');
+    // The cap gives back the 12 px of its -mx-1.5, or every name wider than the line under it cuts off.
+    expect(switcher).toContain('-mx-1.5 flex min-w-0 max-w-[calc(100%+0.75rem)] items-center');
+    expect(switcher).toContain('<span className="truncate text-[26px]');
+    expect(header).toContain('<div className="flex shrink-0 items-center gap-1">');
   });
 
   it('gives the revoked share page an h1 (P10)', () => {

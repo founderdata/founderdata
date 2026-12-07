@@ -7,38 +7,39 @@
  */
 .fd-pw-wrap {
   container-type: inline-size;
-  --pw-bg: #0c0f0e;
-  --pw-panel: #141917;
-  --pw-card: #151b18;
-  --pw-ink: #eef3f0;
-  --pw-mute: #a7b3ad;
-  /* The quietest text: 12.5 px on the stage at about 6:1. */
-  --pw-dim: #8d9a94;
-  --pw-green: #3ee08f;
-  --pw-green2: #17b86a;
-  --pw-line: rgb(220 255 238 / 0.1);
+  /* The site's dark product panel (founderdata.app .theme-dark): surface, raised, card, its ink ramp and brand mint. */
+  --pw-bg: #0c0d11;
+  --pw-panel: #16171d;
+  --pw-card: #101116;
+  --pw-ink: #f2f2f0;
+  --pw-mute: #a0a1a6;
+  /* The quietest text: 12.5 px on the stage at about 5.7:1. */
+  --pw-dim: #8a8b91;
+  --pw-green: #2ee6a6;
+  --pw-green2: #48e8b0;
+  --pw-line: rgb(255 255 255 / 0.08);
 }
 
 .fd-pw {
   position: relative;
   overflow: hidden;
-  border-radius: 22px;
-  border: 1px solid rgb(20 20 19 / 0.12);
+  border-radius: 28px;
+  border: 1px solid rgb(0 0 0 / 0.1);
   background: var(--pw-bg);
   color: var(--pw-ink);
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-float);
   isolation: isolate;
 }
 .dark .fd-pw {
   border-color: rgb(255 255 255 / 0.08);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  box-shadow: var(--shadow-float);
 }
 .fd-pw::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(620px 460px at 50% 42%, rgb(62 224 143 / 0.12), transparent 70%);
+  background: radial-gradient(620px 460px at 50% 42%, rgb(46 230 166 / 0.08), transparent 70%);
   pointer-events: none;
 }
 
@@ -95,10 +96,10 @@
 .fd-pw-panel {
   margin: 16px auto 0;
   max-width: 440px;
-  border-radius: 20px;
+  border-radius: 22px;
   background: var(--pw-panel);
-  border: 1px solid rgb(220 255 238 / 0.15);
-  box-shadow: 0 30px 90px rgb(0 0 0 / 0.5), 0 0 0 6px rgb(12 15 14 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  border: 1px solid var(--pw-line);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 40px 100px -20px rgb(0 0 0 / 0.85);
   overflow: hidden;
 }
 .fd-pw-bar {
@@ -107,12 +108,10 @@
   align-items: center;
   min-height: 37px;
   padding: 0 18px;
-  background: rgb(62 224 143 / 0.09);
-  border-bottom: 1px solid rgb(62 224 143 / 0.2);
-  font: 500 11.5px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--pw-green);
+  border-bottom: 1px solid var(--pw-line);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pw-mute);
 }
 .fd-pw-bar b {
   position: relative;
@@ -250,18 +249,19 @@
   min-height: 50px;
   padding: 12px 20px;
   border-radius: 9999px;
-  font-weight: 560;
+  font-weight: 540;
   font-size: 16px;
-  color: #04130b;
-  background: linear-gradient(180deg, #5cf0a6, #25c877);
-  box-shadow: 0 12px 34px rgb(37 200 119 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.55);
-  transition: filter var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  letter-spacing: -0.015em;
+  color: #04130d;
+  background: #2ee6a6;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 24px -12px rgb(0 0 0 / 0.45);
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .fd-pw-cta:hover {
-  filter: brightness(1.06);
+  background: #5cf0bd;
 }
 .fd-pw-cta:active {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 .fd-pw-cta[aria-disabled='true'] {
   cursor: default;
@@ -339,22 +339,21 @@
 .fd-pw-card {
   padding: 14px 15px 13px;
   border-radius: 14px;
-  background: linear-gradient(180deg, #18201c, var(--pw-card));
+  background: var(--pw-card);
   border: 1px solid var(--pw-line);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 .fd-pw-card small {
   display: block;
-  font: 500 10.5px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--pw-green);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--pw-green2);
 }
 .fd-pw-card h3 {
   margin-top: 8px;
   font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 540;
+  letter-spacing: -0.015em;
   color: var(--pw-ink);
 }
 .fd-pw-card p {

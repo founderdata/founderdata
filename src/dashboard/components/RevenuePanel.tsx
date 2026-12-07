@@ -140,7 +140,7 @@ export function RevenuePanel() {
   const empty = !!data && data.length === 0;
 
   return (
-    <div className={`card fd-reveal flex min-w-0 flex-col ${empty ? 'self-start' : ''}`}>
+    <div className={`panel fd-reveal flex min-w-0 flex-col ${empty ? 'self-start' : ''}`}>
       <CardHeader
         title="Revenue by provider"
         info={info || undefined}

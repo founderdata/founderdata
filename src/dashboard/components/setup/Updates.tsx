@@ -112,7 +112,7 @@ function ReleaseChanges({ entry, title }: { entry: ReleaseEntry; title: string }
       {!isPro && !entry.core.length && <p className="mt-1 text-[13px] text-stone-500">No changes to core in this release.</p>}
       {shown.map((g) => (
         <div key={g.label || 'own'} className="mt-1">
-          {g.label && <p className="mt-2 text-micro uppercase text-stone-400">{g.label}</p>}
+          {g.label && <p className="mt-2 text-[12px] font-medium text-stone-400">{g.label}</p>}
           <ul className={`list-disc space-y-0.5 pl-5 text-[13px] ${g.muted ? 'text-stone-500' : 'text-stone-600'}`}>
             {g.items.map((x) => (
               <li key={x}>{x}</li>

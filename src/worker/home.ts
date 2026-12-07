@@ -43,6 +43,19 @@ const PLATFORM = `(CASE WHEN s.hostname LIKE 'ios:%' THEN 'ios' ELSE 'web' END)`
  */
 const IN_SITES = (alias?: string) => `${alias ? `${alias}.` : ''}site_id IN (SELECT id FROM sites)`;
 export const HOME_PERIODS = new Set(['today', 'yesterday', '24h', '7d', '30d', '90d', '12m', 'thisquarter', 'lastquarter', 'all']);
+const HOME_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The days of Apple's report a custom range reads: from as many days before `from` as the range is long (the period
+ * before), and never less than the trend's weeks, up to two days past now as ascPrefetchSpan does.
+ */
+function customSpan(from: string, to: string, now: number, weeks: number): { from: string; to: string } {
+  const base = ascPrefetchSpan('30d', now, weeks);
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+  const start = new Date(Date.parse(`${from}T00:00:00Z`) - (days + 2) * 86_400_000).toISOString().slice(0, 10);
+  return { from: start < base.from ? start : base.from, to: base.to };
+}
+
 /** Below this many visitors in the previous period a change is shown as a count, not a percentage. */
 export const MIN_BASE = 20;
 /** Next actions Home's "Worth a look" lists at most. */
@@ -111,13 +124,15 @@ export type HomeFull = Exclude<HomeResult, { parts: 'pulse' }>;
 export type HomePulse = Extract<HomeResult, { parts: 'pulse' }>;
 
 async function homeData(db: D1Database, q: Record<string, string | undefined>, now: number, opts: HomeOptions, pulse: boolean) {
-  const period = HOME_PERIODS.has(q.period ?? '') ? q.period! : '30d';
+  // `period=custom` with `from` and `to` (YYYY-MM-DD, both days included) is the dashboard's custom range.
+  const custom = q.period === 'custom' && HOME_DAY.test(q.from ?? '') && HOME_DAY.test(q.to ?? '') && q.from! <= q.to! ? { from: q.from!, to: q.to! } : null;
+  const period = custom ? 'custom' : HOME_PERIODS.has(q.period ?? '') ? q.period! : '30d';
   const compare: 'previous' | 'sametime' = q.compare === 'sametime' && period === 'today' ? 'sametime' : 'previous';
   // Round trip 1: everything that needs neither the sites nor the timezone. The sites and the saved timezone, the
   // payments to convert (only with opts.convert, the route's), Apple's report rows over a span that covers any
   // timezone, the refused webhooks and quiet providers, the sites with payments, and the notes "Worth a look" judges.
   // On a GET route the binding sends these as one batch (lib/d1-trace.ts batchingDb).
-  const span = ascPrefetchSpan(period, now, TREND_RULES.weeks);
+  const span = custom ? customSpan(custom.from, custom.to, now, TREND_RULES.weeks) : ascPrefetchSpan(period, now, TREND_RULES.weeks);
   const wantsYesterday = !pulse && opts.sinceYesterday !== false;
   const [siteRes, saved, , pre, refusedRows, stoppedRows, paidIds0, asa, proEarly, startRows, savedCc] = await Promise.all([
     db.prepare('SELECT * FROM sites ORDER BY created_at').all<Site>(),
@@ -147,7 +162,7 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   // payments sent with their own dates. Read in round trip 1, for `all` only.
   const starts = startRows ? applyDataStart(sites, startRows.results) : sites;
   const firstCreated = starts.length ? Math.min(...starts.map((s) => s.created_at)) : now;
-  const range = resolveRange({ period }, tz, firstCreated, now);
+  const range = resolveRange(custom ? { period, ...custom } : { period }, tz, firstCreated, now);
   // The comparison period ends at or before range.from; a quarter's can stop short of it (this quarter so far), and
   // so does yesterday up to the same time.
   const before = compare === 'sametime' ? sameTimeYesterday(range.from, tz, now) : previousRange(range, period, tz);
@@ -160,7 +175,8 @@ async function homeData(db: D1Database, q: Record<string, string | undefined>, n
   const labels = bucketLabels(range, offsets);
   // The comparison period's buckets, at the same granularity, so point i of both charts lines up.
   const beforeLabels = bucketLabels({ ...before, granularity: range.granularity }, offsets);
-  const head = { range, previousRange: before, compare, tz, ...tzInfo, currency: cc, currencySource: money.source as CurrencySource, period };
+  // `partial`: the last bucket is still running (the period ends now, not at a midnight), so a chart draws it as "so far".
+  const head = { range, previousRange: before, compare, tz, ...tzInfo, currency: cc, currencySource: money.source as CurrencySource, period, partial: range.to >= now };
 
   if (!sites.length) {
     const totals = { current: emptyKpis(), basis: null, previous: emptyKpis(), online: 0 };

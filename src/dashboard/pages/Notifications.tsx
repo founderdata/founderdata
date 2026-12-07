@@ -56,8 +56,8 @@ const ALERT_LABELS: { key: AlertKind; label: string; hint: string }[] = [
   },
   {
     key: 'mail',
-    label: 'Mail problems',
-    hint: 'Pro mail only. A domain that fails its daily check, once per change, and a note when it passes again. Failed sends, once a day per domain. Received mail that could not be read or stored, once a day',
+    label: 'Inbox problems',
+    hint: 'Pro Inbox only. A domain that fails its daily check, once per change, and a note when it passes again. Failed sends, once a day per domain. Received mail that could not be read or stored, once a day',
   },
   {
     key: 'numbers',

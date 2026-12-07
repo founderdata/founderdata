@@ -13,6 +13,7 @@ import { useUrlTab } from '../lib/urlState';
 import { BrowserIcon, ChannelIcon, DeviceIcon, Favicon, Flag, Glyph, OSIcon, PlatformIcon, SourceIcon } from './Icons';
 import { AsaName } from './AsaNameSlot';
 import { ExportButton } from './ExportButton';
+import { InfoTip } from './InfoTip';
 import { Modal } from './Modal';
 import { ErrorLine, Num, Row, Table } from './site/primitives';
 import { ErrorState } from './ui/ErrorState';
@@ -218,6 +219,13 @@ const COL = { visitors: 'w-[68px]', customers: 'w-[82px]', conversion: 'w-[86px]
  * its width; narrower, only the column the rows are sorted by stays. The hover card and "Show all" list every column.
  */
 const PAYING_DIMS = new Set(['channel', 'source', 'campaign', 'utm_source', 'utm_medium', 'keyword']);
+/**
+ * The tabs whose rows include "No source" and "App Store, no source" (the worker's ATTRIBUTION_DIMS), so their revenue
+ * adds up to the Overview's. Any other tab (Browser, Country, Device) splits only the revenue a visit explains.
+ */
+const ATTRIBUTION_DIMS = new Set(['channel', 'source', 'campaign', 'keyword', 'utm_source', 'utm_medium', 'utm_content', 'ref', 'referrer', 'referrer_domain', 'click_network']);
+/** Under a Browser, Country or Device tab of an app: the Overview's revenue holds App Store sales this tab cannot split. */
+export const APP_STORE_LEFT_OUT = "Leaves out App Store sales with no linked visit, so this revenue adds up to less than the Overview's.";
 const EXTRA_COLS: ReadonlySet<Sort> = new Set(['customers', 'conversion']);
 /** The columns a breakdown tab shows: visitors always, then the money columns when payments are connected. */
 export function panelColumns(dim: string, noPay: boolean): Sort[] {
@@ -241,7 +249,7 @@ export const PAGE_REVENUE_NOTE = 'A customer counts on every page they viewed, s
 function revenueHint(dim: string): string {
   if (dim === 'page') return 'Revenue from customers who viewed this page in the period. A customer who viewed 3 pages counts on each of them.';
   if (dim === 'exit_link') return 'Exit links have no revenue.';
-  return 'Revenue from payments linked to these visits. The coral line under each row is its revenue against the top row.';
+  return 'Revenue from payments linked to these visits. The teal line under each row is its revenue against the top row.';
 }
 
 const perVisitor = (r: BreakdownRow) => (r.visitors ? r.revenue / r.visitors : 0);
@@ -249,7 +257,7 @@ const conversion = (r: BreakdownRow) => (r.visitors ? (r.customers ?? 0) / r.vis
 
 /** Column headers on the right of the panel: Visitors, Revenue and, for entry pages, revenue per visitor. Click to sort. */
 function Columns({ cols, sort, onSort, dim, earns, ownLine }: { cols: Sort[]; sort: Sort; onSort?: (s: Sort) => void; dim: string; earns: boolean; ownLine: boolean }) {
-  // The swatches look like the marks in the rows: a soft blue block for visitors, a thin coral line for revenue.
+  // The swatches look like the marks in the rows: a soft blue block for visitors, a thin teal line for revenue.
   const meta: Record<Sort, { label: string; swatch?: string; title: string }> = {
     visitors:
       dim === 'heard_about'
@@ -327,7 +335,7 @@ function Bars({ rows, dim, tab, sort, cols, limit, onPick, earns }: { rows: Brea
   return (
     <div className="space-y-0.5">
       {shown.map((r, i) => {
-        // Visitors fill the row from the left; revenue is a thin coral line along its bottom, each on its own scale,
+        // Visitors fill the row from the left; revenue is a thin teal line along its bottom, each on its own scale,
         // so the two never share an edge or blend into one color.
         const vw = (r.visitors / maxV) * 100;
         const rw = hasRevenue ? (Math.max(0, r.revenue) / maxR) * 100 : 0;
@@ -519,7 +527,15 @@ export function sumsNote(dim: string, rows: BreakdownRow[], totals: { visitors: 
   return parts.length ? parts.join(' ') : null;
 }
 
-export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: number; customers: number } }) {
+/** One row or none, or one row with over 90% of the visitors: a card that tells nothing a sentence would not. */
+export function isSparse(rows: BreakdownRow[]): boolean {
+  const real = rows.filter((r) => !r.noVisit && !r.appStore);
+  if (real.length <= 1) return true;
+  const total = real.reduce((n, r) => n + r.visitors, 0);
+  return total > 0 && Math.max(...real.map((r) => r.visitors)) / total > 0.9;
+}
+
+export function Panel({ tabs, totals, hideSparse = false }: { tabs: TabDef[]; totals?: { visitors: number; customers: number }; hideSparse?: boolean }) {
   const { site, q, reloadKey, addFilter, money } = useDash();
   // No payments connected: no revenue sort and no money columns.
   const noPay = site.payments_connected === false;
@@ -554,12 +570,18 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
 
   // A view where no row earned anything shows no column of dashes.
   const earns = !noPay && (data ?? []).some((r) => r.revenue > 0);
+  const sums = data && model === 'last' ? sumsNote(tab.dim, data, totals, earns) : null;
+  const fine = [data && data.length > 0 && tab.dim === 'page' && earns ? PAGE_REVENUE_NOTE : null, sums].filter((t): t is string => !!t);
   const filtered = (data ?? []).filter((r) => !search || `${r.label ?? ''} ${r.name ?? ''}`.toLowerCase().includes(search.toLowerCase()));
+
+  // An extension's or a newsletter's card with one row or none, or one row holding over 90%, says nothing ("Chrome 717",
+  // "Mail relay 980"): it steps aside while its first tab is open, so the page shows what the product counts instead.
+  if (hideSparse && tab === tabs[0] && !search && data && isSparse(data)) return null;
 
   return (
     // Loading and a failed load hold a full card's height (ten rows and the footer), so the answer, or a retry that
     // works, does not push the cards under it; an empty answer is the one short card.
-    <div className={`card flex min-w-0 flex-col p-3 ${data ? 'min-h-[220px]' : 'min-h-[220px] lg:min-h-[470px]'}`}>
+    <div className={`panel flex min-w-0 flex-col p-3 ${data ? 'min-h-[220px]' : 'min-h-[220px] lg:min-h-[470px]'}`}>
       {/* Narrow screens: the column headers on a line of their own under the tabs. */}
       {/* The Heard about tab's wider column header sits under the tabs at every width. */}
       <div className={`flex flex-col gap-2 pb-2 ${ownLine ? '' : 'sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center'}`}>
@@ -579,13 +601,24 @@ export function Panel({ tabs, totals }: { tabs: TabDef[]; totals?: { visitors: n
         {data && data.length === 0 && (tab.dim === 'heard_about' ? <NoAnswers siteId={site.id} /> : <EmptyState compact icon={EmptyIcons.chart} title="No visits in this period" />)}
         {data && data.length > 0 && tab.dim === 'heard_about' && <AnswersLine rows={data} />}
         {data && <Bars key={`${tab.dim}-${model}`} rows={data} dim={tab.dim} tab={filters ? tab : { ...tab, filter: undefined }} sort={sort} cols={cols} limit={10} onPick={pick} earns={earns} />}
-        {data && data.length > 0 && tab.dim === 'page' && earns && <p className="px-2.5 pt-2 text-xs text-stone-500">{PAGE_REVENUE_NOTE}</p>}
-        {data && model === 'last' && !search && sumsNote(tab.dim, data, totals, earns) && <p className="px-2.5 pt-2 text-xs text-stone-500">{sumsNote(tab.dim, data, totals, earns)}</p>}
+        {data && data.length > 0 && earns && !noPay && !!site.app_bundle_id && !ATTRIBUTION_DIMS.has(tab.dim) && tab.dim !== 'heard_about' && (
+          <p className="mx-1 mt-2 text-xs text-stone-500">{APP_STORE_LEFT_OUT}</p>
+        )}
       </div>
       {data && data.length > 0 && (
         // One footer row in every card: the credit model on the left, the list actions on the right.
         <div className="mt-auto flex min-h-8 items-center justify-between gap-3 pt-2">
-          {hasModel ? <ModelToggle model={model} onChange={setModel} /> : <span />}
+          <div className="flex min-w-0 items-center gap-1.5">
+            {hasModel && <ModelToggle model={model} onChange={setModel} />}
+            {/* Why the rows add up to more than the totals: fine print behind an (i), not a paragraph over the rows. */}
+            {fine.length > 0 && (
+              <InfoTip label="Why the rows add up to more than the total">
+                {fine.map((t) => (
+                  <p key={t}>{t}</p>
+                ))}
+              </InfoTip>
+            )}
+          </div>
           <div className="flex items-center gap-1">
             {data.length > 10 && (
               <button className="btn-xs" onClick={() => setDetails(true)}>

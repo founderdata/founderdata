@@ -21,7 +21,7 @@ export function SetupGrid({ state }: { state: SetupState }) {
   return (
     <div className="mt-5">
       <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
-        <h3 className="text-micro uppercase text-stone-400">Products</h3>
+        <h3 className="text-[12px] font-medium text-stone-400">Products</h3>
         <p className="text-[13px] text-stone-500">
           <span className="font-semibold text-ink">{full}</span> of {state.sites.length} products fully set up
         </p>
@@ -110,7 +110,7 @@ export function SetupCard({ state, onDismiss, sample }: { state: SetupState; onD
       </button>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3 pr-10">
         <div className="min-w-0">
-          <h2 id="setup-card-title" className="flex items-center gap-2 text-micro uppercase text-stone-400">
+          <h2 id="setup-card-title" className="flex items-center gap-2 text-[12px] font-medium text-stone-400">
             Setup
             {sample && (
               <StatusChip tone="info" dot={false} className="normal-case tracking-normal">

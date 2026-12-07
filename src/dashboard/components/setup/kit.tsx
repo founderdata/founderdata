@@ -456,6 +456,7 @@ export function IntegrationCard({
   open,
   onToggle,
   children,
+  actions,
 }: {
   id: string;
   mark: ReactNode;
@@ -465,6 +466,8 @@ export function IntegrationCard({
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
+  /** Under the closed card's row: Set up and Ask your agent, for a card that is not connected. */
+  actions?: ReactNode;
 }) {
   const body = `${id}-body`;
   return (
@@ -507,6 +510,7 @@ export function IntegrationCard({
           </svg>
         </button>
       </CardTitle>
+      {actions && !open && <div className="-mt-1 flex flex-wrap items-center gap-2 pb-4 pl-[74px] pr-5">{actions}</div>}
       {open && (
         <div id={body} role="region" aria-labelledby={`${id}-toggle`} className="border-t border-stone-200/60 px-5 pb-5 pt-4 animate-fade">
           {status?.detail && <p className="mb-4 text-[13px] text-stone-500">{splitDesc(desc).line}</p>}

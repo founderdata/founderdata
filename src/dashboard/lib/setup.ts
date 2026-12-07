@@ -292,3 +292,31 @@ How to work:
 5. Do the next step, check it with doctor or get_setup, then read the state again. Stop and tell me when it is my turn.
 6. When you are done, tell me what is live and what is still mine to do.`;
 }
+
+/**
+ * A step's name by its outcome, as Get started and Settings list it: "Scheduled jobs run", not "Check the cron". The
+ * Worker's own title stays for the agent (get_setup); a step this list does not know keeps it.
+ */
+const OUTCOME_TITLES: Record<string, string> = {
+  deploy: 'FounderData runs on your account',
+  cron: 'Scheduled jobs run',
+  email: 'Alerts reach your inbox',
+  site: 'Your products are added',
+  tracker: 'Visits arrive',
+  sdk: 'App sessions arrive',
+  payments: 'Payments arrive',
+  attribution: 'Sales link to the visits that brought them',
+  apple: 'App Store purchases arrive',
+  'agent-key': 'Your agent has its own key',
+  'agent-used': 'Your agent can read your numbers',
+  google: 'Google searches show up',
+  dataforseo: 'Keyword ranks update every day',
+  'ai-engines': 'AI answers get checked',
+  'asc-sales': 'App Store sales come in every day',
+  'apple-search-ads': 'Apple Search Ads spend shows up',
+  meta: 'Meta ad spend shows up',
+  plan: 'Your agent works a growth plan',
+  schedule: 'Your agent runs every night',
+};
+
+export const outcomeTitle = (s: Pick<Step, 'id' | 'title'>) => OUTCOME_TITLES[kindOfStep(s.id)] ?? s.title;

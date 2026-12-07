@@ -4,30 +4,21 @@
  */
 export type RevenueBasis = 'net_of_refunds' | 'app_store_gross' | 'mixed';
 
-const CHIP: Record<RevenueBasis, { label: string; short?: string; title: string }> = {
+const CHIP: Record<RevenueBasis, { label: string; title: string } | null> = {
   net_of_refunds: { label: 'net', title: 'Payments net of refunds, before provider fees.' },
   app_store_gross: { label: 'gross', title: "App Store sales at the customer price, before Apple's cut." },
-  // Not about currencies: the total adds payments net of refunds to App Store sales that are gross.
-  mixed: { label: 'net + gross', short: 'mixed', title: "Payments are net of refunds. App Store sales are gross: the customer price before Apple's cut, minus refunds." },
+  // Payments net of refunds plus App Store sales at gross: no one word says it, so no chip. The evidence drawer says it
+  // in a sentence (basisNote), the same on a phone and a desk.
+  mixed: null,
 };
 
+/** One word next to a revenue label, the same at every width: "net" or "gross". Nothing for a mixed total. */
 export function BasisChip({ basis }: { basis: RevenueBasis | null | undefined }) {
-  if (!basis) return null;
-  const c = CHIP[basis];
+  const c = basis ? CHIP[basis] : null;
+  if (!c) return null;
   return (
-    <span
-      className="chip chip-sm shrink-0 text-stone-500"
-      title={c.title}
-    >
-      {/* On a phone the tile is 139 px wide inside: "Revenue" and a long chip would wrap onto two lines and push the value down. */}
-      {c.short ? (
-        <>
-          <span className="max-sm:hidden">{c.label}</span>
-          <span className="sm:hidden">{c.short}</span>
-        </>
-      ) : (
-        c.label
-      )}
+    <span className="chip chip-sm shrink-0 text-stone-500" title={c.title}>
+      {c.label}
     </span>
   );
 }

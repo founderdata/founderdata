@@ -65,7 +65,7 @@ function ShareRow({ icon, label, sub, title, m, main, total }: { icon: React.Rea
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-6 first:mt-0">
-      <h3 className="text-micro uppercase text-stone-400">{title}</h3>
+      <h3 className="text-xs font-medium text-stone-500">{title}</h3>
       {children}
     </section>
   );

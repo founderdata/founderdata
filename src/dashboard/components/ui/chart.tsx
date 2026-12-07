@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ReferenceArea } from 'recharts';
 
 /**
  * Recharts in the house style, two lines per chart:
@@ -65,6 +66,87 @@ export const chartLine = (color: string) => ({
   dot: false,
   activeDot: { r: 4, strokeWidth: 2, stroke: 'var(--chart-dot-ring)', fill: color },
 });
+
+/**
+ * Today is partial (decision 12): a period that ends now has a last bucket still running, and drawn like the others it
+ * reads as a crash to zero. splitPartial adds two keys per series: `<key>Full`, the finished buckets (null on the
+ * running one), and `<key>SoFar`, the last finished bucket and the running one, which the chart draws with
+ * chartSoFar(): dashed and lighter. The original keys stay for the tooltip, and the running row gets `soFar: true`, so
+ * its title says "so far". Without `partial`, `<key>Full` is every bucket and `<key>SoFar` none.
+ *
+ *   const rows = splitPartial(data, ['visitors'], answer.partial);
+ *   <Area dataKey="visitorsFull" ... />  <Area dataKey="visitorsSoFar" {...chartSoFar(SERIES.visitors)} />
+ */
+export function splitPartial<T extends object>(rows: T[], keys: (keyof T & string)[], partial: boolean | undefined): (T & { soFar?: boolean } & Record<string, unknown>)[] {
+  const last = rows.length - 1;
+  const on = !!partial && rows.length >= 2;
+  return rows.map((r, i) => {
+    const out: Record<string, unknown> = { ...(r as Record<string, unknown>) };
+    for (const k of keys) {
+      out[`${k}Full`] = on && i === last ? null : r[k];
+      out[`${k}SoFar`] = on && i >= last - 1 ? r[k] : null;
+    }
+    if (on && i === last) out.soFar = true;
+    return out as T & { soFar?: boolean } & Record<string, unknown>;
+  });
+}
+
+/**
+ * A gap in the data is not zero (round 2, decision 11). When a product's last visit is older than `lateMs` (a day by
+ * default) and the series ends in buckets with nothing in `key`, those buckets are a gap: the line ends at the last
+ * bucket with data and the gap is shaded "No data" (noDataArea), never drawn as a cliff to zero. Null without a gap,
+ * and when the whole series is empty (the chart's own quiet state covers that). Exported for the tests.
+ */
+export function trailingGap<T extends { bucket: string }>(rows: T[], key: keyof T & string, lastAt: number | null | undefined, now = Date.now(), lateMs = 86_400_000): { index: number; from: string; to: string } | null {
+  if (lastAt == null || now - lastAt < lateMs || rows.length < 2) return null;
+  let i = rows.length;
+  while (i > 0 && !Number(rows[i - 1][key])) i--;
+  if (i === rows.length || i === 0) return null;
+  return { index: i, from: rows[i].bucket, to: rows[rows.length - 1].bucket };
+}
+
+/** The rows with `key` blanked (null) from the gap on, so a line stops at the last data point. */
+export function withGap<T extends object>(rows: T[], keys: string[], gap: { index: number } | null): T[] {
+  if (!gap) return rows;
+  return rows.map((r, i) => (i < gap.index ? r : ({ ...r, ...Object.fromEntries(keys.map((k) => [k, null])) } as T)));
+}
+
+/** The gap's shading with its "No data" label. Call it as a direct child of the chart, like chartDefs(). */
+export function noDataArea(gap: { from: string; to: string } | null, yAxisId?: string) {
+  if (!gap) return null;
+  return (
+    <ReferenceArea
+      key="fd-no-data"
+      {...(yAxisId ? { yAxisId } : {})}
+      x1={gap.from}
+      x2={gap.to}
+      fill="var(--chart-cursor)"
+      fillOpacity={0.9}
+      ifOverflow="visible"
+      label={{ value: 'No data', position: 'insideTop', fill: 'var(--chart-axis)', fontSize: 11 }}
+    />
+  );
+}
+
+/** The words a tooltip or a label adds to the running bucket. */
+export const SO_FAR = 'so far';
+
+/** The running bucket's series style: the series color, dashed, lighter, no fill, no hover dot of its own. */
+export const chartSoFar = (color: string) => ({
+  stroke: color,
+  strokeWidth: 2,
+  strokeDasharray: '3 4',
+  strokeOpacity: 0.7,
+  strokeLinecap: 'round' as const,
+  fill: 'none',
+  dot: false,
+  activeDot: false as const,
+  isAnimationActive: false,
+  legendType: 'none' as const,
+});
+
+/** A running bar's opacity next to finished ones, for a Cell's fillOpacity. */
+export const SO_FAR_BAR_OPACITY = 0.4;
 
 export interface TooltipRow {
   label: ReactNode;

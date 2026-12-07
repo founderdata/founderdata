@@ -537,7 +537,7 @@ export function TeamCard() {
     >
       {error && <InlineError message={error} onRetry={load} />}
       {!members && !error && <SkeletonRows rows={2} />}
-      {members && !members.length && <p className="mb-1 text-sm text-stone-500">Nobody yet. You sign in with ADMIN_PASSWORD.</p>}
+      {members && !members.length && <p className="mb-1 text-sm text-stone-500">Nobody yet. You sign in with the admin password.</p>}
       <ul className="divide-y divide-stone-200/60">
         {(members ?? []).map((m) => (
           <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
@@ -614,22 +614,23 @@ export function TeamCard() {
           }, setFormError);
         }}
       >
-        <div>
+        <div className="sm:row-start-1">
           <label className="label" htmlFor="team-name">
             Name
           </label>
           <input id="team-name" className="input" maxLength={NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} aria-describedby="team-name-hint" />
-          <p id="team-name-hint" className="mt-1 text-xs text-stone-500">
-            Up to {NAME_MAX} characters, no @.
-          </p>
         </div>
-        <div>
+        {/* Its own grid row from sm up, so the hint under Name does not lift Name's field above Email and Role. */}
+        <p id="team-name-hint" className="-mt-1 text-xs text-stone-500 sm:col-start-1 sm:row-start-2 sm:mt-0">
+          Up to {NAME_MAX} characters, no @.
+        </p>
+        <div className="sm:row-start-1">
           <label className="label" htmlFor="team-email">
             Email, optional
           </label>
           <input id="team-email" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
-        <div>
+        <div className="sm:row-start-1">
           <label className="label" htmlFor="team-role">
             Role
           </label>
@@ -638,11 +639,11 @@ export function TeamCard() {
             <option value="owner">Owner</option>
           </select>
         </div>
-        <button className="btn-dark" disabled={!name.trim() || busy}>
+        <button className="btn-dark sm:row-start-1" disabled={!name.trim() || busy}>
           Invite
         </button>
         {formError && (
-          <p role="alert" className="text-sm text-red-600 sm:col-span-4">
+          <p role="alert" className="text-sm text-red-600 sm:col-span-4 sm:row-start-3">
             {formError}
           </p>
         )}

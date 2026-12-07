@@ -27,10 +27,10 @@ const OPTIONS: { value: ThemePref; label: string; icon: typeof Sun }[] = [
 ];
 
 /**
- * A square header button that picks the theme: follow the system, or pin light or dark. 40 px on a phone, like every
- * header button there; from sm up 36 px, or 32 px when `small`.
+ * A square button that picks the theme: follow the system, or pin light or dark. 40 px on a phone, from sm up 36 px,
+ * or 32 px when `small`. `up` opens the menu above it (the sidebar's foot).
  */
-export function ThemeToggle({ align = 'right', small = false }: { align?: 'left' | 'right'; small?: boolean }) {
+export function ThemeToggle({ align = 'right', small = false, up = false }: { align?: 'left' | 'right'; small?: boolean; up?: boolean }) {
   const [pref, setPref] = useThemePref();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -54,7 +54,7 @@ export function ThemeToggle({ align = 'right', small = false }: { align?: 'left'
         </span>
       </button>
       {open && (
-        <div role="menu" aria-label="Theme" className={`menu pop-in absolute top-full z-40 mt-1.5 w-40 overflow-hidden ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
+        <div role="menu" aria-label="Theme" className={`menu pop-in absolute z-50 w-40 overflow-hidden ${up ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${align === 'right' ? (up ? 'right-0 origin-bottom-right' : 'right-0 origin-top-right') : up ? 'left-0 origin-bottom-left' : 'left-0 origin-top-left'}`}>
           {OPTIONS.map(({ value, label, icon: Icon }) => (
             <button
               key={value}

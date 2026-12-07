@@ -42,6 +42,8 @@ export function StatTile({
   display,
   sparkHeight = 28,
   countUp = true,
+  onValue,
+  valueLabel,
 }: {
   label: ReactNode;
   value: number | null | undefined;
@@ -69,16 +71,22 @@ export function StatTile({
   /** Shown in place of the ticking number when the value is not a plain number. */
   display?: ReactNode;
   sparkHeight?: number;
+  /** Makes the number itself a button: the evidence drawer opens from it, not only from the (i). */
+  onValue?: () => void;
+  /** The number button's accessible name: "Revenue, how it moved and how it is counted". */
+  valueLabel?: string;
 }) {
   const inStrip = useContext(InStrip);
   const labelId = useId();
   const swatch = tone === 'visitors' ? 'bg-visitors' : tone === 'revenue' ? 'bg-revenue' : tone === 'brand' ? 'bg-brand' : null;
   const none = value === null || value === undefined;
+  // The number in its data color, as on the site's product panels: money teal, visitors blue, any other number ink.
+  const numColor = tone === 'revenue' ? 'stat-num-revenue' : tone === 'visitors' ? 'stat-num-visitors' : 'text-ink';
   const body = (
     <>
       {/* The label never gives way to its chip: on a narrow tile the chip wraps under it instead ("Revenue" at 390 px). */}
-      <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] font-medium text-stone-500">
-        {swatch && <span className={`h-2 w-2 shrink-0 rounded-[3px] ${swatch}`} aria-hidden="true" />}
+      <div className="stat-label flex min-h-5 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+        {swatch && <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${swatch}`} aria-hidden="true" />}
         <span className="min-w-0 max-w-full truncate" id={labelId}>
           {label}
         </span>
@@ -97,9 +105,26 @@ export function StatTile({
       ) : (
         <>
           <div className={`mt-1 flex min-w-0 items-baseline gap-2 transition-opacity duration-base ${loading ? 'opacity-60' : ''}`}>
-            <span className="min-w-0 truncate text-stat text-ink">
-              {display !== undefined ? display : none ? <span className="text-stone-300" title="Not measured">–</span> : <NumberTicker value={value} format={format} countUp={countUp} />}
-            </span>
+            {onValue && !none ? (
+              // Above the tile's own button (the chart pick), so the number opens its evidence and the rest of the tile picks.
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onValue();
+                }}
+                aria-haspopup="dialog"
+                aria-label={valueLabel}
+                title="What moved it and how it is counted"
+                className={`relative z-[1] -mx-1 min-w-0 truncate rounded-md px-1 text-left text-stat ${numColor} decoration-stone-300 decoration-dotted underline-offset-[6px] transition-colors duration-fast hover:underline`}
+              >
+                {display !== undefined ? display : <NumberTicker value={value} format={format} countUp={countUp} />}
+              </button>
+            ) : (
+              <span className={`min-w-0 truncate text-stat ${numColor}`}>
+                {display !== undefined ? display : none ? <span className="text-stone-300" title="Not measured">–</span> : <NumberTicker value={value} format={format} countUp={countUp} />}
+              </span>
+            )}
             {unit && <span className="shrink-0 text-[13px] text-stone-400">{unit}</span>}
           </div>
           <div className="mt-1 flex min-h-5 min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -150,7 +175,7 @@ export function stripGrid(n: number, cols: number): { grid: number; span: number
 }
 
 /**
- * Stat tiles in one card, one row from lg up with a hairline between tiles, two columns on phones and tablets (an odd
+ * Stat tiles in one hairline panel (read-only numbers), one row from lg up with a hairline between tiles, two columns on phones and tablets (an odd
  * last tile spans both), every tile as tall as the tallest. A short last row shares the width evenly (stripGrid).
  * Children are `StatTile`s, direct children.
  *
@@ -164,7 +189,7 @@ export function StatStrip({ children, columns, flat = false, label, className = 
   const cols = columns ?? (n <= 6 ? Math.max(1, n) : Math.ceil(n / 2));
   const g = stripGrid(n, cols);
   return (
-    <div className={`overflow-hidden ${flat ? '' : 'card'} ${className}`}>
+    <div className={`overflow-hidden ${flat ? '' : 'panel'} ${className}`}>
       <div
         role={label ? 'group' : undefined}
         aria-label={label}

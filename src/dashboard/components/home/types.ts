@@ -96,11 +96,14 @@ export interface HomeData {
   currency?: string;
   currencySource?: 'request' | 'setting' | 'sites' | 'default';
   period: string;
+  /** The period ends now, so the last bucket of `series` is still running: charts draw it as "so far". */
+  partial?: boolean;
   minBase: number;
   sites: SiteRow[];
   totals: {
     current: Kpis;
     previous: Kpis;
+    /** Visitors online across every site now. */
     online: number;
     /** What the revenue total adds up across sites; null without revenue. */
     basis?: RevenueBasis | null;
@@ -111,7 +114,10 @@ export interface HomeData {
     /** new + expansion - churned = net = mrr - mrrStart, per currency (pro/worker/subscription-metrics.ts). */
     mrrMovement?: { new: Money; expansion: Money; churned: Money; net: Money } | null;
   };
-  series: { bucket: string; visitors: number; revenue: Money }[];
+  /** Per bucket: visitors, revenue per currency, and (from the Worker's SeriesPoint) new customers and trials started. */
+  series: { bucket: string; visitors: number; revenue: Money; customers?: number; trials?: number }[];
+  /** The period before, the same shape as `series`, oldest first. */
+  previousSeries?: { bucket: string; visitors: number; revenue: Money; customers?: number; trials?: number }[];
   sources: { label: string; domain: string | null; channel: string; visitors: number; sites: number; customers: number; revenue: Money; appStore?: boolean; noVisit?: boolean }[];
   payments: {
     id: string;

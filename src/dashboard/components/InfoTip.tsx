@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useFinePrint } from './evidence/EvidenceDrawer';
 
 /** The (i) glyph. */
 export function InfoGlyph({ size = 14 }: { size?: number }) {
@@ -30,6 +31,14 @@ export function InfoTip({ label, children, size = 14, className = '' }: { label:
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const leave = useRef<ReturnType<typeof setTimeout>>();
   const open = hover || focus || pinned;
+  // Inside a product page the tip holds two lines; the rest opens in the evidence drawer behind "How it's counted".
+  const drawer = useFinePrint();
+  const body = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    if (!open || !drawer || !body.current) return;
+    setLong(body.current.scrollHeight > body.current.clientHeight + 2);
+  }, [open, drawer, children]);
 
   const close = useCallback(() => {
     setHover(false);
@@ -124,7 +133,27 @@ export function InfoTip({ label, children, size = 14, className = '' }: { label:
             }}
             className="pop fixed z-[55] space-y-2 p-3.5 text-left text-[13px] font-normal normal-case leading-relaxed tracking-normal text-stone-600 [&_a]:font-medium [&_a]:text-ink [&_a]:underline [&_a]:decoration-stone-300 [&_a]:underline-offset-2 hover:[&_a]:decoration-ink"
           >
-            {children}
+            {drawer ? (
+              <>
+                <div ref={body} className="max-h-[3.25em] space-y-2 overflow-hidden">
+                  {children}
+                </div>
+                {long && (
+                  <button
+                    type="button"
+                    className="font-medium text-ink underline decoration-stone-300 underline-offset-2 hover:decoration-ink"
+                    onClick={(e) => {
+                      close();
+                      drawer(label.replace(/^How (.*) is counted$/i, (_, x: string) => x[0].toUpperCase() + x.slice(1)).replace(/^About /, ''), children, btn.current ?? e.currentTarget);
+                    }}
+                  >
+                    How it's counted
+                  </button>
+                )}
+              </>
+            ) : (
+              children
+            )}
           </div>,
           document.body,
         )}

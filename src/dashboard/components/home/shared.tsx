@@ -18,6 +18,7 @@ export const PERIODS = [
 ];
 export const PREVIOUS: Record<string, string> = {
   today: 'yesterday at this time',
+  yesterday: 'the day before',
   '24h': 'the 24 hours before',
   '7d': 'the 7 days before',
   '30d': 'the 30 days before',
@@ -25,9 +26,15 @@ export const PREVIOUS: Record<string, string> = {
   thisquarter: 'the same days last quarter',
   lastquarter: 'the quarter before',
   '12m': 'the 12 months before',
+  custom: 'the same number of days before',
+  // All time has nothing before it to compare with: the Brief and the ranking say no comparison.
+  all: '',
 };
 export const PERIOD_PHRASE: Record<string, string> = {
   today: 'Today',
+  yesterday: 'Yesterday',
+  all: 'All time',
+  custom: 'This range',
   '24h': 'The last 24 hours',
   '7d': 'The last 7 days',
   '30d': 'The last 30 days',
@@ -80,7 +87,8 @@ function Flat({ className = '' }: { className?: string }) {
 }
 
 /**
- * Change against the previous period, as plain colored text for rows and cards. On a small base (fewer than
+ * Change against the previous period, as plain text for rows and cards: green up, neutral ink down with its arrow (red
+ * is for broken only, docs/DESIGN.md "Color roles"). On a small base (fewer than
  * `minBase` before, or 0) it shows the count, because 3 to 6 visitors is not a 100% story. With nothing to compare
  * (`noData`) it shows nothing and keeps the words for a screen reader, so "no data before" never repeats down a column.
  */
@@ -90,7 +98,7 @@ export function Change({ cur, prev, minBase, invert = false, fmt = fmtNumber, no
   if (v.kind === 'none') return cur === 0 && prev === 0 ? null : <Flat />;
   const good = invert ? !v.up : v.up;
   return (
-    <span className={`inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-medium tabular-nums ${good ? 'text-emerald-700' : 'text-red-600'}`} title={`${fmt(prev)} before`}>
+    <span className={`inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-medium tabular-nums ${good ? 'text-emerald-700' : 'text-stone-600'}`} title={`${fmt(prev)} before`}>
       <span className="sr-only">{v.up ? 'up' : 'down'}</span>
       {bare(v.text)}
       <span className={v.up ? '' : 'rotate-180'}>{UP}</span>
@@ -109,7 +117,7 @@ export function Delta({ cur, prev, minBase, invert = false, fmt = fmtNumber, noD
   const good = invert ? !v.up : v.up;
   return (
     <span
-      className={`inline-flex h-5 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2 text-xs font-medium tabular-nums ${good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}
+      className={`inline-flex h-5 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2 text-xs font-medium tabular-nums ${good ? 'bg-emerald-50 text-emerald-700' : 'bg-ink/[0.06] text-stone-700'}`}
       title={`${fmt(prev)} before`}
     >
       <span className={v.up ? '' : 'rotate-180'}>{UP}</span>
@@ -124,7 +132,7 @@ export function MoneyChange({ d, prev, currency, before = 'before' }: { d: numbe
   if (!d) return null;
   return (
     <span
-      className={`whitespace-nowrap text-xs font-medium tabular-nums ${d > 0 ? 'text-emerald-700' : 'text-red-600'}`}
+      className={`whitespace-nowrap text-xs font-medium tabular-nums ${d > 0 ? 'text-emerald-700' : 'text-stone-600'}`}
       title={prev > 0 ? `${signedPct(d / prev)} against ${money(prev, currency)} ${before}` : `Nothing ${before}`}
     >
       {signedMoney(d, currency)}
@@ -183,6 +191,7 @@ export function Popover({ label, trigger, children, align = 'left', triggerClass
         aria-expanded={open}
         aria-controls={id}
         aria-label={typeof trigger === 'string' ? undefined : label}
+        title={typeof trigger === 'string' ? undefined : label}
         onClick={() => setOpen((o) => !o)}
       >
         {trigger}
@@ -222,7 +231,7 @@ export function SiteIcon({ site, size }: { site: Pick<SiteRow, 'type' | 'kind' |
 const STATUS: Record<TrendStatus, { label: string; tone: 'ok' | 'neutral' | 'error' | 'warn' }> = {
   growing: { label: 'Growing', tone: 'ok' },
   flat: { label: 'Flat', tone: 'neutral' },
-  declining: { label: 'Declining', tone: 'error' },
+  declining: { label: 'Declining', tone: 'warn' },
   quiet: { label: 'Quiet', tone: 'warn' },
   no_payments: { label: 'No payments connected', tone: 'neutral' },
 };

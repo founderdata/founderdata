@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { navigate } from '../App';
 import { AddSite } from '../components/AddSite';
-import { LogoMark } from '../components/Logo';
-import { ThemeToggle } from '../components/ThemeToggle';
+import { setupLine } from '../components/home/brief';
 import { Progress, StatusMark, StepList, useAnnouncer, WhoIcon, type RowContext } from '../components/onboarding/parts';
 import { CopyButton } from '../components/setup/kit';
 import { Skeleton, StatusChip, toast } from '../components/ui';
 import { isViewer, type Site } from '../lib/api';
-import { byWho, counts, estimateLine, firstSignalWords, isFirstRun, setupPrompt, skipGetStarted, WHO_HINT, WHO_LABEL, type SetupState } from '../lib/setup';
+import { byWho, counts, estimateLine, requiredOpen, firstSignalWords, isFirstRun, setupPrompt, skipGetStarted, WHO_HINT, WHO_LABEL, type SetupState } from '../lib/setup';
 import { useApi } from '../lib/useApi';
 import { useSetupState } from '../lib/useSetupState';
 
@@ -68,7 +67,7 @@ function Pulse({ state, onAdd }: { state: SetupState; onAdd: () => void }) {
           <div className="text-[13px] text-stone-500">{done.evidence ?? done.site?.name}</div>
         </div>
         <button type="button" className="btn btn-pill h-10" onClick={() => navigate(done.site ? `/site/${done.site.id}` : '/')}>
-          Open the dashboard
+          Open {done.site?.name ?? 'the Brief'}
         </button>
       </div>
     );
@@ -122,8 +121,9 @@ function Loading() {
 }
 
 /**
- * The first run, full screen: one prompt hands the setup to the coding agent, a pulse waits for the first visit, and
- * the steps are listed by who acts. "I'll finish later" goes to Home, where the setup card keeps the place.
+ * The setup, inside the shell: one prompt hands it to the coding agent, a pulse waits for the first visit, and the
+ * steps are listed by who acts, each named by its outcome. "I'll finish later" goes to the Brief, whose setup line
+ * keeps the place with the same count.
  */
 export function GetStarted() {
   const viewer = isViewer();
@@ -154,28 +154,11 @@ export function GetStarted() {
   const done = live.filter((s) => s.status === 'done').length;
   const optional = state?.steps.filter((s) => s.status === 'off') ?? [];
   const locked = state?.steps.filter((s) => s.status === 'locked') ?? [];
+  const left = state ? setupLine(state) : null;
 
   return (
-    <div className="min-h-screen pb-24">
-      <header className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <a
-          href="/"
-          className="flex items-center gap-2.5 rounded-lg text-[15px] font-semibold tracking-[-0.01em] text-ink"
-          onClick={(e) => {
-            e.preventDefault();
-            later();
-          }}
-        >
-          <LogoMark size={26} animated />
-          FounderData
-        </a>
-        <div className="flex items-center gap-1">
-          <ThemeToggle />
-          <button type="button" className="btn-ghost btn-pill h-10" onClick={later}>
-            I'll finish later
-          </button>
-        </div>
-      </header>
+    // Inside the shell (sidebar and top bar), like every other page: the logo and the theme live there.
+    <div className="pb-24">
 
       <div className="sr-only" aria-live="polite">
         {announce}
@@ -186,7 +169,7 @@ export function GetStarted() {
           <div className="mx-auto mt-24 max-w-md px-4 text-center">
             <p className="text-sm text-stone-500">This server does not report its setup yet. Update FounderData, then open this page again.</p>
             <button className="btn btn-pill mt-4 h-10" onClick={() => navigate('/')}>
-              Go to Home
+              Open the Brief
             </button>
           </div>
         ) : setup.error ? (
@@ -202,25 +185,26 @@ export function GetStarted() {
         )
       ) : (
         <div className="mx-auto max-w-[760px] px-4 sm:px-6">
-          <div className="pt-10 text-center sm:pt-20">
-            <p className="inline-flex h-8 items-center gap-2 rounded-full bg-stone-100 px-3.5 text-[13px] font-medium text-stone-600">
+          <div className="pt-8 sm:pt-12">
+            <p className="eyebrow">
+              <span className="eyebrow-dot" aria-hidden="true" />
               {setup.sample && <StatusChip tone="info" dot={false} className="-ml-1.5">Sample</StatusChip>}
-              <span>
-                {done} of {live.length} steps done
-              </span>
+              {/* The Brief's setup line counts the same way (components/home/brief.ts setupLine), so the two never disagree. */}
+              <span>{left ? `${left.left} required ${left.left === 1 ? 'step' : 'steps'} left${left.agent ? `, your agent can do ${left.agent === left.left ? (left.left === 1 ? 'it' : 'all of them') : left.agent}` : ''}` : 'Every required step is done'}</span>
             </p>
-            <h1 className="mx-auto mt-6 max-w-[16ch] text-headline text-ink [text-wrap:balance] sm:mt-8">
+            {/* The site's large, light headline, with its one serif accent word (docs/DESIGN.md, Type). */}
+            <h1 className="mt-5 max-w-[16ch] text-headline text-ink [text-wrap:balance]">
               {first ? (
                 <>
-                  Hand the setup to your <span className="font-serif text-[1.1em] font-normal italic tracking-[-0.02em]">agent.</span>
+                  Hand the setup to your <span className="font-serif font-normal italic tracking-[-0.03em]">agent</span>.
                 </>
               ) : (
                 <>
-                  Your <span className="font-serif text-[1.1em] font-normal italic tracking-[-0.02em]">agent</span> picks up where it stopped.
+                  Your agent picks up where it <span className="font-serif font-normal italic tracking-[-0.03em]">stopped</span>.
                 </>
               )}
             </h1>
-            <p className="mx-auto mt-5 max-w-[36rem] text-[16px] leading-[1.55] text-stone-500 [text-wrap:pretty] sm:text-[17px]">
+            <p className="mt-5 max-w-[36rem] text-[17px] leading-[1.55] tracking-[-0.015em] text-stone-500 [text-wrap:pretty]">
               Paste one prompt into your coding agent. It installs the tracker and connects payments, then checks each step here. You sign in when it asks.
             </p>
             <p className="mt-5 inline-flex items-center gap-2 text-[13px] font-medium text-stone-600">
@@ -228,7 +212,8 @@ export function GetStarted() {
                 <circle cx="12" cy="12" r="9" />
                 <path d="M12 7v5l3 2" />
               </svg>
-              {estimateLine(state.steps)}
+              {/* The time for the required steps the count above names, so the two lines speak of the same steps. */}
+              {estimateLine(requiredOpen(state).length ? requiredOpen(state) : state.steps)}
             </p>
           </div>
 
@@ -241,7 +226,7 @@ export function GetStarted() {
           </div>
 
           <div className="mt-14 flex items-end justify-between gap-4">
-            <h2 className="text-title text-ink">The steps</h2>
+            <h2 className="text-[17px] font-semibold text-ink">The steps <span className="font-normal text-stone-400">{done} of {live.length} done</span></h2>
             <div className="w-32 pb-2 sm:w-48">
               <Progress done={done} total={live.length} label="Steps done" />
             </div>
@@ -289,8 +274,8 @@ export function GetStarted() {
             </Disclosure>
           )}
 
-          <div className="mt-14 flex flex-col items-center gap-3 border-t border-stone-200/60 pt-8 text-center">
-            <p className="text-[13px] text-stone-500">Home keeps your place in a setup card.</p>
+          <div className="mt-14 flex flex-col items-start gap-3 border-t border-stone-200/60 pt-8 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[13px] text-stone-500">The Brief keeps your place.</p>
             <button type="button" className="btn btn-pill h-10" onClick={later}>
               I'll finish later
             </button>

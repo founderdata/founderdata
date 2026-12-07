@@ -337,7 +337,7 @@ function ImpactCell({ impact, note }: { impact: ImpactState | undefined; note: C
   const thin = !impact.enough_data;
   // Until the window closes the number is a partial reading: gray and regular weight, never a green or red headline.
   const open = !impact.complete;
-  const color = open ? 'font-normal text-stone-400' : h.rel === null || h.rel === 0 || thin ? 'font-medium text-stone-500' : h.rel > 0 ? 'font-medium text-emerald-600' : 'font-medium text-red-500';
+  const color = open ? 'font-normal text-stone-400' : h.rel === null || h.rel === 0 || thin ? 'font-medium text-stone-500' : h.rel > 0 ? 'font-medium text-emerald-600' : 'font-medium text-stone-600';
   const v = impact.change.visitors?.relative;
   const sub = !impact.complete
     ? `so far, verdict on ${shortDate(reviewAt(impact, note), site.timezone)}`
@@ -522,7 +522,7 @@ export function ChangesStrip({
   const kinds = [...new Set(newestFirst(notes).map(kindOf))].slice(0, 4);
   const parts: { text: string; cls: string }[] = [
     { text: `${tally.better ?? 0} better`, cls: 'text-emerald-700' },
-    { text: `${tally.worse ?? 0} worse`, cls: 'text-red-600' },
+    { text: `${tally.worse ?? 0} worse`, cls: 'text-stone-600' },
     { text: `${tally.inconclusive ?? 0} inconclusive`, cls: 'text-stone-500' },
     { text: `${tally.measuring ?? 0} measuring`, cls: 'text-stone-500' },
     { text: `${tally.measured ?? 0} measured`, cls: 'text-stone-500' },
@@ -554,7 +554,7 @@ export function ChangesStrip({
       {rpvChange !== null && (
         <span className="text-stone-500 sm:ml-auto">
           Revenue per visitor{' '}
-          <span className={`font-medium tabular-nums ${rpvChange > 0 ? 'text-emerald-600' : rpvChange < 0 ? 'text-red-500' : 'text-stone-600'}`}>{signedPct(rpvChange)}</span> against
+          <span className={`font-medium tabular-nums ${rpvChange > 0 ? 'text-emerald-600' : rpvChange < 0 ? 'text-stone-600' : 'text-stone-600'}`}>{signedPct(rpvChange)}</span> against
           the period before
         </span>
       )}

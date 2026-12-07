@@ -26,15 +26,33 @@ export interface GlobeProps {
   labels?: boolean;
   /** The sphere's radius as a share of half the shorter side. */
   fill?: number;
+  /** How far back the events reach, in minutes: older purchases are dimmer, down to a floor at this age. */
+  eventMinutes?: number;
+  /** A slow repeating pulse on purchases and on the people online. Off with reduced motion whatever this says. */
+  ambient?: boolean;
+  /**
+   * What the hover card says about a marker (a visitor id, an event key or a place key). Without it the card names the
+   * visitor's page or the event's amount; with it the caller decides, such as a city's visitors and purchases.
+   */
+  describe?: (id: string) => GlobeHoverText | null;
   className?: string;
+}
+
+/** The small card over a hovered or tapped marker: a title and up to two lines, money lines in teal. */
+export interface GlobeHoverText {
+  title: string;
+  lines: { text: string; tone: 'muted' | 'money' }[];
 }
 
 type Rgb = [number, number, number];
 
 interface Theme {
   dark: boolean;
+  /** People: the visitors' blue (online now and the places of the window). */
   accent: Rgb;
   money: Rgb;
+  /** Trials and sign-ups: a neutral, so the globe holds two data colors only. */
+  neutral: Rgb;
   ink: Rgb;
   land: Rgb;
   landAlpha: number;
@@ -51,13 +69,16 @@ function readTheme(): Theme {
   const cs = getComputedStyle(root);
   const dark = root.classList.contains('dark');
   const brand = triple(cs, '--brand', [46 / 255, 230 / 255, 166 / 255]);
-  const money = triple(cs, '--revenue', [224 / 255, 89 / 255, 58 / 255]);
+  const money = triple(cs, '--revenue', [15 / 255, 118 / 255, 110 / 255]);
+  const visitors = triple(cs, '--visitors', [59 / 255, 125 / 255, 221 / 255]);
   const ink = triple(cs, '--ink', dark ? [0.95, 0.95, 0.94] : [0.08, 0.08, 0.07]);
   if (dark) {
     return {
       dark,
-      accent: brand,
+      // A touch lighter than the token, so the glow reads on the dark sphere as the visitors' blue reads on the page.
+      accent: [visitors[0] * 0.85 + 0.15, visitors[1] * 0.85 + 0.15, visitors[2] * 0.85 + 0.15],
       money,
+      neutral: [0.86, 0.87, 0.9],
       ink,
       land: [0.8, 0.83, 0.88],
       landAlpha: 0.78,
@@ -70,13 +91,11 @@ function readTheme(): Theme {
       },
     };
   }
-  // On white the bright mint reads as a smudge, so markers lean toward --brand-text, the mint that passes AA on white.
-  const text = triple(cs, '--brand-text', [10 / 255, 122 / 255, 86 / 255]);
-  const deep: Rgb = [brand[0] * 0.45 + text[0] * 0.55, brand[1] * 0.45 + text[1] * 0.55, brand[2] * 0.45 + text[2] * 0.55];
   return {
     dark,
-    accent: deep,
+    accent: visitors,
     money,
+    neutral: [0.36, 0.37, 0.4],
     ink,
     land: [0.33, 0.35, 0.39],
     landAlpha: 0.66,
@@ -126,6 +145,8 @@ interface Pay {
   seen: number;
   animate: boolean;
   kind: LiveEvent['kind'];
+  /** Where its slow pulse starts, so the purchases do not beat in step. */
+  phase: number;
 }
 
 interface PayLabel {
@@ -142,7 +163,7 @@ export default function GlobeView(props: GlobeProps) {
 }
 
 function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
-  const { visitors, places = [], events = [], highlightId = null, interactive = true, followPayments = true, labels = true, fill = 0.8, className = '' } = props;
+  const { visitors, places = [], events = [], highlightId = null, interactive = true, followPayments = true, labels = true, fill = 0.8, eventMinutes = 60, ambient = true, describe, className = '' } = props;
   const theme = useTheme();
   const wrap = useRef<HTMLDivElement>(null);
   const canvasHost = useRef<HTMLDivElement>(null);
@@ -170,11 +191,13 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
     holdUntil: 0,
     markers: new Map<string, Marker>(),
     pays: new Map<string, Pay>(),
-    places: [] as { v: [number, number, number]; w: number }[],
+    places: [] as { id: string; v: [number, number, number]; w: number }[],
     highlight: null as string | null,
     hover: null as string | null,
     theme,
     fill,
+    eventMinutes,
+    ambient,
     reduced: prefersReducedMotion(),
     visible: true,
     raf: 0,
@@ -188,6 +211,8 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
   }).current;
   s.theme = theme;
   s.fill = fill;
+  s.eventMinutes = Math.max(1, eventMinutes);
+  s.ambient = ambient;
   s.highlight = highlightId ?? hovered;
 
   // Visitors: keep each marker across polls so it can pulse in and fade out.
@@ -231,7 +256,7 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
     s.places = [];
     for (const p of places) {
       const at = placePoint({ ...p, id: p.key }, 0.6);
-      if (at) s.places.push({ v: toVector(at[0], at[1]), w: Math.sqrt(p.visitors / max) });
+      if (at) s.places.push({ id: p.key, v: toVector(at[0], at[1]), w: Math.sqrt(p.visitors / max) });
     }
     // With nobody online, face the busiest places of the window instead.
     if (!s.centred && s.places.length && s.markers.size === 0) {
@@ -257,7 +282,7 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
       keep.add(e.key);
       if (s.pays.has(e.key)) continue;
       const animate = now - s.mounted > 1500 || wall - e.ts < 20_000;
-      s.pays.set(e.key, { key: e.key, v: toVector(at[0], at[1]), ts: e.ts, seen: now, animate, kind: e.kind });
+      s.pays.set(e.key, { key: e.key, v: toVector(at[0], at[1]), ts: e.ts, seen: now, animate, kind: e.kind, phase: Math.random() * 3400 });
       if (animate) fresh.push({ e, at });
     }
     for (const k of s.pays.keys()) if (!keep.has(k)) s.pays.delete(k);
@@ -398,13 +423,20 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
       for (const p of s.places) {
         o = push(o, p.v, 1.0, (9 + 16 * p.w) * k, t.accent, (t.dark ? 0.22 : 0.16) + 0.18 * p.w, Kind.Place);
         o = push(o, p.v, 1.0, (3 + 2.5 * p.w) * k, t.accent, t.dark ? 0.75 : 0.7, Kind.Land);
+        if (s.highlight === p.id) o = push(o, p.v, 1.0, (14 + 10 * p.w) * k, t.ink, 0.9, Kind.Ring);
       }
+      const ambient = s.ambient && !still;
 
       // Payment and signup rings under the markers, so the markers stay readable.
       for (const p of s.pays.values()) {
+        // Every purchase keeps a slow pulse, so the places money came from stay findable at a glance.
+        if (ambient && p.kind === 'payment') {
+          const tt = ((now + p.phase) % 3400) / 2200;
+          if (tt < 1) o = push(o, p.v, 1.0, (10 + 34 * easeOut(tt)) * k, t.money, 0.6 * (1 - tt) ** 1.5, Kind.Ring);
+        }
         if (!p.animate || still) continue;
         const age = now - p.seen;
-        const c = p.kind === 'payment' ? t.money : t.accent;
+        const c = p.kind === 'payment' ? t.money : t.neutral;
         const rings = p.kind === 'payment' ? [0, 500, 1000] : [0];
         const reach = p.kind === 'payment' ? 120 : 50;
         for (const off of rings) {
@@ -425,6 +457,9 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
         if (!still && age < PULSE_MS) {
           const tt = age / PULSE_MS;
           o = push(o, m.v, 1.0, (8 + 46 * easeOut(tt)) * k, t.accent, 0.85 * (1 - tt) ** 1.6, Kind.Ring);
+        } else if (ambient && m.died === null) {
+          const tt = ((now + m.phase * 500) % 2800) / 1800;
+          if (tt < 1) o = push(o, m.v, 1.0, (8 + 26 * easeOut(tt)) * k, t.accent, 0.5 * (1 - tt) ** 1.6, Kind.Ring);
         }
         const appear = still ? 1 : easeOut(clamp(age / 450, 0, 1));
         const breathe = still ? 1 : 1 + 0.07 * Math.sin(now / 650 + m.phase);
@@ -436,12 +471,15 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
 
       for (const p of s.pays.values()) {
         const age = now - p.seen;
-        const hourLeft = clamp(1 - (Date.now() - p.ts) / 3_600_000, 0, 1);
+        const left = clamp(1 - (Date.now() - p.ts) / (s.eventMinutes * 60_000), 0, 1);
         const money = p.kind === 'payment';
         const lit = s.highlight === p.key;
         const big = p.animate && !still && age < 6000 ? 1 + 0.9 * (1 - easeOut(age / 6000)) : 1;
-        const size = (money ? 19 : 13) * k * big * (lit ? 1.5 : 1);
-        o = push(o, p.v, 1.014, size, money ? t.money : t.accent, (money ? 0.55 : 0.35) + 0.45 * hourLeft, Kind.Glow);
+        const size = (money ? 24 : 11) * k * big * (lit ? 1.5 : 1);
+        const c = money ? t.money : t.neutral;
+        o = push(o, p.v, 1.014, size, c, (money ? 0.6 : 0.4) + 0.4 * left, Kind.Glow);
+        // A solid core, so a purchase stays readable on top of the blue glow of the people in the same city.
+        o = push(o, p.v, 1.016, (money ? 5.5 : 3.5) * k * (lit ? 1.3 : 1), c, money ? 1 : 0.85, Kind.Land);
         if (lit) o = push(o, p.v, 1.0, 30 * k, t.ink, 0.9, Kind.Ring);
       }
 
@@ -467,7 +505,7 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
       const hl = hoverLabel.current;
       if (hl) {
         const id = s.hover;
-        const m = id ? s.markers.get(id)?.v ?? s.pays.get(id)?.v : null;
+        const m = id ? s.markers.get(id)?.v ?? s.pays.get(id)?.v ?? s.places.find((p) => p.id === id)?.v : null;
         if (m) {
           const at = project(m);
           hl.style.transform = `translate(${at.x.toFixed(1)}px, ${(at.y - 14).toFixed(1)}px)`;
@@ -505,6 +543,8 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
           best = id;
         }
       };
+      // Places first, so a visitor or a purchase on the same spot wins the tie.
+      for (const p of s.places) test(p.id, p.v);
       for (const m of s.markers.values()) if (m.died === null) test(m.id, m.v);
       for (const p of s.pays.values()) test(p.key, p.v);
       return best;
@@ -630,15 +670,18 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
   // Theme, highlight and fill changes need a frame even when the loop is paused (reduced motion).
   useEffect(() => s.draw(), [theme, highlightId, hovered, fill, s]);
 
-  const hoverText = useMemo(() => {
+  const hoverText = useMemo((): GlobeHoverText | null => {
     const id = highlightId ?? hovered;
     if (!labels || !id) return null;
+    if (describe) return describe(id);
     const v = visitors.find((x) => x.id === id);
-    if (v) return { title: placeLabel(v), sub: pageLabel(v), money: false };
+    if (v) return { title: placeLabel(v), lines: [{ text: pageLabel(v), tone: 'muted' }] };
     const e = events.find((x) => x.key === id);
-    if (e) return { title: placeLabel(e), sub: eventAmount(e) ?? (e.kind === 'trial' ? 'Started a trial' : e.kind === 'signup' ? 'Signed up' : e.label ?? ''), money: e.kind === 'payment' };
+    if (e) return { title: placeLabel(e), lines: [{ text: eventAmount(e) ?? (e.kind === 'trial' ? 'Started a trial' : e.kind === 'signup' ? 'Signed up' : e.label ?? ''), tone: e.kind === 'payment' ? 'money' : 'muted' }] };
+    const p = places.find((x) => x.key === id);
+    if (p) return { title: placeLabel(p), lines: [{ text: p.visitors === 1 ? '1 visitor' : `${p.visitors} visitors`, tone: 'muted' }] };
     return null;
-  }, [highlightId, hovered, visitors, events, labels]);
+  }, [highlightId, hovered, visitors, events, places, labels, describe]);
   s.hover = highlightId ?? hovered;
 
   const online = visitors.length;
@@ -657,7 +700,7 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
             className="absolute left-0 top-0 transition-opacity duration-300"
             style={{ opacity: 0 }}
           >
-            <div className="fd-live-pop whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold text-onFill shadow-pop" style={{ background: l.money ? 'rgb(var(--revenue))' : 'rgb(var(--brand, 46 230 166) / .95)', transform: 'translate(-50%, -100%)' }}>
+            <div className={`fd-live-pop whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold shadow-pop ${l.money ? 'text-onFill' : 'bg-raised text-ink'}`} style={{ background: l.money ? 'rgb(var(--revenue))' : undefined, transform: 'translate(-50%, -100%)' }}>
               {l.text}
               <span className="ml-1.5 font-medium">{l.place}</span>
             </div>
@@ -667,7 +710,13 @@ function WebGLGlobe(props: GlobeProps & { onFail: () => void }) {
           {hoverText && (
             <div className="pop whitespace-nowrap px-2.5 py-1.5 text-[12px] leading-tight" style={{ transform: 'translate(-50%, -100%)' }}>
               <div className="font-semibold text-ink">{hoverText.title}</div>
-              {hoverText.sub && <div className={hoverText.money ? 'font-medium text-revenue' : 'text-stone-500'}>{hoverText.sub}</div>}
+              {hoverText.lines.map((l) =>
+                l.text ? (
+                  <div key={l.text} className={l.tone === 'money' ? 'mt-0.5 font-medium text-revenue' : 'mt-0.5 text-stone-500'}>
+                    {l.text}
+                  </div>
+                ) : null,
+              )}
             </div>
           )}
         </div>
@@ -699,13 +748,13 @@ function FlatMap({ visitors, places = [], events = [], highlightId = null, onHov
           const at = placePoint({ ...p, id: p.key }, 0.6);
           if (!at) return null;
           const [x, y] = xy(at);
-          return <circle key={p.key} cx={x} cy={y} r={0.9 + 1.4 * Math.sqrt(p.visitors / max)} fill="rgb(var(--brand, 46 230 166))" opacity={0.35} />;
+          return <circle key={p.key} cx={x} cy={y} r={0.9 + 1.4 * Math.sqrt(p.visitors / max)} fill="rgb(var(--visitors))" opacity={highlightId === p.key ? 0.7 : 0.35} onMouseEnter={() => onHover?.(p.key)} onMouseLeave={() => onHover?.(null)} />;
         })}
         {events.map((e) => {
           const at = placePoint({ id: e.key, lat: e.lat, lon: e.lon, country: e.country }, 0.6);
           if (!at) return null;
           const [x, y] = xy(at);
-          return <circle key={e.key} cx={x} cy={y} r={highlightId === e.key ? 3.2 : 2.2} fill={e.kind === 'payment' ? 'rgb(var(--revenue))' : 'rgb(var(--brand, 46 230 166))'} onMouseEnter={() => onHover?.(e.key)} onMouseLeave={() => onHover?.(null)} />;
+          return <circle key={e.key} cx={x} cy={y} r={highlightId === e.key ? 3.2 : 2.2} fill={e.kind === 'payment' ? 'rgb(var(--revenue))' : 'rgb(var(--stone-500))'} onMouseEnter={() => onHover?.(e.key)} onMouseLeave={() => onHover?.(null)} />;
         })}
         {visitors.map((v) => {
           const at = placePoint(v);
@@ -714,8 +763,8 @@ function FlatMap({ visitors, places = [], events = [], highlightId = null, onHov
           const lit = highlightId === v.id;
           return (
             <g key={v.id} onMouseEnter={() => onHover?.(v.id)} onMouseLeave={() => onHover?.(null)}>
-              <circle cx={x} cy={y} r={lit ? 5.5 : 4} fill="rgb(var(--brand, 46 230 166))" opacity={0.22} />
-              <circle cx={x} cy={y} r={lit ? 2.6 : 1.8} fill="rgb(var(--brand, 46 230 166))" stroke={lit ? 'rgb(var(--ink))' : 'none'} strokeWidth={0.6} />
+              <circle cx={x} cy={y} r={lit ? 5.5 : 4} fill="rgb(var(--visitors))" opacity={0.22} />
+              <circle cx={x} cy={y} r={lit ? 2.6 : 1.8} fill="rgb(var(--visitors))" stroke={lit ? 'rgb(var(--ink))' : 'none'} strokeWidth={0.6} />
             </g>
           );
         })}

@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { api, type Coverage, type Site } from '../../lib/api';
+import { api, isViewer, type Coverage, type Site } from '../../lib/api';
+import { useSetupState } from '../../lib/useSetupState';
+import { AskAgent } from './Overview';
 import { useApi } from '../../lib/useApi';
 import { isAppOnly } from '../../lib/siteKind';
 import { Code } from '../Code';
@@ -31,6 +33,20 @@ interface ProviderCard {
   body: ReactNode;
 }
 
+/** Before any provider took a payment: one line over the cards with the two ways forward, instead of one per card. */
+function NoProviderLine({ site }: { site: Site }) {
+  const answer = useSetupState({ enabled: !isViewer() });
+  const step = answer.state?.steps.find((x) => x.id === `payments:${site.id}`) ?? null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-dashed border-stone-300 px-4 py-3">
+      <p className="min-w-0 flex-1 basis-64 text-[13px] text-stone-600">
+        <span className="font-medium text-ink">Not connected.</span> Open your provider below to connect it, or let your agent do it.
+      </p>
+      <AskAgent site={site} title={`Connect payments for ${site.name}`} evidence={step?.next ?? 'No payment provider is connected.'} href={`/site/${site.id}/settings#payments`} prompt={step?.prompt} />
+    </div>
+  );
+}
+
 /** One card per payment provider, closed until opened, each with its state. An app's providers come first. */
 export function PaymentsGroup({ site, origin, save, onKey }: { site: Site; origin: string; save: Save; onKey: (key: string) => void }) {
   // Payments in the last 30 days linked to a visit, per provider (components/Coverage.tsx). Card ids are provider ids.
@@ -47,16 +63,19 @@ export function PaymentsGroup({ site, origin, save, onKey }: { site: Site; origi
     { id: 'revenuecat', title: 'RevenueCat', mark: 'RC', desc: 'In-app purchases sold through RevenueCat.', web: false, body: <RevenueCatSetup {...props} /> },
     { id: 'api', title: 'Other providers (server API)', mark: 'API', desc: 'Send payments and goals from your own backend.', web: true, body: <ApiSetup site={site} origin={origin} onKey={onKey} /> },
   ];
+  // Once one provider takes payments, the others are alternatives: no Set up or Ask your agent on each of them.
+  const anyLive = !!site.last_payments && Object.keys(site.last_payments).length > 0;
   // For an app without a website, RevenueCat comes first.
   if (isAppOnly(site)) cards.sort((a, b) => Number(a.web) - Number(b.web));
   return (
     <div className="space-y-4">
+      {!anyLive && <NoProviderLine site={site} />}
       {cards.map((c) => {
         const refused = refusedLine(c.id, site.refused_webhooks?.[c.id.replace('-', '_')]);
         const cv = covOf(c.id);
         const cvLine = coverageStatus(cv, 30);
         return (
-          <Integration key={c.id} id={c.id} site={site} mark={<Mark>{c.mark}</Mark>} title={c.title} desc={c.desc}>
+          <Integration key={c.id} id={c.id} site={site} mark={<Mark>{c.mark}</Mark>} title={c.title} desc={c.desc} offer={false}>
             <div className="space-y-4">
               {refused && (
                 <Note

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { navigate } from '../../App';
 import { buildAiPrompt } from '../../lib/aiPrompt';
 import { api, ApiError, type Site } from '../../lib/api';
-import { isInstallStep, kindOfStep, STATUS_LABEL, WHO_SHORT, type Step, type StepStatus, type Who } from '../../lib/setup';
+import { isInstallStep, kindOfStep, outcomeTitle, STATUS_LABEL, WHO_SHORT, type Step, type StepStatus, type Who } from '../../lib/setup';
 import { hasWebsite } from '../../lib/siteKind';
 import { ProActions } from '../ProUpsell';
 import { CopyButton } from '../setup/kit';
@@ -275,7 +275,7 @@ export function StepRow({ step, ctx, open, onToggle }: { step: Step; ctx: RowCon
         <StatusMark status={step.status} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className={`text-sm font-medium ${step.status === 'done' ? 'text-stone-500' : 'text-ink'}`}>{step.title}</span>
+            <span className={`text-sm font-medium ${step.status === 'done' ? 'text-stone-500' : 'text-ink'}`}>{outcomeTitle(step)}</span>
             {ctx.showSite && step.site && <span className="truncate text-xs text-stone-400">{step.site.name}</span>}
           </span>
           {sub && <span className="mt-0.5 line-clamp-2 text-[13px] text-stone-500 sm:line-clamp-1">{sub}</span>}
@@ -353,7 +353,7 @@ export function useAnnouncer(steps: Step[] | undefined): string {
     const now = new Map(steps.map((s) => [s.id, s.status]));
     if (prev.current) {
       const changed = steps.filter((s) => prev.current!.has(s.id) && prev.current!.get(s.id) !== s.status);
-      if (changed.length) setMsg(changed.map((s) => `${s.title}${s.site ? `, ${s.site.name}` : ''}: ${STATUS_LABEL[s.status].toLowerCase()}.`).join(' '));
+      if (changed.length) setMsg(changed.map((s) => `${outcomeTitle(s)}${s.site ? `, ${s.site.name}` : ''}: ${STATUS_LABEL[s.status].toLowerCase()}.`).join(' '));
     }
     prev.current = now;
   }, [steps]);

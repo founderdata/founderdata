@@ -536,7 +536,10 @@ The phone's Home reads `GET /api/home?period=`, the same JSON as the web home pa
 counts days in the deployment's reporting timezone ([API.md](API.md), "Reporting timezone"), the same days as web
 Home, `/api/v1/portfolio` and `/api/v1/weekly`, so the phone shows the same numbers. Send `tz` only when the user
 picks the phone's own timezone on purpose; the answer then counts in that one. Older apps that always send `tz` keep
-working. Besides the totals, sites, sources, payments and `attention`, it uses these fields:
+working. `period` is `today`, `yesterday`, `24h`, `7d`, `30d` (the default), `90d`, `thisquarter`, `lastquarter`,
+`12m` or `all`. `period=custom&from=YYYY-MM-DD&to=YYYY-MM-DD` counts a custom range, both days included, against the
+same number of days right before it; the answer's `period` is then `custom`. A custom range with a missing or
+backwards date counts the last 30 days. Besides the totals, sites, sources, payments and `attention`, it uses these fields:
 
 - `tz`: the timezone the answer counts days in. `tzSource`: `request` (the `tz` you sent), `setting` (picked in
   Settings), `sites` (every site uses it) or `default` (UTC). `reportingTz`: the deployment's reporting timezone,
@@ -573,6 +576,9 @@ working. Besides the totals, sites, sources, payments and `attention`, it uses t
   so far, today against yesterday up to now), so `previousSeries` can hold fewer points. It adds up to
   `totals.previous` the way `series` adds up to `totals.current`.
 - `previousRange`: `{ from, to }` of the comparison period, in ms. `compare`: `previous` or `sametime`.
+- `partial`: true when the period ends now, so the last bucket of `series` (today, this hour, this week) is still
+  running. Draw it as "so far" rather than a fall to zero. False for `yesterday`, `lastquarter` and a custom range that
+  ends before today.
 - Buckets are local days and hours in `tz`, also when daylight saving starts or ends inside the period, so the 7 days
   after the clocks change still end with today.
 
@@ -581,7 +587,7 @@ Two query parameters trim the answer for the phone's Pulse grid, and a third add
 - `compare=sametime` with `period=today` compares today so far with yesterday from midnight up to now minus 24 hours.
   Without it, today at 15:00 compares with yesterday from 09:00 to midnight, the same length right before. Any other
   period ignores it and answers `compare: "previous"`.
-- `parts=pulse` answers only `range`, `previousRange`, `compare`, `tz`, `tzSource`, `reportingTz`, `period`,
+- `parts=pulse` answers only `range`, `previousRange`, `compare`, `tz`, `tzSource`, `reportingTz`, `period`, `partial`,
   `parts: "pulse"`, `totals`, `series` and `previousSeries`. The totals are the full answer's, to the cent, from the same
   statements. It skips the sites, sources, payments, `sinceYesterday`, `changes` and `attention`, and their reads, so
   it runs 12 D1 statements on a deployment with subscriptions. The app loads `period=today&compare=sametime&parts=pulse`
@@ -651,9 +657,9 @@ Two query parameters trim the answer for the phone's Pulse grid, and a third add
   with spend, yesterday at the latest, since Apple reports a few hours late. `spend` is that day's spend in the site
   currency at the day's ECB rate.
 - `periodSpend`, `paid`, `costPerPaid`, `revenue` and `roas` cover the 30 days from `from` to `to`: the 30 days up
-  to yesterday in the site's timezone. They are the totals of `GET /api/sites/:id/asa?period=30d`, which the site's
-  overview, its Apple Search Ads section and `GET /api/v1/asa?period=30d` show too. A period that reaches into today reads Apple's days
-  one day back, since Apple has no spend for today, so "30 days" means the same days everywhere.
+  to yesterday in the site's timezone, Apple's last full day. `GET /api/sites/:id/asa?period=30d` and
+  `GET /api/v1/asa?period=30d` cover the 30 days up to today instead, so their totals can differ from these by the
+  last day, which Apple has not reported yet.
   `paid` counts first purchases of installs from Apple Search Ads that started in those days, to date. `costPerPaid`
   is `periodSpend` over `paid` per currency, and leaves out a currency with no paid install. `revenue` is the gross
   revenue to date from those installs, renewals and refunds included, sandbox left out. `roas` is `revenue` over
@@ -677,10 +683,13 @@ Two query parameters trim the answer for the phone's Pulse grid, and a third add
 ### Growth row
 
 Web Home draws its Growth row from `GET /api/home/growth?period=`, with the same `period` and `tz` as `/api/home`. It
+answers the named periods only, so web Home shows no Growth row for a custom range. It
 is a request of its own, so Home's numbers never wait for it. It writes nothing. It reads one stored Search Console
 row per site, the spend rows of both periods, and one AI count row per site. The Worker counts AI checks per site and
-day once an hour, at minute 55, so a Home load never reads the checks themselves. It takes 2 D1 round trips, or 3 when
-some spend came in another currency than the site's (the exchange rates).
+day once an hour, at minute 55, so a Home load never reads the checks themselves. It also reads, in SQL and at the same
+time as the others, the SEO snapshot's `meta` part for the AI answer panel an agent pushed and the linking websites
+(one row per site), and for an app its App Store keyword snapshots of the last 37 days. It takes 2 D1
+round trips, or 3 when some spend came in another currency than the site's (the exchange rates).
 
 ```json
 { "period": "30d", "tz": "UTC", "from": "...", "to": "...", "previous_from": "...", "previous_to": "...",
@@ -690,7 +699,12 @@ some spend came in another currency than the site's (the exchange rates).
                 "previous": { "from": "2026-09-16", "to": "2026-10-15", "clicks": 150, "impressions": 3000, "position": 8 }, "stale": false },
     "ai": { "from": "2026-10-19", "to": "2026-11-17", "days": 30, "checks": 10, "mentioned": 4, "cited": 2,
             "mention_rate": 0.4, "citation_rate": 0.2, "previous": { "checks": 10, "mentioned": 2, "cited": 0, "mention_rate": 0.2, "citation_rate": 0 },
-            "counted_at": "2026-11-17T08:50:00.000Z" } }],
+            "counted_at": "2026-11-17T08:50:00.000Z" } },
+    { "id": "OTHER_SITE_ID", "spend": null, "search": null, "ai": null,
+      "ai_panel": { "date": "2026-12-01", "measured": 19, "mentioned": 9 },
+      "ai_check": { "day": "2026-12-01", "answers": 19, "named": 9, "source": "panel", "previous": null },
+      "backlinks": { "linking_sites": 214, "linking_sites_previous": 207, "checked_at": "2026-12-01", "previous_checked_at": "2026-11-03" },
+      "aso": { "top10": 10, "top10_previous": 9, "checks": 24, "checks_previous": 24, "checked_at": "2026-12-04", "previous_checked_at": "2026-11-27" } }],
   "ai_counted_at": "2026-11-17T08:50:00.000Z" }
 ```
 
@@ -700,6 +714,26 @@ some spend came in another currency than the site's (the exchange rates).
   `current.customers`, the same numbers as the portfolio's `mer` and `cac`.
 - `search` and `ai` are the portfolio's fields of the same name ([API.md](API.md), "Portfolio"), `null` when the site
   has no Search Console data or no AI checks.
+- `ai_panel` is there only for a site with no AI checks FounderData ran itself in the window (`ai` is `null`, or its
+  `checks` is 0) and an AI answer panel its agent pushed: `date` is the panel's day (`YYYY-MM-DD`), `measured` how many of its answers were
+  measured and `mentioned` how many of those named the product. Its rate is `mentioned` over `measured`, "47% of 19
+  answers in the Dec 1 check": a different basis from `ai.mention_rate`, which counts the runner's checks over the
+  period. A site with runner checks in the window has `ai` and no `ai_panel`. The AI answers
+  page shows the same panel ([SEO.md](SEO.md), `aiPanel`), so the Brief and the page read one snapshot.
+- `ai_check` is the newest AI check of the site and the one before it, the number the Brief states with its basis, "47% of
+  19 answers in the Dec 1 check". A check is one UTC day of answers: `day`, `answers` measured that day and `named` of
+  them that named the product. `source` is `checks` (FounderData's own runner, from the hourly counts) or `panel` (the
+  pushed panel, when its day is newer than the runner's last day; on the same day the runner wins). `previous` is the
+  check before as `{ day, answers, named }`, or `null`. A rate over several checks is a different number and is labelled
+  with its window ("36% over the last 3 checks"). The field is missing for a site with neither.
+- `backlinks` is the linking websites of the SEO snapshot's `meta.backlinks`: `linking_sites` now, and
+  `linking_sites_previous`, the history entry (`meta.backlinks.history`, optional) closest to 28 days before and 7 to 35
+  days back, else `null`. `checked_at` and `previous_checked_at` are their days. Missing for a site with no backlink data.
+- `aso` is for an app with tracked App Store keywords: how many keyword and country pairs rank 1 to 10 by their newest
+  rank over the newest two snapshot days (`top10`) of `checks` pairs with a reading, and the same count over the
+  snapshots 7 and 8 days before the newest (`top10_previous`, `checks_previous`, both `null` without a snapshot that
+  old). `checked_at` and `previous_checked_at` are the newest snapshot day of each (`YYYY-MM-DD`). Missing for an app
+  with no tracked keyword, or no snapshot in the last 37 days.
 - `spend_truncated` is `true` when more spend in other currencies came in than one request converts.
 - `ai_counted_at` is when the hourly AI count last ran, or `null` before the first one. Until then every `ai` is `null`.
 
@@ -784,8 +818,8 @@ of their currency, as on `/api/home` (`4900` with `USD` is $49.00).
   a visit also has to have started in the 6 hours before the window, as for `online`. `city` is `null` when the lookup
   had none. Visits without a country stay out. Send `?places=0` to leave them out: `places`, `placesMinutes`,
   `recent` and the four other `recent...` fields are then `null`. A client that polls every few seconds should ask for places once every few minutes. The dashboard's
-  live page asks for none by default, so its globe glows only where people are online; its 30 min, 1 h and 24 h
-  buttons ask for that window.
+  Brief card and its live page ask for 24 hours every 5 minutes and leave places out of the polls in between; the
+  live page's Now asks for none, and its 30 min and 1 h ask for that window.
 - `recent` lists the visitors seen in the same `placesMinutes` window one by one, in the shape of `visitors`: one entry
   per visitor and site, the visit seen last, newest activity first, at most 150. Visits without a country count here.
   A visitor online is in both lists with the same `id`. It comes and goes with `places`, so it can be a few minutes
@@ -1563,6 +1597,7 @@ Errors:
 Not needed. Body `{ "message_id": "6f1c0e2a-..." }`, the card's `message.id`. Answers `{ "ok": true }`. The card goes
 away until a newer message arrives in the thread. The agent's flag stays for the log. 409 with `message_id` when a
 newer message arrived, 409 when nothing waits, 404 for an unknown thread, 403 for a phone with `PHONE_PII=0`.
+Body `{ "undo": true }` clears the dismiss, so the card is back at once. Each call writes 1 row.
 
 ### `POST .../fix/mute`
 
@@ -1578,6 +1613,32 @@ Unmute. Body `{ "key": "webhook_refused:SITE_ID:stripe" }`. Answers `{ "ok": tru
 was muted. The card is back in the list at once. The list's `muted` array holds the cards that are muted now (the same
 fields as a Fix card plus `muted_until`, ms), so a client can show them with an Unmute button. `muted` is not in
 `counts` or `cards`.
+
+### `POST .../hide` and `POST .../unhide`
+
+Done and Snooze on a row of the dashboard's Needs you queue, which mixes these cards with rows the dashboard builds
+itself. Body `{ "id": "fix:webhook_refused:SITE_ID:stripe", "until": 1763795400000, "version": 1763694720000 }`.
+`id` is the row's id, at most 200 characters. `until` is a time in ms in the future, at most 31 days ahead: Done sends
+31 days, Snooze sends tomorrow or Monday at 08:00. `version` is the row's newest change in ms, such as its newest message
+or when its break started, and defaults to 0. Answers `{ "ok": true, "id": "...", "until": ..., "version": ... }`.
+The row stays hidden until `until` passes or the row gets a newer version, so a new message or a new break brings it
+back. `POST .../unhide` with `{ "id": "..." }` is the Undo. Each call writes 1 row.
+
+The list answers `hidden: [{ "id", "until", "version" }]` with the rows hidden now. The list itself still holds those
+cards and counts them; a client leaves out the rows `hidden` names. The iPhone app reads it too, and its Today rows
+use the web's row ids, so Done or Snooze on either side hides the row on both.
+
+Two kinds of row exist only in the web dashboard's queue. Neither is a card of this list, and neither is in `counts`:
+
+- A **reached goal** waiting for its next target, id `goal:<site id>:<goal id>`. The dashboard builds it from
+  `GET /api/home/plans` (a goal with status `reached`, `reached_on` the day) and drops it once a hand-over keyed
+  `goal:<goal id>:<value>` exists ([API.md](API.md#steer-and-next-target-requests)).
+- A **link pitch** the agent drafted, id `pitch:<site id>:<page url>`. It comes from `GET /api/sites/<id>/links`, and
+  its Mark as sent and Skip buttons call `POST /api/sites/<id>/links/status` ([API.md](API.md#the-links-routes-of-the-dashboard)).
+
+Done and Snooze work on both through `hide` with their ids, and their Undo goes through `unhide`. The receipt
+after an owner's answer to a Decide card keeps its Undo for 6 seconds: it sends `{ "undo": true }` to the answer route,
+as in the DecideCard text above, and needs no route of its own.
 
 ### `GET .../settings` and `PUT .../settings`
 

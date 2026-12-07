@@ -197,29 +197,36 @@ describe('one number per metric across Home, site pages and the read API', () =>
     expect(res.status).toBe(200);
     const v1 = (await res.json()) as any;
 
-    // One window: the 30 days up to yesterday in New York, on every surface.
+    // The dashboard and the read API answer the period's own days (the 30 days through today in New York) and label
+    // how far Apple reports. The phone's "Since yesterday" keeps the 30 days up to yesterday.
     const today = dayInTz(Date.now(), 'America/New_York');
     const back = (d: number) => new Date(Date.parse(`${today}T00:00:00Z`) - d * DAY).toISOString().slice(0, 10);
-    for (const r of [o, v1]) expect([r.from, r.to]).toEqual([back(30), back(1)]);
+    for (const r of [o, v1]) expect([r.from, r.to]).toEqual([back(29), back(0)]);
     expect([y.from, y.to]).toEqual([back(30), back(1)]);
     expect(y.day).toBe(back(1));
 
-    // Spend: the fixture's 30 days, to the cent. A window one day off either way adds today's or loses day 30's spend.
-    let expected = 0;
-    for (let d = 1; d <= 30; d++) expected += spendOn(d) / 10_000;
-    expect(o.totals.spend).toBe(expected);
-    expect(v1.totals.spend).toBe(expected);
-    expect(y.periodSpend.USD).toBe(expected);
+    // Spend: each window's days, to the cent. A window one day off either way adds or loses a day's spend.
+    let period = 0;
+    for (let d = 0; d <= 29; d++) period += spendOn(d) / 10_000;
+    let upToYesterday = 0;
+    for (let d = 1; d <= 30; d++) upToYesterday += spendOn(d) / 10_000;
+    expect(o.totals.spend).toBe(period);
+    expect(v1.totals.spend).toBe(period);
+    expect(y.periodSpend.USD).toBe(upToYesterday);
     expect(y.spend.USD).toBe(spendOn(1) / 10_000);
 
-    // Paid users, cost per paid and ROAS.
-    expect(o.totals.paid).toBe(15);
+    // One window, one number: the site overview asked for Since yesterday's days answers what the phone shows.
+    const same = (await w.admin(`/api/sites/${app.id}/asa?period=custom&from=${back(30)}&to=${back(1)}`)).body;
+    expect([same.from, same.to]).toEqual([back(30), back(1)]);
+    expect(same.totals.spend).toBe(upToYesterday);
+    expect(y.paid).toBe(same.totals.paid);
+    expect(y.costPerPaid.USD).toBe(Math.round(same.totals.cpa));
+    expect(y.revenue.USD).toBe(same.totals.revenue);
+    expect(y.roas.USD).toBeCloseTo(same.totals.roas, 12);
+
+    // The read API agrees with the overview on the period's days.
     expect(v1.totals.paid).toBe(o.totals.paid);
-    expect(y.paid).toBe(o.totals.paid);
-    expect(y.costPerPaid.USD).toBe(Math.round(o.totals.cpa));
-    expect(Math.round(v1.totals.cpa)).toBe(y.costPerPaid.USD);
-    expect(y.revenue.USD).toBe(o.totals.revenue);
-    expect(y.roas.USD).toBeCloseTo(o.totals.roas, 12);
+    expect(Math.round(v1.totals.cpa)).toBe(Math.round(o.totals.cpa));
     expect(v1.totals.roas).toBeCloseTo(o.totals.roas, 12);
   });
 
