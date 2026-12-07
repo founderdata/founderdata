@@ -6,6 +6,58 @@ contains the core release of the same version. The Swift package lists its own c
 
 This file is made from `release.json` by `npm run release` (docs/RELEASING.md). Edit `release.json`, not this file.
 
+## 1.7.0 (2026-12-07)
+
+- The dashboard has a sidebar with the Brief, Live, one row per product and Settings. Each product row shows a health dot, its name and one number, and on a phone the sidebar becomes a tab bar with Brief and Products.
+- One period control at the top sets every page, with Today, 7D, 30D, 90D, 12M and More, and every link inside the dashboard keeps the period.
+- The Brief replaces Home. It opens with a sentence built from your numbers, such as "Your products made $25,291, up 166%. One thing is broken and three things wait on you.", then revenue, MRR, new customers and visitors against the period before.
+- The Brief lists what needs you, broken first and money at risk next, and What changed, the 6 changes with the most money at stake.
+- A Live card on the Brief puts the last 24 hours on a globe: blue for visitors, teal where someone bought. Live in the sidebar opens the globe full screen with Now, 30 min, 1 h and 24 h.
+- Money is teal on every screen, visitors are blue, and red only marks something broken: payments that stopped, a refused webhook, or data that stopped arriving past the product's normal gap.
+- The number of things that need you is the same in the Brief's headline, on the sidebar badge and on the phone's Brief tab.
+- While setup steps are open, one line under the Brief's headline says how many are left and how many your agent can do.
+- A product page has lenses: Overview, Traffic, Search and AI, Product, Money and Spend. Every old address opens its section inside the right lens, and a lens without data is a dashed tab that says what it needs.
+- Each product view opens with a sentence built from the numbers that names what moved them, such as "/pricing added the most, $1,400 more", and shows at most four headline tiles.
+- A tile's number opens a drawer with the period before, what was counted, the counting rule and the rows behind it, and for revenue and visitors the top three things that moved it.
+- Switching products keeps your place: from Keywords on one product you land on Keywords on the next, with the same period. Click the product name or press P to switch from the header.
+- Settings gives each product one setup score, split into working, waits on you and optional. A card that is not connected offers Set up and Ask your agent, and secret names move into its details.
+- When a product's data stops, its Overview leads with the outage, and charts end at the last data point and shade the rest as No data instead of dropping to zero.
+- ⌘K is an ask bar: it finds products, lenses, Settings sections and numbers such as "Revenue, ShipKit", and when nothing matches, Ask your agent copies a prompt for your coding agent.
+- When the product list fails to load, the dashboard waits and Try again asks once, instead of sending about 40 requests a second.
+- Pages hold their shape while they load, so the sidebar, the Brief and product pages no longer jump when their numbers arrive.
+- A Copy button says Copied only when the browser copied, and says so when it could not.
+- A shared view no longer logs 401 errors in the viewer's browser console.
+
+FounderData Pro:
+
+- The sidebar adds Plan, Inbox and Views, and the phone's tab bar adds Plan and Inbox.
+- Needs you is a decision queue: broken first, then money at stake, then what waits on you. The Brief shows the first 5 rows and See all opens the rest.
+- Every Needs you row has Done and Snooze, each with Undo. Done hides a Fix or Decide row for 31 days and a dashboard row for 7, and Snooze hides a row until 08:00 tomorrow or next Monday.
+- In Needs you, a reply that carries money gets its own row with a chip, and the other replies fold into one row that opens the Inbox.
+- When your agent reaches a goal, Needs you offers Pick the next target with two suggested targets, and your pick goes to your agent.
+- Link pitches your agent drafted show up in Needs you and in the Links view, with Mark as sent and Skip once you sent or dropped them from your own inbox.
+- Hand to agent on Needs you rows, setup steps, insights and empty states gives your agent a task with the numbers and a link back to the screen, and the button shows whether it waits, is taken on or is done.
+- Undo or Take back withdraws a request while your agent has not started it. Agents read handed tasks with get_plan, and the new routes are POST and GET /api/sites/:id/plan/handoffs and GET /api/home/handoffs.
+- Plan in the sidebar shows every product's plan on one page, with what each agent is doing and what waits on you.
+- Each change your agent made gets a verdict with its numbers, such as "Revenue per visitor $5.00 before, $9.17 after. Helped."
+- Steer sets your agent's focus for the month, its budget or a pause, as a request it applies on the next run, and says Asked, Applied, or Not applied with the agent's reason.
+- The Brief's Last night card says what your agent did, the newest result, what it needs from you and what it does tonight.
+- A reach row on the Brief shows Google clicks, AI answers that name you, sites linking to you and App Store keywords in the top 10.
+- Ask your agent in the ask bar and in a number's drawer hands the question to your agent.
+- Every lens after Overview opens with its own sentence and the numbers that matter for it: Subscriptions, Meta ads, Drop-off, Errors, Experiments and Recordings.
+- On the web, Mail is called Inbox, and templates, domains, the API and delivery sit in its Sending area.
+- A thread your agent answered says Draft ready in the Inbox.
+- Search and AI has one row of pills: Search, Keywords, Ranks, Pages, Links, AI answers and App Store.
+- Search Console follows the period at the top, and a line says which days Google has, such as "Search Console shows Nov 5 to Dec 1".
+- AI answers shows one mention rate per screen with what it counts, such as "46% of 28 answers in the Dec 4 check".
+- Spend and Apple Search Ads name what each return counts, and Apple Search Ads says which day Apple has reported through.
+- Deleting an AI prompt, stopping Search Console sync, disconnecting Google and untracking an App Store keyword each ask first.
+- Opening or reloading a new message in the Inbox no longer saves an empty draft.
+- The number beside another Inbox folder says it counts unread mail, so Drafts 7 no longer reads as seven drafts.
+- The iPhone app has the web's new look: teal money in every screen, widget and the Live Activity, blue visitors, violet for your agent, and red only for broken.
+- In the iPhone app, Home opens with a sentence on how you are doing, Today is one queue grouped into Broken, Your agent asks and Mail to answer, and a question from your agent opens in the Decide sheet with its recommendation and what it checked.
+- The iPhone app's Explore screens share one header and toolbar, show readable names instead of internal ones, and work at the largest text sizes.
+
 ## 1.6.0 (2026-12-03)
 
 - Home adds up the money of all your sites in one currency, instead of listing each currency apart. Pick it under Settings, General. Sites in another currency count at the newest ECB rate, and a currency the ECB does not publish, such as KZT, takes the rate from a free daily feed. Each site's own pages keep its currency.
