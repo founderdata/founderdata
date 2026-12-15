@@ -46,7 +46,8 @@ analytics tools, see [FounderData vs Plausible](plausible.md#a-note-on-fathom-um
 - **No raw SQL for an agent.** The `query` tool takes metrics and up to 2 dimensions. Rybbit's `run_query` tool runs
   read-only ClickHouse SQL.
 - **No agent writes to sites, goals, funnels or members.** Rybbit's MCP tools create, update and delete them.
-  FounderData's keys read, and a key with `notes:write` can log a change.
+  FounderData's write scopes cover notes, research, the plan, dashboards, alert rules and mail, not site settings
+  ([MCP](../MCP.md)).
 - **Logins for a team are in Pro.** Core has one admin password and one viewer password.
 - **No React Native SDK and no Android SDK.** Apps are iOS only, and recordings and click maps are web only.
 - **No Bots page for AI crawlers in the dashboard.** FounderData counts the bot hits your server forwards, and lists AI
