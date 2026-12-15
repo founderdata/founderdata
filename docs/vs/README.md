@@ -9,6 +9,7 @@ lists what FounderData does not do, and links the import path if you move.
 | Google Analytics 4 | [FounderData vs Google Analytics](google-analytics.md) |
 | Plausible, and a short note on Fathom and Umami | [FounderData vs Plausible](plausible.md) |
 | Umami | [FounderData vs Umami](umami.md) |
+| Rybbit | [FounderData vs Rybbit](rybbit.md) |
 | Fathom | [FounderData vs Fathom](fathom.md) |
 | Simple Analytics | [FounderData vs Simple Analytics](simple-analytics.md) |
 | Cloudflare Web Analytics | [FounderData vs Cloudflare Web Analytics](cloudflare-web-analytics.md) |
