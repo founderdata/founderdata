@@ -24520,7 +24520,7 @@
             }
           },
           "403": {
-            "description": "u is not on the site's domain.",
+            "description": "u is not on the site's domain, or the event came through a tracker proxy whose secret the Worker refuses (GET /api/proxy-check).",
             "content": {
               "application/json": {
                 "schema": {
@@ -24544,6 +24544,59 @@
           },
           "413": {
             "description": "The body is larger than 8,192 bytes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/proxy-check": {
+      "get": {
+        "operationId": "proxyCheck",
+        "tags": [
+          "Write"
+        ],
+        "summary": "Where the Worker takes the visitor's address and location from",
+        "description": "proxy: through the tracker proxy with the right secret (npm run proxy). forwarded: TRUST_FORWARDED_FOR is on and a rewrite forwarded the request. cloudflare: straight to the Worker. No IP address in the answer. docs/API.md, GET /api/proxy-check, has the proxy's headers.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Where the facts came from, and the visitor's country.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "via": {
+                      "type": "string",
+                      "enum": [
+                        "proxy",
+                        "forwarded",
+                        "cloudflare"
+                      ]
+                    },
+                    "country": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "via",
+                    "country"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request carries x-founderdata-proxy, and the Worker has no PROXY_SECRET, the secret does not match, or x-founderdata-client is missing or malformed.",
             "content": {
               "application/json": {
                 "schema": {
