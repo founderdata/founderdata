@@ -6,17 +6,20 @@
 //   npm run proxy -- stats.acme.example --account <id> --dry-run    # list every action and change nothing
 //   npm run proxy -- stats.acme.example --account <id> --origin https://founderdata.example.com
 //   npm run proxy -- stats.acme.example --account <id> --replace    # the hostname has a DNS record: replace it
+//   npm run proxy -- stats.acme.example --account <id> --new-secret # replace the shared secret on purpose
 //   npm run proxy -- stats.acme.example --account <id> --json       # one JSON object on stdout, the progress on stderr
 //
 // Exit codes (scripts/lib/cli.mjs): 0 done, 1 the proxy is deployed but does not answer yet (run it again to check),
-// 2 a decision or input is missing (the hostname, the account, a hostname that already has a DNS record), 3 only the
-// person can act (the Cloudflare login), 4 an error. Each action is appended to ~/.config/founderdata/agent-log.jsonl as
-// { at, cmd, action, ok }, by name, never with a secret.
+// 2 a decision or input is missing (the hostname, the account, a hostname that already has a DNS record, the secret
+// file of the machine that set PROXY_SECRET), 3 only the person can act (the Cloudflare login), 4 an error. Each action
+// is appended to ~/.config/founderdata/agent-log.jsonl as { at, cmd, action, ok }, by name, never with a secret.
 //
 // 1. Reads the FounderData address from --origin, FOUNDERDATA_URL or ~/.config/founderdata/url (npm run setup saves it).
-// 2. Reads the shared secret from ~/.config/founderdata/proxy-secret, or creates it (32 random bytes, mode 600). Sets it
-//    as PROXY_SECRET on the FounderData Worker when `wrangler secret list` lacks it, or when the file is new. The secret
-//    goes to Wrangler on stdin and is never printed.
+// 2. Reads the shared secret from ~/.config/founderdata/proxy-secret, or creates it (32 random bytes, mode 600) when
+//    the FounderData Worker has no PROXY_SECRET yet, and sets it there. When the Worker has one and this machine has
+//    no file, it stops and changes nothing: the other proxies send the Worker's secret. --new-secret creates a new one
+//    and replaces PROXY_SECRET with it; every proxy hostname then needs npm run proxy again. The secret goes to
+//    Wrangler on stdin and is never printed.
 // 3. Deploys the Worker founderdata-proxy-<hostname with dashes>-<hash of the hostname> into --account, on the hostname
 //    as a custom domain, with ORIGIN and PROXY_SECRET. A custom domain needs the hostname's zone in that account. When
 //    the hostname has an A, AAAA or CNAME record and the proxy Worker does not exist yet, it stops: the custom domain
@@ -24,7 +27,8 @@
 // 4. Polls https://<hostname>/api/proxy-check for up to 3 minutes, until it answers via "proxy", then prints the
 //    script tag.
 //
-// Running it again is safe: it reuses the secret, leaves PROXY_SECRET alone and deploys the current proxy.
+// Running it again is safe: it reuses the secret, leaves PROXY_SECRET alone and deploys the current proxy. Without
+// --new-secret it never replaces a PROXY_SECRET the Worker has.
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { resolve4, resolve6, resolveCname } from 'node:dns/promises';
@@ -68,6 +72,8 @@ Usage: npm run proxy -- <hostname> --account <cloudflare account id> [flags]
   --account <id>    The Cloudflare account that holds the hostname's zone (32 hex characters, on the zone's Overview page).
   --origin <url>    The FounderData address. Default: FOUNDERDATA_URL, else the one npm run setup saved.
   --replace         The hostname already has a DNS record: let the proxy's custom domain replace it.
+  --new-secret      Make a new shared secret and replace PROXY_SECRET on the FounderData Worker with it. Every proxy
+                    hostname then needs npm run proxy again.
   --dry-run         List every action and change nothing.
   --json            Print one JSON object on stdout at the end; the progress goes to stderr.
   --help            This text.`;
@@ -266,6 +272,16 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
     });
   }
   const workerHasSecret = parseSecretList(listed.out).includes('PROXY_SECRET');
+  const newSecret = !!flags['--new-secret'];
+  const secretFile = shortDir(join(d.configDir, SECRET_FILE));
+  // Every running proxy sends the Worker's PROXY_SECRET. A new one here would make them all answer 403.
+  if (!saved && workerHasSecret && !newSecret) {
+    throw new Exit(
+      EXIT.DECIDE,
+      `The FounderData Worker already has a PROXY_SECRET, and this machine has no ${secretFile}. Copy ${secretFile} from the machine that ran npm run proxy first, then run this again. Or pass --new-secret to replace the secret on purpose: every proxy hostname then needs npm run proxy again, and until then its visits are refused.`,
+      { need: 'secret' },
+    );
+  }
 
   const dir = mkdtempSync(join(tmpdir(), 'founderdata-proxy-'));
   try {
@@ -283,26 +299,29 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
 
     if (dry) {
       say('\n▸ Dry run: nothing below happens until you run it without --dry-run');
-      if (!saved) plan(`create the proxy secret in ${join(d.configDir, SECRET_FILE)}`);
-      if (!saved || !workerHasSecret) plan('set PROXY_SECRET on the FounderData Worker');
+      if (newSecret) plan(`create a new proxy secret in ${join(d.configDir, SECRET_FILE)}`);
+      else if (!saved) plan(`create the proxy secret in ${join(d.configDir, SECRET_FILE)}`);
+      if (newSecret && workerHasSecret) plan('replace PROXY_SECRET on the FounderData Worker, after which every other proxy hostname needs npm run proxy again');
+      else if (newSecret || !saved || !workerHasSecret) plan('set PROXY_SECRET on the FounderData Worker');
       plan(`${exists ? 'update' : 'deploy'} the Worker ${worker} in account ${account} on https://${host}, forwarding to ${origin}`);
       plan(`check https://${host}/api/proxy-check`);
       return [EXIT.DONE, { next: 'Run it again without --dry-run to do this.' }];
     }
 
     say('\n▸ The shared secret');
-    const secret = saved ?? randomBytes(32).toString('hex');
-    if (!saved) {
+    const fresh = newSecret || !saved;
+    const secret = fresh ? randomBytes(32).toString('hex') : saved;
+    if (fresh) {
       writeSaved(d.configDir, SECRET_FILE, secret);
       did('create the proxy secret file');
     }
-    say(`  ${shortDir(join(d.configDir, SECRET_FILE))}${saved ? '' : ' (new)'}`);
-    if (!saved || !workerHasSecret) {
+    say(`  ${secretFile}${fresh ? ' (new)' : ''}`);
+    if (fresh || !workerHasSecret) {
       const put = d.wrangler(['secret', 'put', 'PROXY_SECRET'], { input: secret });
       did('set PROXY_SECRET on the FounderData Worker', put.ok);
-      if (!put.ok) throw new Exit(EXIT.ERROR, `Could not set PROXY_SECRET on the FounderData Worker:\n${put.out}`, { need: 'retry' });
+      if (!put.ok) throw new Exit(EXIT.ERROR, `Could not set PROXY_SECRET on the FounderData Worker. Run the same command again:\n${put.out}`, { need: 'retry' });
       say('  PROXY_SECRET set on the FounderData Worker');
-      if (workerHasSecret) say('  note: the Worker had another PROXY_SECRET. Run npm run proxy again for each other proxy hostname, so they send the new one.');
+      if (workerHasSecret) say('  note: the Worker had another PROXY_SECRET. Run npm run proxy again for every other proxy hostname, so they send the new one.');
     } else say('  PROXY_SECRET is already on the FounderData Worker');
 
     say(`\n▸ Deploying ${worker} on ${host}`);
@@ -319,9 +338,8 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
   const check = await checkProxy(d, host);
   did(`check https://${host}/api/proxy-check`, check.ok);
   if (check.refused) {
-    const file = shortDir(join(d.configDir, SECRET_FILE));
     const sync = /does not match/.test(check.refused)
-      ? `\nThe FounderData Worker has another PROXY_SECRET than ${file}, set from another machine or an earlier file. Copy that machine's file here, or set this one on the Worker with \`node scripts/wrangler.mjs secret put PROXY_SECRET < ${file}\` and run npm run proxy again for each proxy hostname.`
+      ? `\nThe FounderData Worker has another PROXY_SECRET than ${secretFile}, set from another machine or an earlier file. Copy that machine's file here and run this again. Or run this again with --new-secret to replace the Worker's secret, then run npm run proxy again for every other proxy hostname.`
       : '';
     throw new Exit(EXIT.ERROR, `https://${host} answered: ${check.refused}${sync}`, { need: 'secret' });
   }

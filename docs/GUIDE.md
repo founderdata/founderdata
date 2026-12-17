@@ -725,14 +725,18 @@ calls `https://stats.acme.example/api/proxy-check`, which answers `{"via":"proxy
 country. Open that address in a browser to check it again later. `"via":"cloudflare"` means the request reached
 FounderData without the proxy. When the command exits 1, the proxy did not answer in time: run the same command again.
 
-**A wrong secret.** When the proxy's secret does not match `PROXY_SECRET`, the Worker answers 403 and stores nothing,
-so the mistake shows at once instead of in wrong numbers. It happens when another machine set the Worker's secret.
-Copy `~/.config/founderdata/proxy-secret` from that machine and run the command again. Or set this machine's secret
-on the Worker, then run the command again for each proxy hostname:
+**Another machine.** Every proxy sends the same secret. When the FounderData Worker already has `PROXY_SECRET` and
+this machine has no `~/.config/founderdata/proxy-secret`, the command changes nothing and exits 2. Copy that file from
+the machine that ran `npm run proxy` first, then run the command again.
 
-```bash
-node scripts/wrangler.mjs secret put PROXY_SECRET < ~/.config/founderdata/proxy-secret
-```
+**A new secret.** Add `--new-secret` to replace the secret on purpose, such as when the old file is lost. The command
+makes a new one, sets it on the FounderData Worker and deploys it to this hostname's proxy. Every other proxy still
+sends the old one, and its visits get 403 until you run the command again for its hostname.
+
+**A wrong secret.** When the proxy's secret does not match `PROXY_SECRET`, the Worker answers 403 and stores nothing,
+so the mistake shows at once instead of in wrong numbers. It happens when another machine replaced the Worker's
+secret. Copy `~/.config/founderdata/proxy-secret` from that machine and run the command again. Or run it with
+`--new-secret`, then again for each other proxy hostname.
 
 **Several sites.** Run the command once per hostname. Each gets its own Worker, named after the hostname plus 8
 characters of its hash, such as `founderdata-proxy-stats-acme-example-57facbe6`. The command prints the name. Running

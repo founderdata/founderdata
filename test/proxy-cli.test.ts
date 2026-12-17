@@ -227,6 +227,44 @@ describe('npm run proxy for agents', () => {
     expect(JSON.parse(f.proxyCalls.find((c) => c.args[0] === 'deploy')!.secrets!)).toEqual({ PROXY_SECRET: secret });
   });
 
+  it("never replaces the Worker's PROXY_SECRET from a machine without the secret file, unless --new-secret", async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    // Another machine ran npm run proxy: the Worker has PROXY_SECRET and its proxies send it. This one has no file.
+    for (const extra of [[], ['--dry-run']]) {
+      const f = deps(box, { secrets: ['ADMIN_PASSWORD', 'PROXY_SECRET'], proxyExists: true });
+      expect(await runProxy([HOST, '--account', ACCOUNT, '--json', ...extra], f.d), extra.join(' ')).toBe(2);
+      const r = json(f.out);
+      expect(r).toMatchObject({ ok: false, need: 'secret' });
+      expect(r.error).toContain(join(box.configDir, 'proxy-secret'));
+      expect(r.error).toMatch(/machine that ran npm run proxy/);
+      expect(r.error).toMatch(/--new-secret.*every proxy hostname.*npm run proxy again/s);
+      expect(mutating(f.calls)).toEqual([]);
+      expect(f.proxyCalls.map((c) => c.args[0])).not.toContain('deploy');
+      expect(existsSync(join(box.configDir, 'proxy-secret'))).toBe(false);
+    }
+
+    const g = deps(box, { secrets: ['ADMIN_PASSWORD', 'PROXY_SECRET'], proxyExists: true });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--new-secret'], g.d)).toBe(0);
+    const secret = readFileSync(join(box.configDir, 'proxy-secret'), 'utf8').trim();
+    expect(g.calls.find((c) => c.args.join(' ') === 'secret put PROXY_SECRET')?.input).toBe(secret);
+    expect(JSON.parse(g.proxyCalls.find((c) => c.args[0] === 'deploy')!.secrets!)).toEqual({ PROXY_SECRET: secret });
+    expect(g.out.join('\n')).toContain('npm run proxy again for every other proxy hostname');
+  });
+
+  it('--new-secret replaces a secret this machine has too, on both sides', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const old = 'c'.repeat(64);
+    const box = sandbox({ secret: old });
+    const f = deps(box, { secrets: ['PROXY_SECRET'], proxyExists: true });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--new-secret'], f.d)).toBe(0);
+    const secret = readFileSync(join(box.configDir, 'proxy-secret'), 'utf8').trim();
+    expect(secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(secret).not.toBe(old);
+    expect(f.calls.find((c) => c.args.join(' ') === 'secret put PROXY_SECRET')?.input).toBe(secret);
+    expect([...f.out, ...f.err].join('\n')).not.toContain(secret);
+  });
+
   it('stops before replacing a DNS record the hostname already has, unless --replace', async () => {
     const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
     const box = sandbox();
@@ -310,7 +348,7 @@ describe('npm run proxy for agents', () => {
       answers: [() => Response.json({ error: "The proxy's secret does not match PROXY_SECRET on the Worker. Run npm run proxy again." }, { status: 403 })],
     });
     expect(await runProxy([HOST, '--account', ACCOUNT], f.d)).toBe(4);
-    expect(f.err.join('\n')).toMatch(/does not match PROXY_SECRET.*secret put PROXY_SECRET/s);
+    expect(f.err.join('\n')).toMatch(/does not match PROXY_SECRET.*--new-secret/s);
     // One check at once and one every 10 seconds until a minute passed.
     expect(f.checks).toHaveLength(7);
   });
