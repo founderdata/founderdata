@@ -17,10 +17,10 @@
 // 2. Reads the shared secret from ~/.config/founderdata/proxy-secret, or creates it (32 random bytes, mode 600). Sets it
 //    as PROXY_SECRET on the FounderData Worker when `wrangler secret list` lacks it, or when the file is new. The secret
 //    goes to Wrangler on stdin and is never printed.
-// 3. Deploys the Worker founderdata-proxy-<hostname with dashes> into --account, on the hostname as a custom domain,
-//    with ORIGIN and PROXY_SECRET. A custom domain needs the hostname's zone in that account. When the hostname already
-//    answers in DNS and the proxy Worker does not exist yet, it stops: the custom domain would replace that record.
-//    Pass --replace to replace it.
+// 3. Deploys the Worker founderdata-proxy-<hostname with dashes>-<hash of the hostname> into --account, on the hostname
+//    as a custom domain, with ORIGIN and PROXY_SECRET. A custom domain needs the hostname's zone in that account. When
+//    the hostname already answers in DNS and the proxy Worker does not exist yet, it stops: the custom domain would
+//    replace that record. Pass --replace to replace it.
 // 4. Polls https://<hostname>/api/proxy-check for up to 3 minutes, until it answers via "proxy", then prints the
 //    script tag.
 //
@@ -87,12 +87,14 @@ export function parseHostname(input) {
 /** A Cloudflare account id: 32 hex characters. */
 export const isAccountId = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/i.test(v);
 
-/** The proxy Worker's name: founderdata-proxy-<hostname with dashes>, shortened with a hash past 63 characters. */
+/**
+ * The proxy Worker's name: founderdata-proxy-<hostname with dashes>-<8 hex of the hostname's SHA-256>, at most 63
+ * characters. The hash keeps names apart that only differ in where the dots are, such as stats.my-app.example and
+ * stats-my.app.example, so one hostname's deploy never takes over another's Worker.
+ */
 export function proxyWorkerName(host) {
-  const name = `founderdata-proxy-${host.replaceAll('.', '-')}`;
-  if (name.length <= 63) return name;
   const hash = createHash('sha256').update(host).digest('hex').slice(0, 8);
-  return `${name.slice(0, 54).replace(/-+$/, '')}-${hash}`;
+  return `${`founderdata-proxy-${host.replaceAll('.', '-')}`.slice(0, 54).replace(/-+$/, '')}-${hash}`;
 }
 
 /**

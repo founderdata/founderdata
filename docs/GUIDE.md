@@ -734,8 +734,9 @@ on the Worker, then run the command again for each proxy hostname:
 node scripts/wrangler.mjs secret put PROXY_SECRET < ~/.config/founderdata/proxy-secret
 ```
 
-**Several sites.** Run the command once per hostname. Each gets its own Worker, named after the hostname, such as
-`founderdata-proxy-stats-acme-example`. Running it again reuses the secret and deploys the current proxy.
+**Several sites.** Run the command once per hostname. Each gets its own Worker, named after the hostname plus 8
+characters of its hash, such as `founderdata-proxy-stats-acme-example-57facbe6`. The command prints the name. Running
+it again reuses the secret and deploys the current proxy.
 
 **An existing DNS record.** The proxy's custom domain replaces any DNS record the hostname has. The command stops when
 the hostname already answers in DNS and its proxy Worker does not exist yet. Pick a hostname without a record, or run
@@ -745,7 +746,7 @@ the command again with `--replace`.
 domain too:
 
 ```bash
-CLOUDFLARE_ACCOUNT_ID=<cloudflare account id> npx wrangler delete --name founderdata-proxy-stats-acme-example
+CLOUDFLARE_ACCOUNT_ID=<cloudflare account id> npx wrangler delete --name founderdata-proxy-stats-acme-example-57facbe6
 ```
 
 `PROXY_SECRET` can stay on the FounderData Worker. A site on Vercel can use a Next.js rewrite instead

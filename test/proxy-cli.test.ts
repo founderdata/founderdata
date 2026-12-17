@@ -33,7 +33,8 @@ function sandbox({ secret }: { secret?: string } = {}) {
 
 interface FakeOpts {
   secrets?: string[];
-  proxyExists?: boolean;
+  /** Whether the proxy Worker exists: true for any name, or the names that exist. */
+  proxyExists?: boolean | string[];
   resolves?: boolean;
   deployOk?: boolean;
   deployOut?: string;
@@ -66,7 +67,7 @@ function deps(box: { cwd: string; configDir: string }, o: FakeOpts = {}) {
         const config = at('--config');
         const secrets = at('--secrets-file');
         proxyCalls.push({ args, account, config: config && readFileSync(config, 'utf8'), secrets: secrets && readFileSync(secrets, 'utf8') });
-        if (args[0] === 'deployments') return { ok: !!o.proxyExists, out: '' };
+        if (args[0] === 'deployments') return { ok: Array.isArray(o.proxyExists) ? o.proxyExists.includes(at('--name')!) : !!o.proxyExists, out: '' };
         if (args[0] === 'deploy') return { ok: o.deployOk ?? true, out: o.deployOut ?? 'Deployed' };
         return { ok: true, out: '' };
       },
@@ -104,20 +105,30 @@ describe('npm run proxy, the parts', () => {
     }
   });
 
-  it('names one Worker per hostname, within 63 characters', async () => {
+  it('names one Worker per hostname, a valid Worker name of at most 63 characters', async () => {
     const { proxyWorkerName } = await import(/* @vite-ignore */ SCRIPT);
-    expect(proxyWorkerName('stats.acme.example')).toBe('founderdata-proxy-stats-acme-example');
+    expect(proxyWorkerName('stats.acme.example')).toBe('founderdata-proxy-stats-acme-example-57facbe6');
     const long = proxyWorkerName('analytics-and-statistics.marketing.very-long-company-name.example');
-    expect(long.length).toBeLessThanOrEqual(63);
     expect(long).toMatch(/^founderdata-proxy-analytics-and-statistics-[a-z0-9-]+-[0-9a-f]{8}$/);
-    expect(proxyWorkerName('analytics-and-statistics.marketing.very-long-company-name.example2')).not.toBe(long);
+    const hosts = [
+      'stats.acme.example',
+      // The same letters, the dots in other places: dots as dashes alone would give both one name.
+      'stats.my-app.example',
+      'stats-my.app.example',
+      'analytics-and-statistics.marketing.very-long-company-name.example',
+      'analytics-and-statistics.marketing.very-long-company-name.example2',
+      `${'a'.repeat(63)}.${'b'.repeat(63)}.example`,
+    ];
+    const names: string[] = hosts.map((h) => proxyWorkerName(h));
+    expect(new Set(names).size).toBe(hosts.length);
+    for (const name of names) expect(name, name).toMatch(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])$/);
   });
 
   it('writes a Wrangler config for the custom domain in the given account, with logs off', async () => {
     const { proxyConfig } = await import(/* @vite-ignore */ SCRIPT);
     const config = JSON.parse(proxyConfig({ host: HOST, account: ACCOUNT, origin: ORIGIN, main: '/repo/src/proxy/worker.ts' }));
     expect(config).toMatchObject({
-      name: 'founderdata-proxy-stats-acme-example',
+      name: 'founderdata-proxy-stats-acme-example-57facbe6',
       main: '/repo/src/proxy/worker.ts',
       account_id: ACCOUNT,
       workers_dev: false,
@@ -139,12 +150,12 @@ describe('npm run proxy for agents', () => {
     const code = await runProxy([HOST, '--account', ACCOUNT, '--dry-run', '--json'], f.d);
     expect(code).toBe(0);
     const r = json(f.out);
-    expect(r).toMatchObject({ ok: true, dry_run: true, host: HOST, worker: 'founderdata-proxy-stats-acme-example', origin: ORIGIN });
+    expect(r).toMatchObject({ ok: true, dry_run: true, host: HOST, worker: 'founderdata-proxy-stats-acme-example-57facbe6', origin: ORIGIN });
     expect(r.script_tag).toBe(`<script defer data-website-id="SITE_ID" src="https://${HOST}/js/script.js"></script>`);
     expect(r.actions.map((a: { action: string }) => a.action)).toEqual([
       `create the proxy secret in ${join(box.configDir, 'proxy-secret')}`,
       'set PROXY_SECRET on the FounderData Worker',
-      `deploy the Worker founderdata-proxy-stats-acme-example in account ${ACCOUNT} on https://${HOST}, forwarding to ${ORIGIN}`,
+      `deploy the Worker founderdata-proxy-stats-acme-example-57facbe6 in account ${ACCOUNT} on https://${HOST}, forwarding to ${ORIGIN}`,
       `check https://${HOST}/api/proxy-check`,
     ]);
     expect(mutating(f.calls)).toEqual([]);
@@ -207,6 +218,17 @@ describe('npm run proxy for agents', () => {
     const g = deps(box, { resolves: true });
     expect(await runProxy([HOST, '--account', ACCOUNT, '--replace'], g.d)).toBe(0);
     expect(g.proxyCalls.map((c) => c.args[0])).toEqual(['deployments', 'deploy']);
+  });
+
+  it("does not take over another hostname's proxy whose name differs only in the dots", async () => {
+    const { runProxy, proxyWorkerName } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    // stats.my-app.example has its proxy; stats-my.app.example has a DNS record of its own.
+    const f = deps(box, { proxyExists: [proxyWorkerName('stats.my-app.example')], resolves: true });
+    expect(await runProxy(['stats-my.app.example', '--account', ACCOUNT, '--json'], f.d)).toBe(2);
+    expect(json(f.out)).toMatchObject({ need: 'hostname', worker: proxyWorkerName('stats-my.app.example') });
+    expect(f.proxyCalls.map((c) => c.args[0])).toEqual(['deployments']);
+    expect(mutating(f.calls)).toEqual([]);
   });
 
   it('asks for what is missing with exit 2', async () => {
