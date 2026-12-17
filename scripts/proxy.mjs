@@ -229,7 +229,8 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
   if (!positionals.length) throw new Exit(EXIT.DECIDE, `Name the hostname for the tracker: ${usage}`, { need: 'hostname' });
   const host = parseHostname(positionals[0]);
   if (!host) throw new Exit(EXIT.DECIDE, `${positionals[0]} is not a hostname. Use one such as stats.acme.example: ${usage}`, { need: 'hostname' });
-  const account = flags['--account'];
+  // Wrangler and the API know account ids in lower case; an id typed in capitals is the same account.
+  const account = flags['--account']?.toLowerCase();
   if (!account) throw new Exit(EXIT.DECIDE, `--account needs the Cloudflare account that holds ${host}'s zone. Its id is on the zone's Overview page: ${usage}`, { need: 'account' });
   if (!isAccountId(account)) throw new Exit(EXIT.DECIDE, `--account is a Cloudflare account id, 32 hex characters, not ${account}.`, { need: 'account' });
   const { url: origin } = resolveUrl(flags['--origin'], d.configDir, d.env);

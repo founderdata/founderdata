@@ -263,6 +263,16 @@ describe('npm run proxy for agents', () => {
     expect(mutating(f.calls)).toEqual([]);
   });
 
+  it('takes an account id typed in capitals', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    const f = deps(box);
+    expect(await runProxy([HOST, '--account', ACCOUNT.toUpperCase(), '--json'], f.d)).toBe(0);
+    const deploy = f.proxyCalls.find((c) => c.args[0] === 'deploy')!;
+    expect(deploy.account).toBe(ACCOUNT);
+    expect(JSON.parse(deploy.config!).account_id).toBe(ACCOUNT);
+  });
+
   it('asks for what is missing with exit 2', async () => {
     const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
     const box = sandbox();
