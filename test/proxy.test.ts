@@ -275,6 +275,18 @@ describe('the FounderData Worker behind the proxy', () => {
     }
   });
 
+  it("does not let a page on another site read a visitor's country from /api/proxy-check (no CORS)", async () => {
+    const origin = { origin: 'https://other.example' };
+    for (const res of [
+      await viaProxy('/api/proxy-check', { method: 'GET', headers: origin }, { ip: '198.51.100.7', cf: { country: 'DE' } }),
+      await Promise.resolve(app.fetch(cfRequest('http://localhost/api/proxy-check', { headers: { ...origin, 'cf-connecting-ip': '198.51.100.7' } }, { country: 'NL' }), w.env as any, ctx)),
+    ]) {
+      expect(res.status).toBe(200);
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+      expect(Object.keys(await res.json()).sort()).toEqual(['country', 'via']);
+    }
+  });
+
   it('lets a page on the site read the answers through the proxy (CORS)', async () => {
     const pre = await viaProxy('/api/event', { method: 'OPTIONS', headers: { origin: 'https://acme.example', 'access-control-request-method': 'POST' } }, { ip: '198.51.100.7', cf: {} });
     expect(pre.status).toBeLessThan(300);

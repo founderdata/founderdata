@@ -4852,7 +4852,8 @@ answered a refusal with an empty body, and a goal without a name with `202`, sto
 
 Says where the Worker takes a visitor's address and location from for this request. It needs no key, and it answers no
 IP address. `npm run proxy` calls it to prove a new tracker proxy works ([GUIDE.md, "Serve the tracker from your own
-domain"](GUIDE.md#serve-the-tracker-from-your-own-domain)).
+domain"](GUIDE.md#serve-the-tracker-from-your-own-domain)). It sends no CORS headers, so a script on a web page cannot
+read a visitor's country from it. `curl` and a browser tab can.
 
 ```bash
 curl https://stats.acme.example/api/proxy-check

@@ -140,8 +140,8 @@ app.use('/api/event', (c, next) => wrongMethod(app, c, next));
 app.use('/api/app/events', (c, next) => wrongMethod(app, c, next));
 app.post('/api/event', handleEvent);
 // Where the Worker gets a visitor's address and location from (client.ts): the signed proxy, a rewrite trusted with
-// TRUST_FORWARDED_FOR, or Cloudflare. npm run proxy calls it to prove a new proxy works. No IP in the answer.
-app.use('/api/proxy-check', cors({ origin: '*', allowMethods: ['GET'], maxAge: 86400 }));
+// TRUST_FORWARDED_FOR, or Cloudflare. npm run proxy calls it to prove a new proxy works. No IP in the answer, and no
+// CORS: only the command reads it, so a page on another site cannot learn its visitors' country from it.
 app.get('/api/proxy-check', (c) => {
   const who = clientOf(c.req.raw, c.env);
   const noStore = { 'cache-control': 'no-store' };
