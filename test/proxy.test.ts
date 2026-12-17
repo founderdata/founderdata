@@ -19,7 +19,7 @@ function cfRequest(url: string, init: RequestInit, cf: Record<string, unknown>) 
 }
 
 /** A fake upstream that records what the proxy sent and answers `answer`. */
-function recorder(answer = () => new Response('ok', { status: 202, headers: { 'access-control-allow-origin': '*' } })) {
+function recorder(answer = (_url: string) => new Response('ok', { status: 202, headers: { 'access-control-allow-origin': '*' } })) {
   const sent: { url: string; method: string; headers: Headers; body: string; redirect?: string }[] = [];
   const upstream = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
     sent.push({
@@ -29,7 +29,7 @@ function recorder(answer = () => new Response('ok', { status: 202, headers: { 'a
       body: init.body ? await new Response(init.body).text() : '',
       redirect: init.redirect,
     });
-    return answer();
+    return answer(String(input));
   }) as typeof fetch;
   return { sent, upstream };
 }
@@ -78,7 +78,9 @@ describe('the proxy Worker', () => {
   });
 
   it('forwards the scripts and the Pro routes with their query, and the CORS preflight', async () => {
-    const { sent, upstream } = recorder();
+    const { sent, upstream } = recorder(
+      (url) => new Response('ok', { status: 202, headers: { 'content-type': new URL(url).pathname.startsWith('/js/') ? 'text/javascript; charset=utf-8' : 'application/json' } }),
+    );
     const at = (path: string, method = 'GET') => proxy(cfRequest(`https://stats.acme.example${path}`, { method, body: method === 'POST' ? 'x' : undefined }, {}), ENV, upstream);
     for (const p of ['/js/script.js', '/js/replay.js?v=3', '/js/survey.js', '/js/map.js', '/api/surveys/site1234', '/api/map/site1234?p=%2F', '/api/proxy-check']) {
       expect((await at(p)).status).toBe(202);
@@ -98,6 +100,21 @@ describe('the proxy Worker', () => {
     ]);
     // Without Cloudflare's facts, the visitor's fields are null rather than missing.
     expect(visitorIn(sent[0].headers)).toEqual({ ip: '', country: null, region: null, city: null, lat: null, lon: null, asn: null });
+  });
+
+  it('answers 404 for a script FounderData answers with a page, as core does for the Pro scripts', async () => {
+    // Core's assets answer a file they lack with the dashboard page (single-page fallback), 200 text/html.
+    const page = () => new Response('<!doctype html><html><title>FounderData</title></html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    const { upstream } = recorder(page);
+    for (const p of ['/js/replay.js', '/js/survey.js', '/js/map.js', '/js/script.js']) {
+      const res = await proxy(cfRequest(`https://stats.acme.example${p}`, { method: 'GET' }, {}), ENV, upstream);
+      expect(res.status, p).toBe(404);
+      expect(await res.text(), p).not.toContain('<html');
+    }
+    const js = recorder(() => new Response('/*! tracker */', { status: 200, headers: { 'content-type': 'text/javascript; charset=utf-8' } }));
+    const script = await proxy(cfRequest('https://stats.acme.example/js/replay.js', { method: 'GET' }, {}), ENV, js.upstream);
+    expect(script.status).toBe(200);
+    expect(await script.text()).toBe('/*! tracker */');
   });
 
   it('answers 404 for the dashboard, its API and any other method, without asking FounderData', async () => {

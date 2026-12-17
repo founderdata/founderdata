@@ -709,8 +709,8 @@ When the command is done, replace the site's script tag:
 
 **What it forwards.** The proxy passes on the script files (`/js/script.js`, and with Pro `/js/replay.js`,
 `/js/survey.js` and `/js/map.js`) and events (`POST /api/event`). With Pro it also passes recordings, surveys and
-click maps (`/api/rec/*`, `/api/surveys/*`, `/api/map/*`). Every other path answers 404, so the dashboard and its API
-never show on that hostname. The proxy sends the browser's user agent, language, origin and content type, never its
+click maps (`/api/rec/*`, `/api/surveys/*`, `/api/map/*`). Without Pro, those paths answer 404. Every other path
+answers 404 too, so the dashboard and its API never show on that hostname. The proxy sends the browser's user agent, language, origin and content type, never its
 cookies.
 
 **The secret.** Cloudflare tells the proxy each visitor's IP address, location and network. The proxy passes them to

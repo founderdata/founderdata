@@ -12,11 +12,12 @@ export interface ProxyEnv {
 
 /**
  * What the proxy passes on, by path and method. Everything else answers 404, so the dashboard and its API never show
- * on stats.<your domain>. The replay, survey and map routes and scripts exist only in FounderData Pro; core answers
- * them with 404 as it would without the proxy.
+ * on stats.<your domain>. The replay, survey and map routes and scripts exist only in FounderData Pro. Core answers
+ * those routes with 404, but answers a script it lacks with the dashboard page (the assets' single-page fallback), so a
+ * `script` route passes on only an answer that is JavaScript and answers 404 otherwise.
  */
-export const ROUTES: ReadonlyArray<{ path: RegExp; methods: readonly string[] }> = [
-  { path: /^\/js\/(script|replay|survey|map)\.js$/, methods: ['GET'] },
+export const ROUTES: ReadonlyArray<{ path: RegExp; methods: readonly string[]; script?: true }> = [
+  { path: /^\/js\/(script|replay|survey|map)\.js$/, methods: ['GET'], script: true },
   { path: /^\/api\/event$/, methods: ['POST', 'OPTIONS'] },
   { path: /^\/api\/rec\/[^/]+$/, methods: ['POST', 'OPTIONS'] },
   { path: /^\/api\/surveys\/[^/]+$/, methods: ['GET', 'OPTIONS'] },
@@ -51,7 +52,12 @@ export async function proxy(request: Request, env: ProxyEnv, upstream: typeof fe
   headers.set(CLIENT_HEADER, encodeURIComponent(JSON.stringify(visitorOf(request))));
   const body = request.method === 'POST' ? request.body : null;
   // The answer goes back as it is, streamed: status, body and the CORS headers FounderData set.
-  return upstream(env.ORIGIN.replace(/\/+$/, '') + url.pathname + url.search, { method: request.method, headers, body, redirect: 'manual' });
+  const answer = await upstream(env.ORIGIN.replace(/\/+$/, '') + url.pathname + url.search, { method: request.method, headers, body, redirect: 'manual' });
+  if (route.script && !/javascript/i.test(answer.headers.get('content-type') ?? '')) {
+    await answer.body?.cancel();
+    return new Response('Not found', { status: 404 });
+  }
+  return answer;
 }
 
 /** The visitor as Cloudflare saw it here: CF-Connecting-IP and request.cf. */
