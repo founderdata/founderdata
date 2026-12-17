@@ -264,7 +264,8 @@ edit the copy. Every npm script runs Wrangler through `scripts/wrangler.mjs`, wh
 exists.
 
 Want it on your own domain, such as `analytics.yoursite.com`? Add it in the Cloudflare dashboard under Workers & Pages,
-founderdata, Settings, Domains & Routes.
+founderdata, Settings, Domains & Routes. To load the tracker from each site's own domain, past ad blockers, run
+`npm run proxy -- stats.yoursite.com --account <id>` ([guide](docs/GUIDE.md#serve-the-tracker-from-your-own-domain)).
 
 ## Add it to a website
 

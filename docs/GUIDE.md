@@ -685,6 +685,71 @@ Store sales cron (`30 10 * * *`) imports the last three days again; it does noth
 - **Single-page apps** (Next.js, React Router…) are handled automatically
 - **Subdomains:** `app.yoursite.com` and `yoursite.com` count as the same visitor in both modes below
 - **Cookies:** off by default; see [Cookies and consent](#cookies-and-consent)
+- **Ad blockers:** serve the script from your own domain; see [Serve the tracker from your own domain](#serve-the-tracker-from-your-own-domain)
+
+### Serve the tracker from your own domain
+
+Ad blockers block requests to analytics hosts they know. Served from a hostname on your own domain, such as
+`stats.acme.example`, the tracker gets past most of them. `npm run proxy` puts a small proxy Worker
+(`src/proxy/worker.ts`) on that hostname:
+
+```bash
+npm run proxy -- stats.acme.example --account <cloudflare account id>
+```
+
+The hostname's domain must be on Cloudflare. `--account` is the Cloudflare account that holds it, which can be another
+account than FounderData's. The id is on the domain's Overview page in the Cloudflare dashboard. Where the site itself
+runs does not matter: Vercel, Netlify or a server of your own. Add `--dry-run` to see every action first.
+
+When the command is done, replace the site's script tag:
+
+```html
+<script defer data-website-id="SITE_ID" src="https://stats.acme.example/js/script.js"></script>
+```
+
+**What it forwards.** The proxy passes on the script files (`/js/script.js`, and with Pro `/js/replay.js`,
+`/js/survey.js` and `/js/map.js`) and events (`POST /api/event`). With Pro it also passes recordings, surveys and
+click maps (`/api/rec/*`, `/api/surveys/*`, `/api/map/*`). Every other path answers 404, so the dashboard and its API
+never show on that hostname. The proxy sends the browser's user agent, language, origin and content type, never its
+cookies.
+
+**The secret.** Cloudflare tells the proxy each visitor's IP address, location and network. The proxy passes them to
+FounderData in the `x-founderdata-client` header, with a shared secret in `x-founderdata-proxy`
+([API.md](API.md#get-apiproxy-check) has the format). The FounderData Worker believes the first header only when the
+secret matches its `PROXY_SECRET`. So a visit through the proxy gets the visitor's own id, location and
+[datacenter flag](#datacenter-visits), and a client that sends the header itself changes nothing. The command keeps
+the secret in `~/.config/founderdata/proxy-secret` (mode 600), sets it on both Workers and never prints it.
+
+**Check it.** A new hostname takes a minute or more to get its certificate. The command waits up to 3 minutes, then
+calls `https://stats.acme.example/api/proxy-check`, which answers `{"via":"proxy","country":"DE"}` with your own
+country. Open that address in a browser to check it again later. `"via":"cloudflare"` means the request reached
+FounderData without the proxy. When the command exits 1, the proxy did not answer in time: run the same command again.
+
+**A wrong secret.** When the proxy's secret does not match `PROXY_SECRET`, the Worker answers 403 and stores nothing,
+so the mistake shows at once instead of in wrong numbers. It happens when another machine set the Worker's secret.
+Copy `~/.config/founderdata/proxy-secret` from that machine and run the command again. Or set this machine's secret
+on the Worker, then run the command again for each proxy hostname:
+
+```bash
+node scripts/wrangler.mjs secret put PROXY_SECRET < ~/.config/founderdata/proxy-secret
+```
+
+**Several sites.** Run the command once per hostname. Each gets its own Worker, named after the hostname, such as
+`founderdata-proxy-stats-acme-example`. Running it again reuses the secret and deploys the current proxy.
+
+**An existing DNS record.** The proxy's custom domain replaces any DNS record the hostname has. The command stops when
+the hostname already answers in DNS and its proxy Worker does not exist yet. Pick a hostname without a record, or run
+the command again with `--replace`.
+
+**Remove it.** Put the old script tag back on the site first. Then delete the proxy Worker, which removes its custom
+domain too:
+
+```bash
+CLOUDFLARE_ACCOUNT_ID=<cloudflare account id> npx wrangler delete --name founderdata-proxy-stats-acme-example
+```
+
+`PROXY_SECRET` can stay on the FounderData Worker. A site on Vercel can use a Next.js rewrite instead
+([Accuracy notes](#accuracy-notes)).
 
 ### Cookies and consent
 
@@ -954,7 +1019,8 @@ Settings, Privacy, **Datacenter visits** shows how many visits the flag caught i
 datacenter visits** when real people reach the site through a cloud server, such as a company VPN. The flag stays on
 each visit, so you can turn it off again.
 
-A tracker you serve through your own domain on a cloud host needs `TRUST_FORWARDED_FOR` on
+A tracker served through the [proxy Worker](#serve-the-tracker-from-your-own-domain) gets the visitor's own network,
+so the flag works as it does without a proxy. A Vercel rewrite needs `TRUST_FORWARDED_FOR` on
 ([Accuracy notes](#accuracy-notes)). With it, the Worker reads the visitor's address from `X-Forwarded-For`, sees the
 request was forwarded and does not flag it. Without it, those headers count for nothing, because a scraper can send them
 too.
@@ -3324,8 +3390,8 @@ first four steps before you turn the switch on, so the first recording already f
 
    A policy with only `default-src` covers scripts and uploads too: add a `script-src` and a `connect-src` that each
    repeat what `default-src` allows, plus the host, or the recorder stays blocked. When the tracker loads through a
-   proxy on your own domain, the host is that domain, which `'self'` already allows; the proxy must pass
-   `/js/replay.js` and `/api/rec` on to FounderData as well.
+   proxy on your own domain, the host is that domain, which `'self'` already allows. The proxy Worker from
+   `npm run proxy` passes `/js/replay.js` and `/api/rec` on to FounderData; a rewrite must pass them as well.
 6. **The switch.** Open the site's Settings, then Data and privacy, and turn on **Record visits**. The Recordings page
    has the same switch while recording is off. `npm run setup -- --replay --record <site id>` (or `--record all`)
    turns it on from the terminal; it prints what recording means for visitors in the EU and the UK, asks before it
@@ -3993,16 +4059,20 @@ SQL. Add `--table sessions` for one table.
 
 No analytics tool is 100% accurate. These are the main gaps and how this project handles them:
 
-- **Ad blockers** block some analytics domains. Proxy the script through your own domain (Settings shows a Next.js
-  rewrite). Payments are always recorded by the webhook, even when the visitor's browser blocked tracking.
-  Behind such a proxy, Cloudflare sees the proxy's IP address, not the visitor's, and the cookieless id needs the
-  visitor's. Set `TRUST_FORWARDED_FOR` to `1` (`node scripts/wrangler.mjs secret put TRUST_FORWARDED_FOR`, or a `vars`
-  entry in `wrangler.local.jsonc`) so the Worker takes the first `X-Forwarded-For` address, which the proxy sets.
-  Without it the Worker uses `CF-Connecting-IP` and ignores `X-Forwarded-For`, because any client can write that
-  header and pick its own visitor id. The proxy's location headers (`x-vercel-ip-country`, `-country-region`,
-  `-city`) follow the same switch: without it the Worker uses Cloudflare's location and ignores them, since any client
-  can send them too. The [datacenter flag](#datacenter-visits) skips forwarded requests only with the switch on. Turn
-  it on only when every event comes through your proxy.
+- **Ad blockers** block some analytics domains. Serve the script from your own domain with the proxy Worker
+  ([Serve the tracker from your own domain](#serve-the-tracker-from-your-own-domain)). It works on any host whose
+  domain is on Cloudflare. Payments are always recorded by the webhook, even when the visitor's browser blocked
+  tracking.
+  A site on Vercel can use a Next.js rewrite instead (Settings shows it). Behind a rewrite, Cloudflare sees Vercel's
+  IP address, not the visitor's, and the cookieless id needs the visitor's. Set `TRUST_FORWARDED_FOR` to `1`
+  (`node scripts/wrangler.mjs secret put TRUST_FORWARDED_FOR`, or a `vars` entry in `wrangler.local.jsonc`) so the
+  Worker takes the first `X-Forwarded-For` address, which Vercel sets. Without it the Worker uses `CF-Connecting-IP`
+  and ignores `X-Forwarded-For`, because any client can write that header and pick its own visitor id. Vercel's
+  location headers (`x-vercel-ip-country`, `-country-region`, `-city`) follow the same switch: without it the Worker
+  uses Cloudflare's location and ignores them, since any client can send them too. The
+  [datacenter flag](#datacenter-visits) skips forwarded requests only with the switch on. Turn it on only when every
+  event comes through your rewrite. Other hosts send no such location headers, so every visit would get the server's
+  location. Use the proxy Worker there.
 - **Returning visitors** count as new after midnight UTC without cookies (see above). With cookies, Safari keeps
   cookies set by JavaScript for at most 7 days, so a Safari visitor who returns after more than a week counts as new.
   The email fallback above recovers most of these payments.

@@ -1,0 +1,261 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+
+// npm run proxy as an agent runs it. Wrangler, DNS and the proxy's answers are fakes, so nothing here touches a
+// Cloudflare account or the network.
+const SCRIPT = '../scripts/proxy.mjs';
+const ACCOUNT = '0123456789abcdef0123456789abcdef';
+const ORIGIN = 'https://founderdata.example.com';
+const HOST = 'stats.acme.example';
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+/** A repository with the proxy's code and an installed Wrangler, and a config folder with the dashboard address. */
+function sandbox({ secret }: { secret?: string } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'fd-proxy-'));
+  dirs.push(root);
+  const cwd = join(root, 'repo');
+  mkdirSync(join(cwd, 'src', 'proxy'), { recursive: true });
+  mkdirSync(join(cwd, 'node_modules', 'wrangler'), { recursive: true });
+  writeFileSync(join(cwd, 'node_modules', 'wrangler', 'package.json'), '{"version":"4.164.0"}');
+  writeFileSync(join(cwd, 'src', 'proxy', 'worker.ts'), '');
+  const configDir = join(root, 'config');
+  mkdirSync(configDir);
+  writeFileSync(join(configDir, 'url'), `${ORIGIN}\n`);
+  if (secret) writeFileSync(join(configDir, 'proxy-secret'), `${secret}\n`);
+  return { cwd, configDir };
+}
+
+interface FakeOpts {
+  secrets?: string[];
+  proxyExists?: boolean;
+  resolves?: boolean;
+  deployOk?: boolean;
+  deployOut?: string;
+  /** The answers of /api/proxy-check in order; the last repeats. */
+  answers?: (() => Response)[];
+}
+
+function deps(box: { cwd: string; configDir: string }, o: FakeOpts = {}) {
+  const calls: { args: string[]; input?: string }[] = [];
+  const proxyCalls: { args: string[]; account: string; config?: string; secrets?: string }[] = [];
+  const out: string[] = [];
+  const err: string[] = [];
+  const checks: string[] = [];
+  let clock = 0;
+  const answers = [...(o.answers ?? [() => Response.json({ via: 'proxy', country: 'DE' })])];
+  return {
+    d: {
+      cwd: box.cwd,
+      env: {},
+      configDir: box.configDir,
+      wrangler: (args: string[], opts: { input?: string } = {}) => {
+        calls.push({ args, input: opts.input });
+        const cmd = args.join(' ');
+        if (cmd.startsWith('whoami')) return { ok: true, status: 0, out: JSON.stringify({ loggedIn: true, accounts: [{ id: ACCOUNT, name: 'Acme' }] }) };
+        if (cmd.startsWith('secret list')) return { ok: true, status: 0, out: JSON.stringify((o.secrets ?? ['ADMIN_PASSWORD']).map((name) => ({ name, type: 'secret_text' }))) };
+        return { ok: true, status: 0, out: '' };
+      },
+      proxyWrangler: async (args: string[], { account }: { account: string }) => {
+        const at = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
+        const config = at('--config');
+        const secrets = at('--secrets-file');
+        proxyCalls.push({ args, account, config: config && readFileSync(config, 'utf8'), secrets: secrets && readFileSync(secrets, 'utf8') });
+        if (args[0] === 'deployments') return { ok: !!o.proxyExists, out: '' };
+        if (args[0] === 'deploy') return { ok: o.deployOk ?? true, out: o.deployOut ?? 'Deployed' };
+        return { ok: true, out: '' };
+      },
+      resolves: async () => !!o.resolves,
+      fetch: (async (url: string) => {
+        checks.push(url);
+        return (answers.length > 1 ? answers.shift()! : answers[0])();
+      }) as unknown as typeof fetch,
+      now: () => clock,
+      sleep: async (ms: number) => {
+        clock += ms;
+      },
+      stdout: (t: string) => out.push(t),
+      stderr: (t: string) => err.push(t),
+    },
+    calls,
+    proxyCalls,
+    out,
+    err,
+    checks,
+  };
+}
+
+const json = (out: string[]) => JSON.parse(out[out.length - 1]);
+const mutating = (calls: { args: string[] }[]) => calls.map((c) => c.args.join(' ')).filter((c) => /^(secret put|deploy)/.test(c));
+
+describe('npm run proxy, the parts', () => {
+  it('takes hostnames, and refuses what is not one', async () => {
+    const { parseHostname } = await import(/* @vite-ignore */ SCRIPT);
+    expect(parseHostname('stats.acme.example')).toBe('stats.acme.example');
+    expect(parseHostname(' https://Stats.Acme.Example/ ')).toBe('stats.acme.example');
+    expect(parseHostname('stats.acme.co.uk')).toBe('stats.acme.co.uk');
+    for (const bad of ['', 'localhost', 'stats', '192.168.1.1', 'stats.acme.example/path', '-stats.acme.example', 'stats..acme.example', 'st_ats.acme.example', '*.acme.example', 'stats.acme.example:8443']) {
+      expect(parseHostname(bad), bad).toBeNull();
+    }
+  });
+
+  it('names one Worker per hostname, within 63 characters', async () => {
+    const { proxyWorkerName } = await import(/* @vite-ignore */ SCRIPT);
+    expect(proxyWorkerName('stats.acme.example')).toBe('founderdata-proxy-stats-acme-example');
+    const long = proxyWorkerName('analytics-and-statistics.marketing.very-long-company-name.example');
+    expect(long.length).toBeLessThanOrEqual(63);
+    expect(long).toMatch(/^founderdata-proxy-analytics-and-statistics-[a-z0-9-]+-[0-9a-f]{8}$/);
+    expect(proxyWorkerName('analytics-and-statistics.marketing.very-long-company-name.example2')).not.toBe(long);
+  });
+
+  it('writes a Wrangler config for the custom domain in the given account, with logs off', async () => {
+    const { proxyConfig } = await import(/* @vite-ignore */ SCRIPT);
+    const config = JSON.parse(proxyConfig({ host: HOST, account: ACCOUNT, origin: ORIGIN, main: '/repo/src/proxy/worker.ts' }));
+    expect(config).toMatchObject({
+      name: 'founderdata-proxy-stats-acme-example',
+      main: '/repo/src/proxy/worker.ts',
+      account_id: ACCOUNT,
+      workers_dev: false,
+      routes: [{ pattern: HOST, custom_domain: true }],
+      vars: { ORIGIN },
+      observability: { enabled: false },
+    });
+    expect(config.compatibility_flags).toContain('global_fetch_strictly_public');
+    // The secret goes in the secrets file, never in the config.
+    expect(JSON.stringify(config)).not.toMatch(/SECRET/);
+  });
+});
+
+describe('npm run proxy for agents', () => {
+  it('--dry-run lists every action and changes nothing', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    const f = deps(box);
+    const code = await runProxy([HOST, '--account', ACCOUNT, '--dry-run', '--json'], f.d);
+    expect(code).toBe(0);
+    const r = json(f.out);
+    expect(r).toMatchObject({ ok: true, dry_run: true, host: HOST, worker: 'founderdata-proxy-stats-acme-example', origin: ORIGIN });
+    expect(r.script_tag).toBe(`<script defer data-website-id="SITE_ID" src="https://${HOST}/js/script.js"></script>`);
+    expect(r.actions.map((a: { action: string }) => a.action)).toEqual([
+      `create the proxy secret in ${join(box.configDir, 'proxy-secret')}`,
+      'set PROXY_SECRET on the FounderData Worker',
+      `deploy the Worker founderdata-proxy-stats-acme-example in account ${ACCOUNT} on https://${HOST}, forwarding to ${ORIGIN}`,
+      `check https://${HOST}/api/proxy-check`,
+    ]);
+    expect(mutating(f.calls)).toEqual([]);
+    expect(f.proxyCalls.map((c) => c.args[0])).toEqual(['deployments']);
+    expect(f.checks).toEqual([]);
+    expect(existsSync(join(box.configDir, 'proxy-secret'))).toBe(false);
+    expect(existsSync(join(box.configDir, 'agent-log.jsonl'))).toBe(false);
+  });
+
+  it('creates the secret, sets it on the Worker, deploys the proxy with it and checks it', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    // The certificate takes a while: two failed checks, then the answer.
+    const f = deps(box, {
+      answers: [
+        () => {
+          throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } });
+        },
+        () => new Response('', { status: 525 }),
+        () => Response.json({ via: 'proxy', country: 'DE' }),
+      ],
+    });
+    const code = await runProxy([HOST, '--account', ACCOUNT, '--json'], f.d);
+    expect(code).toBe(0);
+    const secret = readFileSync(join(box.configDir, 'proxy-secret'), 'utf8').trim();
+    expect(secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(statSync(join(box.configDir, 'proxy-secret')).mode & 0o777).toBe(0o600);
+    expect(f.calls.find((c) => c.args.join(' ') === 'secret put PROXY_SECRET')?.input).toBe(secret);
+    const deploy = f.proxyCalls.find((c) => c.args[0] === 'deploy')!;
+    expect(deploy.account).toBe(ACCOUNT);
+    expect(JSON.parse(deploy.config!)).toMatchObject({ account_id: ACCOUNT, routes: [{ pattern: HOST, custom_domain: true }], vars: { ORIGIN } });
+    expect(JSON.parse(deploy.secrets!)).toEqual({ PROXY_SECRET: secret });
+    expect(f.checks).toEqual([`https://${HOST}/api/proxy-check`, `https://${HOST}/api/proxy-check`, `https://${HOST}/api/proxy-check`]);
+    expect(json(f.out)).toMatchObject({ ok: true, country: 'DE', script_tag: expect.stringContaining(`https://${HOST}/js/script.js`) });
+    // The secret is in no output and no log line.
+    expect([...f.out, ...f.err, readFileSync(join(box.configDir, 'agent-log.jsonl'), 'utf8')].join('\n')).not.toContain(secret);
+  });
+
+  it('run again, it keeps the secret and leaves PROXY_SECRET alone', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const secret = 'a'.repeat(64);
+    const box = sandbox({ secret });
+    const f = deps(box, { secrets: ['ADMIN_PASSWORD', 'PROXY_SECRET'], proxyExists: true, resolves: true });
+    expect(await runProxy([HOST, '--account', ACCOUNT], f.d)).toBe(0);
+    expect(mutating(f.calls)).toEqual([]);
+    expect(readFileSync(join(box.configDir, 'proxy-secret'), 'utf8').trim()).toBe(secret);
+    expect(JSON.parse(f.proxyCalls.find((c) => c.args[0] === 'deploy')!.secrets!)).toEqual({ PROXY_SECRET: secret });
+  });
+
+  it('stops before replacing a DNS record the hostname already has, unless --replace', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    const f = deps(box, { resolves: true });
+    expect(await runProxy([HOST, '--account', ACCOUNT], f.d)).toBe(2);
+    expect(f.err.join('\n')).toMatch(/already has a DNS record.*--replace/s);
+    expect(mutating(f.calls)).toEqual([]);
+    expect(f.proxyCalls.map((c) => c.args[0])).toEqual(['deployments']);
+    expect(existsSync(join(box.configDir, 'proxy-secret'))).toBe(false);
+
+    const g = deps(box, { resolves: true });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--replace'], g.d)).toBe(0);
+    expect(g.proxyCalls.map((c) => c.args[0])).toEqual(['deployments', 'deploy']);
+  });
+
+  it('asks for what is missing with exit 2', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    const run = async (args: string[]) => {
+      const f = deps(box);
+      const code = await runProxy([...args, '--json'], f.d);
+      return { code, need: json(f.out).need, mutating: mutating(f.calls) };
+    };
+    expect(await run(['--account', ACCOUNT])).toMatchObject({ code: 2, need: 'hostname' });
+    expect(await run(['not a host', '--account', ACCOUNT])).toMatchObject({ code: 2, need: 'hostname' });
+    expect(await run([HOST])).toMatchObject({ code: 2, need: 'account' });
+    expect(await run([HOST, '--account', 'acme'])).toMatchObject({ code: 2, need: 'account' });
+    expect(await run([HOST, '--account', 'f'.repeat(32)])).toMatchObject({ code: 2, need: 'account' });
+    expect(await run(['founderdata.example.com', '--account', ACCOUNT])).toMatchObject({ code: 2, need: 'hostname' });
+    expect(await run([HOST, '--account', ACCOUNT, '--origin', 'http://founderdata.example.com'])).toMatchObject({ code: 2, need: 'origin' });
+    rmSync(join(box.configDir, 'url'));
+    expect(await run([HOST, '--account', ACCOUNT])).toMatchObject({ code: 2, need: 'origin' });
+  });
+
+  it('says plainly when the zone is not in the account', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    const f = deps(box, { deployOk: false, deployOut: '✘ [ERROR] A request to the Cloudflare API failed. Could not find zone for stats.acme.example [code: 100117]' });
+    expect(await runProxy([HOST, '--account', ACCOUNT], f.d)).toBe(4);
+    expect(f.err.join('\n')).toContain(`needs the hostname's zone in account ${ACCOUNT}`);
+    expect(f.checks).toEqual([]);
+  });
+
+  it("reports the Worker's refusal of the secret, after giving the new secret time to arrive", async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox({ secret: 'b'.repeat(64) });
+    const f = deps(box, {
+      secrets: ['PROXY_SECRET'],
+      proxyExists: true,
+      answers: [() => Response.json({ error: "The proxy's secret does not match PROXY_SECRET on the Worker. Run npm run proxy again." }, { status: 403 })],
+    });
+    expect(await runProxy([HOST, '--account', ACCOUNT], f.d)).toBe(4);
+    expect(f.err.join('\n')).toMatch(/does not match PROXY_SECRET.*secret put PROXY_SECRET/s);
+    // One check at once and one every 10 seconds until a minute passed.
+    expect(f.checks).toHaveLength(7);
+  });
+
+  it('a proxy that does not answer within 3 minutes exits 1 and says to run it again', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    const f = deps(box, { answers: [() => new Response('', { status: 522 })] });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--json'], f.d)).toBe(1);
+    expect(json(f.out).next).toMatch(/HTTP 522.*Run the same command again/);
+  });
+});

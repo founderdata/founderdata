@@ -26,6 +26,7 @@
     "setup": "node scripts/setup.mjs",
     "doctor": "node scripts/doctor.mjs",
     "connect": "node scripts/connect.mjs",
+    "proxy": "node scripts/proxy.mjs",
     "dev": "concurrently -k -n api,web \"node scripts/wrangler.mjs dev --port 8787\" \"vite\"",
     "dev:api": "node scripts/wrangler.mjs dev --port 8787",
     "dev:web": "vite",

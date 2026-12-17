@@ -1,0 +1,352 @@
+#!/usr/bin/env node
+// Serves the tracker from a hostname on your own domain, such as stats.acme.example, through a small proxy Worker in the
+// Cloudflare account that holds that domain (src/proxy/worker.ts, docs/GUIDE.md "Serve the tracker from your own domain"):
+//
+//   npm run proxy -- stats.acme.example --account <cloudflare account id>
+//   npm run proxy -- stats.acme.example --account <id> --dry-run    # list every action and change nothing
+//   npm run proxy -- stats.acme.example --account <id> --origin https://founderdata.example.com
+//   npm run proxy -- stats.acme.example --account <id> --replace    # the hostname has a DNS record: replace it
+//   npm run proxy -- stats.acme.example --account <id> --json       # one JSON object on stdout, the progress on stderr
+//
+// Exit codes (scripts/lib/cli.mjs): 0 done, 1 the proxy is deployed but does not answer yet (run it again to check),
+// 2 a decision or input is missing (the hostname, the account, a hostname that already has a DNS record), 3 only the
+// person can act (the Cloudflare login), 4 an error. Each action is appended to ~/.config/founderdata/agent-log.jsonl as
+// { at, cmd, action, ok }, by name, never with a secret.
+//
+// 1. Reads the FounderData address from --origin, FOUNDERDATA_URL or ~/.config/founderdata/url (npm run setup saves it).
+// 2. Reads the shared secret from ~/.config/founderdata/proxy-secret, or creates it (32 random bytes, mode 600). Sets it
+//    as PROXY_SECRET on the FounderData Worker when `wrangler secret list` lacks it, or when the file is new. The secret
+//    goes to Wrangler on stdin and is never printed.
+// 3. Deploys the Worker founderdata-proxy-<hostname with dashes> into --account, on the hostname as a custom domain,
+//    with ORIGIN and PROXY_SECRET. A custom domain needs the hostname's zone in that account. When the hostname already
+//    answers in DNS and the proxy Worker does not exist yet, it stops: the custom domain would replace that record.
+//    Pass --replace to replace it.
+// 4. Polls https://<hostname>/api/proxy-check for up to 3 minutes, until it answers via "proxy", then prints the
+//    script tag.
+//
+// Running it again is safe: it reuses the secret, leaves PROXY_SECRET alone and deploys the current proxy.
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import {
+  appendAgentLog,
+  configDir,
+  dependenciesInstalled,
+  Exit,
+  EXIT,
+  makeWrangler,
+  parseFlags,
+  parseSecretList,
+  readSaved,
+  resolveUrl,
+  shortDir,
+  wranglerLogin,
+  writeSaved,
+} from './lib/cli.mjs';
+
+/** The proxy Worker's code, from the repository root. */
+export const PROXY_MAIN = 'src/proxy/worker.ts';
+/** The secret's file in the config folder. */
+export const SECRET_FILE = 'proxy-secret';
+const COMPATIBILITY_DATE = '2025-09-01';
+/** How long the check waits for a new hostname's certificate, and how often it asks. */
+const CHECK_MS = 180_000;
+const CHECK_EVERY_MS = 10_000;
+/** A 403 right after PROXY_SECRET was set can come from a Worker instance that has not picked it up yet. */
+const SECRET_SETTLE_MS = 60_000;
+
+export const HELP = `Serve the FounderData tracker from a hostname on your own domain.
+
+Usage: npm run proxy -- <hostname> --account <cloudflare account id> [flags]
+
+  <hostname>        Where the tracker will load from, such as stats.acme.example. Its zone must be on Cloudflare.
+  --account <id>    The Cloudflare account that holds the hostname's zone (32 hex characters, on the zone's Overview page).
+  --origin <url>    The FounderData address. Default: FOUNDERDATA_URL, else the one npm run setup saved.
+  --replace         The hostname already has a DNS record: let the proxy's custom domain replace it.
+  --dry-run         List every action and change nothing.
+  --json            Print one JSON object on stdout at the end; the progress goes to stderr.
+  --help            This text.`;
+
+/** A hostname as typed (an https:// prefix and a trailing slash are fine), lowercased; null when it is not one. */
+export function parseHostname(input) {
+  const host = String(input ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/+$/, '');
+  const labels = host.split('.');
+  if (host.length > 253 || labels.length < 2 || /^\d+$/.test(labels[labels.length - 1])) return null;
+  return labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l)) ? host : null;
+}
+
+/** A Cloudflare account id: 32 hex characters. */
+export const isAccountId = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/i.test(v);
+
+/** The proxy Worker's name: founderdata-proxy-<hostname with dashes>, shortened with a hash past 63 characters. */
+export function proxyWorkerName(host) {
+  const name = `founderdata-proxy-${host.replaceAll('.', '-')}`;
+  if (name.length <= 63) return name;
+  const hash = createHash('sha256').update(host).digest('hex').slice(0, 8);
+  return `${name.slice(0, 54).replace(/-+$/, '')}-${hash}`;
+}
+
+/**
+ * The proxy's Wrangler config. `global_fetch_strictly_public` sends its requests to FounderData over the public
+ * internet, so the proxy reaches the FounderData Worker even when both are in one account. Logs are off: the proxy
+ * sees every visitor's IP address.
+ */
+export function proxyConfig({ host, account, origin, main }) {
+  const config = {
+    name: proxyWorkerName(host),
+    main,
+    account_id: account,
+    compatibility_date: COMPATIBILITY_DATE,
+    compatibility_flags: ['global_fetch_strictly_public'],
+    workers_dev: false,
+    preview_urls: false,
+    routes: [{ pattern: host, custom_domain: true }],
+    vars: { ORIGIN: origin },
+    observability: { enabled: false },
+  };
+  return `${JSON.stringify(config, null, 2)}\n`;
+}
+
+/** The script tag for a site, with the tracker on the proxy's hostname. */
+export const scriptTag = (host, siteId = 'SITE_ID') => `<script defer data-website-id="${siteId}" src="https://${host}/js/script.js"></script>`;
+
+/** What a failed proxy deploy needs, from Wrangler's output. */
+export function deployError(out, host, account) {
+  if (/zone/i.test(out)) {
+    return `Cloudflare could not put the proxy on ${host}. A custom domain needs the hostname's zone in account ${account}: check that the domain is on Cloudflare in that account, and that --account is the account id, not the zone id.`;
+  }
+  return 'The proxy deploy failed. If Wrangler printed `fetch failed` or a Cloudflare API error, run npm run proxy again.';
+}
+
+/** Runs Wrangler with the proxy's own config, in its account. `show` streams the output, so prompts work. */
+function realProxyWrangler(cwd) {
+  const bin = join(dirname(createRequire(join(cwd, 'package.json')).resolve('wrangler/package.json')), 'bin', 'wrangler.js');
+  return (args, { account, show = false, toStderr = false }) =>
+    new Promise((resolve) => {
+      let out = '';
+      const child = spawn(process.execPath, [bin, ...args], {
+        cwd,
+        env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: account },
+        stdio: [show ? 'inherit' : 'ignore', 'pipe', 'pipe'],
+      });
+      child.stdout.on('data', (chunk) => {
+        out += chunk;
+        if (show) (toStderr ? process.stderr : process.stdout).write(chunk);
+      });
+      child.stderr.on('data', (chunk) => {
+        out += chunk;
+        if (show) process.stderr.write(chunk);
+      });
+      child.on('close', (code) => resolve({ ok: code === 0, out }));
+    });
+}
+
+/** What runProxy uses from the machine. The tests pass fakes. */
+export function realDeps(cwd = process.cwd()) {
+  return {
+    cwd,
+    env: process.env,
+    configDir: configDir(),
+    wrangler: makeWrangler(cwd),
+    proxyWrangler: realProxyWrangler(cwd),
+    resolves: (host) => lookup(host).then(
+      () => true,
+      () => false,
+    ),
+    fetch,
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    stdout: (t) => process.stdout.write(`${t}\n`),
+    stderr: (t) => process.stderr.write(`${t}\n`),
+  };
+}
+
+/**
+ * The whole command. Returns the exit code (EXIT in scripts/lib/cli.mjs). With --json, stdout gets one object at the
+ * end and the progress goes to stderr. With --dry-run it reads (the login, the Worker's secret names, whether the proxy
+ * and a DNS record exist) and changes nothing.
+ */
+export async function runProxy(args, d) {
+  const json = args.includes('--json');
+  const dry = args.includes('--dry-run');
+  const say = json ? d.stderr : d.stdout;
+  const actions = [];
+  const did = (action, ok = true) => {
+    actions.push({ action, ok: !!ok });
+    if (!dry) appendAgentLog(d.configDir, { cmd: 'proxy', action, ok });
+  };
+  const plan = (action) => {
+    actions.push({ action });
+    say(`  would ${action}`);
+  };
+  const result = { ok: false, code: EXIT.ERROR, dry_run: dry, host: null, worker: null, origin: null, script_tag: null, actions, next: null };
+  const finish = (code, extra = {}) => {
+    Object.assign(result, extra, { code, ok: code === EXIT.DONE });
+    if (json) d.stdout(JSON.stringify(result));
+    return code;
+  };
+  try {
+    return finish(...(await proxySteps(args, d, { dry, json, say, did, plan, result })));
+  } catch (e) {
+    if (!(e instanceof Exit)) throw e;
+    d.stderr(`\n✗ ${e.message}`);
+    if (!dry && e.code !== EXIT.DECIDE) appendAgentLog(d.configDir, { cmd: 'proxy', action: `stopped: ${e.extra.need ?? 'error'}`, ok: false });
+    return finish(e.code, { error: e.message, ...e.extra });
+  }
+}
+
+async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
+  if (args.includes('--help') || args.includes('-h')) {
+    d.stdout(HELP);
+    return [EXIT.DONE];
+  }
+  const { flags, positionals } = parseFlags(args, { values: ['--account', '--origin'] });
+  const usage = 'npm run proxy -- stats.acme.example --account <cloudflare account id>';
+  if (!positionals.length) throw new Exit(EXIT.DECIDE, `Name the hostname for the tracker: ${usage}`, { need: 'hostname' });
+  const host = parseHostname(positionals[0]);
+  if (!host) throw new Exit(EXIT.DECIDE, `${positionals[0]} is not a hostname. Use one such as stats.acme.example: ${usage}`, { need: 'hostname' });
+  const account = flags['--account'];
+  if (!account) throw new Exit(EXIT.DECIDE, `--account needs the Cloudflare account that holds ${host}'s zone. Its id is on the zone's Overview page: ${usage}`, { need: 'account' });
+  if (!isAccountId(account)) throw new Exit(EXIT.DECIDE, `--account is a Cloudflare account id, 32 hex characters, not ${account}.`, { need: 'account' });
+  const { url: origin } = resolveUrl(flags['--origin'], d.configDir, d.env);
+  if (!origin) throw new Exit(EXIT.DECIDE, 'No FounderData address. Run npm run setup first, or pass --origin https://founderdata.example.com.', { need: 'origin' });
+  let originHost;
+  try {
+    const u = new URL(origin);
+    if (u.protocol !== 'https:') throw new Error();
+    originHost = u.hostname;
+  } catch {
+    throw new Exit(EXIT.DECIDE, `The FounderData address is an https:// URL, not ${origin}.`, { need: 'origin' });
+  }
+  if (originHost === host) throw new Exit(EXIT.DECIDE, `${host} is the FounderData address itself. Pick another hostname, such as stats.<your site's domain>.`, { need: 'hostname' });
+  const worker = proxyWorkerName(host);
+  Object.assign(result, { host, worker, origin, script_tag: scriptTag(host) });
+
+  if (!existsSync(join(d.cwd, PROXY_MAIN))) throw new Exit(EXIT.ERROR, `Run this from the repository root (no ${PROXY_MAIN} here).`, { need: 'repository' });
+  if (!dependenciesInstalled(d.cwd)) throw new Exit(EXIT.TODO, 'Run `npm install` first.', { need: 'dependencies', command: 'npm install' });
+
+  say('\n▸ Checking the Cloudflare login');
+  const who = wranglerLogin(d.wrangler);
+  if (!who.loggedIn) throw new Exit(EXIT.HUMAN, 'Not logged in to Cloudflare. Run `npx wrangler login` in a terminal, then run this again.', { need: 'login', command: 'npx wrangler login' });
+  if (who.accounts.length && !who.accounts.some((a) => a.id === account)) {
+    const list = who.accounts.map((a) => `${a.id} (${a.name})`).join(', ');
+    throw new Exit(EXIT.DECIDE, `This login can't reach account ${account}. It has: ${list}.`, { need: 'account', accounts: who.accounts });
+  }
+
+  const saved = readSaved(d.configDir, SECRET_FILE);
+  const listed = d.wrangler(['secret', 'list'], { capture: true, stdin: 'ignore' });
+  if (!listed.ok) {
+    throw new Exit(EXIT.ERROR, `Could not list the FounderData Worker's secrets. With several Cloudflare accounts, set CLOUDFLARE_ACCOUNT_ID to the FounderData Worker's:\n${listed.out}`, {
+      need: 'retry',
+    });
+  }
+  const workerHasSecret = parseSecretList(listed.out).includes('PROXY_SECRET');
+
+  const dir = mkdtempSync(join(tmpdir(), 'founderdata-proxy-'));
+  try {
+    const configFile = join(dir, 'wrangler.json');
+    writeFileSync(configFile, proxyConfig({ host, account, origin, main: join(d.cwd, PROXY_MAIN) }));
+    const exists = (await d.proxyWrangler(['deployments', 'list', '--name', worker, '--json', '--config', configFile], { account })).ok;
+    // A custom domain replaces the hostname's DNS record without asking when Wrangler runs without a terminal.
+    if (!exists && !flags['--replace'] && (await d.resolves(host))) {
+      throw new Exit(
+        EXIT.DECIDE,
+        `${host} already has a DNS record, or a wildcard record covers it. The proxy's custom domain would replace it. Pick a hostname without one, or run this again with --replace.`,
+        { need: 'hostname' },
+      );
+    }
+
+    if (dry) {
+      say('\n▸ Dry run: nothing below happens until you run it without --dry-run');
+      if (!saved) plan(`create the proxy secret in ${join(d.configDir, SECRET_FILE)}`);
+      if (!saved || !workerHasSecret) plan('set PROXY_SECRET on the FounderData Worker');
+      plan(`${exists ? 'update' : 'deploy'} the Worker ${worker} in account ${account} on https://${host}, forwarding to ${origin}`);
+      plan(`check https://${host}/api/proxy-check`);
+      return [EXIT.DONE, { next: 'Run it again without --dry-run to do this.' }];
+    }
+
+    say('\n▸ The shared secret');
+    const secret = saved ?? randomBytes(32).toString('hex');
+    if (!saved) {
+      writeSaved(d.configDir, SECRET_FILE, secret);
+      did('create the proxy secret file');
+    }
+    say(`  ${shortDir(join(d.configDir, SECRET_FILE))}${saved ? '' : ' (new)'}`);
+    if (!saved || !workerHasSecret) {
+      const put = d.wrangler(['secret', 'put', 'PROXY_SECRET'], { input: secret });
+      did('set PROXY_SECRET on the FounderData Worker', put.ok);
+      if (!put.ok) throw new Exit(EXIT.ERROR, `Could not set PROXY_SECRET on the FounderData Worker:\n${put.out}`, { need: 'retry' });
+      say('  PROXY_SECRET set on the FounderData Worker');
+      if (workerHasSecret) say('  note: the Worker had another PROXY_SECRET. Run npm run proxy again for each other proxy hostname, so they send the new one.');
+    } else say('  PROXY_SECRET is already on the FounderData Worker');
+
+    say(`\n▸ Deploying ${worker} on ${host}`);
+    const secretsFile = join(dir, 'secrets.json');
+    writeFileSync(secretsFile, JSON.stringify({ PROXY_SECRET: secret }), { mode: 0o600 });
+    const deployed = await d.proxyWrangler(['deploy', '--config', configFile, '--secrets-file', secretsFile], { account, show: true, toStderr: json });
+    did(`deploy the proxy Worker ${worker} on ${host}`, deployed.ok);
+    if (!deployed.ok) throw new Exit(EXIT.ERROR, deployError(deployed.out, host, account), { need: 'deploy' });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  say(`\n▸ Checking https://${host}/api/proxy-check (a new hostname can take a few minutes for its certificate)`);
+  const check = await checkProxy(d, host);
+  did(`check https://${host}/api/proxy-check`, check.ok);
+  if (check.refused) {
+    const file = shortDir(join(d.configDir, SECRET_FILE));
+    const sync = /does not match/.test(check.refused)
+      ? `\nThe FounderData Worker has another PROXY_SECRET than ${file}, set from another machine or an earlier file. Copy that machine's file here, or set this one on the Worker with \`node scripts/wrangler.mjs secret put PROXY_SECRET < ${file}\` and run npm run proxy again for each proxy hostname.`
+      : '';
+    throw new Exit(EXIT.ERROR, `https://${host} answered: ${check.refused}${sync}`, { need: 'secret' });
+  }
+  if (!check.ok) {
+    const next = `https://${host} does not answer through the proxy yet (${check.last}). Run the same command again in a few minutes to check; it changes nothing that is already in place.`;
+    say(`\n${next}`);
+    return [EXIT.TODO, { next }];
+  }
+  say(`\n✓ The tracker loads from https://${host}${check.country ? `. Your request came from ${check.country}` : ''}.`);
+  say(`  Script tag (put each site's id in place of SITE_ID):\n  ${scriptTag(host)}`);
+  return [EXIT.DONE, { country: check.country, next: 'Replace each site\'s script tag with the one above.' }];
+}
+
+/**
+ * Polls /api/proxy-check until it answers via "proxy". A 403 that lasts past SECRET_SETTLE_MS is the Worker refusing
+ * the proxy's secret: `refused` holds its message. Anything else (no DNS yet, no certificate yet) is retried.
+ */
+async function checkProxy(d, host) {
+  const start = d.now();
+  let last = 'no answer';
+  for (;;) {
+    try {
+      const res = await d.fetch(`https://${host}/api/proxy-check`, { signal: AbortSignal.timeout(10_000) });
+      const body = await res.json().catch(() => null);
+      if (res.ok && body?.via === 'proxy') return { ok: true, country: body.country ?? null };
+      if (res.status === 403 && d.now() - start >= SECRET_SETTLE_MS) return { ok: false, refused: body?.error ?? 'HTTP 403' };
+      last = res.ok ? `it answered via ${body?.via ?? 'something else'}` : `HTTP ${res.status}`;
+    } catch (e) {
+      last = e.cause?.code ?? e.name ?? 'no answer';
+    }
+    if (d.now() - start >= CHECK_MS) return { ok: false, last };
+    await d.sleep(CHECK_EVERY_MS);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  runProxy(process.argv.slice(2), realDeps()).then(
+    (code) => process.exit(code),
+    (e) => {
+      console.error(`\n✗ ${e.message}`);
+      process.exit(EXIT.ERROR);
+    },
+  );
+}
