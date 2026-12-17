@@ -19,15 +19,15 @@
 //    goes to Wrangler on stdin and is never printed.
 // 3. Deploys the Worker founderdata-proxy-<hostname with dashes>-<hash of the hostname> into --account, on the hostname
 //    as a custom domain, with ORIGIN and PROXY_SECRET. A custom domain needs the hostname's zone in that account. When
-//    the hostname already answers in DNS and the proxy Worker does not exist yet, it stops: the custom domain would
-//    replace that record. Pass --replace to replace it.
+//    the hostname has an A, AAAA or CNAME record and the proxy Worker does not exist yet, it stops: the custom domain
+//    would replace that record. Pass --replace to replace it.
 // 4. Polls https://<hostname>/api/proxy-check for up to 3 minutes, until it answers via "proxy", then prints the
 //    script tag.
 //
 // Running it again is safe: it reuses the secret, leaves PROXY_SECRET alone and deploys the current proxy.
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { lookup } from 'node:dns/promises';
+import { resolve4, resolve6, resolveCname } from 'node:dns/promises';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -118,6 +118,22 @@ export function proxyConfig({ host, account, origin, main }) {
   return `${JSON.stringify(config, null, 2)}\n`;
 }
 
+/** DNS answers that mean the hostname has no record of that type. */
+const NO_RECORD = new Set(['ENOTFOUND', 'ENODATA']);
+
+/**
+ * Whether the hostname has a DNS record a custom domain would replace: an A, AAAA or CNAME answer. A CNAME counts even
+ * when its target does not resolve. Only ENOTFOUND or ENODATA for all three means no record; any other failure (a
+ * timeout, no network) is thrown, since it says nothing either way. `dns` is node:dns/promises or a Resolver.
+ */
+export async function hasDnsRecord(host, dns = { resolve4, resolve6, resolveCname }) {
+  const answers = await Promise.allSettled([dns.resolve4(host), dns.resolve6(host), dns.resolveCname(host)]);
+  if (answers.some((a) => a.status === 'fulfilled' && a.value.length > 0)) return true;
+  const failed = answers.find((a) => a.status === 'rejected' && !NO_RECORD.has(a.reason?.code));
+  if (failed) throw failed.reason;
+  return false;
+}
+
 /** The script tag for a site, with the tracker on the proxy's hostname. */
 export const scriptTag = (host, siteId = 'SITE_ID') => `<script defer data-website-id="${siteId}" src="https://${host}/js/script.js"></script>`;
 
@@ -160,10 +176,7 @@ export function realDeps(cwd = process.cwd()) {
     configDir: configDir(),
     wrangler: makeWrangler(cwd),
     proxyWrangler: realProxyWrangler(cwd),
-    resolves: (host) => lookup(host).then(
-      () => true,
-      () => false,
-    ),
+    hasDnsRecord: (host) => hasDnsRecord(host),
     fetch,
     now: () => Date.now(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -259,7 +272,7 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
     writeFileSync(configFile, proxyConfig({ host, account, origin, main: join(d.cwd, PROXY_MAIN) }));
     const exists = (await d.proxyWrangler(['deployments', 'list', '--name', worker, '--json', '--config', configFile], { account })).ok;
     // A custom domain replaces the hostname's DNS record without asking when Wrangler runs without a terminal.
-    if (!exists && !flags['--replace'] && (await d.resolves(host))) {
+    if (!exists && !flags['--replace'] && (await dnsRecordOf(d, host))) {
       throw new Exit(
         EXIT.DECIDE,
         `${host} already has a DNS record, or a wildcard record covers it. The proxy's custom domain would replace it. Pick a hostname without one, or run this again with --replace.`,
@@ -319,6 +332,19 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
   say(`\n✓ The tracker loads from https://${host}${check.country ? `. Your request came from ${check.country}` : ''}.`);
   say(`  Script tag (put each site's id in place of SITE_ID):\n  ${scriptTag(host)}`);
   return [EXIT.DONE, { country: check.country, next: 'Replace each site\'s script tag with the one above.' }];
+}
+
+/** hasDnsRecord, with a lookup that failed for another reason than "no record" as an Exit. */
+async function dnsRecordOf(d, host) {
+  try {
+    return await d.hasDnsRecord(host);
+  } catch (e) {
+    throw new Exit(
+      EXIT.ERROR,
+      `Could not look up ${host} in DNS (${e.code ?? e.message}), so it is unknown whether the proxy would replace a record. Check the connection and run this again.`,
+      { need: 'retry' },
+    );
+  }
 }
 
 /**

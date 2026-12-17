@@ -35,7 +35,10 @@ interface FakeOpts {
   secrets?: string[];
   /** Whether the proxy Worker exists: true for any name, or the names that exist. */
   proxyExists?: boolean | string[];
+  /** Whether the hostname has a DNS record. */
   resolves?: boolean;
+  /** The DNS lookup fails with this code instead. */
+  dnsError?: string;
   deployOk?: boolean;
   deployOut?: string;
   /** The answers of /api/proxy-check in order; the last repeats. */
@@ -71,7 +74,10 @@ function deps(box: { cwd: string; configDir: string }, o: FakeOpts = {}) {
         if (args[0] === 'deploy') return { ok: o.deployOk ?? true, out: o.deployOut ?? 'Deployed' };
         return { ok: true, out: '' };
       },
-      resolves: async () => !!o.resolves,
+      hasDnsRecord: async () => {
+        if (o.dnsError) throw Object.assign(new Error(`queryA ${o.dnsError} x`), { code: o.dnsError });
+        return !!o.resolves;
+      },
       fetch: (async (url: string) => {
         checks.push(url);
         return (answers.length > 1 ? answers.shift()! : answers[0])();
@@ -122,6 +128,22 @@ describe('npm run proxy, the parts', () => {
     const names: string[] = hosts.map((h) => proxyWorkerName(h));
     expect(new Set(names).size).toBe(hosts.length);
     for (const name of names) expect(name, name).toMatch(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])$/);
+  });
+
+  it('counts an A, AAAA or CNAME record as taken, a CNAME to a dead target too', async () => {
+    const { hasDnsRecord } = await import(/* @vite-ignore */ SCRIPT);
+    const no = (code: string) => () => Promise.reject(Object.assign(new Error(`query ${code} ${HOST}`), { code }));
+    const yes = (answer: string) => () => Promise.resolve([answer]);
+    const dns = (a: () => Promise<string[]>, aaaa: () => Promise<string[]>, cname: () => Promise<string[]>) => ({ resolve4: a, resolve6: aaaa, resolveCname: cname });
+    // stats.acme.example CNAME gone.hosting.example, which no longer exists: no address, but a record.
+    expect(await hasDnsRecord(HOST, dns(no('ENOTFOUND'), no('ENOTFOUND'), yes('gone.hosting.example')))).toBe(true);
+    expect(await hasDnsRecord(HOST, dns(yes('192.0.2.1'), no('ENODATA'), no('ENODATA')))).toBe(true);
+    expect(await hasDnsRecord(HOST, dns(no('ENODATA'), yes('2001:db8::1'), no('ENODATA')))).toBe(true);
+    expect(await hasDnsRecord(HOST, dns(no('ENOTFOUND'), no('ENOTFOUND'), no('ENOTFOUND')))).toBe(false);
+    expect(await hasDnsRecord(HOST, dns(no('ENODATA'), no('ENODATA'), no('ENOTFOUND')))).toBe(false);
+    // A timeout says nothing either way.
+    await expect(hasDnsRecord(HOST, dns(no('ETIMEOUT'), no('ENOTFOUND'), no('ENOTFOUND')))).rejects.toMatchObject({ code: 'ETIMEOUT' });
+    expect(await hasDnsRecord(HOST, dns(no('ETIMEOUT'), no('ENOTFOUND'), yes('gone.hosting.example')))).toBe(true);
   });
 
   it('writes a Wrangler config for the custom domain in the given account, with logs off', async () => {
@@ -227,6 +249,16 @@ describe('npm run proxy for agents', () => {
     const f = deps(box, { proxyExists: [proxyWorkerName('stats.my-app.example')], resolves: true });
     expect(await runProxy(['stats-my.app.example', '--account', ACCOUNT, '--json'], f.d)).toBe(2);
     expect(json(f.out)).toMatchObject({ need: 'hostname', worker: proxyWorkerName('stats-my.app.example') });
+    expect(f.proxyCalls.map((c) => c.args[0])).toEqual(['deployments']);
+    expect(mutating(f.calls)).toEqual([]);
+  });
+
+  it('stops when it cannot tell whether the hostname has a DNS record', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    const f = deps(box, { dnsError: 'ETIMEOUT' });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--json'], f.d)).toBe(4);
+    expect(json(f.out)).toMatchObject({ need: 'retry', error: expect.stringContaining('ETIMEOUT') });
     expect(f.proxyCalls.map((c) => c.args[0])).toEqual(['deployments']);
     expect(mutating(f.calls)).toEqual([]);
   });
