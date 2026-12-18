@@ -164,12 +164,15 @@ export function deployError(out, host, account) {
   return 'The proxy deploy failed. If Wrangler printed `fetch failed` or a Cloudflare API error, run npm run proxy again.';
 }
 
-/** Runs Wrangler with the proxy's own config, in its account. `show` streams the output, so prompts work. */
+/**
+ * Runs Wrangler with the proxy's own config, in its account. `show` streams the output, so prompts work. Wrangler is
+ * looked up when it runs, after runProxy checked that the dependencies are installed.
+ */
 function realProxyWrangler(cwd) {
-  const bin = join(dirname(createRequire(join(cwd, 'package.json')).resolve('wrangler/package.json')), 'bin', 'wrangler.js');
   return (args, { account, show = false, toStderr = false }) =>
     new Promise((resolve) => {
       let out = '';
+      const bin = join(dirname(createRequire(join(cwd, 'package.json')).resolve('wrangler/package.json')), 'bin', 'wrangler.js');
       const child = spawn(process.execPath, [bin, ...args], {
         cwd,
         env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: account },

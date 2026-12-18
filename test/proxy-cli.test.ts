@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // npm run proxy as an agent runs it. Wrangler, DNS and the proxy's answers are fakes, so nothing here touches a
@@ -181,6 +183,23 @@ describe('npm run proxy, the parts', () => {
 });
 
 describe('npm run proxy for agents', () => {
+  it('without installed dependencies, still answers --help and says to install them', () => {
+    const box = sandbox();
+    rmSync(join(box.cwd, 'node_modules'), { recursive: true });
+    const run = (args: string[]) =>
+      spawnSync(process.execPath, [fileURLToPath(new URL(SCRIPT, import.meta.url)), ...args], {
+        cwd: box.cwd,
+        encoding: 'utf8',
+        env: { ...process.env, FOUNDERDATA_CONFIG_DIR: box.configDir, FOUNDERDATA_URL: '' },
+      });
+    const help = run(['--help']);
+    expect(help.status, help.stderr).toBe(0);
+    expect(help.stdout).toContain('Usage: npm run proxy');
+    const r = run([HOST, '--account', ACCOUNT, '--json']);
+    expect(r.status, r.stderr).toBe(1);
+    expect(JSON.parse(r.stdout)).toMatchObject({ ok: false, need: 'dependencies', command: 'npm install' });
+  });
+
   it('--dry-run lists every action and changes nothing', async () => {
     const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
     const box = sandbox();
