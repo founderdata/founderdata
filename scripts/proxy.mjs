@@ -24,7 +24,8 @@
 // 3. Deploys the Worker founderdata-proxy-<hostname with dashes>-<hash of the hostname> into --account, on the hostname
 //    as a custom domain, with ORIGIN and PROXY_SECRET. A custom domain needs the hostname's zone in that account. When
 //    the hostname has an A, AAAA or CNAME record and the proxy Worker does not exist yet, it stops: the custom domain
-//    would replace that record. Pass --replace to replace it.
+//    would replace that record. Pass --replace to replace it. When Cloudflare can't say whether the proxy Worker exists,
+//    it stops with exit 4.
 // 4. Polls https://<hostname>/api/proxy-check for up to 3 minutes, until it answers via "proxy", then prints the
 //    script tag.
 //
@@ -302,7 +303,7 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
   try {
     const configFile = join(dir, 'wrangler.json');
     writeFileSync(configFile, proxyConfig({ host, account, origin, main: join(d.cwd, PROXY_MAIN) }));
-    const exists = (await d.proxyWrangler(['deployments', 'list', '--name', worker, '--json', '--config', configFile], { account })).ok;
+    const exists = await proxyExists(d, worker, configFile, account);
     // A custom domain replaces the hostname's DNS record without asking when Wrangler runs without a terminal.
     if (!exists && !flags['--replace'] && (await dnsRecordOf(d, host))) {
       throw new Exit(
@@ -368,6 +369,18 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
   say(`\n✓ The tracker loads from https://${host}${check.country ? `. Your request came from ${check.country}` : ''}.`);
   say(`  Script tag (put each site's id in place of SITE_ID):\n  ${scriptTag(host)}`);
   return [EXIT.DONE, { country: check.country, next: 'Replace each site\'s script tag with the one above.' }];
+}
+
+/**
+ * Whether the proxy Worker exists. Only the API's not-found answer, error 10007, which Wrangler 4.164 prints as
+ * `[code: 10007]`, means no. Any other failure (no network, an expired login) is an Exit: the DNS check after it would
+ * find the proxy's own record and ask for --replace.
+ */
+async function proxyExists(d, worker, configFile, account) {
+  const listed = await d.proxyWrangler(['deployments', 'list', '--name', worker, '--json', '--config', configFile], { account });
+  if (listed.ok) return true;
+  if (/\[code: 10007\]/.test(listed.out)) return false;
+  throw new Exit(EXIT.ERROR, `Could not ask Cloudflare whether the proxy Worker ${worker} exists. Run the same command again:\n${listed.out}`, { need: 'retry' });
 }
 
 /** hasDnsRecord, with a lookup that failed for another reason than "no record" as an Exit. */

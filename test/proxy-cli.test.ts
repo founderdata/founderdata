@@ -39,6 +39,8 @@ interface FakeOpts {
   putOk?: boolean;
   /** Whether the proxy Worker exists: true for any name, or the names that exist. */
   proxyExists?: boolean | string[];
+  /** `wrangler deployments list` fails with this output for another reason than a missing Worker. */
+  deploymentsError?: string;
   /** Whether the hostname has a DNS record. */
   resolves?: boolean;
   /** The DNS lookup fails with this code instead. */
@@ -78,7 +80,13 @@ function deps(box: { cwd: string; configDir: string }, o: FakeOpts = {}) {
         const config = at('--config');
         const secrets = at('--secrets-file');
         proxyCalls.push({ args, account, config: config && readFileSync(config, 'utf8'), secrets: secrets && readFileSync(secrets, 'utf8') });
-        if (args[0] === 'deployments') return { ok: Array.isArray(o.proxyExists) ? o.proxyExists.includes(at('--name')!) : !!o.proxyExists, out: '' };
+        if (args[0] === 'deployments') {
+          if (o.deploymentsError) return { ok: false, out: o.deploymentsError };
+          const name = at('--name')!;
+          if (Array.isArray(o.proxyExists) ? o.proxyExists.includes(name) : o.proxyExists) return { ok: true, out: '[]' };
+          // Wrangler 4.164 on a Worker that does not exist.
+          return { ok: false, out: `\n✘ [ERROR] A request to the Cloudflare API (/accounts/${account}/workers/scripts/${name}/deployments) failed.\n\n  This Worker does not exist on your account. [code: 10007]\n` };
+        }
         if (args[0] === 'deploy') return { ok: o.deployOk ?? true, out: o.deployOut ?? 'Deployed' };
         return { ok: true, out: '' };
       },
@@ -338,6 +346,19 @@ describe('npm run proxy for agents', () => {
     const f = deps(box, { proxyExists: [proxyWorkerName('stats.my-app.example')], resolves: true });
     expect(await runProxy(['stats-my.app.example', '--account', ACCOUNT, '--json'], f.d)).toBe(2);
     expect(json(f.out)).toMatchObject({ need: 'hostname', worker: proxyWorkerName('stats-my.app.example') });
+    expect(f.proxyCalls.map((c) => c.args[0])).toEqual(['deployments']);
+    expect(mutating(f.calls)).toEqual([]);
+  });
+
+  it('stops when it cannot tell whether the proxy Worker exists, instead of asking for --replace', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox({ secret: 'e'.repeat(64) });
+    // A rerun: the proxy exists, so its own record is on the hostname. Wrangler cannot reach the API.
+    const f = deps(box, { secrets: ['PROXY_SECRET'], proxyExists: true, resolves: true, deploymentsError: '✘ [ERROR] fetch failed\n' });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--json'], f.d)).toBe(4);
+    const r = json(f.out);
+    expect(r).toMatchObject({ need: 'retry' });
+    expect(r.error).not.toMatch(/--replace/);
     expect(f.proxyCalls.map((c) => c.args[0])).toEqual(['deployments']);
     expect(mutating(f.calls)).toEqual([]);
   });

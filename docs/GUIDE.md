@@ -745,7 +745,8 @@ it again reuses the secret and deploys the current proxy.
 
 **An existing DNS record.** The proxy's custom domain replaces any DNS record the hostname has. The command stops when
 the hostname has an A, AAAA or CNAME record and its proxy Worker does not exist yet. A CNAME counts even when its target
-is gone. Pick a hostname without a record, or run the command again with `--replace`.
+is gone. Pick a hostname without a record, or run the command again with `--replace`. When Cloudflare can't say
+whether the proxy Worker exists, such as without a network, the command stops with exit 4. Run it again.
 
 **Remove it.** Put the old script tag back on the site first. Then delete the proxy Worker, which removes its custom
 domain too:
