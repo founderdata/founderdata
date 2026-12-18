@@ -360,4 +360,15 @@ describe('npm run proxy for agents', () => {
     expect(await runProxy([HOST, '--account', ACCOUNT, '--json'], f.d)).toBe(1);
     expect(json(f.out).next).toMatch(/HTTP 522.*Run the same command again/);
   });
+
+  it('names the DNS cache when this machine cannot resolve the new hostname yet', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    const notFound = () => {
+      throw new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }) });
+    };
+    const f = deps(box, { answers: [notFound] });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--json'], f.d)).toBe(1);
+    expect(json(f.out).next).toMatch(/ENOTFOUND.*DNS cache.*30 minutes/);
+  });
 });

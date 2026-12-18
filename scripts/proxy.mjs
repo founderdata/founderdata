@@ -31,7 +31,7 @@
 // --new-secret it never replaces a PROXY_SECRET the Worker has.
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { resolve4, resolve6, resolveCname } from 'node:dns/promises';
+import { Resolver } from 'node:dns/promises';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -128,11 +128,22 @@ export function proxyConfig({ host, account, origin, main }) {
 const NO_RECORD = new Set(['ENOTFOUND', 'ENODATA']);
 
 /**
+ * Cloudflare's public resolver, asked directly. The system resolver would cache "no such name" for the new hostname,
+ * often for 30 minutes (the zone's SOA minimum), and the check after the deploy would then fail on this machine while
+ * the proxy works everywhere else.
+ */
+function publicResolver() {
+  const r = new Resolver({ timeout: 5_000, tries: 2 });
+  r.setServers(['1.1.1.1', '1.0.0.1', '2606:4700:4700::1111']);
+  return r;
+}
+
+/**
  * Whether the hostname has a DNS record a custom domain would replace: an A, AAAA or CNAME answer. A CNAME counts even
  * when its target does not resolve. Only ENOTFOUND or ENODATA for all three means no record; any other failure (a
- * timeout, no network) is thrown, since it says nothing either way. `dns` is node:dns/promises or a Resolver.
+ * timeout, no network) is thrown, since it says nothing either way. `dns` is a node:dns/promises Resolver.
  */
-export async function hasDnsRecord(host, dns = { resolve4, resolve6, resolveCname }) {
+export async function hasDnsRecord(host, dns = publicResolver()) {
   const answers = await Promise.allSettled([dns.resolve4(host), dns.resolve6(host), dns.resolveCname(host)]);
   if (answers.some((a) => a.status === 'fulfilled' && a.value.length > 0)) return true;
   const failed = answers.find((a) => a.status === 'rejected' && !NO_RECORD.has(a.reason?.code));
@@ -344,7 +355,8 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
     throw new Exit(EXIT.ERROR, `https://${host} answered: ${check.refused}${sync}`, { need: 'secret' });
   }
   if (!check.ok) {
-    const next = `https://${host} does not answer through the proxy yet (${check.last}). Run the same command again in a few minutes to check; it changes nothing that is already in place.`;
+    const cached = check.last === 'ENOTFOUND' ? ' If this machine looked the name up before it existed, its DNS cache can keep saying so for up to 30 minutes.' : '';
+    const next = `https://${host} does not answer through the proxy yet (${check.last}).${cached} Run the same command again in a few minutes to check; it changes nothing that is already in place.`;
     say(`\n${next}`);
     return [EXIT.TODO, { next }];
   }
