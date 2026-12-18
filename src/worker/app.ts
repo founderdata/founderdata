@@ -6,7 +6,8 @@ import { FIRST_TOUCH_FILL_MS } from './first-touch';
 import { canonicalId, recordAppleTransaction, type AppleTransaction } from './appstore';
 import { overCap, rowsWritten, secondsToReset, spend } from './budget';
 import { pusherOf, type Pusher } from './notify';
-import { cfGeoOf, coarseCoord, normalizePath, type Geo } from './collect';
+import { cfGeoOf, coarseCoord, type Geo } from './client';
+import { normalizePath } from './collect';
 import { getSite, type AppEnv, type Site } from './env';
 import { appDayKey, clientIp, visitorSecret } from './identity';
 import { verifyAppleJws } from './lib/apple-jws';
@@ -130,7 +131,7 @@ export async function handleAppEvents(c: Context<AppEnv>) {
   const dayKey = keepsId(obj(body.ctx))
     ? null
     : await appDayKey(visitorSecret(c.env), site.id, clientIp((n) => c.req.header(n)), c.req.header('user-agent') ?? '', obj(body.ctx), now);
-  const res = await ingestApp(c.env.DB, site, body, cfGeoOf(c), now, (p) => c.executionCtx.waitUntil(p), pusherOf(c), dayKey);
+  const res = await ingestApp(c.env.DB, site, body, cfGeoOf(c.req.raw), now, (p) => c.executionCtx.waitUntil(p), pusherOf(c), dayKey);
   c.executionCtx.waitUntil(spend(c.env.DB, site, res.written, now));
   return c.json({ ok: true, rejected: res.rejected }, 202);
 }

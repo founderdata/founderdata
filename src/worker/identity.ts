@@ -79,20 +79,11 @@ export async function appVisitorId(db: D1Database, siteId: string, id: string): 
 }
 
 /**
- * The visitor's IP, for the cookieless id. On Cloudflare it is CF-Connecting-IP, which the client can't set. A client
- * can put anything in X-Forwarded-For, so that header only counts when CF-Connecting-IP is missing (local dev), or
- * when the deployment proxies the event endpoint through its own domain and says so with TRUST_FORWARDED_FOR
- * (docs/GUIDE.md, "Beat ad blockers"). Behind such a proxy CF-Connecting-IP is the proxy's address, and the proxy
- * (e.g. a Vercel rewrite) puts the visitor's IP first in X-Forwarded-For.
+ * The visitor's IP of a request that came straight to the Worker: CF-Connecting-IP, which the client can't set.
+ * X-Forwarded-For counts only when CF-Connecting-IP is missing (local dev), because a client can write it. A request
+ * through a proxy gets its address from client.ts (clientOf).
  */
-export function clientIp(header: (name: string) => string | undefined, trustForwardedFor = false): string {
-  const xff = header('x-forwarded-for')?.split(',')[0]?.trim();
+export function clientIp(header: (name: string) => string | undefined): string {
   const cf = header('cf-connecting-ip')?.trim();
-  if (trustForwardedFor && xff) return xff;
-  return cf || xff || '';
-}
-
-/** TRUST_FORWARDED_FOR is on: "1", "true", "on" or "yes". */
-export function trustsForwardedFor(value: string | undefined): boolean {
-  return /^(1|true|on|yes)$/i.test(value?.trim() ?? '');
+  return cf || header('x-forwarded-for')?.split(',')[0]?.trim() || '';
 }

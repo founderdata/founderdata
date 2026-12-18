@@ -4840,13 +4840,45 @@ A `ping` only adds to a visit the server already has.
 | `202` | empty, or `{ "cfg": {...} }` | Stored. A pageview gets `cfg` when the site records visits or remembers visitors ([Tracker config](#tracker-config)). Also the answer for a bot's user agent and for a site past its daily write cap, which store nothing. |
 | `202` | `{ "vid": "...", "sid": "..." }` | Stored, without `vid` and `sid` in the event: the ids the server made, for the next events. |
 | `400` | `{ "error": "..." }` | The body is not JSON, or a field is missing or wrong. The error names the field, such as `n is the goal name, and a goal needs one`. |
-| `403` | `{ "error": "..." }` | `u` is not on the site's domain. |
+| `403` | `{ "error": "..." }` | `u` is not on the site's domain, or the event came through a [tracker proxy](#get-apiproxy-check) whose secret the Worker refuses. |
 | `404` | `{ "error": "..." }` | No site has the id in `w`. |
 | `413` | `{ "error": "..." }` | The body is larger than 8,192 bytes. |
 | `405` | `{ "error": "..." }` | A method other than `POST`, such as `GET`. The `Allow` header says `POST`. |
 
 The tracker reads the body of a `202` only, so the error bodies are for events you send yourself. Earlier versions
 answered a refusal with an empty body, and a goal without a name with `202`, storing nothing.
+
+### `GET /api/proxy-check`
+
+Says where the Worker takes a visitor's address and location from for this request. It needs no key, and it answers no
+IP address. `npm run proxy` calls it to prove a new tracker proxy works ([GUIDE.md, "Serve the tracker from your own
+domain"](GUIDE.md#serve-the-tracker-from-your-own-domain)). It sends no CORS headers, so a script on a web page cannot
+read a visitor's country from it. `curl` and a browser tab can.
+
+```bash
+curl https://stats.acme.example/api/proxy-check
+# {"via":"proxy","country":"DE"}
+```
+
+| `via` | When |
+| --- | --- |
+| `proxy` | The request came through the tracker proxy, with the secret the Worker has as `PROXY_SECRET`. `country` is the visitor's. |
+| `forwarded` | `TRUST_FORWARDED_FOR` is on and a rewrite forwarded the request (`X-Forwarded-For` or `x-vercel-ip-*`). |
+| `cloudflare` | The request came straight to the Worker. `country` is the one Cloudflare saw. |
+
+`country` is a two-letter code, or `null` when Cloudflare has none.
+
+**The proxy headers.** The proxy sends two headers on every request it passes on. `x-founderdata-proxy` carries the
+shared secret. `x-founderdata-client` carries `encodeURIComponent(JSON.stringify({ ip, country, region, city, lat,
+lon, asn }))`, read from the visitor's `CF-Connecting-IP` and `request.cf`. `ip` is a string of 1 to 64 characters,
+`country`, `region` and `city` are strings of at most 100 characters (Unicode code points) or `null`, and the other
+three are numbers or `null`. The header is at most 4,112 characters long. The Worker reads the second header only when
+the first matches `PROXY_SECRET`, so a client that sends it without the secret changes nothing. A request with `x-founderdata-proxy` answers `403` with `{ "error": "..." }` here
+and on `POST /api/event`, and stores nothing, when:
+
+- the Worker has no `PROXY_SECRET`,
+- the secret does not match it,
+- or `x-founderdata-client` is missing or does not have the shape above.
 
 ### `identify()` and traits
 

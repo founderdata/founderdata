@@ -4,7 +4,8 @@ import { classify, clickIdOf } from '../shared/sources';
 import { datacenterOf } from './datacenter';
 import { FIRST_TOUCH_FILL_MS, upgradeFirstTouch } from './first-touch';
 import { getSite, type AppEnv, type Site } from './env';
-import { clientIp, cookielessIds, trustsForwardedFor, visitorSecret } from './identity';
+import { clientOf, coarseCoord, type Geo } from './client';
+import { cookielessIds, visitorSecret } from './identity';
 import { isBot, parseUA } from './lib/ua';
 import { overCap, rowsWritten, spend } from './budget';
 import { creditedVisitSql } from './payments';
@@ -238,6 +239,10 @@ export function eventError(body: unknown): string | null {
 }
 
 export async function handleEvent(c: Context<AppEnv>) {
+  // A proxy with the wrong secret is refused before anything else, so its owner sees it at once (client.ts).
+  const who = clientOf(c.req.raw, c.env);
+  if (!who.ok) return c.json({ error: who.error }, 403);
+  const { client } = who;
   const raw = await c.req.text();
   if (raw.length > 8192) return c.json({ error: 'The event is larger than 8192 bytes' }, 413);
   let body: Payload;
@@ -265,18 +270,17 @@ export async function handleEvent(c: Context<AppEnv>) {
   // A remembered visitor keeps the cookies on a capped day: the answer still says Remember visitors is on.
   if (await overCap(c.env.DB, site, now)) return body.t === 'pageview' && site.remember_visitors ? c.json({ cfg: { rm: 1 } }, 202) : c.body(null, 202);
   if (cookieless) {
-    const ids = await cookielessIds(c.env.DB, visitorSecret(c.env), site.id, clientIp((n) => c.req.header(n), trustsForwardedFor(c.env.TRUST_FORWARDED_FOR)), ua, now);
+    const ids = await cookielessIds(c.env.DB, visitorSecret(c.env), site.id, client.ip, ua, now);
     body.vid = ids.vid;
     body.sid = ids.sid;
   }
-  const cf = (c.req.raw as { cf?: IncomingRequestCfProperties }).cf;
-  const facts: RequestFacts = { language: languageOf(c.req.header('accept-language')), datacenter: datacenterOf(cf?.asn, (n) => c.req.header(n), trustsForwardedFor(c.env.TRUST_FORWARDED_FOR)) };
+  const facts: RequestFacts = { language: languageOf(c.req.header('accept-language')), datacenter: datacenterOf(client.asn) };
   // Experiments (plan S3, S4): Pro assigns from the cached site row, before the write, so a new visit's INSERT carries
   // the variants. A preview (?fd_exp=) and a visit from a hosting network get none.
   if (body.t === 'pageview' && body.xp !== 1 && !facts.datacenter) facts.props = experimentsOf(site, body.vid, normalizePath(url.pathname));
   // A pageview asks Pro whether to record this visit while it writes, so the answer costs no extra round trip.
   const [written, cfg] = await Promise.all([
-    ingest(c.env.DB, site, body, url, ua, geoOf(c), now, facts),
+    ingest(c.env.DB, site, body, url, ua, client.geo, now, facts),
     body.t === 'pageview' ? trackerConfig(c.env, site, body.sid, now, { ...facts, vid: body.vid, path: normalizePath(url.pathname) }) : null,
   ]);
   c.executionCtx.waitUntil(spend(c.env.DB, site, written, now));
@@ -353,65 +357,6 @@ export async function trackerConfig(
   const m = mapConfig(site, facts.datacenter);
   if (m) cfg.m = m;
   return Object.keys(cfg).length ? cfg : null;
-}
-
-export interface Geo {
-  country: string | null;
-  region: string | null;
-  city: string | null;
-  /** Rounded to one decimal (coarseCoord), about 11 km; null when the lookup has none. Read by GET /api/live. */
-  lat?: number | null;
-  lon?: number | null;
-}
-
-/**
- * A latitude or longitude from the IP lookup, rounded to one decimal (about 11 km), so the stored point is never finer
- * than the city name stored beside it (docs/PRIVACY.md). Null for anything that is not a number in range.
- */
-export function coarseCoord(v: unknown, max: number): number | null {
-  if (v === null || v === undefined || v === '') return null;
-  const n = typeof v === 'number' ? v : Number(v);
-  if (!Number.isFinite(n) || Math.abs(n) > max) return null;
-  // 0 rather than -0, so JSON and SQLite agree.
-  return Math.round(n * 10) / 10 || 0;
-}
-
-/**
- * Visitor location. When the script is proxied through your own domain (to dodge ad blockers),
- * Cloudflare sees the proxy's location, so trust the proxy's geo headers when present (Vercel sets these).
- * Any client can send those headers, so they count only with TRUST_FORWARDED_FOR, like X-Forwarded-For.
- */
-export function geoOf(c: Context<AppEnv>): Geo {
-  const h = (n: string) => {
-    const v = c.req.header(n);
-    try {
-      return v ? decodeURIComponent(v) : null;
-    } catch {
-      return v ?? null;
-    }
-  };
-  if (trustsForwardedFor(c.env.TRUST_FORWARDED_FOR) && h('x-vercel-ip-country')) {
-    return {
-      country: h('x-vercel-ip-country'),
-      region: h('x-vercel-ip-country-region'),
-      city: h('x-vercel-ip-city'),
-      lat: coarseCoord(h('x-vercel-ip-latitude'), 90),
-      lon: coarseCoord(h('x-vercel-ip-longitude'), 180),
-    };
-  }
-  return cfGeoOf(c);
-}
-
-/** Location from Cloudflare's request.cf only. The app API uses this: apps post directly, never through a proxy. */
-export function cfGeoOf(c: Context<AppEnv>): Geo {
-  const cf = (c.req.raw as { cf?: IncomingRequestCfProperties }).cf;
-  return {
-    country: (cf?.country as string) ?? null,
-    region: (cf?.region as string) ?? null,
-    city: (cf?.city as string) ?? null,
-    lat: coarseCoord(cf?.latitude, 90),
-    lon: coarseCoord(cf?.longitude, 180),
-  };
 }
 
 export async function ingest(

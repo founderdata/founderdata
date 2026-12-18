@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { clientOf } from '../src/worker/client';
 import { clientIp, cookielessIds, cookielessVisitorId } from '../src/worker/identity';
 import { startWorker, type TestWorker } from './helpers/worker';
 
@@ -21,11 +22,15 @@ describe('cookieless visitor id', () => {
   });
   it('takes CF-Connecting-IP, X-Forwarded-For only without it or behind a declared proxy', () => {
     const h = (m: Record<string, string>) => (n: string) => m[n];
+    const trusted = (headers: Record<string, string>) => {
+      const who = clientOf(new Request('http://localhost/', { headers }), { TRUST_FORWARDED_FOR: '1' });
+      return who.ok ? who.client.ip : null;
+    };
     const proxied = { 'x-forwarded-for': '198.51.100.4, 203.0.113.21', 'cf-connecting-ip': '203.0.113.21' };
     // A client can write X-Forwarded-For; on Cloudflare it can't write CF-Connecting-IP.
     expect(clientIp(h(proxied))).toBe('203.0.113.21');
-    expect(clientIp(h(proxied), true)).toBe('198.51.100.4');
-    expect(clientIp(h({ 'cf-connecting-ip': '198.51.100.9' }), true)).toBe('198.51.100.9');
+    expect(trusted(proxied)).toBe('198.51.100.4');
+    expect(trusted({ 'cf-connecting-ip': '198.51.100.9' })).toBe('198.51.100.9');
     expect(clientIp(h({ 'x-forwarded-for': '198.51.100.5' }))).toBe('198.51.100.5');
     expect(clientIp(h({}))).toBe('');
   });
