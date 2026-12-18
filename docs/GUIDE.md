@@ -730,7 +730,8 @@ this machine has no `~/.config/founderdata/proxy-secret`, the command changes no
 the machine that ran `npm run proxy` first, then run the command again.
 
 **A new secret.** Add `--new-secret` to replace the secret on purpose, such as when the old file is lost. The command
-makes a new one, sets it on the FounderData Worker and deploys it to this hostname's proxy. Every other proxy still
+makes a new one, sets it on the FounderData Worker and deploys it to this hostname's proxy. It saves the file only
+after the Worker took the new secret, so a failed run leaves the old file in place. Every other proxy still
 sends the old one, and its visits get 403 until you run the command again for its hostname.
 
 **A wrong secret.** When the proxy's secret does not match `PROXY_SECRET`, the Worker answers 403 and stores nothing,

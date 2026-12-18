@@ -35,6 +35,8 @@ interface FakeOpts {
   secrets?: string[];
   /** What `wrangler secret list` printed, in place of the JSON of `secrets`. */
   secretListOut?: (json: string) => string;
+  /** Whether `wrangler secret put` succeeds. */
+  putOk?: boolean;
   /** Whether the proxy Worker exists: true for any name, or the names that exist. */
   proxyExists?: boolean | string[];
   /** Whether the hostname has a DNS record. */
@@ -68,6 +70,7 @@ function deps(box: { cwd: string; configDir: string }, o: FakeOpts = {}) {
           const list = JSON.stringify((o.secrets ?? ['ADMIN_PASSWORD']).map((name) => ({ name, type: 'secret_text' })), null, '  ');
           return { ok: true, status: 0, out: o.secretListOut ? o.secretListOut(list) : list };
         }
+        if (cmd.startsWith('secret put') && o.putOk === false) return { ok: false, status: 1, out: '✘ [ERROR] A request to the Cloudflare API failed. fetch failed' };
         return { ok: true, status: 0, out: '' };
       },
       proxyWrangler: async (args: string[], { account }: { account: string }) => {
@@ -180,8 +183,8 @@ describe('npm run proxy for agents', () => {
     expect(r).toMatchObject({ ok: true, dry_run: true, host: HOST, worker: 'founderdata-proxy-stats-acme-example-57facbe6', origin: ORIGIN });
     expect(r.script_tag).toBe(`<script defer data-website-id="SITE_ID" src="https://${HOST}/js/script.js"></script>`);
     expect(r.actions.map((a: { action: string }) => a.action)).toEqual([
-      `create the proxy secret in ${join(box.configDir, 'proxy-secret')}`,
       'set PROXY_SECRET on the FounderData Worker',
+      `save the proxy secret in ${join(box.configDir, 'proxy-secret')}`,
       `deploy the Worker founderdata-proxy-stats-acme-example-57facbe6 in account ${ACCOUNT} on https://${HOST}, forwarding to ${ORIGIN}`,
       `check https://${HOST}/api/proxy-check`,
     ]);
@@ -294,6 +297,23 @@ describe('npm run proxy for agents', () => {
     expect(secret).not.toBe(old);
     expect(f.calls.find((c) => c.args.join(' ') === 'secret put PROXY_SECRET')?.input).toBe(secret);
     expect([...f.out, ...f.err].join('\n')).not.toContain(secret);
+  });
+
+  it('keeps the secret file as it was when the Worker refuses the new secret', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const old = 'd'.repeat(64);
+    const box = sandbox({ secret: old });
+    const f = deps(box, { secrets: ['PROXY_SECRET'], proxyExists: true, putOk: false });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--new-secret', '--json'], f.d)).toBe(4);
+    expect(json(f.out)).toMatchObject({ need: 'retry' });
+    expect(readFileSync(join(box.configDir, 'proxy-secret'), 'utf8').trim()).toBe(old);
+    expect(f.proxyCalls.map((c) => c.args[0])).not.toContain('deploy');
+
+    // A first run: no file is left behind for a secret the Worker never got.
+    const fresh = sandbox();
+    const g = deps(fresh, { putOk: false });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--json'], g.d)).toBe(4);
+    expect(existsSync(join(fresh.configDir, 'proxy-secret'))).toBe(false);
   });
 
   it('stops before replacing a DNS record the hostname already has, unless --replace', async () => {

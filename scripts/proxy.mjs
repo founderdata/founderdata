@@ -20,7 +20,7 @@
 //    no file, it stops and changes nothing: the other proxies send the Worker's secret. --new-secret creates a new one
 //    and replaces PROXY_SECRET with it; every proxy hostname then needs npm run proxy again. The secret goes to
 //    Wrangler on stdin and is never printed. When Wrangler's secret list can't be read, it stops with exit 4 instead of
-//    guessing whether the Worker has PROXY_SECRET.
+//    guessing whether the Worker has PROXY_SECRET. A new secret is saved to the file only after the Worker took it.
 // 3. Deploys the Worker founderdata-proxy-<hostname with dashes>-<hash of the hostname> into --account, on the hostname
 //    as a custom domain, with ORIGIN and PROXY_SECRET. A custom domain needs the hostname's zone in that account. When
 //    the hostname has an A, AAAA or CNAME record and the proxy Worker does not exist yet, it stops: the custom domain
@@ -314,10 +314,10 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
 
     if (dry) {
       say('\n▸ Dry run: nothing below happens until you run it without --dry-run');
-      if (newSecret) plan(`create a new proxy secret in ${join(d.configDir, SECRET_FILE)}`);
-      else if (!saved) plan(`create the proxy secret in ${join(d.configDir, SECRET_FILE)}`);
       if (newSecret && workerHasSecret) plan('replace PROXY_SECRET on the FounderData Worker, after which every other proxy hostname needs npm run proxy again');
       else if (newSecret || !saved || !workerHasSecret) plan('set PROXY_SECRET on the FounderData Worker');
+      if (newSecret) plan(`save the new proxy secret in ${join(d.configDir, SECRET_FILE)}`);
+      else if (!saved) plan(`save the proxy secret in ${join(d.configDir, SECRET_FILE)}`);
       plan(`${exists ? 'update' : 'deploy'} the Worker ${worker} in account ${account} on https://${host}, forwarding to ${origin}`);
       plan(`check https://${host}/api/proxy-check`);
       return [EXIT.DONE, { next: 'Run it again without --dry-run to do this.' }];
@@ -326,11 +326,7 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
     say('\n▸ The shared secret');
     const fresh = newSecret || !saved;
     const secret = fresh ? randomBytes(32).toString('hex') : saved;
-    if (fresh) {
-      writeSaved(d.configDir, SECRET_FILE, secret);
-      did('create the proxy secret file');
-    }
-    say(`  ${secretFile}${fresh ? ' (new)' : ''}`);
+    // The Worker first, the file after: a failed put leaves this machine with the secret the Worker still has.
     if (fresh || !workerHasSecret) {
       const put = d.wrangler(['secret', 'put', 'PROXY_SECRET'], { input: secret });
       did('set PROXY_SECRET on the FounderData Worker', put.ok);
@@ -338,6 +334,11 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
       say('  PROXY_SECRET set on the FounderData Worker');
       if (workerHasSecret) say('  note: the Worker had another PROXY_SECRET. Run npm run proxy again for every other proxy hostname, so they send the new one.');
     } else say('  PROXY_SECRET is already on the FounderData Worker');
+    if (fresh) {
+      writeSaved(d.configDir, SECRET_FILE, secret);
+      did('create the proxy secret file');
+    }
+    say(`  ${secretFile}${fresh ? ' (new)' : ''}`);
 
     say(`\n▸ Deploying ${worker} on ${host}`);
     const secretsFile = join(dir, 'secrets.json');
