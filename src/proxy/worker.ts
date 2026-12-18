@@ -52,7 +52,12 @@ export async function proxy(request: Request, env: ProxyEnv, upstream: typeof fe
   headers.set(CLIENT_HEADER, encodeURIComponent(JSON.stringify(visitorOf(request))));
   const body = request.method === 'POST' ? request.body : null;
   // The answer goes back as it is, streamed: status, body and the CORS headers FounderData set.
-  const answer = await upstream(env.ORIGIN.replace(/\/+$/, '') + url.pathname + url.search, { method: request.method, headers, body, redirect: 'manual' });
+  let answer: Response;
+  try {
+    answer = await upstream(env.ORIGIN.replace(/\/+$/, '') + url.pathname + url.search, { method: request.method, headers, body, redirect: 'manual' });
+  } catch {
+    return new Response("FounderData did not answer. Check that it is up and that the proxy's ORIGIN is its address.", { status: 502 });
+  }
   // A 304 has no body and may have no content type: the browser keeps the script it already has.
   if (route.script && answer.status !== 304 && !/javascript/i.test(answer.headers.get('content-type') ?? '')) {
     await answer.body?.cancel();

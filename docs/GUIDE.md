@@ -711,7 +711,7 @@ When the command is done, replace the site's script tag:
 `/js/survey.js` and `/js/map.js`) and events (`POST /api/event`). With Pro it also passes recordings, surveys and
 click maps (`/api/rec/*`, `/api/surveys/*`, `/api/map/*`). Without Pro, those paths answer 404. Every other path
 answers 404 too, so the dashboard and its API never show on that hostname. The proxy sends the browser's user agent, language, origin and content type, never its
-cookies.
+cookies. When FounderData does not answer, the proxy answers 502.
 
 **The secret.** Cloudflare tells the proxy each visitor's IP address, location and network. The proxy passes them to
 FounderData in the `x-founderdata-client` header, with a shared secret in `x-founderdata-proxy`

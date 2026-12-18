@@ -124,6 +124,20 @@ describe('the proxy Worker', () => {
     expect(res.headers.get('etag')).toBe('"v1"');
   });
 
+  it('answers 502 with a plain message when FounderData does not answer', async () => {
+    const down = (async () => {
+      throw new TypeError('Network connection lost.');
+    }) as typeof fetch;
+    for (const [path, method] of [
+      ['/js/script.js', 'GET'],
+      ['/api/event', 'POST'],
+    ]) {
+      const res = await proxy(cfRequest(`https://stats.acme.example${path}`, { method, body: method === 'POST' ? '{}' : undefined }, {}), ENV, down);
+      expect(res.status, path).toBe(502);
+      expect(await res.text()).toMatch(/FounderData did not answer/);
+    }
+  });
+
   it('answers 404 for the dashboard, its API and any other method, without asking FounderData', async () => {
     const { sent, upstream } = recorder();
     const at = (path: string, method = 'GET') => proxy(cfRequest(`https://stats.acme.example${path}`, { method }, {}), ENV, upstream);
