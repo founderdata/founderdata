@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { proxy, type ProxyEnv } from '../src/proxy/worker';
 import { app } from '../src/worker/index';
-import { CLIENT_HEADER, PROXY_HEADER, type ProxiedVisitor } from '../src/shared/proxy';
+import { CLIENT_HEADER, CLIENT_HEADER_MAX, PROXY_HEADER, type ProxiedVisitor } from '../src/shared/proxy';
 import { startWorker, type TestWorker } from './helpers/worker';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36';
@@ -217,6 +217,15 @@ describe('the FounderData Worker behind the proxy', () => {
     expect((await sessionOf(vid)).datacenter).toBe(1);
   });
 
+  it('keeps a long place name of any script, cut to 100 whole characters', async () => {
+    // 𠀋 is one character in two UTF-16 units and 4 UTF-8 bytes: 12 characters once escaped for the header.
+    const wide = '𠀋'.repeat(150);
+    const res = await pageview({ ip: '198.51.100.31', cf: { country: wide, region: `a${wide}`, city: wide, asn: 3320 } });
+    expect(res.status).toBe(202);
+    const { vid } = await res.json<any>();
+    expect(await sessionOf(vid)).toMatchObject({ country: '𠀋'.repeat(100), region: `a${'𠀋'.repeat(99)}`, city: '𠀋'.repeat(100) });
+  });
+
   it('refuses a wrong secret with 403 and stores nothing', async () => {
     const before = await rows();
     const res = await pageview({ ip: '198.51.100.70', cf: { country: 'DE' } }, 'not-the-secret');
@@ -238,6 +247,8 @@ describe('the FounderData Worker behind the proxy', () => {
       encodeURIComponent(JSON.stringify({ ip: 'x'.repeat(65) })),
       encodeURIComponent(JSON.stringify({ ip: '198.51.100.8', country: 7 })),
       encodeURIComponent(JSON.stringify({ ip: '198.51.100.8', city: 'x'.repeat(101) })),
+      encodeURIComponent(JSON.stringify({ ip: '198.51.100.8', city: '𠀋'.repeat(101) })),
+      encodeURIComponent(JSON.stringify({ ip: '198.51.100.8' })) + '%20'.repeat(Math.ceil(CLIENT_HEADER_MAX / 3)),
       encodeURIComponent(JSON.stringify({ ip: '198.51.100.8', lat: '52.5' })),
       encodeURIComponent(JSON.stringify({ ip: '198.51.100.8', asn: 1.5 })),
       '%E0%A4%A',

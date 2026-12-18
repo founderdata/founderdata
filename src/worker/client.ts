@@ -1,4 +1,4 @@
-import { CLIENT_HEADER, PROXY_HEADER, type ProxiedVisitor } from '../shared/proxy';
+import { CLIENT_HEADER, CLIENT_HEADER_MAX, PROXY_HEADER, VISITOR_TEXT_MAX, type ProxiedVisitor } from '../shared/proxy';
 import type { Env } from './env';
 import { clientIp } from './identity';
 import { passwordsMatch } from './lib/crypto';
@@ -80,7 +80,7 @@ function proxied(given: string, raw: string | null, secret: string | undefined):
 
 /** The x-founderdata-client header, or null when it is missing or any field has the wrong type or length. */
 function parseVisitor(raw: string | null): ProxiedVisitor | null {
-  if (!raw || raw.length > 2048) return null;
+  if (!raw || raw.length > CLIENT_HEADER_MAX) return null;
   let o: Record<string, unknown>;
   try {
     o = JSON.parse(decodeURIComponent(raw));
@@ -88,7 +88,7 @@ function parseVisitor(raw: string | null): ProxiedVisitor | null {
     return null;
   }
   if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
-  const isText = (x: unknown) => x == null || (typeof x === 'string' && x.length <= 100);
+  const isText = (x: unknown) => x == null || (typeof x === 'string' && Array.from(x).length <= VISITOR_TEXT_MAX);
   const isNumber = (x: unknown) => x == null || (typeof x === 'number' && Number.isFinite(x));
   if (typeof o.ip !== 'string' || !o.ip || o.ip.length > 64) return null;
   if (![o.country, o.region, o.city].every(isText) || !isNumber(o.lat) || !isNumber(o.lon)) return null;

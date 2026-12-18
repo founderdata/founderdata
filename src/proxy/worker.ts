@@ -2,7 +2,7 @@
 // from there and passes each visitor's address, location and network on to FounderData, signed with PROXY_SECRET.
 // `npm run proxy` deploys it (scripts/proxy.mjs); docs/GUIDE.md, "Serve the tracker from your own domain", explains it.
 // Wrangler bundles this file on its own. It imports nothing but the header contract, and it logs and stores nothing.
-import { CLIENT_HEADER, PROXY_HEADER, type ProxiedVisitor } from '../shared/proxy';
+import { CLIENT_HEADER, PROXY_HEADER, VISITOR_TEXT_MAX, type ProxiedVisitor } from '../shared/proxy';
 
 export interface ProxyEnv {
   /** The FounderData address, such as https://founderdata.example.com. */
@@ -69,7 +69,8 @@ export async function proxy(request: Request, env: ProxyEnv, upstream: typeof fe
 /** The visitor as Cloudflare saw it here: CF-Connecting-IP and request.cf. */
 function visitorOf(request: Request): ProxiedVisitor {
   const cf = (request as { cf?: IncomingRequestCfProperties }).cf;
-  const text = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 100) : null);
+  // Cut by character, so a character outside the BMP, two UTF-16 units, is never split in half.
+  const text = (v: unknown) => (typeof v === 'string' && v ? Array.from(v).slice(0, VISITOR_TEXT_MAX).join('') : null);
   // request.cf gives latitude and longitude as text.
   const number = (v: unknown) => {
     const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
