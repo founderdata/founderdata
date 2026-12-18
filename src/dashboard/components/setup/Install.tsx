@@ -90,7 +90,7 @@ import Script from 'next/script';
  * The tracker on the site's own domain: the Cloudflare proxy Worker (npm run proxy) for any host, and the Next.js
  * rewrite for a site on Vercel, whose location headers make it work there (docs/GUIDE.md).
  */
-function ProxySetup({ site, origin }: { site: Site; origin: string }) {
+export function ProxySetup({ site, origin }: { site: Site; origin: string }) {
   const domain = site.domain.replace(/^www\./, '');
   const host = `stats.${domain}`;
   return (
@@ -99,7 +99,7 @@ function ProxySetup({ site, origin }: { site: Site; origin: string }) {
         Served from your own domain, the script gets past ad blockers. Run this in your FounderData folder. It puts a small Worker on {host} in the Cloudflare account
         that holds {domain}.
       </p>
-      <Code>{`npm run proxy -- ${host} --account <cloudflare account id>`}</Code>
+      <Code>{`npm run proxy -- ${host} --account <cloudflare account id> --origin ${origin}`}</Code>
       <p className="pt-1 text-[13px] text-stone-500">Then use this script tag:</p>
       <Code>{`<script defer data-website-id="${site.id}" src="https://${host}/js/script.js"></script>`}</Code>
       <Note
