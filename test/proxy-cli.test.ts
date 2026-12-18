@@ -33,6 +33,8 @@ function sandbox({ secret }: { secret?: string } = {}) {
 
 interface FakeOpts {
   secrets?: string[];
+  /** What `wrangler secret list` printed, in place of the JSON of `secrets`. */
+  secretListOut?: (json: string) => string;
   /** Whether the proxy Worker exists: true for any name, or the names that exist. */
   proxyExists?: boolean | string[];
   /** Whether the hostname has a DNS record. */
@@ -62,7 +64,10 @@ function deps(box: { cwd: string; configDir: string }, o: FakeOpts = {}) {
         calls.push({ args, input: opts.input });
         const cmd = args.join(' ');
         if (cmd.startsWith('whoami')) return { ok: true, status: 0, out: JSON.stringify({ loggedIn: true, accounts: [{ id: ACCOUNT, name: 'Acme' }] }) };
-        if (cmd.startsWith('secret list')) return { ok: true, status: 0, out: JSON.stringify((o.secrets ?? ['ADMIN_PASSWORD']).map((name) => ({ name, type: 'secret_text' }))) };
+        if (cmd.startsWith('secret list')) {
+          const list = JSON.stringify((o.secrets ?? ['ADMIN_PASSWORD']).map((name) => ({ name, type: 'secret_text' })), null, '  ');
+          return { ok: true, status: 0, out: o.secretListOut ? o.secretListOut(list) : list };
+        }
         return { ok: true, status: 0, out: '' };
       },
       proxyWrangler: async (args: string[], { account }: { account: string }) => {
@@ -250,6 +255,32 @@ describe('npm run proxy for agents', () => {
     expect(g.calls.find((c) => c.args.join(' ') === 'secret put PROXY_SECRET')?.input).toBe(secret);
     expect(JSON.parse(g.proxyCalls.find((c) => c.args[0] === 'deploy')!.secrets!)).toEqual({ PROXY_SECRET: secret });
     expect(g.out.join('\n')).toContain('npm run proxy again for every other proxy hostname');
+  });
+
+  it("finds PROXY_SECRET in Wrangler's secret list when Wrangler also prints a warning", async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    const warning = '▲ [WARNING] Processing wrangler.jsonc configuration:\n\n    - "unsafe" fields are experimental and may change or break at any time.\n';
+    for (const secretListOut of [(list: string) => `${list}\n${warning}`, (list: string) => `${warning}\n${list}\n`]) {
+      const f = deps(box, { secrets: ['ADMIN_PASSWORD', 'PROXY_SECRET'], proxyExists: true, secretListOut });
+      expect(await runProxy([HOST, '--account', ACCOUNT, '--json'], f.d)).toBe(2);
+      expect(json(f.out)).toMatchObject({ need: 'secret' });
+      expect(mutating(f.calls)).toEqual([]);
+      expect(existsSync(join(box.configDir, 'proxy-secret'))).toBe(false);
+    }
+  });
+
+  it("stops and changes nothing when Wrangler's secret list has no list in it", async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const box = sandbox();
+    for (const secretListOut of [() => '', () => '▲ [WARNING] Something went sideways\n', (list: string) => list.slice(0, 20)]) {
+      const f = deps(box, { secrets: ['PROXY_SECRET'], proxyExists: true, secretListOut });
+      expect(await runProxy([HOST, '--account', ACCOUNT, '--json'], f.d)).toBe(4);
+      expect(json(f.out)).toMatchObject({ need: 'retry', error: expect.stringMatching(/secret list/) });
+      expect(mutating(f.calls)).toEqual([]);
+      expect(f.proxyCalls).toEqual([]);
+      expect(existsSync(join(box.configDir, 'proxy-secret'))).toBe(false);
+    }
   });
 
   it('--new-secret replaces a secret this machine has too, on both sides', async () => {

@@ -19,7 +19,8 @@
 //    the FounderData Worker has no PROXY_SECRET yet, and sets it there. When the Worker has one and this machine has
 //    no file, it stops and changes nothing: the other proxies send the Worker's secret. --new-secret creates a new one
 //    and replaces PROXY_SECRET with it; every proxy hostname then needs npm run proxy again. The secret goes to
-//    Wrangler on stdin and is never printed.
+//    Wrangler on stdin and is never printed. When Wrangler's secret list can't be read, it stops with exit 4 instead of
+//    guessing whether the Worker has PROXY_SECRET.
 // 3. Deploys the Worker founderdata-proxy-<hostname with dashes>-<hash of the hostname> into --account, on the hostname
 //    as a custom domain, with ORIGIN and PROXY_SECRET. A custom domain needs the hostname's zone in that account. When
 //    the hostname has an A, AAAA or CNAME record and the proxy Worker does not exist yet, it stops: the custom domain
@@ -282,7 +283,10 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
       need: 'retry',
     });
   }
-  const workerHasSecret = parseSecretList(listed.out).includes('PROXY_SECRET');
+  const names = parseSecretList(listed.out);
+  // Without the list it is unknown whether the Worker has PROXY_SECRET, and setting one would replace the proxies' secret.
+  if (!names) throw new Exit(EXIT.ERROR, `Could not read the FounderData Worker's secret list from Wrangler. Run the same command again:\n${listed.out}`, { need: 'retry' });
+  const workerHasSecret = names.includes('PROXY_SECRET');
   const newSecret = !!flags['--new-secret'];
   const secretFile = shortDir(join(d.configDir, SECRET_FILE));
   // Every running proxy sends the Worker's PROXY_SECRET. A new one here would make them all answer 403.

@@ -146,14 +146,27 @@ export function wranglerLogin(wrangler) {
   return { ...who, loggedIn: res.ok && who.loggedIn };
 }
 
-/** The `name` of the secrets in `wrangler secret list` output (JSON by default). */
+/**
+ * The `name` of the secrets in `wrangler secret list` output, or null when the output holds no list. Wrangler prints the
+ * list as a JSON array that starts on a line of its own, and may print warnings such as `▲ [WARNING] ...` around it, so
+ * this takes the first array of `{ name }` objects that parses. Null is not "no secrets": the caller cannot tell.
+ */
 export function parseSecretList(out) {
-  try {
-    const list = JSON.parse(out.slice(out.indexOf('[')));
-    return Array.isArray(list) ? list.map((s) => String(s?.name ?? '')).filter(Boolean) : [];
-  } catch {
-    return [];
+  const starts = [...out.matchAll(/^[ \t]*\[/gm)].map((m) => m.index + m[0].length - 1);
+  const ends = [...out.matchAll(/\]/g)].map((m) => m.index);
+  for (const start of starts) {
+    for (const end of ends) {
+      if (end < start) continue;
+      let list;
+      try {
+        list = JSON.parse(out.slice(start, end + 1));
+      } catch {
+        continue;
+      }
+      if (Array.isArray(list) && list.every((s) => typeof s?.name === 'string')) return list.map((s) => s.name);
+    }
   }
+  return null;
 }
 
 /**
