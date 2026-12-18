@@ -117,6 +117,13 @@ describe('the proxy Worker', () => {
     expect(await script.text()).toBe('/*! tracker */');
   });
 
+  it('passes on a 304 for a script the browser already has, with or without a content type', async () => {
+    const notModified = recorder(() => new Response(null, { status: 304, headers: { etag: '"v1"' } }));
+    const res = await proxy(cfRequest('https://stats.acme.example/js/script.js', { method: 'GET', headers: { 'if-none-match': '"v1"' } }, {}), ENV, notModified.upstream);
+    expect(res.status).toBe(304);
+    expect(res.headers.get('etag')).toBe('"v1"');
+  });
+
   it('answers 404 for the dashboard, its API and any other method, without asking FounderData', async () => {
     const { sent, upstream } = recorder();
     const at = (path: string, method = 'GET') => proxy(cfRequest(`https://stats.acme.example${path}`, { method }, {}), ENV, upstream);

@@ -53,7 +53,8 @@ export async function proxy(request: Request, env: ProxyEnv, upstream: typeof fe
   const body = request.method === 'POST' ? request.body : null;
   // The answer goes back as it is, streamed: status, body and the CORS headers FounderData set.
   const answer = await upstream(env.ORIGIN.replace(/\/+$/, '') + url.pathname + url.search, { method: request.method, headers, body, redirect: 'manual' });
-  if (route.script && !/javascript/i.test(answer.headers.get('content-type') ?? '')) {
+  // A 304 has no body and may have no content type: the browser keeps the script it already has.
+  if (route.script && answer.status !== 304 && !/javascript/i.test(answer.headers.get('content-type') ?? '')) {
     await answer.body?.cancel();
     return new Response('Not found', { status: 404 });
   }
