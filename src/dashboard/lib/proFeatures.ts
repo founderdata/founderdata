@@ -100,7 +100,7 @@ export const PRO_CARDS: [group: string, name: string, line: string][][] = [
     ['Web', 'Errors', 'JavaScript errors grouped into issues, with the paying customers each one hit.'],
     ['Web', 'Experiments', 'Two versions of a page, judged on revenue per visitor, not only clicks.'],
     ['Web', 'Paths', 'Follow visits page by page, with the recordings of each step.'],
-    ['Email', 'Resend', 'Sent, delivered, bounced, opened and clicked emails per day and sender.'],
+    ['Email', 'Delivery', 'Sent, delivered and bounced emails per day and sender, for the mail your apps send through the Inbox.'],
     ['Team', 'Teammates', 'Each person gets their own login, as owner or viewer.'],
   ],
   [

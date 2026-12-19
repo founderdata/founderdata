@@ -6,8 +6,8 @@ import { messageEvent, recordEvents } from './alert-events';
 
 /**
  * Alerts and the weekly report (docs/GUIDE.md, "Alerts and weekly report"). The deployment owner adds channels in
- * the dashboard: a Slack or Discord incoming webhook, a Telegram bot, any JSON webhook, or email (through Resend, or
- * Cloudflare Email Routing's send_email binding).
+ * the dashboard: a Slack or Discord incoming webhook, a Telegram bot, any JSON webhook, or email (through the Worker's
+ * Cloudflare send_email binding EMAIL, the one FounderData Pro's mail sends through).
  * Each channel switches every alert on or off and covers every site or a chosen few.
  *
  * - Payments, renewals, refunds and trials go out from the same hook that pushes to the iPhone app (notify.ts).
@@ -107,18 +107,17 @@ export function rememberEnv(env: Env) {
 const envFor = (db: D1Database): Env => envs.get(rawDb(db)) ?? ({ DB: db } as Env);
 
 /**
- * How email goes out: through Resend when RESEND_API_KEY is set, else through the Cloudflare Email Routing binding
- * EMAIL (wrangler.local.jsonc), else not at all. Both need ALERT_EMAIL_FROM.
+ * How email goes out: through the Cloudflare send_email binding EMAIL (wrangler.local.jsonc, `npm run setup -- --mail`)
+ * from ALERT_EMAIL_FROM, else not at all.
  */
-export function emailTransport(env: Partial<Env>): 'resend' | 'cloudflare' | null {
+export function emailTransport(env: Partial<Env>): 'cloudflare' | null {
   if (!env.ALERT_EMAIL_FROM) return null;
-  if (env.RESEND_API_KEY) return 'resend';
   return typeof env.EMAIL?.send === 'function' ? 'cloudflare' : null;
 }
 
 export const emailConfigured = (env: Partial<Env>) => emailTransport(env) !== null;
 
-const EMAIL_OFF = 'Email needs the ALERT_EMAIL_FROM variable and either the RESEND_API_KEY secret or a send_email binding named EMAIL on the Worker';
+const EMAIL_OFF = 'Email needs the ALERT_EMAIL_FROM variable and a send_email binding named EMAIL on the Worker';
 
 // ---------- channels
 
@@ -309,15 +308,16 @@ export function splitText(text: string, limit: number): string[] {
   return parts.length ? parts : [''];
 }
 
-function emailHtml(m: AlertMessage): string {
+/** The HTML body of an alert email: the title and lines escaped, or the html the message was built with. */
+export function emailHtml(m: AlertMessage): string {
   const body = m.html ?? m.lines.filter(Boolean).map((l) => `<p style="margin:0 0 8px">${escapeHtml(l)}</p>`).join('');
   return `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1c1917;max-width:640px">
 <h2 style="font-size:17px;margin:0 0 12px">${escapeHtml(m.title)}</h2>${body}
 <p style="margin:16px 0 0;color:#a8a29e;font-size:12px">Sent by FounderData. Change what arrives here on the Notifications page of your dashboard.</p></div>`;
 }
 
-/** The HTTP requests that deliver a message to a channel, in order. */
-export function requestsFor(env: Partial<Env>, ch: ChannelRow, m: AlertMessage): { url: string; init: RequestInit }[] {
+/** The HTTP requests that deliver a message to a channel, in order. Email has none: it goes through the EMAIL binding. */
+export function requestsFor(ch: ChannelRow, m: AlertMessage): { url: string; init: RequestInit }[] {
   const json = (url: string, body: unknown, headers: Record<string, string> = {}) => ({
     url,
     init: { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) },
@@ -337,17 +337,11 @@ export function requestsFor(env: Partial<Env>, ch: ChannelRow, m: AlertMessage):
     case 'webhook':
       return [json(ch.target, { type: m.kind, title: m.title, text: m.lines.join('\n'), lines: m.lines, ...m.data, sent_at: new Date().toISOString() })];
     case 'email':
-      return [
-        json(
-          'https://api.resend.com/emails',
-          { from: env.ALERT_EMAIL_FROM, to: [ch.target], subject: m.title, text: plainText(m), html: emailHtml(m) },
-          { authorization: `Bearer ${env.RESEND_API_KEY}` },
-        ),
-      ];
+      return [];
   }
 }
 
-// ---------- email through Cloudflare Email Routing
+// ---------- email through the EMAIL binding
 
 /** Base64 of the text's UTF-8 bytes. */
 function base64Utf8(text: string): string {
@@ -416,7 +410,10 @@ export function mimeMessage(p: { from: string; to: string; subject: string; text
   ].join('\r\n');
 }
 
-/** Send an email through the EMAIL binding. Cloudflare delivers only to verified destination addresses of the account. */
+/**
+ * Send an email through the EMAIL binding. Without Email Sending on the sender's domain, Cloudflare delivers only to
+ * verified destination addresses of the account.
+ */
 async function sendWithBinding(env: Partial<Env>, to: string, m: AlertMessage): Promise<SendResult> {
   try {
     const from = env.ALERT_EMAIL_FROM!;
@@ -432,12 +429,11 @@ async function sendWithBinding(env: Partial<Env>, to: string, m: AlertMessage): 
 /** Deliver one message to one channel. Never throws. Email is skipped when the Worker has no way to send it. */
 export async function deliver(env: Partial<Env>, ch: ChannelRow, m: AlertMessage, fetchFn: typeof fetch = fetch): Promise<SendResult> {
   if (ch.kind === 'email') {
-    const via = emailTransport(env);
-    if (!via) return { ok: false, status: 0, error: `Email is off. ${EMAIL_OFF}` };
-    if (via === 'cloudflare') return sendWithBinding(env, ch.target, m);
+    if (!emailTransport(env)) return { ok: false, status: 0, error: `Email is off. ${EMAIL_OFF}` };
+    return sendWithBinding(env, ch.target, m);
   }
   let last: SendResult = { ok: false, status: 0 };
-  for (const r of requestsFor(env, ch, m)) {
+  for (const r of requestsFor(ch, m)) {
     try {
       const res = await fetchFn(r.url, { ...r.init, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
       if (!res.ok) {

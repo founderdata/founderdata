@@ -13067,8 +13067,8 @@
     "/api/v1/email": {
       "get": {
         "operationId": "getEmail",
-        "summary": "Email delivery from Resend: sent, delivered, bounced, complained, opened, clicked",
-        "description": "Counts from Resend's webhook events (POST /api/webhooks/resend), per day, sender address and category tag. An email belongs to the site whose domain its sender is on, and counts on the day it was created, in the site timezone. No recipient addresses or subjects are stored. Opens and clicks are null when the sender's domain has no tracking events.",
+        "summary": "Email delivery of FounderData mail: sent, delivered, bounced, complained",
+        "description": "Counts of the mail the site sent through FounderData Pro mail from a mail domain linked to it, per day, sender address and category tag. An email counts on the day it was created, in the site timezone. No recipient addresses or subjects are stored. Opens and clicks are null: mail does not track them.",
         "tags": [
           "Read"
         ],
@@ -13127,9 +13127,9 @@
                       "type": "string",
                       "description": "Last day of the range, included."
                     },
-                    "webhook_configured": {
+                    "mail_linked": {
                       "type": "boolean",
-                      "description": "False: RESEND_WEBHOOK_SECRET is not set, so no event can arrive."
+                      "description": "False: no mail domain is linked to this site, so nothing new is counted."
                     },
                     "first_day": {
                       "type": [

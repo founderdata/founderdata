@@ -26,7 +26,7 @@ interface Sent {
 let sent: Sent[] = [];
 let failNext = 0;
 const prevFetch = globalThis.fetch;
-const CHANNEL_HOSTS = /^https:\/\/(hooks\.slack\.com|discord\.com|api\.telegram\.org|hooks\.example\.com|api\.resend\.com)\//;
+const CHANNEL_HOSTS = /^https:\/\/(hooks\.slack\.com|discord\.com|api\.telegram\.org|hooks\.example\.com)\//;
 
 // Every channel API answers here; nothing leaves the machine.
 beforeAll(() => {
@@ -116,8 +116,8 @@ describe('alert channels', () => {
     expect(isWebhookHost('slack', SLACK)).toBe(true);
     expect((await post({ kind: 'telegram', target: '123', secret: 'short' })).body.error).toMatch(/bot token/);
     expect((await post({ kind: 'telegram', target: 'my chat', secret: TG_TOKEN })).body.error).toMatch(/chat id/);
-    // Email stays off until the Worker has a Resend key and a sender.
-    expect((await post({ kind: 'email', target: 'me@example.com' })).body.error).toMatch(/RESEND_API_KEY/);
+    // Email stays off until the Worker has the EMAIL binding and a sender.
+    expect((await post({ kind: 'email', target: 'me@example.com' })).body.error).toMatch(/send_email binding named EMAIL/);
   });
 
   it('sends a test message and reports what the channel answered', async () => {
@@ -188,22 +188,6 @@ describe('alert channels', () => {
     });
   });
 
-  it('sends email through Resend when the Worker has a key and a sender', async () => {
-    const mail = await startWorker({ RESEND_API_KEY: 're_test_key', ALERT_EMAIL_FROM: 'FounderData <alerts@example.com>' });
-    try {
-      expect((await mail.admin('/api/alerts')).body.email).toBe(true);
-      const ch = (await mail.admin('/api/alerts/channels', { method: 'POST', json: { kind: 'email', target: 'me@example.com' } })).body;
-      expect(ch.target).toBe('me@example.com');
-      expect((await mail.admin(`/api/alerts/channels/${ch.id}/test`, { method: 'POST' })).body.ok).toBe(true);
-      expect(sent[0].url).toBe('https://api.resend.com/emails');
-      expect(sent[0].headers.get('authorization')).toBe('Bearer re_test_key');
-      expect(sent[0].body).toMatchObject({ from: 'FounderData <alerts@example.com>', to: ['me@example.com'], subject: 'Test from FounderData' });
-      expect(sent[0].body.html).toContain('<h2');
-    } finally {
-      await mail.dispose();
-    }
-  });
-
   it('alerts once when a site reaches its own write cap', async () => {
     resetBudgetForTests(10);
     const site = await w.createSite({ domain: 'alerts-capped.com', name: 'Capped', write_cap: 30 });
@@ -237,7 +221,7 @@ describe('message formats', () => {
 
   it('splits long texts at line breaks for Discord and Telegram', () => {
     const lines = Array.from({ length: 300 }, (_, i) => `Line ${i} with some text in it`);
-    const parts = requestsFor({}, ch('discord', DISCORD), { kind: 'weekly', title: 'Weekly report', lines });
+    const parts = requestsFor(ch('discord', DISCORD), { kind: 'weekly', title: 'Weekly report', lines });
     expect(parts.length).toBeGreaterThan(1);
     for (const p of parts) expect(JSON.parse(String(p.init.body)).content.length).toBeLessThanOrEqual(1900);
     expect(parts.map((p) => JSON.parse(String(p.init.body)).content).join('\n')).toBe(`**Weekly report**\n${lines.join('\n')}`);
@@ -245,7 +229,7 @@ describe('message formats', () => {
   });
 
   it('escapes Slack control characters', () => {
-    const [r] = requestsFor({}, ch('slack', SLACK), { kind: 'test', title: 'A & B', lines: ['<b>'] });
+    const [r] = requestsFor(ch('slack', SLACK), { kind: 'test', title: 'A & B', lines: ['<b>'] });
     expect(JSON.parse(String(r.init.body)).text).toBe('*A &amp; B*\n&lt;b&gt;');
   });
 });

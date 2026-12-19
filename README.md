@@ -81,7 +81,7 @@ Cloudflare's free plan covers about 3,100 web visits a day. [What it costs](#wha
   page and device with Google's ratings. Small sites get numbers too, where Google's Chrome UX Report has none. Core
   collects and stores them and serves them through `GET /api/v1/vitals` and the `get_web_vitals` MCP tool. The Page
   speed card is in Pro's Content tab ([guide](docs/GUIDE.md#page-speed)).
-- Alerts in Slack, Discord, Telegram, a webhook or email (Resend, or Cloudflare Email Routing with no other account):
+- Alerts in Slack, Discord, Telegram, a webhook or email (through Cloudflare, with no other account):
   each payment and refund with its product, failed renewals and cancellations with the customer, quiet sites, a payment
   provider that stopped sending (small products too), a webhook refused for a bad signature, the write cap, and a
   Monday report with revenue, web and app visitors apart, top products and top sources per site. Notes on the chart for
@@ -207,9 +207,9 @@ their category (through RevenueCat or Apple's notifications). See [Surveys](docs
   last run ([guide](docs/GUIDE.md#alert-inbox-pro)). A threshold rule's webhook can send an auth header or a GitHub
   `repository_dispatch`, which starts an agent in GitHub Actions
   ([docs/MCP.md](docs/MCP.md#waking-an-agent-when-a-number-moves-pro)).
-- Email from Resend per site: sent, delivered, bounced, complained, opened and clicked emails per day, sender and
-  tag, with bounce and complaint rates. One webhook per Resend account covers every site, matched by the sender's
-  domain, and no recipient address is stored ([docs/GUIDE.md](docs/GUIDE.md#email-resend-pro)).
+- Email delivery per site: sent, delivered, bounced and complained emails per day, sender and tag, with bounce and
+  complaint rates, for the mail your apps send through FounderData mail. No recipient address is stored
+  ([docs/GUIDE.md](docs/GUIDE.md#email-delivery-pro)).
 - Mail on your own domains through Cloudflare: your apps send through an API that answers like Resend's, so they keep
   the `resend` package and change the base URL and the key. Mail to your addresses lands in an inbox in the dashboard,
   threaded with your replies, and agents read and answer it with the MCP tool `mail`. Templates keep the HTML your apps
@@ -511,7 +511,6 @@ spend, and DataForSEO's price changes show up only after a call. DataForSEO's ow
 | Alert inbox: each alert message, per site (rules, Worth a look, payments stopped, a failed payment or cancellation of a paying subscription, refused webhooks, the write cap, the ASO collector, a low review, mail problems) | 1, also with no channel. Purchases and renewals stay out |
 | Weekly report on Monday 07:05 UTC, per channel / its inbox rows | 2 (the week's marker, then sent), plus 1 for each retry / 1 per site a week |
 | Next actions, computed once a day on the minute-50 tick | 2 per site a day (the claim, then the items) |
-| Resend email event: the first of its type for an email / a retry or a second open | 2 / 0 |
 | Mail ([docs/MAIL.md](docs/MAIL.md)): an app sends to one address / the dashboard or an agent sends / a status event / a received message that starts a thread / one that joins a thread | 18, or 21 with an idempotency key / 25 or 26 / 5 / 17 / 16 |
 | Mail client ([docs/MAIL.md](docs/MAIL.md), Pro): a thread read / archived / to the trash / out of it / deleted for good / a draft saved / a send held for undo / Undo / a setting or a signature / AI triage / a search, the changes feed, contacts, the customer panel or delivery stats | 4 for two unread messages / 2 / 4 / 2 / 15 / 1 / 3 more than at once, and 1 more a day later / 1 / 1 / 2 per thread / 0 |
 | Mail import ([docs/MAIL.md](docs/MAIL.md#bring-your-old-mail)): a sent message that starts a thread / a received answer, stored read / a message already imported | 19 / 18 / 0 |

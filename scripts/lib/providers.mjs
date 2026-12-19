@@ -9,7 +9,6 @@
 // store their secrets, and FounderData Pro reads them.
 
 const PRINTABLE = { re: /^[\x21-\x7e]{6,300}$/, says: 'is 6 to 300 characters without spaces' };
-const WHSEC = { re: /^whsec_[\w+/=-]+$/, says: 'starts with whsec_' };
 const APPLE_ID10 = { re: /^[A-Z0-9]{10}$/, says: 'is 10 letters and digits, like 2X9R4HXF34' };
 const P8 = { pem: 'PRIVATE KEY', says: 'is the whole .p8 file, from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----' };
 /** Apple's key files are AuthKey_<key id>.p8: the key id comes from the file name. */
@@ -137,26 +136,17 @@ export const PROVIDERS = [
     ],
   },
   {
-    id: 'resend',
-    label: 'Resend',
+    id: 'email',
+    label: 'Email alerts',
     pro: false,
     fields: [
-      {
-        name: 'RESEND_API_KEY',
-        label: 'API key',
-        dest: 'worker',
-        kind: 'secret',
-        url: 'https://resend.com/api-keys',
-        where: 'API Keys, Create API key, permission Sending access.',
-        check: { re: /^re_[\w-]{8,}$/, says: 'starts with re_' },
-      },
       {
         name: 'ALERT_EMAIL_FROM',
         label: 'Sender',
         dest: 'worker',
         kind: 'text',
-        url: 'https://resend.com/domains',
-        where: 'An address on a domain verified in Resend, like FounderData <alerts@acme.example>.',
+        url: 'https://dash.cloudflare.com/',
+        where: 'An address on a domain of this Cloudflare account with Email Routing or Email Sending on, like FounderData <alerts@acme.example>.',
         check: { re: /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}>?$|^[^<>]*<[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}>$/i, says: 'is an email address, or a name and <address>' },
       },
     ],
@@ -318,22 +308,6 @@ export const PROVIDERS = [
         url: 'https://developer.x.com/en/portal/dashboard',
         where: 'Your app, Keys and tokens, Bearer token, Regenerate.',
         check: { re: /^[\x21-\x7e]{30,400}$/, says: 'is one line of 30 or more characters without spaces' },
-      },
-    ],
-  },
-  {
-    id: 'resend-webhook',
-    label: 'Resend email stats',
-    pro: true,
-    fields: [
-      {
-        name: 'RESEND_WEBHOOK_SECRET',
-        label: 'Webhook signing secret',
-        dest: 'worker',
-        kind: 'secret',
-        url: 'https://resend.com/webhooks',
-        where: 'Webhooks, your FounderData webhook, Signing secret.',
-        check: WHSEC,
       },
     ],
   },

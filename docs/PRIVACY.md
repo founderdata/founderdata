@@ -37,7 +37,7 @@ without a name) is still personal data.
 | `asa_names`, `asa_daily`, `asa_status` | Apple Ads campaign, ad group and keyword names, and daily spend, for the whole Apple Ads account | No | Not tied to a site, so a site delete leaves them. They stay until you remove the `ASA_*` secrets and delete the rows by hand (below) |
 | `aso_reviews` | App Store reviews of your app from Apple's public feed: review id, country, time, stars, title, text, the reviewer's App Store nickname, app version | Yes. The nickname and text are public on the App Store, and a nickname can be a real name | With the site. Remove one with a `DELETE` on the row by hand |
 | `aso_keywords`, `aso_settings`, `aso_snapshots`, `aso_popularity`, `aso_status` | ASO keywords, countries, competitors, ranks, the top 10 apps per keyword, ratings and Apple Ads popularity | No | With the site. Popularity rows go when no site tracks the keyword |
-| `email_messages` | Per email sent through Resend: Resend's email id, the site, the day, the sender address, the `category` tag, which event types were counted, and the send time. No recipient address and no subject | Pseudonymous. Resend's email id leads to the recipient inside your Resend account | 30 days. The daily cron deletes older rows |
+| `email_messages` | Older deployments only: per email counted from the Resend webhook that earlier versions took, Resend's email id, the site, the day, the sender address, the `category` tag, which event types were counted, and the send time. No recipient address and no subject. Nothing new is written | Pseudonymous. Resend's email id leads to the recipient inside that Resend account | 30 days. The daily cron deletes older rows |
 | `email_daily` | Per site, day, sender address and tag: counts of sent, delivered, delayed, bounced, complained, opened and clicked emails | No | With the site |
 | `sites`, `funnels`, `notes`, `share_tokens`, `site_usage`, `seo_snapshots`, `fx_rates`, `asc_sales`, `device_*_prefs` | Settings, secrets, aggregates and imports | No | With the site, or until replaced |
 
@@ -199,7 +199,6 @@ Only when you turn the feature on. Each one receives what is listed, nothing els
 | Service | Turned on by | What it receives |
 | --- | --- | --- |
 | Apple Push Notification service | `APNS_*` secrets | Your phones' push tokens, and site name, amount, product and source of each payment |
-| Resend | `RESEND_API_KEY` and an email alert channel | Your alert address and the alert text: site name, amounts, products, sources. No buyer name or email |
 | Slack, Discord, Telegram, your webhook | An alert channel | The same alert text |
 | Apple App Store Connect, Apple Ads | `ASC_*` or `ASA_*` secrets | Nothing about visitors. The Worker downloads your sales and ad reports |
 | Meta Platforms Ireland (Marketing API) | `META_ACCESS_TOKEN` and an ad account in a site's settings | Nothing about visitors. The Worker downloads your ad account's numbers and the ads' thumbnails |
@@ -215,12 +214,6 @@ Only when you turn the feature on. Each one receives what is listed, nothing els
 The ASO collector (`scripts/aso-collect.mjs`, [ASO.md](ASO.md)) runs on your own machine and talks to Apple from
 there. Apple receives the app's keywords, countries and App Store ids, and that machine's IP address. It sends no
 visitor data.
-
-Resend's email webhook goes the other way: Resend sends FounderData an event for each email your sites send, once you
-add the webhook ([GUIDE.md](GUIDE.md#email-resend-pro)). The event carries the recipient address and the subject. The
-Worker reads the email id, the sender, the `category` tag, the event type and the time, and drops the rest before
-anything is stored. Opens and clicks exist only when you turned on Resend's open or click tracking, which puts a pixel
-and redirected links in your emails; that choice and its consent question sit with the sender, not with FounderData.
 
 Your payment providers (Stripe, Dodo, Lemon Squeezy, Polar, Paddle, Gumroad, RevenueCat, Apple) send payments to
 FounderData. They are already your processors for the payment itself. The checkout metadata you add (`rt_visitor_id`,
@@ -574,7 +567,7 @@ Replace the bracketed parts and delete what does not apply.
 >
 > The data is stored by Cloudflare, Inc. [in the European Union. The servers that receive each request run in the
 > Cloudflare data center nearest you, which can be outside the European Union.] [Alerts about purchases go to [Slack /
-> email via Resend] without your name or email.] [When a page fails, we store the error message with the visit's
+> email] without your name or email.] [When a page fails, we store the error message with the visit's
 > identifier for 90 days, to find and fix the fault. Email addresses, phone numbers, long numbers and the query of any
 > web address in the message are removed first.] [When you answer our question how you heard about us, or why you
 > cancel, we store your answer with your visit [and your account].] [We store where on a page visitors click and how
@@ -616,4 +609,4 @@ A short answer sheet for a security or vendor review.
 - Payment ids, amounts and customer ids stay after erase and after `PII_RETENTION_MONTHS`. Your payment provider keeps
   its own copy too. Erase at the provider as well.
 - Erasing one person leaves `email_messages` alone. Its rows hold no address to find the person by, and they go
-  after 30 days. Erase the person in Resend as well.
+  after 30 days.

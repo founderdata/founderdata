@@ -66,13 +66,6 @@ export interface Env {
    * of GSC_REQUEST_ROWS rows (7,500 at the default 1,500), so the step fits a run's subrequests; higher is cut to that.
    */
   GSC_TOTALS_ROWS?: string;
-  /** Resend API key for email alerts (docs/GUIDE.md, "Alerts and weekly report"). Without it, email goes through EMAIL, or is off. */
-  RESEND_API_KEY?: string;
-  /**
-   * Signing secret of the Resend webhook that sends email events (docs/GUIDE.md, "Email (Resend)"), whsec_...
-   * With several Resend accounts, their secrets separated by spaces or commas. Unset: POST /api/webhooks/resend answers 400.
-   */
-  RESEND_WEBHOOK_SECRET?: string;
   /**
    * Keys of the engines the AI visibility runner asks (docs/AI-VISIBILITY.md), set with `wrangler secret put`. An engine
    * runs for a site when the site turns it on and its key is set here. Each is optional.
@@ -107,7 +100,10 @@ export interface Env {
    */
   CLOUDFLARE_API_TOKEN?: string;
   CLOUDFLARE_ACCOUNT_ID?: string;
-  /** Sender of alert emails, like `FounderData <alerts@example.com>`: on a domain verified in Resend, or with Email Routing on. */
+  /**
+   * Sender of alert emails, like `FounderData <alerts@example.com>`, on a domain of this Cloudflare account. Email alerts go
+   * out through the EMAIL binding (docs/GUIDE.md, "Alerts and weekly report"); without both, email is off.
+   */
   ALERT_EMAIL_FROM?: string;
   /** Rows a day the sites on the automatic write cap share; 80,000 when unset (src/worker/budget.ts). */
   WRITE_POOL_ROWS?: string;

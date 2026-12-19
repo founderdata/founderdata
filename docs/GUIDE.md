@@ -28,7 +28,7 @@ with the scope it needs, with links to [API.md](API.md) for the details.
 - Click any row to filter the whole dashboard (for example "only visitors from the launch tweet"), or open the page, SEO, AI visibility or ads screen behind it
 - Multiple websites, one login
 - **Mail (Pro)**: send and receive email on your own domains through Cloudflare. Apps keep the `resend` package and change the base URL and the key, and replies land in the Inbox page. See [Mail](#mail-pro)
-- **Email from Resend (Pro)**: sent, delivered, bounced, complained, opened and clicked emails per day, sender and tag, with bounce and complaint rates. One Resend webhook covers every site. See [Email (Resend)](#email-resend-pro)
+- **Email delivery (Pro)**: sent, delivered, bounced and complained emails per day, sender and tag, with bounce and complaint rates, for the mail your apps send through [Mail](#mail-pro). See [Email delivery](#email-delivery-pro)
 - **A Content tab (Pro)** for every site with a website: one table of entry pages with visitors, customers, revenue, revenue per visitor and the change against the period before, plus Google clicks and position when the SEO snapshot has the page. Chips filter by folder, such as `/blog/`, and a click on a page opens its 12 weeks, notes, keywords and customers. Below it, AI assistants (ChatGPT, Claude, Perplexity, Gemini, Copilot) with their visitors, customers, revenue and top 5 landing pages. See [Content](#content-pro)
 - **SEO (Pro)** for every site with a website: Search Console clicks, impressions, click-through rate and position over the period at the top, 7 days to 12 months, beside FounderData's own search visitors and revenue; target keywords with volume, Google position, the latest SERP check and whether the AI Overview cites the site; pages that lost over 30% of their clicks; queries close to page one and page-one pages with a low click-through rate; top queries and pages, each page with its search visitors and revenue; an SEO plan and ship log; AI assistant answers; who ranks instead and backlinks. You push the data; see [SEO](#seo-pro)
 
@@ -120,8 +120,8 @@ filters, each card's open tab in `?tab=`, a section's sub-view in `?view=` and a
 Agents get the same kind of link: every read API answer that a screen shows carries a `dashboard_url`
 ([API.md](API.md#dashboard-links)).
 
-Email delivery numbers sit at the end of the Overview. Without Resend connected, that is one gray line, **Email: Not
-connected**, that opens the setup steps. A viewer login does not see it.
+Email delivery numbers sit at the end of the Overview. Until a mail domain is linked to the site, that is one gray line,
+**Email: Not connected**, that opens the setup steps. A viewer login does not see it.
 
 Press ⌘K (Ctrl K on Windows and Linux) to jump to a site, a section, a period or a setting. In Pro, the search also finds the
 pages inside a section (People retention, Content paths, Subscription cohorts) and, once you type two letters, the entry pages
@@ -367,7 +367,7 @@ up in a shell history either. [AGENT-SETUP.md](AGENT-SETUP.md) has the whole age
 | Integration | Turns on | The owner gets | Secrets and steps | Guide | Agent guide and command |
 | --- | --- | --- | --- | --- | --- |
 | Payments | Revenue per visitor and source | A signing secret from Stripe, Dodo, Lemon Squeezy, Polar, Paddle or Gumroad | Webhook URL in the provider, signing secret in the site's settings | [Stripe](#revenue-attribution-with-stripe), [Dodo](#revenue-attribution-with-dodo-payments), [others](#revenue-attribution-with-lemon-squeezy-polar-paddle-and-gumroad) | [Stripe](../skills/founderdata-connect/stripe.md), [Dodo](../skills/founderdata-connect/dodo.md), [Lemon Squeezy](../skills/founderdata-connect/lemonsqueezy.md), [Polar](../skills/founderdata-connect/polar.md), [Paddle](../skills/founderdata-connect/paddle.md), [Gumroad](../skills/founderdata-connect/gumroad.md), [RevenueCat](../skills/founderdata-connect/revenuecat.md), [App Store](../skills/founderdata-connect/app-store.md). `npm run connect -- <provider> --site SITE_ID` |
-| Email alerts | Alerts and the weekly report by email | A Resend key, or Cloudflare Email Routing | `RESEND_API_KEY`, `ALERT_EMAIL_FROM` | [Alerts](#alerts-and-weekly-report) | [resend.md](../skills/founderdata-connect/resend.md). `npm run connect -- resend` |
+| Email alerts | Alerts and the weekly report by email | Cloudflare Email Routing or Email Sending, and the `EMAIL` binding | `ALERT_EMAIL_FROM` | [Alerts](#alerts-and-weekly-report) | [email.md](../skills/founderdata-connect/email.md). `npm run connect -- email` |
 | DataForSEO (Pro) | Google rank tracking and keyword research (SEO tab), App Store ranks without a Mac (ASO tab), Google AI Overviews and Perplexity (AI visibility tab) | The API login and API password from the DataForSEO dashboard. The API password is not the account password. The account needs a balance | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, then press Test on the checklist's DataForSEO row. Per site: the country and monthly cap under SEO, Google ranks, then keywords | [SEO.md](SEO.md#keyword-research-and-rank-tracking), [ASO.md](ASO.md#ranks-without-your-mac) | [dataforseo.md](../skills/founderdata-connect/dataforseo.md). `npm run connect -- dataforseo` |
 | Search Console (Pro) | The SEO tab's clicks, queries, pages and decay | A Google Cloud project with an OAuth client of type Web application | Paste the redirect URI from the checklist's Google row into the client, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then the owner clicks **Connect Google** in the SEO tab and picks a property per site | [SEO.md](SEO.md#connect-google) | [google-search-console.md](../skills/founderdata-connect/google-search-console.md). `npm run connect -- google-search-console` |
 | ASO collector (Pro) | App Store ranks, the top 10, ratings and reviews per country | A machine that is not on Cloudflare, such as their Mac | Keywords and countries in the ASO tab, `node scripts/aso-collect.mjs --probe`, then a daily schedule. Reviews and ratings need it even when DataForSEO checks the ranks | [ASO.md](ASO.md#set-it-up) | No secret. Run the probe and schedule from [ASO.md](ASO.md#set-it-up) |
@@ -376,7 +376,6 @@ up in a shell history either. [AGENT-SETUP.md](AGENT-SETUP.md) has the whole age
 | AI visibility (Pro) | How often assistants name the site | One key or more, each with a spend limit at the provider | Any of `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY`. DataForSEO adds Google AI Overviews. Then prompts, names, engines and a cap in the AI visibility tab | [AI-VISIBILITY.md](AI-VISIBILITY.md#set-it-up) | [ai-engines.md](../skills/founderdata-connect/ai-engines.md). `npm run connect -- ai-engines` |
 | Meta ads (Pro) | Spend, ROAS and the Conversions API | A system user token with `ads_read` | `META_ACCESS_TOKEN`, then the ad account and URL parameters in the site's settings | [Meta ads](#set-up-meta-ads) | [meta-ads.md](../skills/founderdata-connect/meta-ads.md). `npm run connect -- meta-ads` |
 | X posts (Pro) | Visitors and revenue per post | A bearer token from the X developer console | `X_BEARER_TOKEN`, then press Test and type the handle in the site's settings | [Which post paid](#which-post-paid-pro) | [x.md](../skills/founderdata-connect/x.md). `npm run connect -- x` |
-| Resend email stats (Pro) | Sent, delivered, bounced and opened per site | A Resend webhook | `RESEND_WEBHOOK_SECRET` | [Email (Resend)](#email-resend-pro) | [resend.md](../skills/founderdata-connect/resend.md), "Resend stats". The secret is `RESEND_WEBHOOK_SECRET` |
 | Push (Pro) | Notifications on the iPhone app | An APNs auth key | `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID` | [Phone app and push](#phone-app-and-push-pro) | No agent guide yet. Follow the guide in the previous column |
 | Mail (Pro) | Sending and receiving on the owner's domains | Workers Paid, and a domain whose DNS is on the same Cloudflare account | `npm run setup -- --mail`, then `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, then a domain in the Inbox page's Sending area | [MAIL.md](MAIL.md#set-it-up) | [cloudflare.md](../skills/founderdata-connect/cloudflare.md). `npm run connect -- cloudflare` |
 | Recordings (Pro) | Recordings of visits in People | R2 on the Cloudflare account | `npm run setup -- --replay`, then Record visits in the site's settings, Data and privacy | [People and recordings](#people-and-recordings-pro) | [cloudflare.md](../skills/founderdata-connect/cloudflare.md) for the bucket step. No secret |
@@ -576,8 +575,6 @@ number changes:
 | Next actions ([above](#next-actions-pro)): the daily run on the minute-50 tick | 2 per site a day (the claim, then the items); reading them 0 |
 | Phone pushes at 08:00 (the daily one, the Monday one) | 1 per push and day for any number of phones; the other hourly runs 0 |
 | Phone: a push switch or the renewal threshold (`PUT /api/mobile/notifications`) | 1 |
-| Resend email event (`POST /api/webhooks/resend`): the first of its type for an email / a retry, a second open or click, or a sender on no site's domain | 2 / 0 |
-| Resend email cleanup, daily: an email past 30 days | 1 |
 | Mail ([MAIL.md](MAIL.md)): an app sends to one address (`POST /api/mail/emails`) / with an `Idempotency-Key` / the same key and body again | 18 (10 when stored, 8 when Cloudflare took it), plus 2 for each further address and 1 for each attachment / 21 / 0 |
 | Mail: the dashboard or an agent sends / a reply in a thread | 25 from the dashboard and 26 from an agent (the send, and 8 for the thread it starts) / 23 from the dashboard and 24 from an agent |
 | Mail: a send held for undo (`undo_seconds` above 0) / Undo / a draft saved / a setting or a signature | 3 more than the same send at once (the outbox row, its claim, its sent mark), and 1 more when the hourly job deletes the mark / 1 / 1 / 1 |
@@ -2578,12 +2575,12 @@ To set up each channel:
   `cap` and `capped_at`. The URL needs https. While you run the Worker with `npm run dev:api` and open the dashboard on
   localhost, `http://localhost` and `http://127.0.0.1` work too, so you can test a listener on your machine without a
   tunnel.
-- Email: goes out one of two ways. Both need the sender in `ALERT_EMAIL_FROM`, like `FounderData <alerts@yourdomain.com>`.
-  Without either way set up, the Email tab on the Notifications page is grey, says what to set, and nothing tries to
-  send email.
+- Email: goes out through the Worker's Cloudflare `send_email` binding `EMAIL`, from the sender in `ALERT_EMAIL_FROM`,
+  like `FounderData <alerts@yourdomain.com>`. Without both, the Email tab on the Notifications page is grey, says what
+  to set, and nothing tries to send email.
 
   Cloudflare Email Routing needs no other account, and sends only to addresses you verified in Cloudflare. That fits
-  alerts to your own inbox. In the Cloudflare dashboard, open your domain, **Email**, **Email Routing**, turn it on, and
+  alerts to your own inbox. With [Mail](#mail-pro) set up, the domain has Email Sending and alerts reach any address. In the Cloudflare dashboard, open your domain, **Email**, **Email Routing**, turn it on, and
   add your inbox under **Destination addresses** (Cloudflare emails you a link to confirm it). Then add the binding and
   the sender to `wrangler.local.jsonc` and deploy again. The sender must be an address on that domain:
 
@@ -2596,16 +2593,8 @@ To set up each channel:
   FounderData builds the message itself (plain text and HTML, no library) and hands it to the binding. Cloudflare
   refuses an address that is not verified; **Send test** shows its answer.
 
-  Resend sends to any address, and needs a [Resend](https://resend.com) account with a verified domain. Set the key as
-  a secret and the sender as a variable:
-
-  ```bash
-  node scripts/wrangler.mjs secret put RESEND_API_KEY      # re_...
-  node scripts/wrangler.mjs secret put ALERT_EMAIL_FROM    # FounderData <alerts@yourdomain.com>
-  ```
-
-  With both set up, Resend sends. `GET /api/alerts` returns `email` (true or false) and `email_via` (`resend`,
-  `cloudflare` or `null`).
+  `npm run setup -- --mail` writes the binding for you, and `npm run connect -- email` stores the sender as a secret
+  instead of a variable. `GET /api/alerts` returns `email` (true or false) and `email_via` (`cloudflare` or `null`).
 
 Webhook URLs and the Telegram bot token are stored in D1 (table `alert_channels`, migration `0014_alerts.sql`), like
 the Stripe and Dodo signing secrets in `sites`. The dashboard shows only the host and the last 4 characters of a URL,
@@ -3185,41 +3174,22 @@ to 28 for a sequence. A period with more than 75,000 events
 (40,000 once you pick a page) reads only its newest visits, so one look stays under 1 million rows. The card says so
 under its table.
 
-## Email (Resend) (Pro)
+## Email delivery (Pro)
 
-The Email panel at the bottom of a site's Overview counts the emails the site sent through Resend: sent, delivered,
-bounced and complained, opened and clicked, with the bounce and complaint rates. Agents read the same numbers from
+The Email panel at the bottom of a site's Overview counts the emails the site sent through [Mail](#mail-pro): sent,
+delivered, bounced and complained, with the bounce and complaint rates. Agents read the same numbers from
 `GET /api/v1/email` ([API.md](API.md#get-apiv1email-pro)) and the MCP tool `get_email`.
 
-One webhook per Resend account covers every site. An event belongs to the site whose domain the sender address is on,
-so `acme.example` takes `hello@acme.example` and `news@mail.acme.example`. A sender on a domain no site has is ignored.
+The panel counts a message when its sending domain is linked to the site, on the Domains page in Sending. Each status
+Cloudflare reports for the message adds 1 to its column.
 
-1. In Resend, open **Webhooks**, click **Add webhook**, and enter `https://founderdata.example.com/api/webhooks/resend`
-   with your Worker's host. Pick these events: `email.sent`, `email.delivered`, `email.delivery_delayed`,
-   `email.bounced`, `email.complained`, `email.opened` and `email.clicked`. The API works too:
-   `POST https://api.resend.com/webhooks` with `endpoint` and `events`.
-2. Copy the webhook's signing secret (`whsec_...`) and set it on the Worker:
+To split the numbers by email type, send each email with a `category` tag, such as `welcome` or `password_reset`. The
+panel and the API group by sender address and that tag. Other tags are not read.
 
-   ```bash
-   node scripts/wrangler.mjs secret put RESEND_WEBHOOK_SECRET
-   ```
+Opens and clicks read **Off**, and `null` in the API: Mail does not track opens or clicks.
 
-   With several Resend accounts, add a webhook in each and put all their secrets in the one variable, separated by
-   spaces.
-3. Send an email from an address on the site's domain to an inbox you own. The panel shows it once Resend reports
-   it, usually within a minute.
-
-To split the numbers by email type, give each email a `category` tag in Resend, such as `welcome` or `password_reset`.
-The panel and the API group by sender address and that tag. Other tags are not read.
-
-Opens and clicks read **Off**, and `null` in the API, until Resend sends the first open or click event for the sender's
-domain. Resend sends those events only when open or click tracking is on for the domain, a switch on the domain's page in
-Resend. FounderData never changes it.
-
-What is counted: each number counts emails, not events. An email opened three times adds 1 to opened, and a retry from
-Resend adds nothing. Every event of an email counts on the day the email was sent, in the site's timezone. Events for
-an email sent more than 30 days ago are ignored, because the row that remembers what was already counted is deleted
-after 30 days. FounderData stores no recipient address and no subject ([PRIVACY.md](PRIVACY.md)).
+What is counted: each number counts emails, not events. Every status of an email counts on the day the email was sent,
+in the site's timezone. FounderData stores no recipient address and no subject in these numbers ([PRIVACY.md](PRIVACY.md)).
 
 ## People and recordings (Pro)
 
@@ -3921,8 +3891,8 @@ maps clicks, `ok` when every site with the switch on got a map in the last 7 day
 The dashboard's Inbox page (`/mail`) sends and receives email on your own domains through Cloudflare Email Service and Email Routing. It
 belongs to the deployment, not to one site, so it has its own **Inbox** row in the sidebar. Only the owner sees it.
 
-- Your apps send through `https://founderdata.example.com/api/mail`, which answers like Resend's API. An app keeps
-  the `resend` package and changes its base URL and key.
+- Your apps send through `https://founderdata.example.com/api/mail`, which takes the same requests as Resend's API and
+  answers in the same shape. An app that uses the `resend` package keeps it and changes the base URL and key.
 - Mail to an address you added lands in the inbox, threaded with your replies. You write, reply and forward on the
   page, with drafts, undo send, search and a panel of what your sites know about the sender.
   A menu above the list switches between Inbox, Needs reply, Waiting on them, Drafts, Sent, Archive and Trash. The
@@ -3937,7 +3907,7 @@ It needs Workers Paid, an R2 bucket and a queue. `npm run setup -- --mail` creat
 [MAIL.md](MAIL.md) has the setup, the DNS records, how to move an app off Resend, webhooks, limits and what is
 stored for how long.
 
-The [Email panel](#email-resend-pro) of a site also counts mail sent this way, once you link the sending domain to
+The [Email panel](#email-delivery-pro) of a site also counts mail sent this way, once you link the sending domain to
 the site on the Domains page in Sending.
 
 ## Share and download your data

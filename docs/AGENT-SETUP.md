@@ -86,7 +86,7 @@ Exit codes of `doctor`, `setup` and `connect`: 0 done, 1 something to do, 2 need
 | Skill | For |
 | --- | --- |
 | `founderdata-setup` | The whole run, from deploy to a connected agent |
-| `founderdata-connect` | One file per provider: Stripe, Dodo, Lemon Squeezy, Polar, Paddle, Gumroad, RevenueCat, the App Store, Resend, Cloudflare, Search Console, DataForSEO, AI engines, Meta ads, X, Apple Search Ads and App Store Connect sales |
+| `founderdata-connect` | One file per provider: Stripe, Dodo, Lemon Squeezy, Polar, Paddle, Gumroad, RevenueCat, the App Store, email alerts, Cloudflare, Search Console, DataForSEO, AI engines, Meta ads, X, Apple Search Ads and App Store Connect sales |
 | `founderdata-browser` | The safety contract, and how the agent drives web consoles (agent-browser) and Mac apps such as Xcode (agent-desktop) |
 | `founderdata-schedule` | Make the agent work every night, with a pre-flight that stops on a broken setup |
 

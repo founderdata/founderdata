@@ -1,6 +1,6 @@
 ---
 name: founderdata-connect
-description: Use when a FounderData setup step needs a third-party account connected, such as a payment webhook (Stripe, Dodo, Lemon Squeezy, Polar, Paddle, Gumroad, RevenueCat, App Store), Search Console, DataForSEO, AI engine keys, Resend, Meta ads, X, Apple Search Ads, App Store Connect sales or Cloudflare mail. Pick the provider file, follow it, and pass secrets only through the paste page.
+description: Use when a FounderData setup step needs a third-party account connected, such as a payment webhook (Stripe, Dodo, Lemon Squeezy, Polar, Paddle, Gumroad, RevenueCat, App Store), Search Console, DataForSEO, AI engine keys, the email alert sender, Meta ads, X, Apple Search Ads, App Store Connect sales or Cloudflare mail. Pick the provider file, follow it, and pass secrets only through the paste page.
 ---
 
 # Connect a provider to FounderData
@@ -26,7 +26,7 @@ Pro rows need a `pro/` folder. In core they are `locked`: tell the human what th
 | Gumroad | `gumroad.md` | the same | free | core |
 | RevenueCat | `revenuecat.md` | app subscription revenue per install | free | core |
 | App Store (notifications) | `app-store.md` | app purchases, renewals, refunds; SDK install in Xcode | free | core |
-| Resend or Cloudflare mail | `resend.md` | alerts and the weekly report by email | free tier | core (stats: Pro) |
+| Email alerts (Cloudflare) | `email.md` | alerts and the weekly report by email | free with Email Routing | core |
 | Cloudflare token | `cloudflare.md` | Mail domains, recordings storage | Workers Paid for mail | Pro |
 | Search Console | `google-search-console.md` | clicks, queries, pages, decay | free | Pro |
 | DataForSEO | `dataforseo.md` | Google ranks, keyword research, App Store ranks | prepaid balance, capped | Pro |
@@ -61,8 +61,8 @@ npm run connect -- generate <provider>           # FounderData makes the secret 
 ```
 
 `<provider>` is the file name without `.md`, and `npm run connect -- --help` lists the registry's ids if one differs.
-`--site` applies to per-site secrets and settings. Deployment-wide secrets (DataForSEO, AI engines, Meta, X, Cloudflare,
-Resend) omit it. Exit codes are 0 done, 1 something to do, 2 needs input, 3 needs the human, 4 error.
+`--site` applies to per-site secrets and settings. Deployment-wide values (DataForSEO, AI engines, Meta, X, Cloudflare,
+the email sender) omit it. Exit codes are 0 done, 1 something to do, 2 needs input, 3 needs the human, 4 error.
 
 When the human cannot use a paste page (a remote machine), use `--stdin`. A value never goes in your command line, a
 chat message or a file you read.

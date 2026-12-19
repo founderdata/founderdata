@@ -241,15 +241,18 @@ const HELP: Record<ChannelKind, { line: string; more?: ReactNode }> = {
   email: { line: 'Alerts arrive from the ALERT_EMAIL_FROM address.' },
 };
 
-const EMAIL_HELP: Record<'resend' | 'cloudflare', { line: string; more?: ReactNode }> = {
-  resend: { line: 'Alerts arrive from the ALERT_EMAIL_FROM address, sent through Resend.' },
+const EMAIL_HELP: Record<'cloudflare', { line: string; more?: ReactNode }> = {
   cloudflare: {
-    line: 'Alerts arrive from the ALERT_EMAIL_FROM address, through Cloudflare Email Routing.',
-    more: <p>Cloudflare delivers only to addresses verified under Email Routing, Destination addresses, in your Cloudflare account.</p>,
+    line: 'Alerts arrive from the ALERT_EMAIL_FROM address, sent by Cloudflare.',
+    more: (
+      <p>
+        If the sender's domain has no Email Sending in Cloudflare, Cloudflare delivers only to addresses verified under Email Routing, Destination addresses.
+      </p>
+    ),
   },
 };
 
-function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'resend' | 'cloudflare' | null; onAdd: (c: AlertChannel) => void }) {
+function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'cloudflare' | null; onAdd: (c: AlertChannel) => void }) {
   const [kind, setKind] = useState<ChannelKind>('slack');
   const [target, setTarget] = useState('');
   const [secret, setSecret] = useState('');
@@ -307,16 +310,13 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
           tone="warn"
           more={
             <>
-              <p>Two ways to turn it on, both with the sender in the <code>ALERT_EMAIL_FROM</code> variable:</p>
-              <ul className="list-disc space-y-1 pl-5">
-                <li>
-                  Cloudflare Email Routing, no other account: add a <code>send_email</code> binding named <code>EMAIL</code> to wrangler.local.jsonc and deploy. It sends only
-                  to addresses you verified in Cloudflare, so it fits your own inbox. About 10 minutes.
-                </li>
-                <li>
-                  Resend: set the <code>RESEND_API_KEY</code> secret. It sends to any address but needs a domain verified in Resend. About 15 minutes.
-                </li>
-              </ul>
+              <p>
+                Add a <code>send_email</code> binding named <code>EMAIL</code> to wrangler.local.jsonc (<code>npm run setup -- --mail</code> writes it), put the sender in the{' '}
+                <code>ALERT_EMAIL_FROM</code> variable and deploy. It takes about 10 minutes and no other account.
+              </p>
+              <p>
+                Without Email Sending on the sender's domain, Cloudflare sends only to addresses you verified under Email Routing. That is enough for your own inbox.
+              </p>
               <p>The steps are in docs/GUIDE.md, Alerts and weekly report. Slack, Discord and Telegram need only a pasted URL or token.</p>
             </>
           }
@@ -382,7 +382,7 @@ function AddChannel({ email, emailVia, onAdd }: { email: boolean; emailVia: 'res
 }
 
 export function Notifications() {
-  const [data, setData] = useState<{ channels: AlertChannel[]; email: boolean; email_via?: 'resend' | 'cloudflare' | null } | null>(null);
+  const [data, setData] = useState<{ channels: AlertChannel[]; email: boolean; email_via?: 'cloudflare' | null } | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
   const [error, setError] = useState('');
   // A failed first load is its own state with a retry; `error` is for a failed delete on a list that did load.
@@ -391,7 +391,7 @@ export function Notifications() {
 
   useEffect(() => {
     setLoadError('');
-    api<{ channels: AlertChannel[]; email: boolean; email_via?: 'resend' | 'cloudflare' | null }>('/api/alerts').then(setData, (e) => setLoadError(e.message));
+    api<{ channels: AlertChannel[]; email: boolean; email_via?: 'cloudflare' | null }>('/api/alerts').then(setData, (e) => setLoadError(e.message));
     api<Site[]>('/api/sites').then(setSites, () => undefined);
   }, [attempt]);
 

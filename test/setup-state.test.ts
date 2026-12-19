@@ -17,7 +17,7 @@ import { startWorker, type TestWorker } from './helpers/worker';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/129 Safari/537.36';
 const STRIPE_SECRET = 'whsec_FAKEsetupSECRET42';
 const RC_SECRET = 'rc_FAKE_setup_secret_000111';
-const ENV_SECRET = 're_FAKE_ENV_SECRET_99';
+const ENV_SECRET = 'FAKE_ENV_SECRET_99';
 const VIEWER = 'viewer-password-setup';
 const BUNDLE = 'com.example.setupapp';
 
@@ -54,7 +54,7 @@ describe('setup state', () => {
   beforeAll(async () => {
     resetBudgetForTests(Infinity);
     resetSetupStateForTests();
-    w = await startWorker({ VIEWER_PASSWORD: VIEWER, RESEND_API_KEY: ENV_SECRET });
+    w = await startWorker({ VIEWER_PASSWORD: VIEWER, DATAFORSEO_PASSWORD: ENV_SECRET, ALERT_EMAIL_FROM: 'FounderData <alerts@acme.example>' });
   }, 180_000);
   afterAll(async () => {
     setTrustedRootForTests(null);
@@ -252,7 +252,7 @@ describe('setup state', () => {
           { name: 'paddle_secret', set: false },
         ]),
       );
-      expect(step(body, 'email').secrets).toEqual([{ name: 'RESEND_API_KEY', set: true }]);
+      expect(step(body, 'email').secrets).toEqual([{ name: 'ALERT_EMAIL_FROM', set: true }]);
     });
 
     it('keeps the old checklist route working', async () => {

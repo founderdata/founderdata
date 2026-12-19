@@ -378,7 +378,7 @@ A hard bounce or a spam complaint puts the address on the suppression list at on
 again. With the API token, entries are copied to and from Cloudflare's own list. Removing a domain moves its entries
 to "every domain", so an address that bounced stays suppressed when you add the domain again.
 
-Link a domain to a site on the Domains tab, and that site's [Email panel](GUIDE.md#email-resend-pro) counts the mail
+Link a domain to a site on the Domains tab, and that site's [Email panel](GUIDE.md#email-delivery-pro) counts the mail
 sent from it.
 
 ## Health alerts

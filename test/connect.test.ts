@@ -173,13 +173,13 @@ describe('npm run connect', () => {
   it('--stdin pipes the value to wrangler secret put and prints only the result', async () => {
     const { runConnect } = await import(/* @vite-ignore */ SCRIPT);
     const box = sandbox();
-    const value = `whsec_${randomBytes(16).toString('hex')}`;
+    const value = `AAAA${randomBytes(20).toString('hex')}`;
     const f = deps(box, { stdin: `${value}\n` });
-    expect(await runConnect(['resend-webhook', '--stdin', '--json'], f.d)).toBe(0);
-    expect(f.puts).toEqual([{ name: 'RESEND_WEBHOOK_SECRET', input: value }]);
-    expect(f.out).toEqual(['{"ok":true,"provider":"resend-webhook","set":["RESEND_WEBHOOK_SECRET"],"verified":true}']);
+    expect(await runConnect(['x', '--stdin', '--json'], f.d)).toBe(0);
+    expect(f.puts).toEqual([{ name: 'X_BEARER_TOKEN', input: value }]);
+    expect(f.out).toEqual(['{"ok":true,"provider":"x","set":["X_BEARER_TOKEN"],"verified":true}']);
     expect([...f.out, ...f.err, f.log()].join('\n')).not.toContain(value);
-    expect(f.log()).toContain('resend-webhook: wrangler secret put RESEND_WEBHOOK_SECRET');
+    expect(f.log()).toContain('x: wrangler secret put X_BEARER_TOKEN');
   });
 
   it('--stdin at a terminal reads each value hidden', async () => {
@@ -199,12 +199,12 @@ describe('npm run connect', () => {
   it('a value in the wrong format exits 2 and stores nothing', async () => {
     const { runConnect } = await import(/* @vite-ignore */ SCRIPT);
     const box = sandbox();
-    const wrong = `sk_${randomBytes(16).toString('hex')}`;
+    const wrong = `sk_${randomBytes(8).toString('hex')}`;
     const f = deps(box, { stdin: wrong });
-    expect(await runConnect(['resend-webhook', '--stdin', '--json'], f.d)).toBe(2);
+    expect(await runConnect(['x', '--stdin', '--json'], f.d)).toBe(2);
     expect(f.puts).toEqual([]);
     const r = JSON.parse(f.out[0]);
-    expect(r).toMatchObject({ ok: false, code: 2, provider: 'resend-webhook', need: 'value' });
+    expect(r).toMatchObject({ ok: false, code: 2, provider: 'x', need: 'value' });
     expect([...f.out, ...f.err, f.log()].join('\n')).not.toContain(wrong);
   });
 
@@ -359,7 +359,7 @@ describe('npm run connect', () => {
     expect(await runConnect(['list', '--json'], f.d)).toBe(0);
     const { providers } = JSON.parse(f.out[0]);
     expect(providers.map((p: { id: string }) => p.id)).toEqual(
-      expect.arrayContaining(['stripe', 'dodo', 'lemonsqueezy', 'polar', 'paddle', 'gumroad', 'revenuecat', 'resend', 'dataforseo', 'google-search-console', 'ai-engines', 'meta-ads', 'x', 'apple-search-ads', 'app-store-connect', 'cloudflare']),
+      expect.arrayContaining(['stripe', 'dodo', 'lemonsqueezy', 'polar', 'paddle', 'gumroad', 'revenuecat', 'email', 'dataforseo', 'google-search-console', 'ai-engines', 'meta-ads', 'x', 'apple-search-ads', 'app-store-connect', 'cloudflare']),
     );
     expect(providers.find((p: { id: string }) => p.id === 'stripe').secrets[0]).toMatchObject({ name: 'stripe_webhook_secret', destination: 'site setting (PATCH /api/sites/:id)' });
     expect(await runConnect(['nope', '--json'], f.d)).toBe(2);

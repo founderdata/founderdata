@@ -290,7 +290,7 @@ function deploySteps(c: Ctx, sites: SetupSite[]): Step[] {
     ),
   );
 
-  const sender = has(c.env, 'RESEND_API_KEY') || !!c.env.EMAIL;
+  const sender = has(c.env, 'ALERT_EMAIL_FROM') && !!c.env.EMAIL;
   const email: StepStatus = !sender ? 'off' : c.sig.emailChannel ? 'done' : 'todo';
   steps.push(
     finish(
@@ -306,16 +306,16 @@ function deploySteps(c: Ctx, sites: SetupSite[]): Step[] {
           email === 'todo'
             ? 'Add an email channel in Settings, Alerts.'
             : email === 'off'
-              ? 'Optional. Connect Resend, or add the EMAIL binding with npm run setup -- --mail.'
+              ? 'Optional. Add the EMAIL binding with npm run setup -- --mail, and set the sender with npm run connect -- email.'
               : null,
         prompt:
           email === 'off'
-            ? `Set up email alerts for FounderData at ${c.origin}. Follow ${connectSkill('resend')}. Store the Resend API key only with \`npm run connect -- resend\`. Never print, type or log it.`
+            ? `Set up email alerts for FounderData at ${c.origin}. Follow ${connectSkill('email')}. Set the sender only with \`npm run connect -- email\`.`
             : null,
-        skill: connectSkill('resend'),
+        skill: connectSkill('email'),
         url: sites[0] ? settings(sites[0], 'alerts') : null,
-        command: email === 'off' ? 'npm run connect -- resend' : null,
-        secrets: [{ name: 'RESEND_API_KEY', set: has(c.env, 'RESEND_API_KEY') }],
+        command: email === 'off' ? 'npm run connect -- email' : null,
+        secrets: [{ name: 'ALERT_EMAIL_FROM', set: has(c.env, 'ALERT_EMAIL_FROM') }],
       }),
     ),
   );

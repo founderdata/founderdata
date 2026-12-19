@@ -28,7 +28,7 @@ alerts.get('/', async (c) =>
   c.json({
     channels: (await allChannels(c.env.DB)).map(publicChannel),
     email: emailConfigured(c.env),
-    // 'resend', 'cloudflare' (the EMAIL send_email binding) or null.
+    // 'cloudflare' (the EMAIL send_email binding) or null.
     email_via: emailTransport(c.env),
     kinds: CHANNEL_KINDS,
     alerts: ALERT_KINDS,

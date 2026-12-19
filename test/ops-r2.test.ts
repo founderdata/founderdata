@@ -239,7 +239,7 @@ describe('email through Cloudflare Email Routing', () => {
     expect(addressOf('alerts@example.com')).toBe('alerts@example.com');
   });
 
-  it('sends through the EMAIL binding when there is no Resend key, and reports its error', async () => {
+  it('sends through the EMAIL binding, and reports its error', async () => {
     const send = vi.fn(async (_m: any) => ({ messageId: 'x' }));
     const env = { ALERT_EMAIL_FROM: 'FounderData <alerts@example.com>', EMAIL: { send } } as any;
     const r = await deliver(env, channel, { kind: 'test', title: 'Test from FounderData', lines: ['Hello'] });
@@ -254,7 +254,7 @@ describe('email through Cloudflare Email Routing', () => {
     expect((await deliver({ EMAIL: { send } } as any, channel, { kind: 'test', title: 'T', lines: [] })).error).toMatch(/ALERT_EMAIL_FROM/);
   });
 
-  it('the dashboard API says which way email goes, and Resend wins when both are set', async () => {
+  it('the dashboard API says email goes through the EMAIL binding', async () => {
     const send = vi.fn(async () => ({}));
     const w = await startWorker({ ALERT_EMAIL_FROM: 'alerts@example.com', EMAIL: { send } } as any);
     try {
@@ -265,20 +265,14 @@ describe('email through Cloudflare Email Routing', () => {
     } finally {
       await w.dispose();
     }
-    const both = await startWorker({ ALERT_EMAIL_FROM: 'a@example.com', RESEND_API_KEY: 're_x', EMAIL: { send } } as any);
-    try {
-      expect((await both.admin('/api/alerts')).body).toMatchObject({ email: true, email_via: 'resend' });
-    } finally {
-      await both.dispose();
-    }
   }, 120_000);
 
-  it('without either, email channels are refused with what to set', async () => {
+  it('without the binding and a sender, email channels are refused with what to set', async () => {
     const none = await startWorker();
     try {
       expect((await none.admin('/api/alerts')).body).toMatchObject({ email: false, email_via: null });
       const res = await none.admin('/api/alerts/channels', { method: 'POST', json: { kind: 'email', target: 'me@example.com' } });
-      expect(res.body.error).toMatch(/RESEND_API_KEY.*send_email binding named EMAIL/);
+      expect(res.body.error).toMatch(/ALERT_EMAIL_FROM variable and a send_email binding named EMAIL/);
     } finally {
       await none.dispose();
     }

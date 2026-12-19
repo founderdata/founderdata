@@ -19,7 +19,6 @@ import type { ProJob } from './pro-hooks';
 import { SubrequestBudget } from './subrequests';
 import { batchingDb, newTrace, traceDb } from './lib/d1-trace';
 import { ascPrefetch, ascPrefetchSpan } from './revenue';
-import { RESEND_WEBHOOK_PATH } from './webhook-paths';
 import { importRow } from './imports';
 import { createNote, deleteNote, handleNoteApi, listNotes, noteImpactRoute, overviewOutages, reviewNoteRoute } from './notes';
 import { AUTH_COOKIE, AUTH_DAYS, checkLogin, checkMemberLogin, crossOriginWrite, hasTeam, requireAuth, revokeStaleDevices, sessionCookie, sessionRole, startMemberSession } from './auth';
@@ -71,8 +70,6 @@ const app = new Hono<AppEnv>();
 // A payment in another currency than its site's is converted to the site's currency once it is stored.
 const convertAfter = async (c: Context<AppEnv>, next: Next) => {
   await next();
-  // Resend's email events carry no payment.
-  if (c.req.path === RESEND_WEBHOOK_PATH) return;
   c.executionCtx.waitUntil(convertPayments(c.env.DB).catch(() => 0));
 };
 app.use('/api/webhooks/*', convertAfter);
@@ -220,7 +217,7 @@ app.get('/api/auth/me', async (c) => {
   return c.json({ loggedIn: !!role, role, ...(name ? { name } : {}), ...(!role && (await hasTeam(c)) ? { team: true } : {}) });
 });
 
-// FounderData Pro's routes that need no login: the Resend webhook, team invites, AI crawler hits (pro-hooks.ts).
+// FounderData Pro's routes that need no login: team invites, AI crawler hits (pro-hooks.ts).
 pro?.publicRoutes?.(app);
 
 // ---------- dashboard API (login required)

@@ -204,16 +204,16 @@ export async function checklist(env: Env, origin: string, now: number): Promise<
   // The integrations Pro owns: DataForSEO, Google, X, App Store sales, Apple Search Ads, Meta ads, push and AI engines.
   rows.push(...((await proHooks()?.setupRows?.(env, { origin, now, state })) ?? []));
 
-  // Email: Resend, or Cloudflare Email Routing.
-  const emailSet = has(env, 'RESEND_API_KEY') || !!env.EMAIL;
+  // Email: the Cloudflare send_email binding EMAIL and a sender address.
+  const emailSet = has(env, 'ALERT_EMAIL_FROM') && !!env.EMAIL;
   rows.push({
     id: 'email',
     label: 'Email for alerts and the weekly report',
     status: emailSet ? 'ok' : 'off',
     detail: emailSet ? 'A sender is set.' : 'Off. No email alert or weekly report is sent.',
-    next: emailSet ? null : 'Set RESEND_API_KEY and ALERT_EMAIL_FROM, or add the EMAIL binding.',
+    next: emailSet ? null : 'Add the EMAIL binding with npm run setup -- --mail, and set ALERT_EMAIL_FROM.',
     guide: 'docs/GUIDE.md#alerts-and-weekly-report',
-    secrets: secrets(env, ['RESEND_API_KEY']),
+    secrets: secrets(env, ['ALERT_EMAIL_FROM']),
   });
 
   // Payment webhooks per site: the last payment each provider's webhook delivered, and bad-signature refusals.

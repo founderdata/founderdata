@@ -437,7 +437,7 @@ function OverviewView({
       <div className="mt-4">
         <GoalsPanel totalVisitors={overview?.current.visitors ?? 0} notes={notes} impacts={impacts} />
       </div>
-      {/* Resend delivery numbers (pro/worker/email.ts), or one line that opens the setup steps (none for a viewer). */}
+      {/* Delivery numbers of FounderData Pro mail (pro/worker/email.ts), or one line that opens the setup steps (none for a viewer). */}
       <ProSlot name="email" />
     </>
   );

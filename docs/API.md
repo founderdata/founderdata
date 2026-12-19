@@ -1820,10 +1820,9 @@ curl -s -X POST -H "Authorization: Bearer fdk_..." -H "content-type: application
 
 #### `GET /api/v1/email` (Pro)
 
-Emails the site sent through Resend, counted from Resend's webhook ([GUIDE.md](GUIDE.md#email-resend-pro) has the setup).
-An email belongs to the site whose domain its sender address is on: `acme.example` takes `hello@acme.example` and
-`news@mail.acme.example`. It counts on the day it was created, in the site timezone, and every later event of that
-email counts on the same day.
+Emails the site sent through FounderData Pro mail ([GUIDE.md](GUIDE.md#email-delivery-pro)), from a mail domain linked to
+the site. An email counts on the day it was created, in the site timezone, and every later status of that email counts
+on the same day.
 
 ```bash
 curl -H "Authorization: Bearer fdk_..." "https://founderdata.example.com/api/v1/email?period=30d"
@@ -1831,7 +1830,7 @@ curl -H "Authorization: Bearer fdk_..." "https://founderdata.example.com/api/v1/
 
 ```json
 { "site_id": "SITE_ID", "timezone": "Europe/Berlin", "from_day": "2026-10-08", "to_day": "2026-11-06",
-  "webhook_configured": true, "first_day": "2026-09-14", "tracking": { "opens": false, "clicks": false },
+  "mail_linked": true, "first_day": "2026-09-14", "tracking": { "opens": false, "clicks": false },
   "totals": { "sent": 412, "delivered": 405, "delivery_delayed": 2, "bounced": 6, "complained": 1,
               "opened": null, "clicked": null, "bounce_rate": 0.0146, "complaint_rate": 0.0025,
               "open_rate": null, "click_rate": null },
@@ -1840,17 +1839,17 @@ curl -H "Authorization: Bearer fdk_..." "https://founderdata.example.com/api/v1/
   "rows": [ { "day": "2026-11-06", "sender": "hello@acme.example", "tag": "welcome", "sent": 11, "...": "..." } ] }
 ```
 
-- Each count is emails, not events. An email opened four times adds 1 to `opened`. A retry from Resend adds nothing.
+- Each count is emails, not statuses: an email delivered once adds 1 to `delivered`.
 - `bounce_rate` is `bounced / sent`. `complaint_rate`, `open_rate` and `click_rate` divide by `delivered`. A rate is
   `null` when its denominator is 0.
 - `opened`, `clicked` and their rates are `null`, not `0`, on days before the sender's domain had its first open or
-  click event. Resend sends those events only when open or click tracking is on for the domain.
-- `tag` is the email's `category` tag in Resend, or `null`. Subjects are not stored, because they often hold a name
+  click. Mail does not track opens or clicks, so they stay `null` unless older rows hold them.
+- `tag` is the email's `category` tag, or `null`. Subjects are not stored, because they often hold a name
   or a one-time code.
 - `days` runs oldest first. `groups` is each sender and tag over the range, most sent first. `rows` is each day,
   sender and tag, newest first.
-- `first_day` is `null` when no email of the site was ever counted. `webhook_configured` is `false` when
-  `RESEND_WEBHOOK_SECRET` is not set on the deployment.
+- `first_day` is `null` when no email of the site was ever counted. `mail_linked` is `false` when no mail domain is
+  linked to the site, so nothing new can be counted.
 
 #### `GET /api/v1/whoami`
 
@@ -4664,7 +4663,7 @@ A step has these fields:
 | `skill` | The repository path of the guide the agent follows. |
 | `url` | A provider's page, or a dashboard path such as `/site/SITE_ID/settings#stripe`. |
 | `command` | A command to run in the FounderData checkout, such as `npm run connect -- stripe --site SITE_ID`. |
-| `secrets` | Names and whether each is set. Never a value, a prefix or a length. Site settings use their field name (`stripe_webhook_secret`), Worker secrets theirs (`RESEND_API_KEY`). |
+| `secrets` | Names and whether each is set. Never a value, a prefix or a length. Site settings use their field name (`stripe_webhook_secret`), Worker secrets theirs (`DATAFORSEO_PASSWORD`). |
 | `cost` | What the step costs, or `null`. |
 | `pro` | `true` on a step that needs FounderData Pro. |
 
@@ -4676,7 +4675,7 @@ FounderData Pro in core: it says what it unlocks and is never `next`.
 | --- | --- | --- |
 | `deploy` | Always: the Worker answered. | |
 | `cron` | The `*/5` cron ran in the last 35 minutes. | `waiting` before the first heartbeat, `broken` when it stopped or the old hourly cron is listed. |
-| `email` | A sender is set (Resend or the `EMAIL` binding) and an email alert channel exists. | `todo` with a sender and no channel, `off` without a sender. |
+| `email` | The `EMAIL` binding and `ALERT_EMAIL_FROM` are set, and an email alert channel exists. | `todo` with a sender and no channel, `off` without a sender. |
 | `site` | The deployment has a site. | `todo`. |
 | `tracker:<site>` | A web session exists. | `waiting` after the install check found the tag, `broken` when it found another site's id, else `todo`. |
 | `sdk:<site>` | An app session exists. | `todo`. |

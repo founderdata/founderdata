@@ -130,7 +130,7 @@ When payments arrive but none link, the step says how many: the checkout is not 
 
 ## 6. Email alerts (optional)  [browser, you]
 
-Offer once: payment, refund and weekly report alerts by email. `skills/founderdata-connect/resend.md`.
+Offer once: payment, refund and weekly report alerts by email. `skills/founderdata-connect/email.md`.
 
 ## 7. Connect yourself  [agent, you restart]
 
