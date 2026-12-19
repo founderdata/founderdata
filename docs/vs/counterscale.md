@@ -36,7 +36,7 @@ shorter note on other web analytics tools, see [FounderData vs Plausible](plausi
 | Teams | An optional password for the dashboard, set in the installer. The README says that if you choose No, "your dashboard will be publicly accessible without authentication". The `auth` command can enable, disable or roll the password. The release notes for 3.2.0 call it "Single User Auth". Its pages mention no teams or roles | One admin password and one shared viewer password in core. Pro adds teammates with their own login, each an owner or a viewer for every site | |
 | Apps | Its pages describe a browser script, a client npm module and a server module. They list no iOS or Android SDK | A Swift SDK for iOS 17 and later, with StoreKit 2 and RevenueCat purchases. No Android | |
 | Import and export | Its pages list no import and no export tool. The R2 files are its only long-term copy | Only a Plausible-format export or a DataFast read comes in ([IMPORT.md](../IMPORT.md)). CSV export of every panel, visit, event, payment and subscription | |
-| License and releases | MIT, "Copyright 2025 Ben Vinegar". The latest release on GitHub, 3.4.1, is dated 15 December 2025. The repository was last pushed on 4 October 2026. The site says Modem sponsors it | MIT for core. Pro is a one-time license for the private `pro/` folder ([PRO.md](../PRO.md)) | |
+| License and releases | MIT, "Copyright 2025 Ben Vinegar". The latest release on GitHub, 3.4.1, is dated 15 December 2025. The last commit on the main branch is dated 4 October 2026. The site says Modem sponsors it | MIT for core. Pro is a one-time license for the private `pro/` folder ([PRO.md](../PRO.md)) | |
 
 ## What FounderData does not do
 
@@ -83,7 +83,7 @@ Counterscale's pages, read on 17 December 2026:
 - [Website](https://counterscale.dev): MIT license, "Data is retained for only 90 days", the 50k pageviews a day claim, "No cookies, no browser fingerprinting", the 5-minute setup, the install command, sponsor
 - [README](https://github.com/benvinegar/counterscale/blob/main/README.md): Workers and Analytics Engine, the 90 day limit, R2 long-term storage, requirements, Cloudflare preparation, installer, tracker methods, server module, optional password, CLI commands, sampling, the 100k hits a day note
 - [LICENSE](https://github.com/benvinegar/counterscale/blob/main/LICENSE): MIT, copyright 2025 Ben Vinegar
-- [Repository](https://github.com/benvinegar/counterscale) and [releases](https://github.com/benvinegar/counterscale/releases): last push 4 October 2026, 3.4.1 on 15 December 2025, 3.4.0 notes on long-term storage, 3.2.0 notes on single user auth
+- [Repository](https://github.com/benvinegar/counterscale) and [releases](https://github.com/benvinegar/counterscale/releases): last commit on main 4 October 2026, 3.4.1 on 15 December 2025, 3.4.0 notes on long-term storage, 3.2.0 notes on single user auth
 - [Dashboard source](https://github.com/benvinegar/counterscale/blob/main/packages/server/app/routes/dashboard.tsx) and its [stats card](https://github.com/benvinegar/counterscale/blob/main/packages/server/app/routes/resources.stats.tsx): the cards, the intervals, visitors, views and bounce
 - [Collect handler](https://github.com/benvinegar/counterscale/blob/main/packages/server/app/analytics/collect.ts): the cookieless visitor check
 - [Server module notes](https://github.com/benvinegar/counterscale/blob/main/packages/tracker/SERVER.md): the hit type for server-side pageviews
