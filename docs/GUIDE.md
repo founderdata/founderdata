@@ -951,6 +951,15 @@ Settings, Privacy, **Datacenter visits** shows how many visits the flag caught i
 datacenter visits** when real people reach the site through a cloud server, such as a company VPN. The flag stays on
 each visit, so you can turn it off again.
 
+### Test builds
+
+An iOS app that sets the session property `build_channel` to `debug` or `testflight`
+([ios/README.md](../ios/README.md#session-properties-and-experiments)) marks its sessions as test builds. Every visitor,
+session, page and goal count leaves them out, the same places that leave out datacenter visits, plus the App section and
+Drop-off. Sessions without `build_channel` count, so builds from before an app sent it keep their numbers. A
+`prop:build_channel` filter shows test builds again, and Drop-off has **Include debug and TestFlight builds**. The
+sessions CSV export keeps every visit with its properties.
+
 A tracker you serve through your own domain on a cloud host needs `TRUST_FORWARDED_FOR` on
 ([Accuracy notes](#accuracy-notes)). With it, the Worker reads the visitor's address from `X-Forwarded-For`, sees the
 request was forwarded and does not flag it. Without it, those headers count for nothing, because a scraper can send them

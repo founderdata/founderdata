@@ -15,7 +15,7 @@
 //
 // Privacy: the answer carries no stored visitor or session id (each visit gets an HMAC of its session id, cut to 8
 // hex characters), no name, email or user id, and coordinates rounded to one decimal, as they are stored.
-import { countedAllSql } from './datacenter';
+import { countedAllSql, notTestBuildSql } from './datacenter';
 import type { Context } from 'hono';
 import type { AppEnv } from './env';
 import { SANDBOX_PROVIDER } from './payments';
@@ -151,7 +151,7 @@ function eventsStatement(db: D1Database, since: number, now: number): D1Prepared
          UNION ALL
          SELECT e.ts, e.site_id, CASE WHEN ${IS_SIGNUP} THEN 'signup' ELSE 'goal' END, e.name, NULL, NULL, ${AT}
          FROM events e JOIN sites st ON st.id = e.site_id LEFT JOIN sessions s ON s.site_id = e.site_id AND s.id = e.session_id
-         WHERE e.site_id IN (${ALL_SITES}) AND e.ts >= ?1 AND e.ts <= ?2 AND e.type = 'goal' AND (${IS_SIGNUP} OR e.name = st.primary_goal)
+         WHERE e.site_id IN (${ALL_SITES}) AND e.ts >= ?1 AND e.ts <= ?2 AND e.type = 'goal' AND (${IS_SIGNUP} OR e.name = st.primary_goal)${notTestBuildSql('s')}
        ) ORDER BY ts DESC, kind LIMIT ${MAX_EVENTS}`,
     )
     .bind(since, now);

@@ -653,7 +653,9 @@ brought the person the first time. A visitor first seen before first touch was s
 dimensions ignore `model`.
 
 Visits from hosting networks (AWS and others, [GUIDE.md](GUIDE.md#datacenter-visits)) are left out of the visitor and
-pageview counts of every dimension unless the site counts them. `show_datacenter` in `/api/v1/definitions` says which.
+pageview counts of every dimension unless the site counts them. `show_datacenter` in `/api/v1/definitions` says which. App sessions from debug and TestFlight builds
+(session property `build_channel`, [GUIDE.md](GUIDE.md#test-builds)) are left out too, unless a `prop:build_channel`
+filter asks for them.
 Payments credited to such a visit still count.
 
 `value` is `null` for "none" (direct visits on `source`, for example). On the source dimensions, two rows make the

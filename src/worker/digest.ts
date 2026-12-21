@@ -1,5 +1,5 @@
 import type { Env, Site } from './env';
-import { countedAllSql } from './datacenter';
+import { countedAllSql, notTestBuildSql } from './datacenter';
 import { allChannels, broadcast, deliver, fmtInt, parseAlerts, parseSites, wants, type AlertKind, type AlertMessage, type ChannelRow } from './alerts';
 import { messageEvent, perSiteEvents, recordEvents, type NewEvent } from './alert-events';
 import type { Context } from 'hono';
@@ -249,7 +249,7 @@ export async function buildDigest(db: D1Database, now: number, tzParam?: string,
            SELECT e.site_id, ${APP_SESSION} AS app, e.path, COUNT(DISTINCT e.visitor_id) AS visitors,
                   ROW_NUMBER() OVER (PARTITION BY e.site_id, ${APP_SESSION} ORDER BY COUNT(DISTINCT e.visitor_id) DESC, e.path) AS rn
            FROM events e JOIN sessions s ON s.site_id = e.site_id AND s.id = e.session_id
-           WHERE e.site_id IN (SELECT id FROM sites) AND e.ts >= ? AND e.ts < ? AND e.type = 'pageview' AND e.path IS NOT NULL
+           WHERE e.site_id IN (SELECT id FROM sites) AND e.ts >= ? AND e.ts < ? AND e.type = 'pageview' AND e.path IS NOT NULL${notTestBuildSql('s')}
            GROUP BY e.site_id, app, e.path)
          WHERE rn <= 3 ORDER BY site_id, app, rn`,
       )

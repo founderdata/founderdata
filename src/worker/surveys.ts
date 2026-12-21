@@ -3,7 +3,7 @@
 // FounderData Pro adds the widget (/js/survey.js), when it shows, and the reports (pro/worker/surveys.ts).
 import type { CorePart } from './core-parts';
 import type { Site } from './env';
-import { AMOUNT, filterSql, type BreakdownRow, type Ctx } from './stats';
+import { AMOUNT, countedOpts, filterSql, type BreakdownRow, type Ctx } from './stats';
 import { surveyTraitSql, type TrackerPayload } from './collect';
 import { REAL } from './payments';
 import { countedSql } from './datacenter';
@@ -227,7 +227,7 @@ export async function heardAboutAnswer(ctx: Ctx, limit: number, totals = false):
   // Each visitor of the range once, with the channel of their first visit in it (SQLite takes the bare column from
   // the MIN row).
   const sv = `SELECT s.visitor_id, s.channel, MIN(s.started_at) AS first_at FROM sessions s
-              WHERE s.site_id = ?1 AND s.started_at >= ?2 AND s.started_at < ?3${countedSql(site.show_datacenter)}${filters}
+              WHERE s.site_id = ?1 AND s.started_at >= ?2 AND s.started_at < ?3${countedSql(site, 's', countedOpts(ctx))}${filters}
               GROUP BY s.visitor_id`;
   const answers = `SELECT sa.visitor_id, sa.answer, MAX(sa.ts) AS at FROM survey_answers sa
                    WHERE sa.site_id = ?1 AND sa.survey = 'heard_about' AND sa.answer != '${SKIPPED}' AND sa.ts >= ?2 AND sa.ts < ?3 AND sa.visitor_id IS NOT NULL

@@ -352,6 +352,10 @@ FounderData.experiment("paywall_copy", variant: "b")     // sets exp_paywall_cop
   the session's first event at no extra cost. A change later in the session
   sends one small event with the full set; setting the same values again
   sends nothing.
+- `build_channel` `debug` or `testflight` marks a test build. Every report
+  leaves those sessions out, so your own device tests never count as users.
+  Sessions without `build_channel` count. A `prop:build_channel` filter
+  shows them ([APP-API.md](../docs/APP-API.md), section 6).
 - In Pro, the dashboard's App section splits the onboarding funnel, the
   paywall conversion and the versions by any property.
 - In Pro, every `exp_*` property is an experiment in Analytics >

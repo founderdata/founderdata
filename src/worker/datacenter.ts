@@ -43,11 +43,50 @@ export function datacenterOf(asn: unknown, header: (name: string) => string | un
   return 1;
 }
 
-/** SQL that keeps sessions `alias` a site counts: every session with show_datacenter on, else only non-datacenter ones. */
-export const countedSql = (show: number | undefined, alias = 's') => (show ? '' : ` AND ${alias}.datacenter = 0`);
+/**
+ * Session property `build_channel` of an app build that is not the App Store release (docs/APP-API.md, "Test builds").
+ * Sessions with one of these never count, so device tests stay out of every report; a build_channel filter or
+ * `testBuilds` brings them back. Sessions without the property count, as they did before apps sent it.
+ */
+export const TEST_BUILD_CHANNELS: readonly string[] = ['debug', 'testflight'];
+const TEST_LIST = TEST_BUILD_CHANNELS.map((c) => `'${c}'`).join(', ');
+
+/** What the counting rule reads from a site: its datacenter switch and, for test builds, whether it has an app. */
+export type CountedSite = { show_datacenter?: number | null; app_bundle_id: string | null };
+
+export interface CountedOpts {
+  /** Count sessions of debug and TestFlight builds too: Drop-off's include_test=1, or a build_channel filter. */
+  testBuilds?: boolean;
+}
+
+/** SQL that is true for a session row `alias` whose build is a test build. Web sessions never have the property. */
+export const testBuildSql = (alias: string) => `json_extract(${alias}.props, '$.build_channel') IN (${TEST_LIST})`;
+
+/** ` AND` SQL that keeps a session row `alias` unless it is a test build: no props, no build_channel or a NULL row pass. */
+export const notTestBuildSql = (alias: string) => ` AND COALESCE(json_extract(${alias}.props, '$.build_channel'), '') NOT IN (${TEST_LIST})`;
 
 /**
- * The same for queries over many sites: a site that shows datacenter visits keeps them. The subquery runs once and
- * reads the sites table only.
+ * SQL that keeps the sessions `alias` a site counts: datacenter visits only with show_datacenter on, and no session of
+ * a debug or TestFlight build. Only a site with an app can have those, so a web site's SQL does not change.
  */
-export const countedAllSql = (alias = 's') => ` AND (${alias}.datacenter = 0 OR ${alias}.site_id IN (SELECT id FROM sites WHERE show_datacenter = 1))`;
+export const countedSql = (site: CountedSite, alias = 's', opts: CountedOpts = {}) =>
+  (site.show_datacenter ? '' : ` AND ${alias}.datacenter = 0`) +
+  (site.app_bundle_id && !opts.testBuilds ? notTestBuildSql(alias) : '');
+
+/**
+ * The same rule for event rows `alias` (events: page views, screens, goals), which copy the datacenter flag but not
+ * the session's properties: for a site with an app, an event counts when its session is not a test build. That reads
+ * one session row per event, so only app sites pay it.
+ */
+export const countedEventsSql = (site: CountedSite, alias = 'e', opts: CountedOpts = {}) =>
+  (site.show_datacenter ? '' : ` AND ${alias}.datacenter = 0`) +
+  (site.app_bundle_id && !opts.testBuilds
+    ? ` AND NOT EXISTS (SELECT 1 FROM sessions tb WHERE tb.site_id = ${alias}.site_id AND tb.id = ${alias}.session_id AND ${testBuildSql('tb')})`
+    : '');
+
+/**
+ * The same as countedSql for queries over many sites: a site that shows datacenter visits keeps them. The subquery runs
+ * once and reads the sites table only. Test builds stay out on every site.
+ */
+export const countedAllSql = (alias = 's') =>
+  ` AND (${alias}.datacenter = 0 OR ${alias}.site_id IN (SELECT id FROM sites WHERE show_datacenter = 1))${notTestBuildSql(alias)}`;

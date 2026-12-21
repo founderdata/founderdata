@@ -7,7 +7,7 @@ import { currencyDecimals, REAL, SANDBOX_PROVIDER } from './payments';
 import { proHooks } from './pro-hooks';
 import { importFilter, importInfo, importInfoOf, importedSpan, importedTotals, withImported, type ImportInfoRow, type ImportedTotals } from './imports';
 import { goalCounts, siteGoal } from './primary-goal';
-import { countedSql } from './datacenter';
+import { countedEventsSql, countedSql, type CountedOpts } from './datacenter';
 import { FILTER_KEYS, PROP_FILTER, SESSION_FILTERS } from '../shared/filters';
 import { heardAboutRows } from './surveys';
 import { APPLE_PAYMENT, appStoreLayer, appStoreLayerPlan, appleNet, appleSplitColumns, dayBucket, KEPT_CREDIT, noSourceAmount, revenueBasis, type AppStoreLayer, type AscPrefetch, type LayerPlan } from './revenue';
@@ -124,6 +124,8 @@ export interface Ctx {
    * payment, `first` the visitor's first visit (visitors.first_*, migration 0065).
    */
   model?: 'first' | 'last';
+  /** Count sessions of debug and TestFlight builds too (datacenter.ts TEST_BUILD_CHANNELS): Drop-off's include_test. */
+  testBuilds?: boolean;
 }
 
 /** The model a request asks for: `first`, or `last` for anything else. */
@@ -138,11 +140,22 @@ export function makeCtx(c: Context<AppEnv>): Ctx {
   return { db: c.env.DB, site, range, filters: parseFilters(q.filters), offset: tzOffset(site.timezone, range.to), period: q.period, model: modelOf(q.model) };
 }
 
-/** Sessions `s` of the site in the range that match the filters. Visits from hosting networks stay out unless the site shows them. */
+/**
+ * Whether a query counts test builds: when the caller asks (ctx.testBuilds), or when a build_channel filter picks the
+ * builds itself, so `prop:build_channel=testflight` shows the TestFlight sessions.
+ */
+export const countedOpts = (ctx: Pick<Ctx, 'filters' | 'testBuilds'>): CountedOpts => ({
+  testBuilds: !!ctx.testBuilds || ctx.filters['prop:build_channel'] !== undefined,
+});
+
+/**
+ * Sessions `s` of the site in the range that match the filters. Visits from hosting networks stay out unless the site
+ * shows them, and sessions of debug and TestFlight builds unless countedOpts lets them in.
+ */
 export function sessionsWhere(ctx: Ctx, from = ctx.range.from, to = ctx.range.to) {
   const f = filterSql(ctx.filters);
   return {
-    sql: `s.site_id = ? AND s.started_at >= ? AND s.started_at < ?${countedSql(ctx.site.show_datacenter)}${f.sql}`,
+    sql: `s.site_id = ? AND s.started_at >= ? AND s.started_at < ?${countedSql(ctx.site, 's', countedOpts(ctx))}${f.sql}`,
     params: [ctx.site.id, from, to, ...f.params],
   };
 }
@@ -311,7 +324,7 @@ export async function overview(ctx: Ctx) {
     db.prepare(REVENUE_SQL(curPay.sql, rep)).bind(site.currency, site.currency, ...curPay.params),
     db.prepare(REVENUE_SQL(prevPay.sql, rep)).bind(site.currency, site.currency, ...prevPay.params),
     db
-      .prepare(`SELECT COUNT(DISTINCT visitor_id) AS n FROM sessions WHERE site_id = ? AND started_at > ? AND last_seen_at > ?${countedSql(site.show_datacenter, 'sessions')}`)
+      .prepare(`SELECT COUNT(DISTINCT visitor_id) AS n FROM sessions WHERE site_id = ? AND started_at > ? AND last_seen_at > ?${countedSql(site, 'sessions')}`)
       .bind(site.id, now - 6 * 3_600_000, now - 5 * 60_000),
     db
       .prepare(
@@ -797,7 +810,7 @@ export async function nativeBreakdown(ctx: Ctx, dim: string, limit = 100): Promi
     const f = filterSql(ctx.filters);
     const join = hasFilters(ctx.filters) ? 'JOIN sessions s ON s.site_id = e.site_id AND s.id = e.session_id' : '';
     const params = [ctx.site.id, ctx.range.from, ctx.range.to, ...f.params];
-    const base = `FROM events e ${join} WHERE e.site_id = ? AND e.type = 'pageview' AND e.ts >= ? AND e.ts < ?${countedSql(ctx.site.show_datacenter, 'e')}${f.sql}`;
+    const base = `FROM events e ${join} WHERE e.site_id = ? AND e.type = 'pageview' AND e.ts >= ? AND e.ts < ?${countedEventsSql(ctx.site, 'e', countedOpts(ctx))}${f.sql}`;
     const [v, r] = await db.batch([
       db
         .prepare(
@@ -823,7 +836,7 @@ export async function nativeBreakdown(ctx: Ctx, dim: string, limit = 100): Promi
     const f = filterSql(ctx.filters);
     const join = hasFilters(ctx.filters) ? 'JOIN sessions s ON s.site_id = e.site_id AND s.id = e.session_id' : '';
     const params = [ctx.site.id, type, ctx.range.from, ctx.range.to, ...f.params];
-    const base = `FROM events e ${join} WHERE e.site_id = ? AND e.type = ? AND e.ts >= ? AND e.ts < ?${countedSql(ctx.site.show_datacenter, 'e')}${f.sql}`;
+    const base = `FROM events e ${join} WHERE e.site_id = ? AND e.type = ? AND e.ts >= ? AND e.ts < ?${countedEventsSql(ctx.site, 'e', countedOpts(ctx))}${f.sql}`;
     const [v, r] = await db.batch([
       db
         .prepare(
@@ -1074,7 +1087,7 @@ export async function funnel(ctx: Ctx, steps: FunnelStep[]) {
     await ctx.db
       .prepare(
         `SELECT e.visitor_id AS v, e.ts, e.type, e.name, e.path FROM events e ${join}
-         WHERE e.site_id = ? AND e.ts >= ? AND e.ts < ? AND (${conds.join(' OR ')})${countedSql(ctx.site.show_datacenter, 'e')}${f.sql}
+         WHERE e.site_id = ? AND e.ts >= ? AND e.ts < ? AND (${conds.join(' OR ')})${countedEventsSql(ctx.site, 'e', countedOpts(ctx))}${f.sql}
          ORDER BY e.ts LIMIT 100000`,
       )
       .bind(ctx.site.id, ctx.range.from, ctx.range.to, ...params, ...f.params)

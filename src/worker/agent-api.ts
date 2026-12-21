@@ -293,6 +293,8 @@ export const DEFINITIONS = {
     'get_breakdown with model first credits the source, channel, campaign, referrer_domain and entry_page of the visitor\'s first visit instead of the visit the payment came from. First touch reaches back as far as the visitor id does: one day without cookies. Visitors first seen before it was stored count by their own visit.',
   datacenter:
     'Visits from hosting networks (AWS, Google Cloud, Azure, Hetzner and 10 others) are almost always bots. While show_datacenter is false, every visitor and pageview count leaves them out: overview, breakdowns, pages, funnels, Meta ads, note verdicts, the portfolio, the weekly report and alerts. show_datacenter true (Settings, Count datacenter visits) counts them everywhere. Payments always count. The sessions CSV export keeps every visit, with datacenter 1 on these.',
+  test_builds:
+    'App sessions whose session property build_channel is debug or testflight are test builds. Every visitor, session, page and goal count leaves them out, in every tool, like datacenter visits; sessions without build_channel count. A prop:build_channel filter shows them, and get_app_funnel dropoff counts them with include_test.',
   revenue:
     'Every payment net of refunds: Stripe, Dodo, Lemon Squeezy, Polar, Paddle, Gumroad, the payments API and RevenueCat, plus App Store revenue. On days imported from Apple\'s sales report, App Store revenue is the report; on other days it is the App Store purchases FounderData recorded. Sandbox purchases never count.',
   currency_conversion:

@@ -1,6 +1,6 @@
 import type { Context, Hono } from 'hono';
 import { forgetSite, type AppEnv, type Site } from './env';
-import { countedAllSql, countedSql } from './datacenter';
+import { countedAllSql, countedEventsSql } from './datacenter';
 import { sessionsWhere, type Ctx } from './stats';
 
 /**
@@ -102,7 +102,7 @@ async function getGoal(c: Context<AppEnv>) {
   const site = c.get('site');
   const { results } = await c.env.DB.prepare(
     `SELECT name, COUNT(DISTINCT visitor_id) AS visitors FROM events
-     WHERE site_id = ? AND ts >= ? AND type = 'goal' AND name IS NOT NULL AND name != ''${countedSql(site.show_datacenter, 'events')}
+     WHERE site_id = ? AND ts >= ? AND type = 'goal' AND name IS NOT NULL AND name != ''${countedEventsSql(site, 'events')}
      GROUP BY name ORDER BY visitors DESC, name LIMIT 50`,
   )
     .bind(site.id, Date.now() - PICK_DAYS * 86_400_000)
