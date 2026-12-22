@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { CLIENT_HEADER, PROXY_HEADER } from '../src/shared/proxy';
+import { PROXY_ERRORS } from '../src/worker/client';
 
 // npm run proxy as an agent runs it. Wrangler, DNS and the proxy's answers are fakes, so nothing here touches a
 // Cloudflare account or the network.
@@ -51,7 +53,19 @@ interface FakeOpts {
   deployOut?: string;
   /** The answers of /api/proxy-check in order; the last repeats. */
   answers?: (() => Response)[];
+  /** FounderData's own answer to /api/proxy-check, asked directly. By default it has this code and takes any secret. */
+  origin?: (headers: Headers) => Response;
 }
+
+/** A FounderData Worker with this code, whose PROXY_SECRET is `secret`. */
+const originWith = (secret: string) => (headers: Headers) => {
+  const given = headers.get(PROXY_HEADER);
+  if (given === null) return Response.json({ via: 'cloudflare', country: 'DE' });
+  if (given !== secret) return Response.json({ error: PROXY_ERRORS.wrongSecret }, { status: 403 });
+  return JSON.parse(decodeURIComponent(headers.get(CLIENT_HEADER) ?? 'null'))?.ip
+    ? Response.json({ via: 'proxy', country: null })
+    : Response.json({ error: PROXY_ERRORS.badClient }, { status: 403 });
+};
 
 function deps(box: { cwd: string; configDir: string }, o: FakeOpts = {}) {
   const calls: { args: string[]; input?: string }[] = [];
@@ -59,6 +73,7 @@ function deps(box: { cwd: string; configDir: string }, o: FakeOpts = {}) {
   const out: string[] = [];
   const err: string[] = [];
   const checks: string[] = [];
+  const originChecks: { headers: Headers; redirect?: string }[] = [];
   let clock = 0;
   const answers = [...(o.answers ?? [() => Response.json({ via: 'proxy', country: 'DE' })])];
   return {
@@ -96,7 +111,12 @@ function deps(box: { cwd: string; configDir: string }, o: FakeOpts = {}) {
         if (o.dnsError) throw Object.assign(new Error(`queryA ${o.dnsError} x`), { code: o.dnsError });
         return !!o.resolves;
       },
-      fetch: (async (url: string) => {
+      fetch: (async (url: string, init: RequestInit = {}) => {
+        if (url === `${ORIGIN}/api/proxy-check`) {
+          const headers = new Headers(init.headers);
+          originChecks.push({ headers, redirect: init.redirect });
+          return (o.origin ?? ((h: Headers) => originWith(h.get(PROXY_HEADER) ?? '')(h)))(headers);
+        }
         checks.push(url);
         return (answers.length > 1 ? answers.shift()! : answers[0])();
       }) as unknown as typeof fetch,
@@ -112,6 +132,7 @@ function deps(box: { cwd: string; configDir: string }, o: FakeOpts = {}) {
     out,
     err,
     checks,
+    originChecks,
   };
 }
 
@@ -285,6 +306,75 @@ describe('npm run proxy for agents', () => {
     expect(g.calls.find((c) => c.args.join(' ') === 'secret put PROXY_SECRET')?.input).toBe(secret);
     expect(JSON.parse(g.proxyCalls.find((c) => c.args[0] === 'deploy')!.secrets!)).toEqual({ PROXY_SECRET: secret });
     expect(g.out.join('\n')).toContain('npm run proxy again for every other proxy hostname');
+  });
+
+  it('stops before deploying a saved secret that FounderData refuses', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const stale = 'a'.repeat(64);
+    const box = sandbox({ secret: stale });
+    // Another machine ran --new-secret: the proxy on this hostname works with the new one.
+    for (const extra of [[], ['--dry-run']]) {
+      const f = deps(box, { secrets: ['PROXY_SECRET'], proxyExists: true, resolves: true, origin: originWith('b'.repeat(64)) });
+      expect(await runProxy([HOST, '--account', ACCOUNT, '--json', ...extra], f.d), extra.join(' ')).toBe(2);
+      const r = json(f.out);
+      expect(r).toMatchObject({ ok: false, need: 'secret' });
+      expect(r.error).toContain(join(box.configDir, 'proxy-secret'));
+      expect(r.error).toMatch(/--new-secret/);
+      expect(mutating(f.calls)).toEqual([]);
+      expect(f.proxyCalls.map((c) => c.args[0])).not.toContain('deploy');
+      expect(f.checks).toEqual([]);
+      expect([...f.out, ...f.err].join('\n')).not.toContain(stale);
+      // A redirect must not carry the secret to another host.
+      expect(f.originChecks.map((c) => c.redirect)).toEqual(['manual', 'manual']);
+    }
+
+    // --new-secret is the way out, so the stale file must not stop it.
+    const g = deps(box, { secrets: ['PROXY_SECRET'], proxyExists: true, origin: originWith('b'.repeat(64)) });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--new-secret'], g.d)).toBe(0);
+  });
+
+  it('says to deploy FounderData first when it has no /api/proxy-check, and changes nothing', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    for (const secret of [undefined, 'a'.repeat(64)]) {
+      for (const extra of [[], ['--new-secret'], ['--dry-run']]) {
+        const box = sandbox({ secret });
+        const f = deps(box, { origin: () => Response.json({ error: 'Not found' }, { status: 404 }) });
+        expect(await runProxy([HOST, '--account', ACCOUNT, '--json', ...extra], f.d), extra.join(' ')).toBe(1);
+        expect(json(f.out)).toMatchObject({ ok: false, need: 'deploy', command: 'npm run deploy' });
+        expect(f.originChecks).toHaveLength(1);
+        expect(f.originChecks[0].headers.has(PROXY_HEADER)).toBe(false);
+        expect(mutating(f.calls)).toEqual([]);
+        expect(f.proxyCalls).toEqual([]);
+        expect(existsSync(join(box.configDir, 'proxy-secret'))).toBe(!!secret);
+      }
+    }
+  });
+
+  it('says to deploy FounderData first when it leaves the secret header unread', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const f = deps(sandbox({ secret: 'a'.repeat(64) }), { secrets: ['PROXY_SECRET'], proxyExists: true, origin: () => Response.json({ via: 'cloudflare', country: 'DE' }) });
+    expect(await runProxy([HOST, '--account', ACCOUNT, '--json'], f.d)).toBe(1);
+    expect(json(f.out)).toMatchObject({ need: 'deploy' });
+    expect(f.proxyCalls).toEqual([]);
+  });
+
+  it('changes nothing when FounderData does not answer the check', async () => {
+    const { runProxy } = await import(/* @vite-ignore */ SCRIPT);
+    const down = () => {
+      throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+    };
+    for (const [origin, why] of [
+      [down, 'ECONNREFUSED'],
+      [() => new Response('', { status: 503 }), 'HTTP 503'],
+      [() => new Response('', { status: 301, headers: { location: 'https://other.example/' } }), 'HTTP 301'],
+      [() => new Response('<!doctype html>', { status: 200 }), 'not a FounderData answer'],
+    ] as const) {
+      const f = deps(sandbox(), { origin });
+      expect(await runProxy([HOST, '--account', ACCOUNT, '--json'], f.d), why).toBe(4);
+      expect(json(f.out)).toMatchObject({ need: 'origin', error: expect.stringContaining(why) });
+      expect(mutating(f.calls)).toEqual([]);
+      expect(f.proxyCalls).toEqual([]);
+    }
   });
 
   it("finds PROXY_SECRET in Wrangler's secret list when Wrangler also prints a warning", async () => {

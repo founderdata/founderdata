@@ -9,9 +9,9 @@
 //   npm run proxy -- stats.acme.example --account <id> --new-secret # replace the shared secret on purpose
 //   npm run proxy -- stats.acme.example --account <id> --json       # one JSON object on stdout, the progress on stderr
 //
-// Exit codes (scripts/lib/cli.mjs): 0 done, 1 the proxy is deployed but does not answer yet (run it again to check),
-// 2 a decision or input is missing (the hostname, the account, a hostname that already has a DNS record, the secret
-// file of the machine that set PROXY_SECRET), 3 only the person can act (the Cloudflare login), 4 an error. Each action
+// Exit codes (scripts/lib/cli.mjs): 0 done, 1 something is left to do (deploy FounderData first, or the proxy is
+// deployed but does not answer yet: run it again to check), 2 a decision or input is missing (the hostname, the account,
+// a hostname that already has a DNS record, the secret file of the machine that set PROXY_SECRET), 3 only the person can act (the Cloudflare login), 4 an error. Each action
 // is appended to ~/.config/founderdata/agent-log.jsonl as { at, cmd, action, ok }, by name, never with a secret.
 //
 // 1. Reads the FounderData address from --origin, FOUNDERDATA_URL or ~/.config/founderdata/url (npm run setup saves it).
@@ -21,6 +21,9 @@
 //    and replaces PROXY_SECRET with it; every proxy hostname then needs npm run proxy again. The secret goes to
 //    Wrangler on stdin and is never printed. When Wrangler's secret list can't be read, it stops with exit 4 instead of
 //    guessing whether the Worker has PROXY_SECRET. A new secret is saved to the file only after the Worker took it.
+//    Before any change it asks <origin>/api/proxy-check: a 404 means FounderData has no proxy support yet, so it says to
+//    deploy FounderData first. It sends a saved secret there too, and stops when FounderData refuses it: deploying it
+//    would break a proxy that works.
 // 3. Deploys the Worker founderdata-proxy-<hostname with dashes>-<hash of the hostname> into --account, on the hostname
 //    as a custom domain, with ORIGIN and PROXY_SECRET. A custom domain needs the hostname's zone in that account. When
 //    the hostname has an A, AAAA or CNAME record and the proxy Worker does not exist yet, it stops: the custom domain
@@ -59,6 +62,9 @@ import {
 export const PROXY_MAIN = 'src/proxy/worker.ts';
 /** The secret's file in the config folder. */
 export const SECRET_FILE = 'proxy-secret';
+/** The headers of src/shared/proxy.ts, which Node can't import from here. test/proxy-cli.test.ts fails when they differ. */
+const PROXY_HEADER = 'x-founderdata-proxy-secret';
+const CLIENT_HEADER = 'x-founderdata-client';
 const COMPATIBILITY_DATE = '2025-09-01';
 /** How long the check waits for a new hostname's certificate, and how often it asks. */
 const CHECK_MS = 180_000;
@@ -209,8 +215,8 @@ export function realDeps(cwd = process.cwd()) {
 
 /**
  * The whole command. Returns the exit code (EXIT in scripts/lib/cli.mjs). With --json, stdout gets one object at the
- * end and the progress goes to stderr. With --dry-run it reads (the login, the Worker's secret names, whether the proxy
- * and a DNS record exist) and changes nothing.
+ * end and the progress goes to stderr. With --dry-run it reads (the login, the Worker's secret names, FounderData's
+ * /api/proxy-check, whether the proxy and a DNS record exist) and changes nothing.
  */
 export async function runProxy(args, d) {
   const json = args.includes('--json');
@@ -301,6 +307,9 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
       { need: 'secret' },
     );
   }
+  say(`\n▸ Checking FounderData at ${origin}`);
+  // A secret this run is about to set on the Worker can't be checked there yet.
+  await checkOrigin(d, origin, { secret: workerHasSecret && !newSecret ? saved : null, secretFile });
 
   const dir = mkdtempSync(join(tmpdir(), 'founderdata-proxy-'));
   try {
@@ -372,6 +381,49 @@ async function proxySteps(args, d, { dry, json, say, did, plan, result }) {
   say(`\n✓ The tracker loads from https://${host}${check.country ? `. Your request came from ${check.country}` : ''}.`);
   say(`  Script tag (put each site's id in place of SITE_ID):\n  ${scriptTag(host)}`);
   return [EXIT.DONE, { country: check.country, next: 'Replace each site\'s script tag with the one above.' }];
+}
+
+/**
+ * Asks FounderData itself, before anything changes, whether it can work with the proxy: it has /api/proxy-check, and it
+ * takes `secret`, the saved one this run would deploy (null when there is none to check). Anything else is an Exit.
+ */
+async function checkOrigin(d, origin, { secret, secretFile }) {
+  const url = `${origin.replace(/\/+$/, '')}/api/proxy-check`;
+  const ask = async (headers) => {
+    let res;
+    try {
+      // The proxy doesn't follow redirects either, and a redirect would carry the secret to another host.
+      res = await d.fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+    } catch (e) {
+      throw unusable(e.cause?.code ?? e.name);
+    }
+    return { status: res.status, ok: res.ok, body: await res.json().catch(() => null) };
+  };
+  const unusable = (why) => new Exit(EXIT.ERROR, `${url} did not answer as FounderData does (${why}). Nothing was changed. Check the address and run this again.`, { need: 'origin' });
+  const outdated = () =>
+    new Exit(EXIT.TODO, `The FounderData Worker at ${origin} does not support the proxy yet. Deploy FounderData first with \`npm run deploy\`, then run this again. Nothing was changed.`, {
+      need: 'deploy',
+      command: 'npm run deploy',
+    });
+
+  const plain = await ask({});
+  if (plain.status === 404) throw outdated();
+  if (!plain.ok) throw unusable(`HTTP ${plain.status}`);
+  if (!plain.body?.via) throw unusable('not a FounderData answer');
+  if (!secret) return;
+
+  // 192.0.2.1 is a documentation address: the Worker wants a visitor, and this route stores nothing.
+  const signed = await ask({ [PROXY_HEADER]: secret, [CLIENT_HEADER]: encodeURIComponent(JSON.stringify({ ip: '192.0.2.1' })) });
+  if (signed.status === 403) {
+    throw new Exit(
+      EXIT.DECIDE,
+      `FounderData refused the secret in ${secretFile}: ${signed.body?.error ?? 'HTTP 403'}\nNothing was changed. Another machine probably replaced PROXY_SECRET: copy its ${secretFile} here and run this again. Or pass --new-secret to replace the secret on purpose: every other proxy hostname then needs npm run proxy again. If PROXY_SECRET was set within the last minute, wait and run this again first.`,
+      { need: 'secret' },
+    );
+  }
+  if (!signed.ok) throw unusable(`HTTP ${signed.status}`);
+  // The route is there but the header went unread: a build from before the header had its current name.
+  if (signed.body?.via !== 'proxy') throw outdated();
 }
 
 /**
