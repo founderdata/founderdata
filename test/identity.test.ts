@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clientIp, cookielessIds, cookielessVisitorId } from '../src/worker/identity';
+import type { Env } from '../src/worker/env';
+import { spied } from './helpers/spy';
 import { startWorker, type TestWorker } from './helpers/worker';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36';
@@ -74,5 +76,31 @@ describe('cookieless events', () => {
     const later = await cookielessIds(w.db, 'test-session-secret', site.id, '192.0.2.1', UA, t0 + 31 * 60_000);
     expect(later.vid).toBe(a.vid);
     expect(later.sid).not.toBe(a.sid);
+  });
+
+  it("reads the visitor's own sessions, not every session of the site", async () => {
+    // Most hits come from a visitor with no session yet. A lookup that walks the site's sessions by time reads all of
+    // them, so rows read grow with traffic squared and a busy day ends past the free plan's 5 million.
+    const t0 = Date.now();
+    await w.db
+      .prepare(
+        `INSERT INTO sessions (site_id, id, visitor_id, started_at, last_seen_at, source, channel)
+         WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 2999)
+         SELECT ?1, 'busy-' || i, 'busy-visitor-' || i, ?2 - i * 1000, ?2 - i * 1000, 'Direct/None', 'Direct' FROM n`,
+      )
+      .bind(site.id, t0)
+      .run();
+    const n = { q: 0, read: 0 };
+    const db = spied({ DB: w.db } as Env, n).DB;
+    await cookielessIds(db, 'test-session-secret', site.id, '192.0.2.99', UA, t0);
+    expect(n).toEqual({ q: 1, read: 0 });
+    await w.db
+      .prepare(`INSERT INTO sessions (site_id, id, visitor_id, started_at, last_seen_at, source, channel) VALUES (?, 'old-1', 'busy-visitor-7', ?, ?, 'Direct/None', 'Direct')`)
+      .bind(site.id, t0 - 86_400_000, t0 - 86_400_000)
+      .run();
+    n.read = 0;
+    const known = await w.db.prepare('SELECT id, last_seen_at FROM sessions WHERE site_id = ? AND visitor_id = ? ORDER BY started_at DESC LIMIT 1').bind(site.id, 'busy-visitor-7').all();
+    expect(known.results[0]).toMatchObject({ id: 'busy-7' });
+    expect(known.meta.rows_read).toBeLessThanOrEqual(2);
   });
 });
