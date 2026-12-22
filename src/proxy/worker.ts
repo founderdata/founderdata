@@ -30,7 +30,6 @@ const PASSED = [
   'user-agent',
   'accept-language',
   'origin',
-  'referer',
   'content-type',
   'access-control-request-method',
   'access-control-request-headers',

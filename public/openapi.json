@@ -24596,7 +24596,7 @@
             }
           },
           "403": {
-            "description": "The request carries x-founderdata-proxy, and the Worker has no PROXY_SECRET, the secret does not match, or x-founderdata-client is missing or malformed.",
+            "description": "The request carries x-founderdata-proxy-secret, and the Worker has no PROXY_SECRET, the secret does not match, x-founderdata-client is missing or malformed, or its ip is empty.",
             "content": {
               "application/json": {
                 "schema": {

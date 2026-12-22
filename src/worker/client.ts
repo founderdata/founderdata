@@ -39,6 +39,8 @@ export const PROXY_ERRORS = {
   noSecret: 'This Worker has no PROXY_SECRET, so it does not trust the proxy. Run npm run proxy again.',
   wrongSecret: "The proxy's secret does not match PROXY_SECRET on the Worker. Run npm run proxy again.",
   badClient: 'The proxy sent no valid x-founderdata-client header. Run npm run proxy again to deploy the current proxy.',
+  noAddress:
+    'Cloudflare gave the proxy no visitor address (CF-Connecting-IP). Turn off the "Remove visitor IP headers" managed transform, or the transform rule that removes the header, in the zone of the proxy\'s hostname.',
 } as const;
 
 export function clientOf(req: Request, env: Pick<Env, 'PROXY_SECRET' | 'TRUST_FORWARDED_FOR'>): ClientResult {
@@ -72,13 +74,14 @@ function proxied(given: string, raw: string | null, secret: string | undefined):
   if (!passwordsMatch(given, secret)) return { ok: false, error: PROXY_ERRORS.wrongSecret };
   const v = parseVisitor(raw);
   if (!v) return { ok: false, error: PROXY_ERRORS.badClient };
+  if (!v.ip) return { ok: false, error: PROXY_ERRORS.noAddress };
   return {
     ok: true,
     client: { via: 'proxy', ip: v.ip, geo: { country: v.country, region: v.region, city: v.city, lat: coarseCoord(v.lat, 90), lon: coarseCoord(v.lon, 180) }, asn: v.asn },
   };
 }
 
-/** The x-founderdata-client header, or null when it is missing or any field has the wrong type or length. */
+/** The x-founderdata-client header, or null when it is missing or any field has the wrong type or length. `ip` is empty when the proxy got none. */
 function parseVisitor(raw: string | null): ProxiedVisitor | null {
   if (!raw || raw.length > CLIENT_HEADER_MAX) return null;
   let o: Record<string, unknown>;
@@ -90,7 +93,7 @@ function parseVisitor(raw: string | null): ProxiedVisitor | null {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
   const isText = (x: unknown) => x == null || (typeof x === 'string' && Array.from(x).length <= VISITOR_TEXT_MAX);
   const isNumber = (x: unknown) => x == null || (typeof x === 'number' && Number.isFinite(x));
-  if (typeof o.ip !== 'string' || !o.ip || o.ip.length > 64) return null;
+  if (typeof o.ip !== 'string' || o.ip.length > 64) return null;
   if (![o.country, o.region, o.city].every(isText) || !isNumber(o.lat) || !isNumber(o.lon)) return null;
   if (!(o.asn == null || Number.isInteger(o.asn))) return null;
   const text = (x: unknown) => (x as string | null | undefined) || null;

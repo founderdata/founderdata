@@ -4868,17 +4868,19 @@ curl https://stats.acme.example/api/proxy-check
 
 `country` is a two-letter code, or `null` when Cloudflare has none.
 
-**The proxy headers.** The proxy sends two headers on every request it passes on. `x-founderdata-proxy` carries the
-shared secret. `x-founderdata-client` carries `encodeURIComponent(JSON.stringify({ ip, country, region, city, lat,
+**The proxy headers.** The proxy sends two headers on every request it passes on. `x-founderdata-proxy-secret` carries
+the shared secret. `x-founderdata-client` carries `encodeURIComponent(JSON.stringify({ ip, country, region, city, lat,
 lon, asn }))`, read from the visitor's `CF-Connecting-IP` and `request.cf`. `ip` is a string of 1 to 64 characters,
 `country`, `region` and `city` are strings of at most 100 characters (Unicode code points) or `null`, and the other
 three are numbers or `null`. The header is at most 4,112 characters long. The Worker reads the second header only when
-the first matches `PROXY_SECRET`, so a client that sends it without the secret changes nothing. A request with `x-founderdata-proxy` answers `403` with `{ "error": "..." }` here
-and on `POST /api/event`, and stores nothing, when:
+the first matches `PROXY_SECRET`, so a client that sends it without the secret changes nothing.
+A request with `x-founderdata-proxy-secret` answers `403` with `{ "error": "..." }` here and on `POST /api/event`, and
+stores nothing, when:
 
 - the Worker has no `PROXY_SECRET`,
 - the secret does not match it,
-- or `x-founderdata-client` is missing or does not have the shape above.
+- `x-founderdata-client` is missing or does not have the shape above,
+- or its `ip` is empty, because the proxy's zone removes `CF-Connecting-IP`.
 
 ### `identify()` and traits
 

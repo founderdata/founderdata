@@ -51,6 +51,7 @@ describe('the proxy Worker', () => {
           'user-agent': UA,
           'accept-language': 'de-DE,de;q=0.9',
           origin: 'https://acme.example',
+          referer: 'https://acme.example/account?token=abc',
           'content-type': 'text/plain',
           cookie: 'session=abc',
           'cf-connecting-ip': '198.51.100.7',
@@ -72,6 +73,7 @@ describe('the proxy Worker', () => {
     expect(s.headers.get('origin')).toBe('https://acme.example');
     expect(s.headers.get('content-type')).toBe('text/plain');
     expect(s.headers.get('cookie')).toBeNull();
+    expect(s.headers.get('referer')).toBeNull();
     expect(s.headers.get('x-founderdata-other')).toBeNull();
     expect(s.headers.get(PROXY_HEADER)).toBe(SECRET);
     expect(visitorIn(s.headers)).toEqual({ ip: '198.51.100.7', country: 'DE', region: 'Berlin', city: 'Berlin', lat: 52.52437, lon: 13.41053, asn: 3320 });
@@ -169,17 +171,17 @@ describe('the FounderData Worker behind the proxy', () => {
   const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as any;
 
   /** A browser request to stats.acme.example, through the proxy, into the Worker under test. */
-  const viaProxy = (path: string, init: RequestInit, visitor: { ip: string; cf: Record<string, unknown> }, secret = SECRET) => {
+  const viaProxy = (path: string, init: RequestInit, visitor: { ip?: string; cf: Record<string, unknown> }, secret = SECRET) => {
     const upstream = (async (input: RequestInfo | URL, fwd: RequestInit = {}) => {
       const headers = new Headers(fwd.headers);
       for (const [k, v] of Object.entries(proxyHop)) headers.set(k, v);
       const body = fwd.body ? await new Response(fwd.body).text() : undefined;
       return app.fetch(cfRequest(String(input), { method: fwd.method, headers, body }, { asn: 16509, country: 'US', city: 'Ashburn' }), w.env as any, ctx);
     }) as typeof fetch;
-    const req = cfRequest(`https://stats.acme.example${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), 'cf-connecting-ip': visitor.ip } }, visitor.cf);
+    const req = cfRequest(`https://stats.acme.example${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), ...(visitor.ip === undefined ? {} : { 'cf-connecting-ip': visitor.ip }) } }, visitor.cf);
     return proxy(req, { ORIGIN, PROXY_SECRET: secret }, upstream);
   };
-  const pageview = (visitor: { ip: string; cf: Record<string, unknown> }, secret?: string) =>
+  const pageview = (visitor: { ip?: string; cf: Record<string, unknown> }, secret?: string) =>
     viaProxy(
       '/api/event',
       { method: 'POST', body: JSON.stringify({ w: site.id, t: 'pageview', u: `https://${site.domain}/` }), headers: { 'user-agent': UA, 'content-type': 'text/plain' } },
@@ -243,7 +245,7 @@ describe('the FounderData Worker behind the proxy', () => {
       undefined,
       'not json',
       encodeURIComponent('[]'),
-      encodeURIComponent(JSON.stringify({ ip: '' })),
+      encodeURIComponent(JSON.stringify({ country: 'DE' })),
       encodeURIComponent(JSON.stringify({ ip: 'x'.repeat(65) })),
       encodeURIComponent(JSON.stringify({ ip: '198.51.100.8', country: 7 })),
       encodeURIComponent(JSON.stringify({ ip: '198.51.100.8', city: 'x'.repeat(101) })),
@@ -264,6 +266,17 @@ describe('the FounderData Worker behind the proxy', () => {
       expect((await res.json<any>()).error).toMatch(/no PROXY_SECRET/);
     } finally {
       w.env.PROXY_SECRET = SECRET;
+    }
+    expect(await rows()).toBe(before);
+  });
+
+  it("names the zone's transform when Cloudflare gave the proxy no visitor address, and stores nothing", async () => {
+    const before = await rows();
+    // "Remove visitor IP headers" on the proxy's zone removes CF-Connecting-IP before the proxy runs.
+    const removed = { cf: { country: 'DE' } };
+    for (const res of [await pageview(removed), await viaProxy('/api/proxy-check', { method: 'GET' }, removed)]) {
+      expect(res.status).toBe(403);
+      expect((await res.json<any>()).error).toMatch(/CF-Connecting-IP.*Remove visitor IP headers/);
     }
     expect(await rows()).toBe(before);
   });

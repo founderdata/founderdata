@@ -1,8 +1,11 @@
 // The contract between the proxy Worker on stats.<your domain> (src/proxy/worker.ts) and the FounderData Worker
 // (src/worker/client.ts). docs/GUIDE.md, "Serve the tracker from your own domain", explains the setup.
 
-/** Carries PROXY_SECRET. The FounderData Worker reads the visitor header only when this one matches its own secret. */
-export const PROXY_HEADER = 'x-founderdata-proxy';
+/**
+ * Carries PROXY_SECRET. The FounderData Worker reads the visitor header only when this one matches its own secret.
+ * "secret" is in the name because Cloudflare redacts such headers in Tail Workers.
+ */
+export const PROXY_HEADER = 'x-founderdata-proxy-secret';
 
 /** The visitor as Cloudflare saw it at the proxy: encodeURIComponent(JSON.stringify(ProxiedVisitor)). */
 export const CLIENT_HEADER = 'x-founderdata-client';
