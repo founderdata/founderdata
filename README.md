@@ -1,5 +1,7 @@
 # FounderData
 
+[Website](https://founderdata.app/?ref=github) · [Live demo](https://founderdata.app/demo?ref=github)
+
 <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives"></a>
 
 Open-source analytics for your company. Host it yourself, and follow each visitor from the first visit to the
@@ -114,7 +116,7 @@ Cloudflare's free plan covers about 3,100 web visits a day. [What it costs](#wha
 
 Pro is a lifetime license: €99.99 or $99.99 including VAT after launch, paid once, with every update and no fee per
 site. During launch the price starts lower and rises in steps. The dashboard and the checkout show the current price
-([buy it on Polar](https://buy.polar.sh/polar_cl_VXmKrwlw4IIWM6GhohnTzJZN5nMhtpjbcy7I63PRvbm)). It adds the reports below to your
+([see the price and buy it](https://founderdata.app/pro?ref=github)). It adds the reports below to your
 own deployment, on your own Cloudflare account. Core already stores every page view, app event, payment and
 subscription, so the Pro reports cover your history from the first day.
 
