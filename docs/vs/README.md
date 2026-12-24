@@ -18,6 +18,7 @@ lists what FounderData does not do, and links the import path if you move.
 | PostHog for experiments, flags, replay, heatmaps, errors or surveys | [FounderData vs PostHog](posthog.md) |
 | Mixpanel for event and user analytics | [FounderData vs Mixpanel](mixpanel.md) |
 | OpenSEO | [FounderData vs OpenSEO](openseo.md) |
+| Outflare | [FounderData vs Outflare](outflare.md) |
 | Astro or Appfigures for App Store keywords | [FounderData vs Astro](astro.md) |
 | RevenueCat charts or ChartMogul | [FounderData vs RevenueCat and ChartMogul](revenuecat-chartmogul.md) |
 | Peec or Profound for AI visibility | [FounderData vs Peec and Profound](peec-profound.md) |
