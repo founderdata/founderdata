@@ -26,21 +26,12 @@ export const DATACENTER_ASNS: ReadonlyMap<number, string> = new Map([
 ]);
 
 /**
- * 1 when the request came straight from a hosting network, else 0. A request that a proxy forwarded (the tracker served
- * through your own domain, docs/GUIDE.md "Proxy the script") has the proxy's network, often AWS, so it is not flagged
- * when the first X-Forwarded-For address differs from the address Cloudflare saw. Any client can write those headers, so
- * they count only with TRUST_FORWARDED_FOR on (`trustForwarded`), the same rule as the cookieless id.
+ * 1 when the visitor's network is a hosting network, else 0. The network comes from clientOf (client.ts): the one the
+ * signed proxy saw, or Cloudflare's. It is null when a rewrite forwarded the request (TRUST_FORWARDED_FOR), because the
+ * network Cloudflare saw then is the rewrite's host, often AWS, and such a visit is not flagged.
  */
-export function datacenterOf(asn: unknown, header: (name: string) => string | undefined, trustForwarded = false): 0 | 1 {
-  const n = typeof asn === 'number' ? asn : Number(asn);
-  if (!Number.isInteger(n) || !DATACENTER_ASNS.has(n)) return 0;
-  if (!trustForwarded) return 1;
-  const cf = header('cf-connecting-ip')?.trim();
-  const first = header('x-forwarded-for')?.split(',')[0]?.trim();
-  if (first && cf && first !== cf) return 0;
-  // A proxy's own geo headers mean the same.
-  if (header('x-vercel-ip-country') || header('x-vercel-forwarded-for')) return 0;
-  return 1;
+export function datacenterOf(asn: number | null): 0 | 1 {
+  return asn !== null && DATACENTER_ASNS.has(asn) ? 1 : 0;
 }
 
 /** SQL that keeps sessions `alias` a site counts: every session with show_datacenter on, else only non-datacenter ones. */

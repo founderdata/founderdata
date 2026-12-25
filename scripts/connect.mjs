@@ -246,7 +246,7 @@ async function connect(argv, d, answer, done, json) {
     let verified = true;
     if (fields.some((f) => f.dest === 'worker' && values[f.name])) {
       const listed = d.wrangler(['secret', 'list'], { capture: true, stdin: 'ignore' });
-      const names = listed.ok ? parseSecretList(listed.out) : [];
+      const names = (listed.ok && parseSecretList(listed.out)) || [];
       verified = fields.filter((f) => f.dest === 'worker' && values[f.name]).every((f) => names.includes(f.name));
     }
     let reveal = null;

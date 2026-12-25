@@ -111,8 +111,17 @@ export interface Env {
   WRITE_SITE_MAX_SHARE?: string;
   /** Rows a day that history imports may write across all sites; 20,000 when unset (src/worker/imports.ts). */
   IMPORT_DAILY_ROWS?: string;
-  /** "1" when the event endpoint is proxied through the site's own domain: the visitor IP comes from X-Forwarded-For (src/worker/identity.ts). */
+  /**
+   * "1" when every event comes through a rewrite that sets X-Forwarded-For (and on Vercel x-vercel-ip-*): the visitor's
+   * address and location come from those headers (src/worker/client.ts). The signed proxy (PROXY_SECRET) replaces it.
+   */
   TRUST_FORWARDED_FOR?: string;
+  /**
+   * The secret the tracker proxy on stats.<your domain> sends (`npm run proxy`, docs/GUIDE.md "Serve the tracker from
+   * your own domain"). A request that carries it gets the visitor's address, location and network from the proxy;
+   * one that carries another secret answers 403. Unset: no proxy is trusted.
+   */
+  PROXY_SECRET?: string;
   /** Optional read-only dashboard login (docs/GUIDE.md, "Viewer login"). Off when unset. */
   VIEWER_PASSWORD?: string;
   /** "1": the viewer login sees names, emails and user ids. Default: hidden. */

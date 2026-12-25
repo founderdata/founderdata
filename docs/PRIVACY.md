@@ -156,6 +156,10 @@ under Article 5(3) of the ePrivacy Directive is a question the app's developer h
 - **Cache API** keeps site icons the dashboard asked for, by domain name, for 7 days. No visitor data.
 - **Static assets**: the dashboard and `/js/script.js` are served as files. Cloudflare sees the request like any web
   server would.
+- **The tracker proxy** (optional, `npm run proxy`) runs in the Cloudflare account that holds the site's domain, which
+  can be another account than FounderData's. It sees each visitor's IP address and the location Cloudflare attaches in
+  memory, and passes them to the FounderData Worker over HTTPS in a header, with a shared secret. It stores nothing,
+  and its logs are off.
 
 ## Keep the database in the EU
 
@@ -605,7 +609,8 @@ A short answer sheet for a security or vendor review.
   Worker's `fetch` can't reach private ranges. Under `wrangler dev` on a laptop it can, so don't run a dev server
   with a real login on an untrusted network.
 - Forwarded IP and location headers (`X-Forwarded-For`, `x-vercel-ip-*`) count only with `TRUST_FORWARDED_FOR=1`,
-  because any client can send them. Turn it on only when every event comes through your own proxy.
+  because any client can send them. Turn it on only when every event comes through your own rewrite. The tracker
+  proxy's visitor header counts only on a request that carries `PROXY_SECRET`, so it needs no such switch.
 - Payment ids, amounts and customer ids stay after erase and after `PII_RETENTION_MONTHS`. Your payment provider keeps
   its own copy too. Erase at the provider as well.
 - Erasing one person leaves `email_messages` alone. Its rows hold no address to find the person by, and they go

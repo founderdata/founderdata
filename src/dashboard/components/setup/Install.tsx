@@ -81,9 +81,41 @@ import Script from 'next/script';
   <Script defer data-website-id="${site.id}" src="${origin}/js/script.js" strategy="afterInteractive" />
 </head>`}</Code>
       )}
-      {tab === 'proxy' && (
-        <div className="space-y-2">
-          <Code>{`// next.config.js
+      {tab === 'proxy' && <ProxySetup site={site} origin={origin} />}
+    </div>
+  );
+}
+
+/**
+ * The tracker on the site's own domain: the Cloudflare proxy Worker (npm run proxy) for any host, and the Next.js
+ * rewrite for a site on Vercel, whose location headers make it work there (docs/GUIDE.md).
+ */
+export function ProxySetup({ site, origin }: { site: Site; origin: string }) {
+  const domain = site.domain.replace(/^www\./, '');
+  const host = `stats.${domain}`;
+  return (
+    <div className="space-y-2">
+      <p className="text-[13px] text-stone-500">
+        Served from your own domain, the script gets past ad blockers. Run this in your FounderData folder. It puts a small Worker on {host} in the Cloudflare account
+        that holds {domain}.
+      </p>
+      <Code>{`npm run proxy -- ${host} --account <cloudflare account id> --origin ${origin}`}</Code>
+      <p className="pt-1 text-[13px] text-stone-500">Then use this script tag:</p>
+      <Code>{`<script defer data-website-id="${site.id}" src="https://${host}/js/script.js"></script>`}</Code>
+      <Note
+        more={
+          <p>
+            The proxy passes each visitor's address and location on with a shared secret, so visitor ids, locations and the datacenter flag stay right.{' '}
+            <a className="underline underline-offset-2" href={`${GUIDE}#serve-the-tracker-from-your-own-domain`} target="_blank" rel="noreferrer">
+              How it works
+            </a>
+          </p>
+        }
+      >
+        {domain} must be on Cloudflare. The site can run anywhere.
+      </Note>
+      <p className="pt-3 text-[13px] font-medium text-ink">On Vercel, a rewrite works too</p>
+      <Code>{`// next.config.js
 async rewrites() {
   return [
     { source: '/stats/script.js', destination: '${origin}/js/script.js' },
@@ -92,20 +124,19 @@ async rewrites() {
 }
 
 <script defer data-website-id="${site.id}" data-api="/stats/event" src="/stats/script.js"></script>`}</Code>
-          <Note
-            more={
-              <p>
-                Behind a rewrite, set the Worker variable <code>TRUST_FORWARDED_FOR</code> to <code>1</code>, or cookieless visitors who come through the proxy merge into one.{' '}
-                <a className="underline underline-offset-2" href={`${GUIDE}#accuracy-notes`} target="_blank" rel="noreferrer">
-                  Accuracy notes
-                </a>
-              </p>
-            }
-          >
-            Served from your own domain, the script gets past ad blockers.
-          </Note>
-        </div>
-      )}
+      <Note
+        more={
+          <p>
+            Vercel sends the visitor's address and location in headers the Worker reads only with <code>TRUST_FORWARDED_FOR</code> set to <code>1</code>. Other hosts
+            don't send them, so use the proxy there.{' '}
+            <a className="underline underline-offset-2" href={`${GUIDE}#accuracy-notes`} target="_blank" rel="noreferrer">
+              Accuracy notes
+            </a>
+          </p>
+        }
+      >
+        Set the Worker variable <code>TRUST_FORWARDED_FOR</code> to <code>1</code>, or visitors who come through the rewrite merge into one.
+      </Note>
     </div>
   );
 }

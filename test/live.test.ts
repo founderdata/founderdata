@@ -1,7 +1,7 @@
 // GET /api/live, the live globe (src/worker/live.ts, docs/MOBILE-API.md section 9): auth, the online window, event
 // kinds, caps, privacy (no stored ids, coordinates at one decimal) and an empty database.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { coarseCoord } from '../src/worker/collect';
+import { coarseCoord } from '../src/worker/client';
 import { liveData, MAX_EVENTS, MAX_PLACES, MAX_VISITORS, placesMinutesOf } from '../src/worker/live';
 import { startWorker, type TestWorker } from './helpers/worker';
 import { itPro } from './helpers/edition';

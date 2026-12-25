@@ -3,6 +3,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { classify, clickIdOf } from '../src/shared/sources';
 import { languageOf } from '../src/worker/collect';
+import { clientOf } from '../src/worker/client';
 import { datacenterOf } from '../src/worker/datacenter';
 import { buildDigest } from '../src/worker/digest';
 import { forgetSite } from '../src/worker/env';
@@ -66,24 +67,31 @@ describe('click ids, unit', () => {
     expect(languageOf('x-klingon, 12')).toBeNull();
   });
 
+  /** The datacenter flag of a request with these headers and this request.cf.asn, as handleEvent decides it. */
+  const flag = (asn: unknown, headers: Record<string, string>, trust = false) => {
+    const req = new Request('http://localhost/api/event', { headers });
+    Object.defineProperty(req, 'cf', { value: { asn } });
+    const who = clientOf(req, trust ? { TRUST_FORWARDED_FOR: '1' } : {});
+    if (!who.ok) throw new Error(who.error);
+    return datacenterOf(who.client.asn);
+  };
+
   it('flags hosting networks unless a proxy forwarded the request', () => {
-    const h = (o: Record<string, string>) => (n: string) => o[n];
-    expect(datacenterOf(16509, h({ 'cf-connecting-ip': '3.3.3.3' }))).toBe(1);
-    expect(datacenterOf('24940', h({}))).toBe(1);
+    expect(flag(16509, { 'cf-connecting-ip': '3.3.3.3' })).toBe(1);
+    expect(flag('24940', {})).toBe(1);
     // A home ISP.
-    expect(datacenterOf(3320, h({}))).toBe(0);
-    expect(datacenterOf(undefined, h({}))).toBe(0);
+    expect(flag(3320, {})).toBe(0);
+    expect(flag(undefined, {})).toBe(0);
     // The tracker served through the site's own domain on AWS, with TRUST_FORWARDED_FOR on: the visitor's address comes
     // first in X-Forwarded-For.
-    expect(datacenterOf(16509, h({ 'cf-connecting-ip': '3.3.3.3', 'x-forwarded-for': '198.51.100.7, 3.3.3.3' }), true)).toBe(0);
-    expect(datacenterOf(16509, h({ 'x-vercel-ip-country': 'DE' }), true)).toBe(0);
+    expect(flag(16509, { 'cf-connecting-ip': '3.3.3.3', 'x-forwarded-for': '198.51.100.7, 3.3.3.3' }, true)).toBe(0);
+    expect(flag(16509, { 'x-vercel-ip-country': 'DE' }, true)).toBe(0);
   });
 
   it('ignores forwarded headers a scraper writes itself, unless TRUST_FORWARDED_FOR is on', () => {
-    const h = (o: Record<string, string>) => (n: string) => o[n];
-    expect(datacenterOf(16509, h({ 'cf-connecting-ip': '3.3.3.3', 'x-forwarded-for': '1.2.3.4' }))).toBe(1);
-    expect(datacenterOf(16509, h({ 'x-vercel-ip-country': 'DE', 'x-vercel-forwarded-for': '1.2.3.4' }))).toBe(1);
-    expect(datacenterOf(16509, h({ 'cf-connecting-ip': '3.3.3.3', 'x-forwarded-for': '1.2.3.4' }), false)).toBe(1);
+    expect(flag(16509, { 'cf-connecting-ip': '3.3.3.3', 'x-forwarded-for': '1.2.3.4' })).toBe(1);
+    expect(flag(16509, { 'x-vercel-ip-country': 'DE', 'x-vercel-forwarded-for': '1.2.3.4' })).toBe(1);
+    expect(flag(16509, { 'cf-connecting-ip': '3.3.3.3', 'x-forwarded-for': '1.2.3.4' }, false)).toBe(1);
   });
 });
 

@@ -5,6 +5,7 @@ import { cors } from 'hono/cors';
 import { handleAppEvents } from './app';
 import { configureBudget, forgetAppRejected, noteAppRejected, noteWebhookRefused, refusedWebhooks, usageOf, usageSummary } from './budget';
 import { handleAppleWebhook } from './appstore';
+import { clientOf } from './client';
 import { handleEvent } from './collect';
 import { forgetSite, getSite, type AppEnv, type Site } from './env';
 import { convertBefore, convertPayments, reconvertSite } from './fx';
@@ -135,6 +136,14 @@ app.use('/api/event', cors({ origin: '*', allowMethods: ['POST', 'OPTIONS'], max
 app.use('/api/event', (c, next) => wrongMethod(app, c, next));
 app.use('/api/app/events', (c, next) => wrongMethod(app, c, next));
 app.post('/api/event', handleEvent);
+// Where the Worker gets a visitor's address and location from (client.ts): the signed proxy, a rewrite trusted with
+// TRUST_FORWARDED_FOR, or Cloudflare. npm run proxy calls it to prove a new proxy works. No IP in the answer, and no
+// CORS: only the command reads it, so a page on another site cannot learn its visitors' country from it.
+app.get('/api/proxy-check', (c) => {
+  const who = clientOf(c.req.raw, c.env);
+  const noStore = { 'cache-control': 'no-store' };
+  return who.ok ? c.json({ via: who.client.via, country: who.client.geo.country }, 200, noStore) : c.json({ error: who.error }, 403, noStore);
+});
 // An app batch for a site without a bundle id gets a 403 (app.ts). Note it, at most every 10 minutes, so the
 // dashboard can show a banner. Hono keeps the body the handler read.
 app.use('/api/app/events', async (c, next) => {
