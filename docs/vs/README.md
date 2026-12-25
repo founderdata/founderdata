@@ -26,7 +26,7 @@ lists what FounderData does not do, and links the import path if you move.
 ## What FounderData is
 
 Analytics you host yourself on Cloudflare Workers and D1. It joins web and iOS visits and payments in one database, and
-your AI agent reads them over MCP with one key. These pages compare FounderData Pro, €99.99 or $99.99 once: subscription
+your AI agent reads them over MCP with one key. These pages compare FounderData Pro, €99 or $99 once: subscription
 metrics, Search Console, rank checks, App Store ranks, AI answers, experiments, recordings, error tracking and 41 MCP
 tools ([PRO.md](../PRO.md)). The free MIT core has the web and iOS analytics and the revenue attribution without them.
 See the [README](../../README.md).

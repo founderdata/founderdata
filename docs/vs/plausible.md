@@ -5,7 +5,7 @@ Its users like how little there is to learn, the email reports that need no logi
 GA4 import. It is a traffic tool first. Revenue is an add-on.
 
 FounderData Pro is for founders who want the same light dashboard plus payments, subscriptions, iOS apps and an agent
-interface in one place. It costs €99.99 or $99.99 once and runs on your own Cloudflare account.
+interface in one place. It costs €99 or $99 once and runs on your own Cloudflare account.
 
 Checked in November 2026. Plausible's prices come from its pricing page code, read on 3 November, and its features from
 its docs, read on 6 November. The Agents row was read again on 29 November. They may have changed.
@@ -15,7 +15,7 @@ its docs, read on 6 November. The Agents row was read again on 29 November. They
 | | Plausible | FounderData Pro |
 | --- | --- | --- |
 | Hosting and license | Hosted Cloud, or self-hosted Community Edition under AGPL | Your own Cloudflare account. A lifetime license on top of an MIT core |
-| Price, hosted | Starter, 1 site, $9 a month for 10,000 pageviews and events, $19 for 100,000, $29 for 200,000, $49 for 500,000, $69 for 1 million. Growth, 3 sites and 3 members, $14, $29, $44, $74 and $104 at the same volumes. Business, 10 sites and 10 members, $19, $39, $59, $99 and $139. Yearly is 10 times monthly. 30-day trial | No hosted plan. €99.99 or $99.99 once, and Cloudflare's free plan covers about 3,100 web visits a day |
+| Price, hosted | Starter, 1 site, $9 a month for 10,000 pageviews and events, $19 for 100,000, $29 for 200,000, $49 for 500,000, $69 for 1 million. Growth, 3 sites and 3 members, $14, $29, $44, $74 and $104 at the same volumes. Business, 10 sites and 10 members, $19, $39, $59, $99 and $139. Yearly is 10 times monthly. 30-day trial | No hosted plan. €99 or $99 once, and Cloudflare's free plan covers about 3,100 web visits a day |
 | Self-hosting | Community Edition needs ClickHouse. It lacks funnels, user journeys, revenue goals, SSO and the Sites API, and ships twice a year | One Worker and one D1 database. No Docker image. Your coding agent sets it up from one prompt ([AGENT-SETUP.md](../AGENT-SETUP.md)). It deploys to your Cloudflare account, adds your sites, installs the tracker and connects your payment provider. You log in to Cloudflare once, sign in where a provider asks, and paste each secret into a page on your own machine that the agent never sees |
 | Revenue | Revenue goals on Business only. Sent from the browser, credited to the visit where the payment happens. Its docs advise against sending renewals or refunds from webhooks | Server-side webhooks from Stripe, Dodo, Lemon Squeezy, Polar, Paddle, Gumroad, App Store and RevenueCat. Credited to the buyer's last visit from a real source, with renewals and refunds, and MRR |
 | Funnels | Business only | Included |

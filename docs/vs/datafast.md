@@ -4,7 +4,7 @@ DataFast is a hosted analytics tool for founders, closed source, built around re
 getting you to a first useful number fast. A one-minute script install, Stripe and other payment providers connected from
 a settings page, a live visitor globe, tweets pinned on the chart and a ChatGPT app are the parts its users praise.
 
-FounderData Pro is the self-hosted alternative, €99.99 or $99.99 once. It covers the same revenue-per-source question
+FounderData Pro is the self-hosted alternative, €99 or $99 once. It covers the same revenue-per-source question
 and adds iOS apps, SEO, App Store ranks, AI visibility, experiments and recordings. It runs on your own Cloudflare
 account, and your coding agent sets it up from one prompt.
 
@@ -17,7 +17,7 @@ its features from its docs and changelog, read on 6 November. The MCP tool count
 | --- | --- | --- |
 | Hosting and license | Hosted only, closed source | Your own Cloudflare account. A lifetime license on top of an MIT core |
 | Setup | Sign up and add the script | Your coding agent sets it up from one prompt ([AGENT-SETUP.md](../AGENT-SETUP.md)). It deploys to your Cloudflare account, adds your sites, installs the tracker and connects your payment provider. You log in to Cloudflare once, sign in where a provider asks, and paste each secret into a page on your own machine that the agent never sees |
-| Price | Starter $9 a month for 10,000 events, $19 for 100,000, $29 for 200,000, $49 for 500,000, $69 for 1 million. Growth $19, $39, $59, $99 and $139 at the same volumes. Yearly is 10 times monthly. 14-day trial, no free tier | €99.99 or $99.99 once. The Cloudflare free plan covers about 3,100 web visits a day. Workers Paid is $5 a month |
+| Price | Starter $9 a month for 10,000 events, $19 for 100,000, $29 for 200,000, $49 for 500,000, $69 for 1 million. Growth $19, $39, $59, $99 and $139 at the same volumes. Yearly is 10 times monthly. 14-day trial, no free tier | €99 or $99 once. The Cloudflare free plan covers about 3,100 web visits a day. Workers Paid is $5 a month |
 | Sites and seats | Starter 1 site and 1 member. Growth 30 sites and 30 members | Sites share one deployment and one daily write budget. Teammates are owner or viewer for every site, with no single sign-on and no per-site permissions |
 | History kept | Starter 3 years, Growth 5 years or more | 24 months of visits by default, set with `RETENTION_MONTHS` |
 | Over the limit | Tracking continues and the dashboard locks until you upgrade | Past a daily write cap, website events are dropped until 00:00 UTC. You set the cap per site |

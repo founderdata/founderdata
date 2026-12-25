@@ -15,7 +15,7 @@ Checked on 23 November 2026, from Google's help pages and developer docs. The MC
 
 | | Google Analytics 4 | FounderData Pro |
 | --- | --- | --- |
-| Price | Free. Analytics 360 is listed with no public price | €99.99 or $99.99 once. Cloudflare's free plan covers about 3,100 web visits a day, and Workers Paid is $5 a month past that |
+| Price | Free. Analytics 360 is listed with no public price | €99 or $99 once. Cloudflare's free plan covers about 3,100 web visits a day, and Workers Paid is $5 a month past that |
 | Setup | Add the Google tag to your site, or load it through Google Tag Manager | Your coding agent sets it up from one prompt ([AGENT-SETUP.md](../AGENT-SETUP.md)). It deploys to your Cloudflare account, adds your sites, installs the tracker and connects your payment provider. You log in to Cloudflare once, sign in where a provider asks, and paste each secret into a page on your own machine that the agent never sees |
 | Where the data lives | On Google's servers, under Google's terms | In a D1 database in your own Cloudflare account. Created with `--jurisdiction eu`, it stays in the EU |
 | Cookies | Sets `_ga` and `_ga_<container-id>`, each for 2 years by default. With consent mode, a visitor who declines gets cookieless pings in Advanced mode, which Google uses to model the gap, or nothing at all in Basic mode | None by default. The visitor id is a hash of IP and user agent with a salt that changes every day, and the IP is not stored. Cookies only when your site turns them on after consent |
