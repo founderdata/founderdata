@@ -1,5 +1,5 @@
 {
-  "regular": 9999,
+  "regular": 9900,
   "tiers": [
     {
       "price": 499,
@@ -11,22 +11,16 @@
     },
     {
       "price": 1999,
-      "seats": 10
-    },
-    {
-      "price": 3999,
-      "seats": 15
-    },
-    {
-      "price": 5999,
-      "seats": 20
-    },
-    {
-      "price": 7999,
-      "seats": 25
+      "seats": 3
     }
   ],
   "sold": 16,
+  "sale": {
+    "price": 7920,
+    "percent": 20,
+    "last_day": "2026-12-31",
+    "ends": "2027-01-01T12:00:00Z"
+  },
   "checkout": "https://buy.polar.sh/polar_cl_VXmKrwlw4IIWM6GhohnTzJZN5nMhtpjbcy7I63PRvbm",
-  "updated": "2026-12-06T01:33:01Z"
+  "updated": "2026-12-25T02:00:41Z"
 }
