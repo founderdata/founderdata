@@ -7,7 +7,7 @@ Polar, Lemon Squeezy, Paddle, Gumroad, the App Store and RevenueCat, and ties ea
 buyer. It also has goals, funnels, page speed, alerts, the weekly report, CSV export, GDPR erasure, share links, the
 read API and an MCP server with 9 tools.
 
-**Pro** is core plus a `pro/` folder from a private repository. After launch it costs €99.99 or $99.99
+**Pro** is core plus a `pro/` folder from a private repository. It costs €99 or $99
 including VAT, paid once, with every update. One license covers all your sites and apps. During launch the price
 starts lower and rises in steps ([Price](#price)). Pro adds:
 
@@ -38,31 +38,30 @@ subscription your providers send. When you switch to Pro, the Pro reports cover 
 
 ## Price
 
-The launch price rises in steps as licenses sell, up to €99.99. Each step is a capped discount on the one Polar
-checkout, and Polar enforces the cap, so the checkout charges the current step's price even when the dashboard is a few
-minutes behind. Polar shows the final price before you pay. Prices include VAT.
+Pro costs €99 or $99 once, VAT included. Polar shows the final price before you pay. The launch steps ended on
+25 December 2026. An end-of-year sale takes 20% off, €79.20 or $79.20, until 31 December 2026.
 
-The dashboard shows one step: its price, the price after launch, the licenses left at that price and the next price.
-It reads the numbers from `offer.json` on this repository's `offer` branch
+The dashboard reads the price from `offer.json` on this repository's `offer` branch
 ([view it](https://github.com/founderdata/founderdata/blob/offer/offer.json)), in your browser, while a Pro section,
 the Pro card in Settings or the support card is on screen. It reads the file again when you come back to the tab and
-every 10 minutes. Money is in cents, `regular` is the price after launch, and `sold` counts every license sold at a
-launch price:
+every 10 minutes. Money is in cents, `regular` is the normal price, `tiers` are the launch steps and `sold` counts the
+licenses sold in them:
 
 ```json
 {
-  "regular": 9999,
-  "tiers": [{ "price": 499, "seats": 5 }, { "price": 999, "seats": 10 }],
-  "sold": 7,
+  "regular": 9900,
+  "tiers": [{ "price": 499, "seats": 5 }, { "price": 999, "seats": 8 }, { "price": 1999, "seats": 3 }],
+  "sold": 16,
+  "sale": { "price": 7920, "percent": 20, "last_day": "2026-12-31", "ends": "2027-01-01T12:00:00Z" },
   "checkout": "https://buy.polar.sh/...",
-  "updated": "2026-11-19T10:00:00Z"
+  "updated": "2026-12-25T02:00:00Z"
 }
 ```
 
-The steps follow each other: with the file above, licenses 1 to 5 cost €4.99 and licenses 6 to 15 cost €9.99.
-`checkout` is optional and replaces the built-in checkout link; it must be an https link on `buy.polar.sh` or
-`polar.sh`. Each step must cost more than the one before. When the file can't be read, or a value is missing or out of
-range, the dashboard shows €99.99 and no launch price. `src/shared/offer.ts` checks the file.
+Every launch step is sold, so the dashboard shows `regular`. `sale` is optional and only founderdata.app shows it, until
+`ends`; the checkout takes the sale off by itself. `checkout` is optional and replaces the built-in checkout link; it
+must be an https link on `buy.polar.sh` or `polar.sh`. When the file can't be read, or a value is missing or out of
+range, the dashboard shows the price it was built with (€99.99 up to version 1.7.0). `src/shared/offer.ts` checks the file.
 
 ## Buy
 

@@ -4,7 +4,7 @@ OpenSEO is an open-source (MIT) SEO research tool, also hosted, built around Dat
 that costs cents, rank tracking with schedules, backlinks, its own site crawler and an MCP server with OAuth and agent
 skills. It runs on the same stack as FounderData, Cloudflare Workers and D1, or in Docker.
 
-FounderData is analytics and revenue. Its SEO tab, in FounderData Pro, €99.99 or $99.99 once, tracks Google ranks and Search Console too, and its edge is that
+FounderData is analytics and revenue. Its SEO tab, in FounderData Pro, €99 or $99 once, tracks Google ranks and Search Console too, and its edge is that
 search ties to visits, customers and revenue. Many people run both.
 
 Checked in November 2026. OpenSEO figures come from its README, release notes and pricing page, read on 6 November. They
@@ -14,7 +14,7 @@ may have changed.
 
 | | OpenSEO | FounderData Pro |
 | --- | --- | --- |
-| Hosting and license | MIT. Hosted, Docker, or Cloudflare | €99.99 or $99.99 once, a lifetime license on top of an MIT core. Cloudflare Workers and D1 only |
+| Hosting and license | MIT. Hosted, Docker, or Cloudflare | €99 or $99 once, a lifetime license on top of an MIT core. Cloudflare Workers and D1 only |
 | Setup | Sign up for the hosted plan, or deploy it yourself | Your coding agent sets it up from one prompt ([AGENT-SETUP.md](../AGENT-SETUP.md)). It deploys to your Cloudflare account, adds your sites, installs the tracker and connects your payment provider. You log in to Cloudflare once, sign in where a provider asks, and paste each secret into a page on your own machine that the agent never sees |
 | Hosted price | $10, $30 and $100 a month, including $10, $36 and $120 of usage. The hosted plan adds 28% to DataForSEO calls | No hosted plan |
 | Data provider | Your DataForSEO key. Self-hosters pay DataForSEO directly | Your DataForSEO login, for ranks and research. Your own keys for AI engines |

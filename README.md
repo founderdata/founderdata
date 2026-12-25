@@ -114,8 +114,8 @@ Cloudflare's free plan covers about 3,100 web visits a day. [What it costs](#wha
 
 ## FounderData Pro
 
-Pro is a lifetime license: €99.99 or $99.99 including VAT after launch, paid once, with every update and no fee per
-site. During launch the price starts lower and rises in steps. The dashboard and the checkout show the current price
+Pro is a lifetime license: €99 or $99 including VAT, paid once, with every update and no fee per
+site. An end-of-year sale takes 20% off until 31 December 2026
 ([see the price and buy it](https://founderdata.app/pro?ref=github)). It adds the reports below to your
 own deployment, on your own Cloudflare account. Core already stores every page view, app event, payment and
 subscription, so the Pro reports cover your history from the first day.
