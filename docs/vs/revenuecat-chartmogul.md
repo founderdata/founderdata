@@ -3,13 +3,13 @@
 RevenueCat is the subscription layer for many iOS apps, and its Charts are included with it. They cover MRR and its
 movement, trial conversion, realized LTV, a cohort explorer, a prediction explorer and filters by Apple Search Ads
 campaign and keyword, plus a free iPhone app with a push per transaction. ChartMogul is the SaaS metrics tool, with
-net revenue retention, churn, segments, a 90-day ARR projection and the best import path for history.
+net revenue retention, churn, segments, what-if ARR forecasts and the best import path for history.
 
 FounderData Pro reads the same events and shows subscriptions beside the visits, sources and ads that brought each buyer.
 It does not replace the SDK or billing logic of RevenueCat, and it covers less than ChartMogul's analysis.
 
-Checked in November 2026. Prices were read on 3 November and features on 6 November, from the vendors' own pages. They may
-have changed.
+Checked on 28 December 2026, from the vendors' own pricing pages, docs, help center and App Store listing. They may have
+changed.
 
 ## Side by side
 
@@ -19,14 +19,14 @@ have changed.
 | Price | Free up to $2,500 of monthly tracked revenue, then 1% of tracked revenue. Charts included | Free up to $120,000 ARR. Starter $69 to $849 a month, $57 to $707 billed yearly. Pro $119 to $1,439. Priced by ARR | €99 or $99 once, on your own Cloudflare account |
 | Setup | Sign up, then add the SDK to your app | Sign up and connect a billing source | Your coding agent sets it up from one prompt ([AGENT-SETUP.md](../AGENT-SETUP.md)). It deploys to your Cloudflare account, adds your sites, installs the tracker and connects your payment provider. You log in to Cloudflare once, sign in where a provider asks, and paste each secret into a page on your own machine that the agent never sees |
 | MRR and movement | Yes | Yes | New, churned, trials, trial to paid, LTV, refunds and failed payments. A dashboard widget adds up this month across your sites in one currency against a monthly target, as revenue or as profit after Apple's share and each provider's fee |
-| Split by source | Apple Search Ads campaign, ad group, keyword, country, offering | Segments by plan or MRR band | Channel, referrer, campaign, product and provider. Web and App Store in one table. Apple Search Ads spend and ROAS per campaign and keyword |
-| Cohorts | Cohort Explorer, windows from 7 days to unbounded | Logo retention by cohort | A monthly grid by signup month, customers or revenue kept, split by plan, provider, channel or referrer, with a click through to the subscriptions |
-| Prediction | Predicted LTV per cohort after 7 to 14 days | A 90-day ARR projection | None |
-| Retention metrics | Charts | Net revenue retention, CAC payback | Churn and cohort retention. No net revenue retention |
-| Alerts | One Slack message per event | Slack real-time or a digest at 09:00 UTC | Slack, Discord, Telegram, webhook or email for each payment, refund, failed renewal and cancellation. With the MRR lost, and an optional daily message with MRR and change, new and churned subscriptions and the last Stripe check |
-| Phone | Free official iPhone app with a push per transaction | Not found in our research | An iPhone app you build with your own Apple team, with widgets and a push per payment |
+| Split by source | Apple Search Ads campaign, ad group, keyword, country, offering | Segments by plan, country, MRR or any custom attribute, such as marketing channel | Channel, referrer, campaign, product and provider. Web and App Store in one table. Apple Search Ads spend and ROAS per campaign and keyword |
+| Cohorts | Cohort Explorer, by new customers, first conversions or first payments | Customer, net MRR and quantity retention or churn by cohort | A monthly grid by signup month, customers or revenue kept, split by plan, provider, channel or referrer, with a click through to the subscriptions |
+| Prediction | Predicted LTV per cohort after 7 to 14 days | What-if scenarios for ARR and paid subscribers | None |
+| Retention metrics | Charts | Net and gross revenue retention | Churn and cohort retention. No net revenue retention |
+| Alerts | One Slack message per event, and email alerts on revenue anomalies (in beta) | Slack real-time or a digest at 09:00 UTC, and email for MRR movements and daily, weekly or monthly recaps | Slack, Discord, Telegram, webhook or email for each payment, refund, failed renewal and cancellation. With the MRR lost, and an optional daily message with MRR and change, new and churned subscriptions and the last Stripe check |
+| Phone | Free official iPhone app with a push per transaction | Free official iPhone app with key metrics, ChartMogul AI and widgets. Android app too | An iPhone app you build with your own Apple team, with widgets and a push per payment |
 | API and export | Charts API at 25 requests a minute, daily exports to S3, GCS, Azure or R2, CSV per chart | Import API, CSV | Read API, CSV export of every panel and subscription |
-| Agents | Hosted MCP with OAuth that reads and writes products and offerings | Experimental MCP with OAuth | MCP with a pasted key and 41 tools. Read mostly, with notes, the research log and custom dashboards as the writes |
+| Agents | Hosted MCP with OAuth that reads charts and writes products and offerings | Hosted MCP with OAuth on every plan, read only | MCP with a pasted key and 41 tools. Read mostly, with notes, the research log and custom dashboards as the writes |
 
 ## What FounderData does not do
 
@@ -53,8 +53,8 @@ Keep RevenueCat for billing. What moves is the history, so the MRR chart and the
 customer and not on the day you connect.
 
 1. **RevenueCat history.** Set up a Scheduled Data Export of the Transactions feed as CSV in RevenueCat. Scheduled exports
-   depend on your plan, so check yours. RevenueCat's docs do not say how far back the first delivery reaches, so compare
-   the oldest month afterwards. Then choose the file in Settings, Import subscription history, From RevenueCat. See
+   depend on your plan, so check yours. For the full history, RevenueCat's docs say to turn off **Receive new and updated
+   transactions only**. Then choose the file in Settings, Import subscription history, From RevenueCat. See
    [Import from RevenueCat](../GUIDE.md#import-from-revenuecat-pro).
 2. **ChartMogul history.** Create a read-only API key, then use From ChartMogul. It reads every price change and
    cancellation, and **Check months** compares each month-end MRR with ChartMogul's own. See
