@@ -1,15 +1,15 @@
 # FounderData vs DataFast
 
 DataFast is a hosted analytics tool for founders, closed source, built around revenue per source. It is good at
-getting you to a first useful number fast. A one-minute script install, Stripe and other payment providers connected from
-a settings page, a live visitor globe, tweets pinned on the chart and a ChatGPT app are the parts its users praise.
+getting you to a first useful number fast. It has a one-minute script install, Stripe and other payment providers connected
+from a settings page, a live visitor globe, tweets pinned on the chart and a ChatGPT app.
 
 FounderData Pro is the self-hosted alternative, €99 or $99 once. It covers the same revenue-per-source question
 and adds iOS apps, SEO, App Store ranks, AI visibility, experiments and recordings. It runs on your own Cloudflare
 account, and your coding agent sets it up from one prompt.
 
-Checked in November 2026. DataFast prices come from the tier table in its own pricing page code, read on 3 November, and
-its features from its docs and changelog, read on 6 November. The MCP tool count was read again on 29 November. They may have changed.
+Checked on 28 December 2026, from DataFast's own pages. Prices come from the tier table in its pricing page code, and
+features from its home page, docs, changelog and terms. They may have changed.
 
 ## Side by side
 
@@ -25,13 +25,13 @@ its features from its docs and changelog, read on 6 November. The MCP tool count
 | Payments | Stripe, Lemon Squeezy, Polar, Paddle, Shopify and WooCommerce from a settings page. Stripe Checkout needs no webhook | Stripe, Dodo, Lemon Squeezy, Polar, Paddle, Gumroad, App Store, RevenueCat and any source through `POST /api/v1/payments`. Each needs a webhook and the visitor id in checkout metadata |
 | Revenue attribution | Revenue on every breakdown card | A payment goes to the buyer's last visit from a real source. Renewals, refunds, failed payments and MRR split by source, for Stripe and the App Store together |
 | Which tweet paid | Resolves `t.co` to the tweet, Growth plan | Reads your own posts with your X token and credits the closest earlier post that links to the landing page within 48 hours. Each post row splits visits, customers and revenue into exact and probable, and nearly every match is probable. X charges $0.005 for each post read |
-| Live view | A 3D globe with visitor detail, replay and a public second-screen mode | A globe of who is online now, with the last 30 minutes, hour or 24 hours, their payments, and every visit of the window in a scrolling list. Recordings of single visits, on by default for a new site |
+| Live view | A 3D globe with visitor detail, globe replay and a public second-screen mode. Session replay on Growth since 18 December 2026, off by default, replays deleted after 7 days | A globe of who is online now, with the last 30 minutes, hour or 24 hours, their payments, and every visit of the window in a scrolling list. Recordings of single visits, on by default for a new site |
 | Search Console | One-click Google sign-in, revenue estimated per keyword | Sign in with your own Google Cloud client. 16 months of queries, with the top 40 queries and 40 pages by clicks and by impressions kept per day. Revenue is per page, not per keyword |
 | Ad spend | Meta Ads spend and ROAS | Meta ads and Apple Search Ads spend and ROAS, and spend from other channels |
 | iOS and Android | React Native and Expo SDK, a mobile app the docs call an MVP | Swift SDK with StoreKit 2 and RevenueCat, onboarding and paywall funnels, App Store sales, ASO, and an iPhone app you build with your own Apple team. No Android |
 | AI visibility | An add-on at $99 a month for 50 prompts on ChatGPT only, or $399 for 100 prompts on three engines. It was not on a public page, and we could not confirm it is live | OpenAI, Anthropic and Gemini on your own keys, plus Google AI Overviews and Perplexity through DataForSEO. About $45 a month in API bills for 50 prompts on three engines |
 | AI crawler traffic | Server package with IP verification, 100,000 requests a cycle included | Your server forwards bot hits to an endpoint. Counts per bot and page. No IP is received |
-| Agents | Remote MCP with OAuth and about 66 tools ([tool reference](https://datafa.st/docs/mcp-tools)), a CLI, a ChatGPT app | MCP with a pasted `fdk_` key and chart notes that agents review with a before and after verdict. 41 tools, fourteen workflows served as MCP prompts and a research log |
+| Agents | Remote MCP with OAuth and about 66 tools ([tool reference](https://datafa.st/docs/mcp-tools)), a CLI, a ChatGPT app in developer preview | MCP with a pasted `fdk_` key and chart notes that agents review with a before and after verdict. 41 tools, fourteen workflows served as MCP prompts and a research log |
 | Data out | No export file in its terms, a REST API at 60 calls a minute | CSV export of every panel, visit, event, payment and subscription, a read API, a share link |
 | Install | Plugins and guides for WordPress, Shopify, GTM, Webflow, Framer, Wix, Squarespace and Bubble | One script tag, and a Copy AI prompt button that has your coding agent do the install |
 
