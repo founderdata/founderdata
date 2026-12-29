@@ -1,6 +1,6 @@
 # FounderData vs Astro
 
-Astro is a native Mac app for iOS keyword research and rank tracking. It is the indie favourite for good reasons. It
+Astro is a native Mac app for iOS keyword research and rank tracking. It
 already knows which keywords your app ranks for, shows Apple Search Ads popularity and a difficulty score, spies on a
 competitor's keywords, covers 91 storefronts with no keyword cap and has a fast single-view interface.
 
