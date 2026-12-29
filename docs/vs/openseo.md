@@ -5,7 +5,7 @@ that costs cents, rank tracking with schedules, backlinks, its own site crawler 
 skills. It runs on the same stack as FounderData, Cloudflare Workers and D1, or in Docker.
 
 FounderData is analytics and revenue. Its SEO tab, in FounderData Pro, €99 or $99 once, tracks Google ranks and Search Console too, and its edge is that
-search ties to visits, customers and revenue. Many people run both.
+search ties to visits, customers and revenue. You can run both.
 
 Checked on 29 December 2026. OpenSEO figures come from its [pricing page](https://openseo.so/pricing), its docs on
 [rank tracking](https://openseo.so/docs/rank-tracking), [site audits](https://openseo.so/docs/site-audits),
@@ -40,7 +40,7 @@ up to v0.1.38. They may have changed.
 
 - **No crawler.** Pushing your own crawler's output is the only audit path. OpenSEO crawls for you.
 - **No backlink collection** and no competitor domain overview beyond the keywords a domain ranks for.
-- **No SERP features, no IndexNow, no local rank grids, no Lighthouse runs.**
+- **No IndexNow, no local rank grids, no Lighthouse runs.**
 - **No keyword history import.** Keywords come in as a CSV list, and ranks start at zero on the day you add them.
 - **Search Console keeps the top of the tail.** If your site has thousands of queries a day, the rest are missing from the
   decay and opportunities views.
