@@ -14,6 +14,7 @@ lists what FounderData does not do, and links the import path if you move.
 | Simple Analytics | [FounderData vs Simple Analytics](simple-analytics.md) |
 | Cloudflare Web Analytics | [FounderData vs Cloudflare Web Analytics](cloudflare-web-analytics.md) |
 | Counterscale | [FounderData vs Counterscale](counterscale.md) |
+| Waggle | [FounderData vs Waggle](waggle.md) |
 | Matomo | [FounderData vs Matomo](matomo.md) |
 | PostHog for experiments, flags, replay, heatmaps, errors or surveys | [FounderData vs PostHog](posthog.md) |
 | Mixpanel for event and user analytics | [FounderData vs Mixpanel](mixpanel.md) |
