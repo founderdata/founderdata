@@ -11,19 +11,19 @@ buyer sees. In exchange it ties AI referrals to customers and revenue. AI visibi
 and after that it costs your API bills.
 
 Checked on 1 December 2026. Prices, engine lists and features come from each vendor's pricing pages, docs and changelogs,
-and may have changed. FounderData's token and search prices come from providers' pages as of November 2026.
+and may have changed. FounderData's token and search prices come from providers' pages as of November 2026, Gemini's as of 1 January 2027.
 
 ## Side by side
 
 | | Peec | Profound | FounderData Pro |
 | --- | --- | --- | --- |
-| Price | From $95 a month for 50 prompts on 3 models, daily, which is 4,500 answers a month | Enterprise only. Starter and Growth were retired in September 2026 | €99 or $99 once. Then about $45 a month in API bills for 50 prompts a day on the three cheapest engines, with a default cap of $20 a site you raise first |
+| Price | From $95 a month for 50 prompts on 3 models, daily, which is 4,500 answers a month | Enterprise only. Starter and Growth were retired in September 2026 | €99 or $99 once. Then about $57 a month in API bills for 50 prompts a day on the three cheapest engines, with a default cap of $20 a site you raise first |
 | Setup | Sign up | Talk to sales | Your coding agent sets it up from one prompt ([AGENT-SETUP.md](../AGENT-SETUP.md)). It deploys to your Cloudflare account, adds your sites, installs the tracker and connects your payment provider. You log in to Cloudflare once, sign in where a provider asks, and paste each secret into a page on your own machine that the agent never sees |
 | Engines | ChatGPT, AI Mode, AI Overviews, Copilot, Gemini and Naver. Claude, Grok and others on Enterprise through the API | ChatGPT, Perplexity, Claude, Gemini, Copilot, DeepSeek, AI Overviews, AI Mode and more | OpenAI, Anthropic and Gemini on your keys, plus Google AI Overviews and Perplexity through DataForSEO. Perplexity also runs on its own key, a path that has only run against mocks. The DataForSEO path is the main one. No Copilot, AI Mode, Grok or DeepSeek |
 | How answers are collected | Browser automation as a logged-out user | Each engine's web interface in a browser, not API calls, per Profound | Each engine's API with web search on. Not a replay of the consumer app. It also stores the searches each engine ran before it answered |
 | Metrics | Visibility, position, sentiment, cited domains and sources, competitors, recommendations | Visibility score, citations, sentiment, fact check, prompt volumes, shopping | Mention rate per engine and prompt, cited domains and URLs, whether your pages are cited, share of voice against competitors, position, positive, neutral and negative counts per engine, this week against last. Each rate has a 95% range and its number of checks, and prompts that name your product are reported apart |
 | Sentiment | Yes | Yes | Off by default. The AI tab has a Turn on, 20 a day button. Then one model rating per answer that names you, at most 20 a site and day, a fraction of a cent each. We have not measured its accuracy against hand labels |
-| Cost when it runs | Flat plan | Enterprise contract | Estimated per check, shown against a monthly cap. AI Overview and DataForSEO Perplexity checks also need room under the DataForSEO cap that rank tracking uses. Your provider's invoice is the truth. Gemini 3.8 Flash doubles its token price on 1 January 2027 |
+| Cost when it runs | Flat plan | Enterprise contract | Estimated per check, shown against a monthly cap. AI Overview and DataForSEO Perplexity checks also need room under the DataForSEO cap that rank tracking uses. Your provider's invoice is the truth. Gemini 3.8 Flash's token price doubled on 1 January 2027 |
 | History | Not checked | Not checked | Answers are kept 200 days |
 | Bots | Agent Analytics since April 2026, from Cloudflare, CloudFront, Fastly, Netlify and other logs, with spoofed bots left out | Agent Analytics. Verifies bots against published IP ranges, per a search summary we could not open | Your server forwards hits from GPTBot, ClaudeBot, PerplexityBot and other AI crawlers. Counts per bot, page and status. A check of your robots.txt says which AI bots may reach your pages |
 | Revenue | No. AI referral visits from Google Analytics since September 2026 | No | Visits that arrive from an AI assistant carry customers and revenue, like any source |
